@@ -1,14 +1,13 @@
 -- SwishFish: The Plane Game — Global Leaderboard Schema & Secure RPCs
 -- Run this entire script once in your Supabase Dashboard -> SQL Editor.
 
--- 1. Scores table (uses built-in Postgres gen_random_uuid())
 create table if not exists public.swishfish_scores (
   id uuid primary key default gen_random_uuid(),
   player_id text not null,
   callsign text not null check (char_length(callsign) between 2 and 16),
   score integer not null check (score > 0 and score <= 5000000),
   clouds integer not null default 0 check (clouds >= 0 and clouds <= 10000),
-  character text not null default 'Plane' check (character in ('Plane', 'Balloon', 'Unidentified', 'Pinkie')),
+  "character" text not null default 'Plane' check ("character" in ('Plane', 'Balloon', 'Unidentified', 'Pinkie')),
   speed_mode smallint not null default 0 check (speed_mode in (0, 1)),
   control_mode smallint not null default 1 check (control_mode in (0, 1)),
   created_at timestamptz not null default now()
@@ -19,7 +18,6 @@ create index if not exists idx_swishfish_scores_clouds on public.swishfish_score
 create index if not exists idx_swishfish_scores_created on public.swishfish_scores (created_at desc);
 create index if not exists idx_swishfish_scores_player on public.swishfish_scores (player_id, created_at desc);
 
--- 2. Row Level Security: public read only; all writes go through the validated RPC below
 alter table public.swishfish_scores enable row level security;
 
 drop policy if exists "Public can read swishfish scores" on public.swishfish_scores;
@@ -29,7 +27,6 @@ create policy "Public can read swishfish scores"
   to anon, authenticated
   using (true);
 
--- 3. Secure Score Submission RPC (rate-limited + sanitized)
 create or replace function public.submit_swishfish_score(
   p_player_id text,
   p_callsign text,
@@ -81,7 +78,7 @@ begin
     and s.created_at > now() - interval '8 seconds';
 
   if v_recent_count = 0 then
-    insert into public.swishfish_scores (player_id, callsign, score, clouds, character, speed_mode, control_mode)
+    insert into public.swishfish_scores (player_id, callsign, score, clouds, "character", speed_mode, control_mode)
     values (p_player_id, v_callsign, p_score, p_clouds, p_character, coalesce(p_speed_mode, 0), coalesce(p_control_mode, 1));
   end if;
 
@@ -109,7 +106,6 @@ $$;
 
 grant execute on function public.submit_swishfish_score(text, text, integer, integer, text, smallint, smallint) to anon, authenticated;
 
--- 4. Leaderboard Query RPC (deduplicated: 1 best entry per player)
 create or replace function public.get_swishfish_leaderboard(
   p_scope text default 'all_time',
   p_limit integer default 50
@@ -120,7 +116,7 @@ returns table (
   callsign text,
   score integer,
   clouds integer,
-  character text,
+  "character" text,
   speed_mode smallint,
   created_at timestamptz
 )
@@ -142,7 +138,7 @@ as $$
       s.callsign,
       s.score,
       s.clouds,
-      s.character,
+      s."character",
       s.speed_mode,
       s.created_at
     from scoped s
@@ -163,7 +159,7 @@ as $$
     b.callsign,
     b.score,
     b.clouds,
-    b.character,
+    b."character",
     b.speed_mode,
     b.created_at
   from best_per_player b
