@@ -468,23 +468,18 @@ export class GameEngine {
   onPointerUp() {
     if (!this.pointer.active) return;
     const swiped = this.pointer.swipedUp;
-    const moved = this.pointer.movedDist;
-    const heldMs = performance.now() - this.pointer.downTime;
     this.pointer.active = false;
 
     if (swiped) return;
     if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
 
-    // In Manual mode: releasing finger triggers Jump (matching original ccTouchEnded!)
-    // During tutorial steer step, don't jump prematurely
+    // During tutorial steer or powerPack steps, don't jump prematurely
     if (this.mode === 'tutorial' && this.tutorial.step === 'steer') return;
     if (this.mode === 'tutorial' && this.tutorial.step === 'powerPackPractice') return;
 
+    // Faithful to original SwishFish Manual mode: every release off the plane jumps immediately!
     if (this.storage.data.controlMode === CONTROL_MODES.MANUAL || this.mode === 'tutorial') {
-      // Allow both classic lift-to-jump and quick tap-to-jump cleanly
-      if (heldMs < 650 || moved < 320) {
-        this.triggerJump();
-      }
+      this.triggerJump();
     }
   }
 
@@ -564,12 +559,14 @@ export class GameEngine {
     p.isJumping = true;
     p.jumpDuration = this.activeUtils.longerJump ? 4.0 : 2.0;
     p.jumpTimer = p.jumpDuration;
+    p.altitude = 0.3; // Immediate visual liftoff pop on the very first frame
     this.singleJumpClouds = 0;
     this.hasJumpedAtAll = true;
     this.audio.playSfx('jump');
 
     // Subtle lift burst particles
     this._spawnParticles(p.x, p.y + 18, '#e0f2fe', 8, 80);
+    this._emitHud();
   }
 
   triggerPowerPack() {
@@ -906,8 +903,8 @@ export class GameEngine {
 
     p.jumpTimer -= dt;
     const progress = 1 - Math.max(0, p.jumpTimer) / p.jumpDuration;
-    // Smooth sine-arc altitude curve
-    p.altitude = Math.sin(progress * Math.PI);
+    // Snappy lift-off and clear descent curve
+    p.altitude = Math.pow(Math.max(0, Math.sin(progress * Math.PI)), 0.68);
 
     if (p.jumpTimer <= 0) {
       p.isJumping = false;
@@ -928,6 +925,7 @@ export class GameEngine {
         this._consumeFuelUnit();
       } else {
         this.singleJumpClouds = 0;
+        this._emitHud();
       }
     }
   }
@@ -937,7 +935,7 @@ export class GameEngine {
     const baseScale = this.state.shrinkActive ? 0.52 : 1.0;
     const jumpBoost = p.altitude * (this.state.shrinkActive ? 0.25 : 0.28);
     const targetScale = baseScale + jumpBoost;
-    p.scale += (targetScale - p.scale) * Math.min(1, dt * 10);
+    p.scale += (targetScale - p.scale) * Math.min(1, dt * 20);
   }
 
   _updateFuel(dt) {
@@ -1629,6 +1627,9 @@ export class GameEngine {
       shrinkActive: this.state.shrinkActive,
       shrinkTimer: this.shrinkTimer,
       shieldActive: this.state.shieldActive,
+      isJumping: this.state.player.isJumping,
+      jumpTimer: Math.max(0, this.state.player.jumpTimer),
+      jumpDuration: this.state.player.jumpDuration || 2.0,
       activeUtils: this.activeUtils,
     });
   }

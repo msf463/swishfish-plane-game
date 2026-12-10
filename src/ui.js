@@ -79,6 +79,9 @@ export class UIController {
       hudReserveBar: q('hudReserveBar'),
       hudRunTokens: q('hudRunTokens'),
       hudActiveTimer: q('hudActiveTimer'),
+      hudJumpTimer: q('hudJumpTimer'),
+      hudJumpTimeText: q('hudJumpTimeText'),
+      hudJumpBar: q('hudJumpBar'),
       hudWindBtn: q('hudWindBtn'),
       hudWindCount: q('hudWindCount'),
       hudPowerBtn: q('hudPowerBtn'),
@@ -622,6 +625,20 @@ export class UIController {
       this.el.hudActiveTimer.textContent = '🛡 SHIELD READY';
     } else {
       this.el.hudActiveTimer.classList.add('sf-hidden');
+    }
+
+    // Middle-center compact Jump Air-Time Countdown Timer
+    if (this.el.hudJumpTimer) {
+      if (h.isJumping && h.jumpTimer > 0) {
+        const pct = Math.max(0, Math.min(100, (h.jumpTimer / (h.jumpDuration || 2.0)) * 100));
+        this.el.hudJumpTimer.classList.remove('sf-hidden');
+        this.el.hudJumpTimer.classList.toggle('warn', h.jumpTimer <= 0.7 && h.jumpTimer > 0.35);
+        this.el.hudJumpTimer.classList.toggle('danger', h.jumpTimer <= 0.35);
+        this.el.hudJumpTimeText.textContent = `${h.jumpTimer.toFixed(1)}s`;
+        this.el.hudJumpBar.style.width = `${pct}%`;
+      } else {
+        this.el.hudJumpTimer.classList.add('sf-hidden');
+      }
     }
 
     // Left Wind Gust button
