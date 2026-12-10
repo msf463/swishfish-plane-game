@@ -1,5 +1,6 @@
 -- SwishFish: The Plane Game — Global Leaderboard Schema & Secure RPCs
--- Run this entire script once in your Supabase Dashboard -> SQL Editor.
+-- Deduplicates by username (case-insensitive callsign) so each pilot always shows
+-- their single highest score even across desktop + iPhone!
 
 create table if not exists public.swishfish_scores (
   id uuid primary key default gen_random_uuid(),
@@ -17,6 +18,7 @@ create index if not exists idx_swishfish_scores_score on public.swishfish_scores
 create index if not exists idx_swishfish_scores_clouds on public.swishfish_scores (clouds desc, score desc);
 create index if not exists idx_swishfish_scores_created on public.swishfish_scores (created_at desc);
 create index if not exists idx_swishfish_scores_player on public.swishfish_scores (player_id, created_at desc);
+create index if not exists idx_swishfish_scores_callsign on public.swishfish_scores (lower(callsign));
 
 alter table public.swishfish_scores enable row level security;
 
@@ -75,30 +77,32 @@ begin
   select count(*) into v_recent_count
   from public.swishfish_scores s
   where s.player_id = p_player_id
-    and s.created_at > now() - interval '8 seconds';
+    and s.created_at > now() - interval '5 seconds';
 
   if v_recent_count = 0 then
     insert into public.swishfish_scores (player_id, callsign, score, clouds, aircraft, speed_mode, control_mode)
     values (p_player_id, v_callsign, p_score, p_clouds, p_aircraft, coalesce(p_speed_mode, 0), coalesce(p_control_mode, 1));
   end if;
 
+  -- Keep player's display callsign updated across their previous rows
   update public.swishfish_scores s
   set callsign = v_callsign
   where s.player_id = p_player_id
     and s.callsign <> v_callsign;
 
-  with best_per_player as (
-    select s.player_id as pid, max(s.score) as top_score
+  -- Compute rank deduplicated by case-insensitive username so old scores are always replaced by new bests
+  with best_per_user as (
+    select lower(s.callsign) as uname, max(s.score) as top_score
     from public.swishfish_scores s
-    group by s.player_id
+    group by lower(s.callsign)
   ),
   ranked as (
-    select bp.pid, bp.top_score, rank() over (order by bp.top_score desc) as rnk
-    from best_per_player bp
+    select bu.uname, bu.top_score, rank() over (order by bu.top_score desc) as rnk
+    from best_per_user bu
   )
   select r.rnk, r.top_score into v_rank, v_best
   from ranked r
-  where r.pid = p_player_id;
+  where r.uname = lower(v_callsign);
 
   return query select v_rank, v_best;
 end;
@@ -132,8 +136,8 @@ as $$
       else true
     end
   ),
-  best_per_player as (
-    select distinct on (s.player_id)
+  best_per_user as (
+    select distinct on (lower(s.callsign))
       s.player_id,
       s.callsign,
       s.score,
@@ -143,7 +147,7 @@ as $$
       s.created_at
     from scoped s
     order by
-      s.player_id,
+      lower(s.callsign),
       case when p_scope = 'clouds' then s.clouds else s.score end desc,
       s.score desc,
       s.created_at asc
@@ -162,7 +166,7 @@ as $$
     b.aircraft,
     b.speed_mode,
     b.created_at
-  from best_per_player b
+  from best_per_user b
   order by 1 asc
   limit least(greatest(coalesce(p_limit, 50), 1), 100);
 $$;

@@ -1220,6 +1220,20 @@ export class UIController {
     this.el.leaderboard.classList.remove('sf-hidden');
     this.el.lbCallsignInput.value = this.storage.data.callsign || '';
     this.audio.playMusic('store');
+    this._autoSyncBestThenLoad();
+  }
+
+  async _autoSyncBestThenLoad() {
+    const d = this.storage.data;
+    if (this.leaderboard?.isConfigured() && d.callsign && d.callsign.length >= 2 && d.bestScore > 0) {
+      await this.leaderboard.submitScore({
+        score: d.bestScore,
+        clouds: d.bestClouds,
+        character: d.selectedCharacter,
+        speedMode: d.speedMode,
+        controlMode: d.controlMode,
+      });
+    }
     this._loadLeaderboard();
   }
 
@@ -1233,7 +1247,7 @@ export class UIController {
     this.storage.save();
     if (this.el.lbCallsignInput) this.el.lbCallsignInput.value = clean;
     this.audio.playSfx('buy');
-    this.showToast('✈️ Callsign Saved!', `Flying globally as ${clean}`);
+    this.showToast('✈️ Username Saved!', `New best scores auto-sync as ${clean}`);
 
     if (!fromBoardScreen && this.lastGameOver) {
       await this._submitLastScore();
@@ -1277,18 +1291,25 @@ export class UIController {
     }
 
     const myId = this.storage.getPlayerId();
+    const myName = (this.storage.data.callsign || '').toLowerCase();
     const charIcons = { Plane: '✈️', Balloon: '🎈', Unidentified: '🛸', Pinkie: '🩷' };
     const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
-    this.el.lbContent.innerHTML = res.rows
-      .map((r) => {
-        const isMe = r.player_id === myId;
-        const icon = charIcons[r.aircraft || r.character] || '✈️';
-        const rankLabel = medals[r.rank] || `#${r.rank}`;
-        const speedTag = r.speed_mode === 1 ? 'Super Fast' : 'Fast';
-        const primaryVal = this.lbTab === 'clouds' ? `☁️ ${r.clouds}` : Number(r.score).toLocaleString();
-        const secondaryVal = this.lbTab === 'clouds' ? `${Number(r.score).toLocaleString()} pts` : `☁️ ${r.clouds} clouds`;
-        return `
+    const statusBanner = myName
+      ? `<div class="sf-info-banner" style="padding:7px 10px">✓ Auto-updating your best score as <b>${this._escapeHtml(this.storage.data.callsign)}</b> after every flight.</div>`
+      : `<div class="sf-info-banner" style="padding:7px 10px">Enter your username above once — all future best scores will update automatically!</div>`;
+
+    this.el.lbContent.innerHTML =
+      statusBanner +
+      res.rows
+        .map((r) => {
+          const isMe = r.player_id === myId || (myName && String(r.callsign || '').toLowerCase() === myName);
+          const icon = charIcons[r.aircraft || r.character] || '✈️';
+          const rankLabel = medals[r.rank] || `#${r.rank}`;
+          const speedTag = r.speed_mode === 1 ? 'Super Fast' : 'Fast';
+          const primaryVal = this.lbTab === 'clouds' ? `☁️ ${r.clouds}` : Number(r.score).toLocaleString();
+          const secondaryVal = this.lbTab === 'clouds' ? `${Number(r.score).toLocaleString()} pts` : `☁️ ${r.clouds} clouds`;
+          return `
           <div class="sf-lb-row ${isMe ? 'me' : ''}">
             <div class="sf-lb-rank">${rankLabel}</div>
             <div class="sf-lb-main">
@@ -1301,8 +1322,8 @@ export class UIController {
             </div>
           </div>
         `;
-      })
-      .join('');
+        })
+        .join('');
   }
 
   _escapeHtml(str) {
