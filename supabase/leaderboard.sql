@@ -1,9 +1,7 @@
 -- SwishFish: The Plane Game — Global Leaderboard Schema & Secure RPCs
 -- Run this entire script once in your Supabase Dashboard -> SQL Editor.
 
-create extension if not exists pgcrypto;
-
--- 1. Scores table
+-- 1. Scores table (uses built-in Postgres gen_random_uuid())
 create table if not exists public.swishfish_scores (
   id uuid primary key default gen_random_uuid(),
   player_id text not null,
@@ -21,7 +19,7 @@ create index if not exists idx_swishfish_scores_clouds on public.swishfish_score
 create index if not exists idx_swishfish_scores_created on public.swishfish_scores (created_at desc);
 create index if not exists idx_swishfish_scores_player on public.swishfish_scores (player_id, created_at desc);
 
--- 2. Row Level Security: public read only; all writes must go through the validated RPC below
+-- 2. Row Level Security: public read only; all writes go through the validated RPC below
 alter table public.swishfish_scores enable row level security;
 
 drop policy if exists "Public can read swishfish scores" on public.swishfish_scores;
@@ -77,36 +75,33 @@ begin
     raise exception 'Invalid character';
   end if;
 
-  -- Simple rate limit: max 1 submit per player every 8 seconds
   select count(*) into v_recent_count
-  from public.swishfish_scores
-  where player_id = p_player_id
-    and created_at > now() - interval '8 seconds';
+  from public.swishfish_scores s
+  where s.player_id = p_player_id
+    and s.created_at > now() - interval '8 seconds';
 
   if v_recent_count = 0 then
     insert into public.swishfish_scores (player_id, callsign, score, clouds, character, speed_mode, control_mode)
     values (p_player_id, v_callsign, p_score, p_clouds, p_character, coalesce(p_speed_mode, 0), coalesce(p_control_mode, 1));
   end if;
 
-  -- Keep player's display callsign updated across their best score view
-  update public.swishfish_scores
+  update public.swishfish_scores s
   set callsign = v_callsign
-  where player_id = p_player_id
-    and callsign <> v_callsign;
+  where s.player_id = p_player_id
+    and s.callsign <> v_callsign;
 
-  -- Compute player's personal best & all-time rank (1 entry per player)
   with best_per_player as (
-    select player_id, max(score) as top_score
-    from public.swishfish_scores
-    group by player_id
+    select s.player_id as pid, max(s.score) as top_score
+    from public.swishfish_scores s
+    group by s.player_id
   ),
   ranked as (
-    select player_id, top_score, rank() over (order by top_score desc) as rnk
-    from best_per_player
+    select bp.pid, bp.top_score, rank() over (order by bp.top_score desc) as rnk
+    from best_per_player bp
   )
   select r.rnk, r.top_score into v_rank, v_best
   from ranked r
-  where r.player_id = p_player_id;
+  where r.pid = p_player_id;
 
   return query select v_rank, v_best;
 end;
@@ -163,7 +158,7 @@ as $$
         case when p_scope = 'clouds' then b.clouds else b.score end desc,
         b.score desc,
         b.created_at asc
-    ) as rank,
+    ) as out_rank,
     b.player_id,
     b.callsign,
     b.score,
@@ -172,7 +167,7 @@ as $$
     b.speed_mode,
     b.created_at
   from best_per_player b
-  order by rank asc
+  order by 1 asc
   limit least(greatest(coalesce(p_limit, 50), 1), 100);
 $$;
 
