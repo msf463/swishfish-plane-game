@@ -293,7 +293,7 @@ export class GameEngine {
       } else {
         this.storage.data.tutorialCompleted = true;
         this.storage.save();
-        this.startNewRun();
+        this.cb.onTutorialStep?.('doneToPlay', t);
       }
     }
   }

@@ -183,6 +183,15 @@ export class UIController {
       const param = btn.dataset.param;
       this._handleAction(action, param, btn);
     });
+
+    // Press Enter inside any callsign input to save immediately
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const id = e.target?.id;
+      if (id === 'lbCallsignInput') this._saveCallsignFrom(e.target, true);
+      else if (id === 'goCallsignInput') this._saveCallsignFrom(e.target, false);
+      else if (id === 'hangarCallsignInput') this._saveCallsignFrom(e.target, true);
+    });
   }
 
   requestMotionPermissions() {
@@ -268,6 +277,9 @@ export class UIController {
         break;
       case 'saveGoCallsign':
         this._saveCallsignFrom(this.el.goCallsignInput, false);
+        break;
+      case 'saveHangarCallsign':
+        this._saveCallsignFrom(this.root.querySelector('#hangarCallsignInput'), true);
         break;
       case 'instructions':
         this.audio.playSfx('click');
@@ -641,6 +653,10 @@ export class UIController {
     const ov = this.el.tutorialOverlay;
     if (step === 'doneToInstructions') {
       this.showInstructions(0);
+      return;
+    }
+    if (step === 'doneToPlay') {
+      this.launchPlay();
       return;
     }
     ov.classList.remove('sf-hidden');
@@ -1078,6 +1094,14 @@ export class UIController {
 
     this.el.hangarContent.innerHTML = `
       <div class="sf-card">
+        <div class="sf-section-label">Pilot Callsign (Global Leaderboard)</div>
+        <div class="sf-callsign-bar" style="margin-top:6px">
+          <input id="hangarCallsignInput" class="sf-input" type="text" maxlength="16" value="${this._escapeHtml(d.callsign || '')}" placeholder="Enter username (2-16 chars)" />
+          <button class="sf-btn primary sm" data-action="saveHangarCallsign">Save</button>
+        </div>
+      </div>
+
+      <div class="sf-card">
         <div class="sf-section-label">Select Aircraft</div>
         <div class="sf-hangar-grid">${charSlots}</div>
       </div>
@@ -1204,7 +1228,7 @@ export class UIController {
         speedMode: this.storage.data.speedMode,
         controlMode: this.storage.data.controlMode,
       });
-      this._loadLeaderboard();
+      if (this.currentScreen === 'leaderboard') this._loadLeaderboard();
     }
   }
 
