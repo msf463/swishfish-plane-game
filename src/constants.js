@@ -1,0 +1,353 @@
+// SwishFish: The Plane Game (Modern HTML5 Edition)
+// Exact constants, upgrades, characters, utilities, coin patterns, and achievements
+// faithfully recreated from SwishFish v3.2.1 (iOS Cocos2d)
+
+export const WORLD_W = 360;
+export const WORLD_H = 640;
+
+// Scale ratio from original 320x480 logical points to modern 360x640 (9:16)
+export const SCALE_X = WORLD_W / 320;
+export const SCALE_Y = WORLD_H / 480;
+
+export const SPEED_MODES = {
+  FAST: 0,
+  SUPER_FAST: 1,
+};
+
+export const CONTROL_MODES = {
+  AUTO: 0,   // Tilt on mobile / Mouse-follow on desktop + Tap/Space to Jump
+  MANUAL: 1, // Drag to steer + Release/Click/Space to Jump
+};
+
+export const CHARACTERS = [
+  {
+    id: 'Plane',
+    name: 'Wishe Plane',
+    subtitle: 'Classic Red Biplane',
+    price: 0,
+    free: true,
+    yRatio: 0.78,
+    width: 82,
+    height: 86,
+    accent: '#ef4444',
+    description: 'The iconic red WISHE biplane piloted by SwishFish.',
+  },
+  {
+    id: 'Balloon',
+    name: 'Balloon',
+    subtitle: 'Hot Air Explorer',
+    price: 5000,
+    free: false,
+    yRatio: 0.76,
+    width: 76,
+    height: 94,
+    accent: '#eab308',
+    description: 'Float across the archipelago in a colorful chevron hot air balloon.',
+  },
+  {
+    id: 'Unidentified',
+    name: 'Unidentified',
+    subtitle: 'Alien Saucer UFO',
+    price: 5000,
+    free: false,
+    yRatio: 0.79,
+    width: 86,
+    height: 74,
+    accent: '#8b5cf6',
+    description: 'Out-of-this-world flying saucer with a curious green alien pilot.',
+  },
+  {
+    id: 'Pinkie',
+    name: 'Pretty In Pink',
+    subtitle: 'Signature Pink Biplane',
+    price: 5000,
+    free: false,
+    yRatio: 0.78,
+    width: 82,
+    height: 86,
+    accent: '#ec4899',
+    description: 'The beloved pink WISHE biplane — now with custom pink power-up finishes.',
+  },
+];
+
+// All 5 Power-Up Upgrades x 5 Tiers (25 upgrades total, 10,925 tokens to max)
+// Note: Power Pack Lv1 fixed from original 2.5s typo to 5.0s so every level gives +2.5s!
+export const POWERUP_UPGRADES = [
+  {
+    id: 'jetJump',
+    name: 'Jet Jump',
+    shortDesc: 'Hyper-speed flight duration',
+    unit: 's',
+    baseValue: 2,
+    levels: [
+      { level: 1, cost: 100, value: 3 },
+      { level: 2, cost: 200, value: 6 },
+      { level: 3, cost: 300, value: 9 },
+      { level: 4, cost: 600, value: 12 },
+      { level: 5, cost: 1000, value: 15 },
+    ],
+  },
+  {
+    id: 'smallPlane',
+    name: 'Small Plane',
+    shortDesc: 'Super Shrink duration',
+    unit: 's',
+    baseValue: 5,
+    levels: [
+      { level: 1, cost: 75, value: 8 },
+      { level: 2, cost: 150, value: 11 },
+      { level: 3, cost: 250, value: 15 },
+      { level: 4, cost: 400, value: 20 },
+      { level: 5, cost: 650, value: 25 },
+    ],
+  },
+  {
+    id: 'windControl',
+    name: 'Wind Control',
+    shortDesc: 'Max wind gust cartridges',
+    unit: '',
+    baseValue: 0,
+    levels: [
+      { level: 1, cost: 100, value: 1 },
+      { level: 2, cost: 250, value: 2 },
+      { level: 3, cost: 500, value: 3 },
+      { level: 4, cost: 800, value: 4 },
+      { level: 5, cost: 1000, value: 5 },
+    ],
+  },
+  {
+    id: 'powerPack',
+    name: 'Power Pack',
+    shortDesc: 'Invincible aura duration',
+    unit: 's',
+    baseValue: 2.5,
+    levels: [
+      { level: 1, cost: 100, value: 5.0 },
+      { level: 2, cost: 250, value: 7.5 },
+      { level: 3, cost: 500, value: 10.0 },
+      { level: 4, cost: 800, value: 12.5 },
+      { level: 5, cost: 1000, value: 15.0 },
+    ],
+  },
+  {
+    id: 'coolDown',
+    name: 'Cool Down',
+    shortDesc: 'Power Pack recharge time',
+    unit: 's',
+    baseValue: 45,
+    levels: [
+      { level: 1, cost: 150, value: 40 },
+      { level: 2, cost: 250, value: 35 },
+      { level: 3, cost: 350, value: 30 },
+      { level: 4, cost: 500, value: 25 },
+      { level: 5, cost: 650, value: 20 },
+    ],
+  },
+];
+
+export const UTILITIES = [
+  {
+    id: 'largerTank',
+    name: 'Larger Tank',
+    price: 125,
+    tagline: '+2 extra fuel capacity (8 units)',
+    description:
+      'Gives your fuel tank an extra token capacity (8 units instead of 6) to fly further and jump more clouds. Single-run consumable.',
+  },
+  {
+    id: 'longerJump',
+    name: 'Longer Jump',
+    price: 75,
+    tagline: 'Double jump hangtime (4.0s)',
+    description:
+      'Want more hangtime? Doubles your cloud-jumping duration from 2.0s to 4.0s so you can soar over dense cloud clusters. Single-run consumable.',
+  },
+  {
+    id: 'doubleTokens',
+    name: 'Double Tokens',
+    price: 150,
+    tagline: '2x tokens & 2x token points',
+    description:
+      'Invest in yourself! Every yellow token collected counts double toward your token balance and doubles its score bonus. Single-run consumable.',
+  },
+];
+
+// Modernized free token milestones replacing 2011 social/SMS/rate offers
+export const BONUS_OFFERS = [
+  {
+    id: 'welcomeBonus',
+    name: 'Welcome Flight Pack',
+    desc: 'Claim a free starter grant for returning to SwishFish!',
+    tokens: 500,
+  },
+  {
+    id: 'hangarAutoBonus',
+    name: 'Tilt Pilot License',
+    desc: 'Unlock Auto / Tilt controls in The Hangar for free.',
+    tokens: 500,
+  },
+  {
+    id: 'pilotClub',
+    name: 'SwishFish Aviator Club',
+    desc: 'Classic Facebook Like bonus, modernized for HTML5.',
+    tokens: 250,
+  },
+  {
+    id: 'skyDispatch',
+    name: 'Sky Dispatch Subscriber',
+    desc: 'Classic Twitter Follow bonus, modernized for HTML5.',
+    tokens: 250,
+  },
+  {
+    id: 'fiveStarPilot',
+    name: 'Five-Star Captain',
+    desc: 'Classic App Rating bonus, modernized for HTML5.',
+    tokens: 500,
+  },
+];
+
+// Exact 5 Coin Formations from Coin1.m - Coin16.m (mapped to top-down canvas coords where y=0 is top)
+// Returns array of { x, y } relative to baseX and spawnTopY (negative, above viewport)
+export function getCoinPatternCoords(patternId, baseX) {
+  const sx = SCALE_X;
+  const sy = 1.05;
+  switch (patternId) {
+    case 1: {
+      // Upward Arrow / Chevron (9 coins)
+      const cx = Math.max(105, Math.min(WORLD_W - 105, baseX));
+      return [
+        { x: cx, y: -90 * sy },
+        { x: cx - 26 * sx, y: -72 * sy },
+        { x: cx + 26 * sx, y: -72 * sy },
+        { x: cx - 52 * sx, y: -54 * sy },
+        { x: cx + 52 * sx, y: -54 * sy },
+        { x: cx - 78 * sx, y: -36 * sy },
+        { x: cx + 78 * sx, y: -36 * sy },
+        { x: cx - 104 * sx, y: -18 * sy },
+        { x: cx + 104 * sx, y: -18 * sy },
+      ];
+    }
+    case 2: {
+      // Diamond (8 coins)
+      const cx = Math.max(75, Math.min(WORLD_W - 75, baseX));
+      return [
+        { x: cx, y: -130 * sy },
+        { x: cx - 28 * sx, y: -102 * sy },
+        { x: cx + 28 * sx, y: -102 * sy },
+        { x: cx - 56 * sx, y: -74 * sy },
+        { x: cx + 56 * sx, y: -74 * sy },
+        { x: cx - 28 * sx, y: -46 * sy },
+        { x: cx + 28 * sx, y: -46 * sy },
+        { x: cx, y: -18 * sy },
+      ];
+    }
+    case 3: {
+      // Heart with Inner Triangle (15 coins)
+      const cx = Math.max(85, Math.min(WORLD_W - 85, baseX));
+      return [
+        { x: cx, y: -150 * sy },
+        { x: cx - 32 * sx, y: -172 * sy },
+        { x: cx + 32 * sx, y: -172 * sy },
+        { x: cx - 64 * sx, y: -155 * sy },
+        { x: cx + 64 * sx, y: -155 * sy },
+        { x: cx - 70 * sx, y: -116 * sy },
+        { x: cx + 70 * sx, y: -116 * sy },
+        { x: cx - 54 * sx, y: -82 * sy },
+        { x: cx + 54 * sx, y: -82 * sy },
+        { x: cx - 22 * sx, y: -48 * sy },
+        { x: cx + 22 * sx, y: -48 * sy },
+        { x: cx, y: -18 * sy },
+        // Inner triangle
+        { x: cx - 26 * sx, y: -116 * sy },
+        { x: cx + 26 * sx, y: -116 * sy },
+        { x: cx, y: -88 * sy },
+      ];
+    }
+    case 4: {
+      // Twin Vertical Columns (10 coins)
+      const leftX = Math.max(36, Math.min(WORLD_W - 110, baseX));
+      const rightX = leftX + 68 * sx;
+      const pts = [];
+      for (let i = 0; i < 5; i++) {
+        const y = -(20 + i * 44) * sy;
+        pts.push({ x: leftX, y });
+        pts.push({ x: rightX, y });
+      }
+      return pts;
+    }
+    case 5:
+    default: {
+      // Circle / Ring centered at WORLD_W / 2 (10 coins)
+      const cx = WORLD_W / 2;
+      const rx = 128;
+      const ry = 148;
+      const cy = -170;
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2 - Math.PI / 2;
+        pts.push({
+          x: cx + Math.cos(angle) * rx,
+          y: cy + Math.sin(angle) * ry,
+        });
+      }
+      return pts;
+    }
+  }
+}
+
+// All original Game Center achievements (+ the 4 classic score milestones restored!)
+export const ACHIEVEMENTS = [
+  // Cloud Jumping
+  { id: 'tripleJump', title: 'Triple Hop', desc: 'Jump 3 clouds in a single jump', category: 'Clouds' },
+  { id: 'quadJump', title: 'Quadruple Hop', desc: 'Jump 4 clouds in a single jump', category: 'Clouds' },
+  { id: 'jump5Once', title: 'Cloud Vaulter', desc: 'Jump 5 clouds in a single jump', category: 'Clouds' },
+  { id: 'jump10Once', title: 'Sky Acrobat', desc: 'Jump 10 clouds in a single jump', category: 'Clouds' },
+  { id: 'jump25Round', title: '25 Cloud Cruiser', desc: 'Jump 25 clouds in a single round', category: 'Clouds' },
+  { id: 'jump50Round', title: '50 Cloud Ace', desc: 'Jump 50 clouds in a single round', category: 'Clouds' },
+  { id: 'jump75Round', title: '75 Cloud Legend', desc: 'Jump 75 clouds in a single round', category: 'Clouds' },
+
+  // Score Milestones
+  { id: 'noJump2500', title: 'Low Flyer', desc: 'Reach 2,500 points without jumping a cloud', category: 'Score' },
+  { id: 'score5k', title: 'High Flyer', desc: 'Score 5,000 points in one round', category: 'Score' },
+  { id: 'score10k', title: 'Stratosphere', desc: 'Score 10,000 points in one round', category: 'Score' },
+  { id: 'score20k', title: 'Jetstream Master', desc: 'Score 20,000 points in one round', category: 'Score' },
+  { id: 'score35k', title: 'SwishFish Grandmaster', desc: 'Score 35,000 points in one round', category: 'Score' },
+
+  // Single-Round Tokens
+  { id: 'roundTokens75', title: 'Token Harvester', desc: 'Collect 75 tokens in a single round', category: 'Tokens' },
+  { id: 'roundTokens150', title: 'Golden Run', desc: 'Collect 150 tokens in a single round', category: 'Tokens' },
+  { id: 'roundTokens300', title: 'Treasure Flight', desc: 'Collect 300 tokens in a single round', category: 'Tokens' },
+
+  // Lifetime Tokens
+  { id: 'lifeTokens100', title: 'First Hundred', desc: 'Collect 100 lifetime tokens', category: 'Tokens' },
+  { id: 'lifeTokens500', title: 'Token Collector', desc: 'Collect 500 lifetime tokens', category: 'Tokens' },
+  { id: 'lifeTokens2000', title: 'Sky Tycoon', desc: 'Collect 2,000 lifetime tokens', category: 'Tokens' },
+  { id: 'lifeTokens5000', title: 'Vault Keeper', desc: 'Collect 5,000 lifetime tokens', category: 'Tokens' },
+  { id: 'lifeTokens10000', title: 'Token Baron', desc: 'Collect 10,000 lifetime tokens', category: 'Tokens' },
+  { id: 'lifeTokens15000', title: 'Golden Archipelago', desc: 'Collect 15,000 lifetime tokens', category: 'Tokens' },
+
+  // Power-Ups & Hazards
+  { id: 'wind10', title: 'Hurricane Pilot', desc: 'Use Wind Control 10 times in one round', category: 'Power-Ups' },
+  { id: 'powerPack5', title: 'Cloud Buster', desc: 'Smash 5 clouds with Power Pack in one round', category: 'Power-Ups' },
+  { id: 'powerPack10', title: 'Storm Breaker', desc: 'Smash 10 clouds with Power Pack in one round', category: 'Power-Ups' },
+  { id: 'powerPack20', title: 'Unstoppable Aura', desc: 'Smash 20 clouds with Power Pack in one round', category: 'Power-Ups' },
+  { id: 'lightning5', title: 'Lightning Rod', desc: 'Get jolted by lightning 5 times in one round', category: 'Power-Ups' },
+  { id: 'shield3', title: 'Armored Wings', desc: 'Use Shield 3 times in one round', category: 'Power-Ups' },
+  { id: 'jet5', title: 'Afterburner', desc: 'Use Jet Jump 5 times in one round', category: 'Power-Ups' },
+  { id: 'shrink5', title: 'Micro Aviator', desc: 'Use Small Plane 5 times in one round', category: 'Power-Ups' },
+  { id: 'allPowerUps', title: 'Full Arsenal', desc: 'Use all 5 power-ups in a single round', category: 'Power-Ups' },
+  { id: 'magnetCombo', title: 'Storm Alchemist', desc: 'Smash a Storm Cloud with Power Pack to trigger Coin Magnet', category: 'Power-Ups' },
+
+  // Store & Collection
+  { id: 'buy1', title: 'First Upgrade', desc: 'Make your first purchase in the Store', category: 'Store' },
+  { id: 'buy5', title: 'Frequent Flyer', desc: 'Make 5 purchases in the Store', category: 'Store' },
+  { id: 'buy15', title: 'Hangar Regular', desc: 'Make 15 purchases in the Store', category: 'Store' },
+  { id: 'max25', title: 'Fully Loaded', desc: 'Max out all 25 Power-Up upgrade levels', category: 'Store' },
+  { id: 'allChars', title: 'Full Fleet', desc: 'Unlock Balloon, Unidentified, and Pretty In Pink', category: 'Store' },
+  { id: 'allUtils', title: 'Prepared For Takeoff', desc: 'Start a flight with all 3 Utilities active at once', category: 'Store' },
+
+  // Modes & Tutorial
+  { id: 'finishTutorial', title: 'Flight School Grad', desc: 'Complete the interactive tutorial without skipping', category: 'Flight' },
+  { id: 'bothModes', title: 'Ambidextrous Pilot', desc: 'Fly in both Manual and Auto control modes', category: 'Flight' },
+  { id: 'allOffers', title: 'Bonus Hunter', desc: 'Claim all 5 Bonus Token offers', category: 'Flight' },
+];

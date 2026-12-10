@@ -1,0 +1,1077 @@
+/* SwishFish: The Plane Game — Modernized Tropical Sky-Arcade Styling */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Nunito', 'Segoe UI', Roboto, sans-serif;
+  background: radial-gradient(circle at 50% 15%, #0c4a6e 0%, #082f49 55%, #020617 100%);
+  color: #f8fafc;
+}
+
+.sf-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+
+.sf-stage {
+  position: relative;
+  width: min(100vw, calc(100dvh * 9 / 16));
+  height: min(100dvh, calc(100vw * 16 / 9));
+  max-width: 440px;
+  max-height: 782px;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.14);
+  background: #0891b2;
+  touch-action: none;
+}
+
+@media (max-width: 520px) {
+  .sf-stage {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.sf-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+}
+
+.sf-hidden {
+  display: none !important;
+}
+
+/* Splash Screen */
+.sf-splash {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 60%, #0c4a6e 100%);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px;
+  cursor: pointer;
+}
+
+.sf-splash-logo {
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 4px 0 rgba(15, 23, 42, 0.45);
+}
+
+.sf-splash-stamp {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 6px 18px;
+  border: 3px solid #ef4444;
+  border-radius: 10px;
+  color: #fef08a;
+  background: rgba(185, 28, 28, 0.88);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  font-size: 16px;
+  transform: rotate(-6deg) scale(1.7);
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.22, 1.4, 0.36, 1), opacity 0.2s ease;
+}
+
+.sf-splash-stamp.sf-stamped {
+  transform: rotate(-6deg) scale(1);
+  opacity: 1;
+}
+
+.sf-splash-sub {
+  margin-top: 18px;
+  font-size: 13px;
+  color: rgba(224, 242, 254, 0.85);
+}
+
+/* Main Menu */
+.sf-menu {
+  justify-content: space-between;
+  padding: 20px 18px 22px;
+  background: linear-gradient(180deg, rgba(2, 44, 72, 0.42) 0%, rgba(2, 44, 72, 0.08) 45%, rgba(2, 44, 72, 0.52) 100%);
+  pointer-events: none;
+}
+
+.sf-menu > * {
+  pointer-events: auto;
+}
+
+.sf-menu-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sf-title-cloud {
+  margin: 8px auto 0;
+  text-align: center;
+  padding: 16px 26px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 3.5px solid #0f172a;
+  box-shadow: 0 10px 0 rgba(15, 23, 42, 0.28), 0 18px 34px rgba(2, 44, 72, 0.35);
+}
+
+.sf-title-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #0369a1;
+  text-transform: uppercase;
+}
+
+.sf-title-main {
+  font-size: 30px;
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #dc2626;
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.12);
+}
+
+.sf-title-sub {
+  font-size: 17px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-top: 1px;
+}
+
+.sf-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sf-menu-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Tactile Arcade Buttons */
+.sf-btn {
+  appearance: none;
+  border: 2.5px solid #0f172a;
+  border-radius: 15px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 0.1s ease, filter 0.15s ease;
+  box-shadow: 0 4px 0 #0f172a;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.sf-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.sf-btn.primary {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #0f172a;
+}
+
+.sf-btn.play-big {
+  padding: 15px 20px;
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.4);
+}
+
+.sf-btn.secondary {
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0c4a6e;
+}
+
+.sf-btn.success {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  color: #052e16;
+}
+
+.sf-btn.danger {
+  background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%);
+  color: #ffffff;
+}
+
+.sf-btn.ghost {
+  background: rgba(15, 23, 42, 0.62);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.7);
+}
+
+.sf-btn.sm {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 11px;
+  box-shadow: 0 3px 0 #0f172a;
+}
+
+.sf-btn.disabled,
+.sf-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Live In-Game HUD */
+.sf-hud {
+  pointer-events: none;
+  padding: 10px 10px 14px;
+  justify-content: space-between;
+}
+
+.sf-hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sf-hud-left,
+.sf-hud-right {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-hud-right {
+  align-items: flex-end;
+}
+
+.sf-score-box {
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  padding: 5px 11px;
+}
+
+.sf-score-num {
+  font-size: 24px;
+  line-height: 1.05;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.sf-mult-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.sf-fuel-box {
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  border-radius: 13px;
+  padding: 6px 9px;
+  min-width: 128px;
+}
+
+.sf-fuel-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: #e0f2fe;
+}
+
+.sf-fuel-track {
+  width: 100%;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sf-fuel-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #f59e0b 0%, #fde047 100%);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.sf-fuel-fill.low {
+  background: linear-gradient(90deg, #dc2626 0%, #fb7185 100%);
+  animation: sfPulse 0.65s infinite alternate;
+}
+
+.sf-reserve-wrap {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+
+.sf-reserve-track {
+  flex: 1;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sf-reserve-fill {
+  height: 100%;
+  background: #ef4444;
+  transition: width 0.2s ease;
+}
+
+.sf-hud-right-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-icon-btn {
+  pointer-events: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 2px solid #0f172a;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 #0f172a;
+}
+
+.sf-active-pill {
+  align-self: center;
+  margin-top: 4px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  border: 2px solid #0f172a;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.55);
+}
+
+.sf-active-pill.jet { background: #fde047; color: #0f172a; }
+.sf-active-pill.magnet { background: #f59e0b; color: #0f172a; }
+.sf-active-pill.shrink { background: #38bdf8; color: #082f49; }
+.sf-active-pill.shield { background: #e0f2fe; color: #0369a1; }
+
+.sf-hud-sides {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 122px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.sf-side-btn {
+  pointer-events: auto;
+  min-width: 58px;
+  padding: 8px 9px;
+  border-radius: 14px;
+  border: 2.5px solid #0f172a;
+  font-weight: 900;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: 0 4px 0 #0f172a;
+}
+
+.sf-side-btn.wind {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+}
+
+.sf-side-btn.power {
+  margin-left: auto;
+}
+
+.sf-side-btn.power.cooling {
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.sf-side-btn.power.ready {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052e16;
+  animation: sfPulse 0.6s infinite alternate;
+}
+
+.sf-side-btn.power.active {
+  background: #14532d;
+  color: #86efac;
+  border-color: #4ade80;
+}
+
+.sf-hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-hint-pill {
+  background: rgba(15, 23, 42, 0.66);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  text-align: center;
+  transition: opacity 0.6s ease;
+}
+
+/* Tutorial Overlay */
+.sf-tutorial-overlay {
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(2, 44, 72, 0.45);
+  z-index: 15;
+}
+
+.sf-tutorial-overlay.compact {
+  background: transparent;
+  justify-content: flex-start;
+  padding-top: 86px;
+  pointer-events: none;
+}
+
+.sf-tutorial-card {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  border: 3px solid #0f172a;
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+.sf-tutorial-overlay.compact .sf-tutorial-card {
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.93);
+  pointer-events: none;
+}
+
+.sf-tutorial-card h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0369a1;
+}
+
+.sf-tutorial-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.sf-tut-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.sf-tut-actions:empty {
+  display: none;
+}
+
+/* Modal / Sheet Screens (Store, Hangar, Instructions, Trophies, Pause, Game Over, Preflight) */
+.sf-modal-screen {
+  background: linear-gradient(180deg, rgba(8, 47, 73, 0.94) 0%, rgba(15, 23, 42, 0.96) 100%);
+  backdrop-filter: blur(10px);
+  padding: 16px;
+  gap: 12px;
+  z-index: 20;
+}
+
+.sf-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-sheet-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.sf-scroll-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.sf-scroll-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sf-scroll-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sf-scroll-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+}
+
+.sf-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.sf-tab-pill {
+  flex: 1;
+  white-space: nowrap;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sf-tab-pill.active {
+  background: #fde047;
+  color: #0f172a;
+  border-color: #0f172a;
+}
+
+.sf-card {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.sf-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sf-card-bot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  gap: 8px;
+}
+
+.sf-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sf-card-sub {
+  font-size: 12px;
+  color: #bae6fd;
+  margin-top: 2px;
+}
+
+.sf-card-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  margin: 8px 0 0;
+}
+
+.sf-lvl-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  margin-left: 4px;
+}
+
+.sf-stat-pill {
+  font-size: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #fde047;
+  white-space: nowrap;
+}
+
+.sf-pips {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.sf-pip {
+  width: 14px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.sf-pip.on {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.65);
+}
+
+.sf-max-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #4ade80;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+}
+
+/* Characters */
+.sf-char-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.sf-char-card.equipped {
+  border-color: #4ade80;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.sf-char-preview {
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.32), rgba(15, 23, 42, 0.5));
+}
+
+.sf-char-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sf-char-info .sf-btn {
+  margin-top: 8px;
+}
+
+/* Hangar */
+.sf-hangar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sf-hangar-char {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.45);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.sf-hangar-char.selected {
+  border-color: #4ade80;
+  background: rgba(34, 197, 94, 0.18);
+}
+
+.sf-hangar-char.locked {
+  opacity: 0.72;
+}
+
+.sf-hc-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sf-hc-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.sf-setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sf-setting-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.sf-seg {
+  display: inline-flex;
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.sf-seg button {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.sf-seg button.on {
+  background: #fde047;
+  color: #0f172a;
+}
+
+.sf-hangar-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+}
+
+/* Pre-Flight / Items */
+.sf-preflight-pilot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 10px 12px;
+}
+
+.sf-label-xs {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+}
+
+.sf-pilot-name {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.sf-pilot-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.sf-section-label {
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fde047;
+  margin-top: 4px;
+}
+
+.sf-grid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-pill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.45);
+  font-size: 13px;
+}
+
+.sf-pill-row.sf-active-row {
+  border: 1px solid #4ade80;
+  color: #86efac;
+}
+
+.sf-progress-outer {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sf-progress-inner {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #4ade80);
+  transition: width 0.06s linear;
+}
+
+/* Game Over */
+.sf-gameover-card {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.sf-go-badge {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.sf-go-badge.cloud { background: #e2e8f0; color: #0f172a; }
+.sf-go-badge.fuel { background: #fecaca; color: #991b1b; }
+
+.sf-go-score {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-new-best {
+  background: #22c55e;
+  color: #052e16;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.sf-go-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.sf-go-stat {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 13px;
+  padding: 10px;
+}
+
+.sf-go-stat span {
+  display: block;
+  font-size: 11px;
+  color: #bae6fd;
+  font-weight: 700;
+}
+
+.sf-go-stat strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  margin-top: 2px;
+}
+
+/* Pause & Countdown */
+.sf-pause-box {
+  margin: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sf-countdown {
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 44, 72, 0.35);
+  z-index: 25;
+}
+
+.sf-countdown-num {
+  font-size: 86px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 6px 0 #0f172a, 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* Instructions & Trophies */
+.sf-inst-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.sf-guide-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f1f5f9;
+}
+
+.sf-guide-list code {
+  background: rgba(15, 23, 42, 0.7);
+  padding: 1px 6px;
+  border-radius: 6px;
+  color: #fde047;
+  font-weight: 800;
+}
+
+.sf-info-banner {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(125, 211, 252, 0.4);
+  border-radius: 13px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e0f2fe;
+}
+
+.sf-trophy-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  opacity: 0.72;
+}
+
+.sf-trophy-row.unlocked {
+  opacity: 1;
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.5);
+}
+
+.sf-trophy-icon {
+  font-size: 22px;
+}
+
+/* Live Trophy Toast */
+.sf-toast {
+  position: absolute;
+  top: -90px;
+  left: 12px;
+  right: 12px;
+  z-index: 40;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border: 2px solid #facc15;
+  border-radius: 15px;
+  padding: 10px 14px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  transition: top 0.3s cubic-bezier(0.22, 1.2, 0.36, 1);
+  pointer-events: none;
+}
+
+.sf-toast.show {
+  top: 12px;
+}
+
+.sf-toast-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.sf-toast-desc {
+  font-size: 12px;
+  color: #e2e8f0;
+  margin-top: 2px;
+}
+
+@keyframes sfPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}

@@ -1,0 +1,1115 @@
+// SwishFish: The Plane Game — Complete Modern Arcade UI & Screen Controller
+
+import {
+  WORLD_W,
+  WORLD_H,
+  SPEED_MODES,
+  CONTROL_MODES,
+  CHARACTERS,
+  POWERUP_UPGRADES,
+  UTILITIES,
+  BONUS_OFFERS,
+  ACHIEVEMENTS,
+} from './constants.js';
+import { GameRenderer } from './renderer.js';
+
+export class UIController {
+  constructor(root, storage, audio, engine, { showClassicAudioOption = true } = {}) {
+    this.root = root;
+    this.storage = storage;
+    this.audio = audio;
+    this.engine = engine;
+    this.showClassicAudioOption = showClassicAudioOption;
+
+    this.currentScreen = 'splash';
+    this.storeTab = 'powerups';
+    this.instructionPage = 0;
+    this.toastQueue = [];
+    this.toastActive = false;
+    this.preflightTimer = null;
+
+    this._bindDomRefs();
+    this._bindEvents();
+    this.showSplash();
+  }
+
+  _bindDomRefs() {
+    const q = (id) => this.root.querySelector(`#${id}`);
+    this.el = {
+      canvas: q('gameCanvas'),
+      stage: q('arcadeStage'),
+      // Screens
+      splash: q('screenSplash'),
+      menu: q('screenMenu'),
+      hud: q('screenHud'),
+      tutorialOverlay: q('screenTutorial'),
+      preflight: q('screenPreflight'),
+      pause: q('screenPause'),
+      countdown: q('screenCountdown'),
+      gameover: q('screenGameover'),
+      store: q('screenStore'),
+      hangar: q('screenHangar'),
+      instructions: q('screenInstructions'),
+      trophies: q('screenTrophies'),
+      toast: q('trophyToast'),
+      toastTitle: q('toastTitle'),
+      toastDesc: q('toastDesc'),
+
+      // Menu dynamic labels
+      menuBestScore: q('menuBestScore'),
+      menuTokens: q('menuTokens'),
+      menuTrophyCount: q('menuTrophyCount'),
+      menuAudioBtn: q('btnMenuAudio'),
+
+      // HUD dynamic elements
+      hudScore: q('hudScore'),
+      hudCloudMult: q('hudCloudMult'),
+      hudPps: q('hudPps'),
+      hudFuelBar: q('hudFuelBar'),
+      hudFuelText: q('hudFuelText'),
+      hudReserveWrap: q('hudReserveWrap'),
+      hudReserveBar: q('hudReserveBar'),
+      hudRunTokens: q('hudRunTokens'),
+      hudActiveTimer: q('hudActiveTimer'),
+      hudWindBtn: q('hudWindBtn'),
+      hudWindCount: q('hudWindCount'),
+      hudPowerBtn: q('hudPowerBtn'),
+      hudPowerLabel: q('hudPowerLabel'),
+      hudControlHint: q('hudControlHint'),
+      countdownNum: q('countdownNum'),
+
+      // Tutorial
+      tutTitle: q('tutTitle'),
+      tutBody: q('tutBody'),
+      tutActions: q('tutActions'),
+
+      // Game Over
+      goBadge: q('goBadge'),
+      goTitle: q('goTitle'),
+      goScore: q('goScore'),
+      goNewBest: q('goNewBest'),
+      goClouds: q('goClouds'),
+      goTokens: q('goTokens'),
+      goBestScore: q('goBestScore'),
+      goBestClouds: q('goBestClouds'),
+      goWallet: q('goWallet'),
+
+      // Store
+      storeTokens: q('storeTokens'),
+      storeContent: q('storeContent'),
+
+      // Hangar
+      hangarContent: q('hangarContent'),
+
+      // Instructions
+      instBody: q('instBody'),
+      instDots: q('instDots'),
+
+      // Trophies
+      trophiesSummary: q('trophiesSummary'),
+      trophiesList: q('trophiesList'),
+
+      // Pre-flight
+      preflightBody: q('preflightBody'),
+      preflightBar: q('preflightBar'),
+    };
+  }
+
+  _bindEvents() {
+    // Pointer controls on canvas
+    const canvas = this.el.canvas;
+    const toWorld = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * WORLD_W;
+      const y = ((e.clientY - rect.top) / rect.height) * WORLD_H;
+      return [x, y];
+    };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture?.(e.pointerId);
+      const [x, y] = toWorld(e);
+      this.engine.onPointerDown(x, y);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const [x, y] = toWorld(e);
+      this.engine.onPointerMove(x, y);
+    });
+    canvas.addEventListener('pointerup', () => this.engine.onPointerUp());
+    canvas.addEventListener('pointercancel', () => this.engine.onPointerUp());
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        if (this.currentScreen === 'playing' || this.currentScreen === 'tutorial') {
+          e.preventDefault();
+        }
+      }
+      this.audio.unlock();
+      this.engine.setKey(e.code, true);
+    });
+    window.addEventListener('keyup', (e) => {
+      this.engine.setKey(e.code, false);
+    });
+
+    // Mobile Tilt & Shake listeners
+    window.addEventListener('deviceorientation', (e) => {
+      this.engine.onDeviceOrientation(e.gamma);
+    });
+    window.addEventListener('devicemotion', (e) => {
+      this.engine.onDeviceMotion(e.accelerationIncludingGravity || e.acceleration);
+    });
+
+    // Delegated button clicks inside root
+    this.root.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      this.audio.unlock();
+      const action = btn.dataset.action;
+      const param = btn.dataset.param;
+      this._handleAction(action, param, btn);
+    });
+  }
+
+  _handleAction(action, param) {
+    switch (action) {
+      case 'skipSplash':
+        this.showMenu();
+        break;
+      case 'play':
+        this.audio.playSfx('click');
+        if (!this.storage.data.tutorialCompleted) {
+          this.launchTutorial(false);
+        } else {
+          this.showPreflight();
+        }
+        break;
+      case 'launchNow':
+        this.audio.playSfx('click');
+        this._clearPreflightTimer();
+        this.launchPlay();
+        break;
+      case 'menu':
+        this.audio.playSfx('click');
+        this._clearPreflightTimer();
+        this.showMenu();
+        break;
+      case 'store':
+        this.audio.playSfx('click');
+        this.showStore(param || 'powerups');
+        break;
+      case 'storeTab':
+        this.audio.playSfx('click');
+        this.storeTab = param;
+        this._renderStore();
+        break;
+      case 'hangar':
+        this.audio.playSfx('click');
+        this._clearPreflightTimer();
+        this.showHangar();
+        break;
+      case 'instructions':
+        this.audio.playSfx('click');
+        this.showInstructions(0);
+        break;
+      case 'instPage':
+        this.audio.playSfx('click');
+        this.instructionPage = Number(param) || 0;
+        this._renderInstructions();
+        break;
+      case 'replayTutorial':
+        this.audio.playSfx('click');
+        this.launchTutorial(true);
+        break;
+      case 'trophies':
+        this.audio.playSfx('click');
+        this.showTrophies();
+        break;
+      case 'pause':
+        this.engine.pauseGame();
+        break;
+      case 'resume':
+        this.engine.resumeGame();
+        break;
+      case 'restart':
+        this.audio.playSfx('click');
+        this.showPreflight();
+        break;
+      case 'quitToMenu':
+        this.audio.playSfx('click');
+        this.showMenu();
+        break;
+      case 'hudPower':
+        this.engine.triggerPowerPack();
+        break;
+      case 'hudWind':
+        this.engine.triggerWindGust();
+        break;
+      case 'hudJump':
+        this.engine.triggerJump();
+        break;
+      case 'toggleAudioQuick': {
+        const d = this.storage.data;
+        const next = !(d.musicEnabled || d.sfxEnabled);
+        d.musicEnabled = next;
+        d.sfxEnabled = next;
+        this.storage.save();
+        this.audio.syncMusicState();
+        this._updateMenuStats();
+        break;
+      }
+      case 'tutStart':
+        this.engine.advanceTutorial('start');
+        break;
+      case 'tutSkip':
+        this.engine.advanceTutorial('skip');
+        break;
+      case 'tutToJump':
+        this.engine.advanceTutorial('toJumpPractice');
+        break;
+      case 'tutToPower':
+        this.engine.advanceTutorial('toPowerPack');
+        break;
+      case 'tutFinish':
+        this.engine.advanceTutorial('finish');
+        break;
+      case 'buyUpgrade':
+        this._buyUpgrade(param);
+        break;
+      case 'buyUtility':
+        this._buyUtility(param);
+        break;
+      case 'buyOrEquipChar':
+        this._buyOrEquipCharacter(param);
+        break;
+      case 'claimOffer':
+        this._claimOffer(param);
+        break;
+      case 'setSpeed':
+        this.audio.playSfx('click');
+        this.storage.data.speedMode = Number(param);
+        this.storage.save();
+        this._renderHangar();
+        break;
+      case 'setControl':
+        this._setControlMode(Number(param));
+        break;
+      case 'toggleMusic':
+        this.storage.data.musicEnabled = !this.storage.data.musicEnabled;
+        this.storage.save();
+        this.audio.syncMusicState();
+        this.audio.playSfx('click');
+        this._renderHangar();
+        this._syncPauseSwitches();
+        break;
+      case 'toggleSfx':
+        this.storage.data.sfxEnabled = !this.storage.data.sfxEnabled;
+        this.storage.save();
+        if (this.storage.data.sfxEnabled) this.audio.playSfx('click');
+        this._renderHangar();
+        this._syncPauseSwitches();
+        break;
+      case 'setAudioMode':
+        this.storage.data.audioMode = param;
+        this.storage.save();
+        this.audio.syncMusicState();
+        this.audio.playSfx('click');
+        this._renderHangar();
+        break;
+      case 'selectChar':
+        this._selectCharacterInHangar(param);
+        break;
+      case 'pauseControlToggle': {
+        const d = this.storage.data;
+        d.controlMode = d.controlMode === CONTROL_MODES.MANUAL ? CONTROL_MODES.AUTO : CONTROL_MODES.MANUAL;
+        if (d.controlMode === CONTROL_MODES.AUTO) d.autoUnlocked = true;
+        this.storage.save();
+        this.audio.playSfx('click');
+        this._syncPauseSwitches();
+        break;
+      }
+      case 'resetProgress':
+        if (window.confirm('Reset all tokens, upgrades, high scores, and unlocked characters?')) {
+          this.storage.reset();
+          this.engine.syncCharacterFromStorage();
+          this.showHangar();
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  _hideAllScreens() {
+    const panels = [
+      this.el.splash,
+      this.el.menu,
+      this.el.hud,
+      this.el.tutorialOverlay,
+      this.el.preflight,
+      this.el.pause,
+      this.el.countdown,
+      this.el.gameover,
+      this.el.store,
+      this.el.hangar,
+      this.el.instructions,
+      this.el.trophies,
+    ];
+    for (const p of panels) {
+      if (p) p.classList.add('sf-hidden');
+    }
+  }
+
+  showSplash() {
+    this._hideAllScreens();
+    this.currentScreen = 'splash';
+    this.el.splash.classList.remove('sf-hidden');
+    this.engine.enterMenu();
+    setTimeout(() => {
+      if (this.currentScreen === 'splash') {
+        const stamp = this.root.querySelector('#splashStamp');
+        if (stamp) stamp.classList.add('sf-stamped');
+        this.audio.playSfx('stamp');
+      }
+    }, 450);
+    setTimeout(() => {
+      if (this.currentScreen === 'splash') {
+        this.showMenu();
+      }
+    }, 1750);
+  }
+
+  showMenu() {
+    this._hideAllScreens();
+    this.currentScreen = 'menu';
+    this.el.menu.classList.remove('sf-hidden');
+    this.engine.enterMenu();
+    this._updateMenuStats();
+  }
+
+  _updateMenuStats() {
+    const d = this.storage.data;
+    this.el.menuBestScore.textContent = d.bestScore.toLocaleString();
+    this.el.menuTokens.textContent = d.tokens.toLocaleString();
+    const unlockedCount = Object.keys(d.achievements).length;
+    this.el.menuTrophyCount.textContent = `${unlockedCount}/${ACHIEVEMENTS.length}`;
+    if (this.el.menuAudioBtn) {
+      const on = d.musicEnabled || d.sfxEnabled;
+      this.el.menuAudioBtn.textContent = on ? '🔊 Sound On' : '🔇 Muted';
+    }
+  }
+
+  showPreflight() {
+    this._hideAllScreens();
+    this.currentScreen = 'preflight';
+    this.el.preflight.classList.remove('sf-hidden');
+
+    const d = this.storage.data;
+    const utilHtml = UTILITIES.map((u) => {
+      const cnt = d.utilities[u.id] || 0;
+      return `<div class="sf-pill-row ${cnt > 0 ? 'sf-active-row' : ''}">
+        <span>${u.name}</span>
+        <strong>${cnt > 0 ? `×${cnt} READY` : '0'}</strong>
+      </div>`;
+    }).join('');
+
+    const upgHtml = POWERUP_UPGRADES.map((u) => {
+      const lvl = d.upgrades[u.id] || 0;
+      const pips = Array.from({ length: 5 }, (_, i) => `<span class="sf-pip ${i < lvl ? 'on' : ''}"></span>`).join('');
+      return `<div class="sf-pill-row">
+        <span>${u.name}</span>
+        <span class="sf-pips">${pips}</span>
+      </div>`;
+    }).join('');
+
+    const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
+    this.el.preflightBody.innerHTML = `
+      <div class="sf-preflight-pilot">
+        <canvas id="preflightCharCanvas" width="68" height="68"></canvas>
+        <div>
+          <div class="sf-label-xs">ACTIVE CRAFT</div>
+          <div class="sf-pilot-name">${charDef.name}</div>
+          <div class="sf-pilot-sub">${d.speedMode === SPEED_MODES.SUPER_FAST ? 'Super Fast' : 'Fast'} • ${d.controlMode === CONTROL_MODES.AUTO ? 'Auto Tilt' : 'Manual Drag'}</div>
+        </div>
+      </div>
+      <div class="sf-section-label">Single-Run Utilities</div>
+      <div class="sf-grid-list">${utilHtml}</div>
+      <div class="sf-section-label">Power-Up Levels</div>
+      <div class="sf-grid-list">${upgHtml}</div>
+    `;
+    const pc = this.root.querySelector('#preflightCharCanvas');
+    if (pc) GameRenderer.drawCharacterPreview(pc, charDef.id, 0);
+
+    // Smooth auto-launch bar (1.4s — snappier than 2011's 3s, plus instant Launch Now button!)
+    this._clearPreflightTimer();
+    let pct = 0;
+    this.el.preflightBar.style.width = '0%';
+    this.preflightTimer = setInterval(() => {
+      pct += 5;
+      this.el.preflightBar.style.width = `${Math.min(100, pct)}%`;
+      if (pct >= 100) {
+        this._clearPreflightTimer();
+        this.launchPlay();
+      }
+    }, 65);
+  }
+
+  _clearPreflightTimer() {
+    if (this.preflightTimer) {
+      clearInterval(this.preflightTimer);
+      this.preflightTimer = null;
+    }
+  }
+
+  launchPlay() {
+    this._hideAllScreens();
+    this.currentScreen = 'playing';
+    this.el.hud.classList.remove('sf-hidden');
+    this.engine.startNewRun();
+    this._updateControlHint();
+  }
+
+  launchTutorial(fromInstructions) {
+    this._hideAllScreens();
+    this.currentScreen = 'tutorial';
+    this.el.hud.classList.remove('sf-hidden');
+    this.el.tutorialOverlay.classList.remove('sf-hidden');
+    this.engine.startTutorial(fromInstructions);
+  }
+
+  _updateControlHint() {
+    const isAuto = this.storage.data.controlMode === CONTROL_MODES.AUTO;
+    this.el.hudControlHint.textContent = isAuto
+      ? 'Tilt / Move to Steer • Tap / Space: Jump • Swipe Up / E: Power Pack • Q: Wind'
+      : 'Drag or A/D: Steer • Tap / Space: Jump • Swipe Up / E: Power Pack • Q: Wind';
+    this.el.hudControlHint.style.opacity = '1';
+    setTimeout(() => {
+      if (this.currentScreen === 'playing') {
+        this.el.hudControlHint.style.opacity = '0';
+      }
+    }, 5200);
+  }
+
+  // --- Engine Callbacks ---
+  onHudUpdate(h) {
+    this.el.hudScore.textContent = h.score.toLocaleString();
+    this.el.hudCloudMult.textContent = `×${String(h.cloudMultiplier).padStart(2, '0')}`;
+    this.el.hudPps.textContent = `+${h.cloudMultiplier * 3}/s`;
+
+    const fuelPct = Math.max(0, Math.min(100, (h.fuel / h.maxFuel) * 100));
+    this.el.hudFuelBar.style.width = `${fuelPct}%`;
+    this.el.hudFuelBar.classList.toggle('low', h.fuel <= 1 && !h.reserveActive);
+    this.el.hudFuelText.textContent = `${h.fuel}/${h.maxFuel}`;
+
+    if (h.reserveActive) {
+      this.el.hudReserveWrap.classList.remove('sf-hidden');
+      this.el.hudReserveBar.style.width = `${h.reservePercent}%`;
+    } else {
+      this.el.hudReserveWrap.classList.add('sf-hidden');
+    }
+
+    this.el.hudRunTokens.textContent = h.runTokens;
+
+    // Active center-top timer (Jet Jump / Super Shrink / Magnet)
+    if (h.jetActive) {
+      this.el.hudActiveTimer.classList.remove('sf-hidden');
+      this.el.hudActiveTimer.className = 'sf-active-pill jet';
+      this.el.hudActiveTimer.textContent = `⚡ JET ${h.jetTimer.toFixed(1)}s`;
+    } else if (h.magnetActive) {
+      this.el.hudActiveTimer.classList.remove('sf-hidden');
+      this.el.hudActiveTimer.className = 'sf-active-pill magnet';
+      this.el.hudActiveTimer.textContent = `🧲 MAGNET ${h.powerPackTimer.toFixed(1)}s`;
+    } else if (h.shrinkActive) {
+      this.el.hudActiveTimer.classList.remove('sf-hidden');
+      this.el.hudActiveTimer.className = 'sf-active-pill shrink';
+      this.el.hudActiveTimer.textContent = `🔹 SHRINK ${h.shrinkTimer.toFixed(1)}s`;
+    } else if (h.shieldActive) {
+      this.el.hudActiveTimer.classList.remove('sf-hidden');
+      this.el.hudActiveTimer.className = 'sf-active-pill shield';
+      this.el.hudActiveTimer.textContent = '🛡 SHIELD READY';
+    } else {
+      this.el.hudActiveTimer.classList.add('sf-hidden');
+    }
+
+    // Left Wind Gust button
+    if (h.windMax > 0) {
+      this.el.hudWindBtn.classList.remove('sf-hidden');
+      this.el.hudWindCount.textContent = h.windBullets;
+      this.el.hudWindBtn.disabled = h.windBullets <= 0;
+    } else {
+      this.el.hudWindBtn.classList.add('sf-hidden');
+    }
+
+    // Right Power Pack button / Cooldown indicator
+    if (h.powerPackActive) {
+      this.el.hudPowerBtn.className = 'sf-side-btn power active';
+      this.el.hudPowerLabel.textContent = `${h.powerPackTimer.toFixed(1)}s`;
+      this.el.hudPowerBtn.disabled = true;
+    } else if (h.powerPackCooldown <= 0) {
+      this.el.hudPowerBtn.className = 'sf-side-btn power ready';
+      this.el.hudPowerLabel.textContent = 'READY';
+      this.el.hudPowerBtn.disabled = false;
+    } else {
+      this.el.hudPowerBtn.className = 'sf-side-btn power cooling';
+      this.el.hudPowerLabel.textContent = `${Math.ceil(h.powerPackCooldown)}s`;
+      this.el.hudPowerBtn.disabled = true;
+    }
+  }
+
+  onTutorialStep(step) {
+    const ov = this.el.tutorialOverlay;
+    if (step === 'doneToInstructions') {
+      this.showInstructions(0);
+      return;
+    }
+    ov.classList.remove('sf-hidden');
+    ov.classList.remove('compact');
+
+    const map = {
+      intro: {
+        title: 'Flight School (4 Quick Tasks)',
+        body: 'Before you take off, learn the ropes of SwishFish! Complete all 4 tasks to earn your first Trophy.',
+        actions: `
+          <button class="sf-btn primary" data-action="tutStart">Start Training</button>
+          <button class="sf-btn ghost" data-action="tutSkip">Skip</button>
+        `,
+      },
+      steer: {
+        compact: true,
+        title: 'Task 1: Steer Your Craft',
+        body: 'Drag left & right (or use Arrow / A-D keys) to weave between clouds and collect yellow tokens.',
+        actions: '',
+      },
+      jumpIntro: {
+        title: 'Task 2: Jump Over Clouds',
+        body: 'Tap / release (or press Space) to climb above clouds safely! Careful: jumping costs 1 fuel unit, and regular jumps fly over tokens.',
+        actions: `<button class="sf-btn primary" data-action="tutToJump">Try Jumping</button>`,
+      },
+      jumpPractice: {
+        compact: true,
+        title: 'Jump This Cloud!',
+        body: 'Tap the screen or press Space right before you reach the cloud to soar over it!',
+        actions: '',
+      },
+      scoringIntro: {
+        title: 'Task 3: Score Multiplier',
+        body: 'Nice jump! Every cloud jumped awards +75 to +300 points AND adds +3 points/sec to your flight score. Watch out for Storm Clouds — lightning resets your multiplier to 0!',
+        actions: `<button class="sf-btn primary" data-action="tutToPower">Next: Power Pack</button>`,
+      },
+      powerPackPractice: {
+        compact: true,
+        title: 'Task 4: Power Pack Smash!',
+        body: 'Swipe UP (or press E / tap the glowing green READY button on the right) to activate Power Pack, then smash right through a cloud for +300!',
+        actions: '',
+      },
+      wrapUp: {
+        title: 'Cleared For Takeoff!',
+        body: 'Collect yellow tokens to upgrade Power-Ups, buy single-run Utilities, and unlock Balloon, Unidentified UFO, and Pretty In Pink in the Store!',
+        actions: `<button class="sf-btn primary" data-action="tutFinish">Launch Flight!</button>`,
+      },
+    };
+
+    const cfg = map[step];
+    if (!cfg) return;
+    if (cfg.compact) ov.classList.add('compact');
+    this.el.tutTitle.textContent = cfg.title;
+    this.el.tutBody.textContent = cfg.body;
+    this.el.tutActions.innerHTML = cfg.actions;
+  }
+
+  onPauseChange(paused) {
+    if (paused) {
+      this.el.pause.classList.remove('sf-hidden');
+      this._syncPauseSwitches();
+    } else {
+      this.el.pause.classList.add('sf-hidden');
+    }
+  }
+
+  _syncPauseSwitches() {
+    const d = this.storage.data;
+    const ctrlBtn = this.root.querySelector('#pauseCtrlBtn');
+    const musBtn = this.root.querySelector('#pauseMusicBtn');
+    const sfxBtn = this.root.querySelector('#pauseSfxBtn');
+    if (ctrlBtn) ctrlBtn.textContent = d.controlMode === CONTROL_MODES.AUTO ? 'Auto (Tilt)' : 'Manual (Drag)';
+    if (musBtn) musBtn.textContent = d.musicEnabled ? 'Music: ON' : 'Music: OFF';
+    if (sfxBtn) sfxBtn.textContent = d.sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+  }
+
+  onCountdown(num) {
+    if (num > 0) {
+      this.el.countdown.classList.remove('sf-hidden');
+      this.el.countdownNum.textContent = num;
+    } else {
+      this.el.countdown.classList.add('sf-hidden');
+    }
+  }
+
+  onGameOver(res) {
+    this._hideAllScreens();
+    this.currentScreen = 'gameover';
+    this.el.gameover.classList.remove('sf-hidden');
+
+    const isCloud = res.reason === 'cloud';
+    this.el.goBadge.textContent = isCloud ? '☁️ CLOUD CRASH' : '⛽ OUT OF FUEL';
+    this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
+    this.el.goTitle.textContent = isCloud ? 'Bumped a Cloud!' : 'Tank Ran Dry!';
+    this.el.goScore.textContent = res.score.toLocaleString();
+    this.el.goNewBest.classList.toggle('sf-hidden', !res.isNewBestScore);
+    this.el.goClouds.textContent = res.clouds;
+    this.el.goTokens.textContent = `+${res.tokens}`;
+    this.el.goBestScore.textContent = res.bestScore.toLocaleString();
+    this.el.goBestClouds.textContent = res.bestClouds;
+    this.el.goWallet.textContent = res.totalTokens.toLocaleString();
+  }
+
+  onAchievement(id) {
+    const ach = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!ach) return;
+    this.showToast(`🏆 ${ach.title}`, ach.desc);
+  }
+
+  showToast(title, desc) {
+    this.toastQueue.push({ title, desc });
+    this._drainToasts();
+  }
+
+  _drainToasts() {
+    if (this.toastActive || this.toastQueue.length === 0) return;
+    const item = this.toastQueue.shift();
+    this.toastActive = true;
+    this.el.toastTitle.textContent = item.title;
+    this.el.toastDesc.textContent = item.desc;
+    this.el.toast.classList.add('show');
+    setTimeout(() => {
+      this.el.toast.classList.remove('show');
+      setTimeout(() => {
+        this.toastActive = false;
+        this._drainToasts();
+      }, 320);
+    }, 3100);
+  }
+
+  // --- Store Screen ---
+  showStore(tab = 'powerups') {
+    this._hideAllScreens();
+    this.currentScreen = 'store';
+    this.storeTab = tab;
+    this.el.store.classList.remove('sf-hidden');
+    this.audio.playMusic('store');
+    this._renderStore();
+  }
+
+  _renderStore() {
+    const d = this.storage.data;
+    this.el.storeTokens.textContent = d.tokens.toLocaleString();
+
+    for (const tabBtn of this.root.querySelectorAll('[data-action="storeTab"]')) {
+      tabBtn.classList.toggle('active', tabBtn.dataset.param === this.storeTab);
+    }
+
+    if (this.storeTab === 'powerups') {
+      this.el.storeContent.innerHTML = POWERUP_UPGRADES.map((u) => {
+        const lvl = d.upgrades[u.id] || 0;
+        const curVal = this.storage.getUpgradeValue(u.id);
+        const nextTier = lvl < 5 ? u.levels[lvl] : null;
+        const canAfford = nextTier ? d.tokens >= nextTier.cost : false;
+        const pips = Array.from({ length: 5 }, (_, i) => `<span class="sf-pip ${i < lvl ? 'on' : ''}"></span>`).join('');
+        return `
+          <div class="sf-card">
+            <div class="sf-card-top">
+              <div>
+                <div class="sf-card-title">${u.name} <span class="sf-lvl-tag">Lv ${lvl}/5</span></div>
+                <div class="sf-card-sub">${u.shortDesc}</div>
+              </div>
+              <div class="sf-stat-pill">${curVal}${u.unit}${nextTier ? ` → <b>${nextTier.value}${u.unit}</b>` : ' MAX'}</div>
+            </div>
+            <div class="sf-card-bot">
+              <div class="sf-pips">${pips}</div>
+              ${
+                nextTier
+                  ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUpgrade" data-param="${u.id}">★ ${nextTier.cost.toLocaleString()}</button>`
+                  : `<span class="sf-max-badge">MAXED</span>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    } else if (this.storeTab === 'utilities') {
+      this.el.storeContent.innerHTML = UTILITIES.map((u) => {
+        const owned = d.utilities[u.id] || 0;
+        const canAfford = d.tokens >= u.price;
+        return `
+          <div class="sf-card">
+            <div class="sf-card-top">
+              <div>
+                <div class="sf-card-title">${u.name}</div>
+                <div class="sf-card-sub">${u.tagline}</div>
+              </div>
+              <div class="sf-stat-pill">Owned: <b>${owned}</b></div>
+            </div>
+            <p class="sf-card-desc">${u.description}</p>
+            <div class="sf-card-bot">
+              <span class="sf-card-sub">Auto-activates on next flight</span>
+              <button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}">Buy ★ ${u.price}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } else if (this.storeTab === 'characters') {
+      this.el.storeContent.innerHTML = CHARACTERS.map((c) => {
+        const owned = !!d.ownedCharacters[c.id];
+        const equipped = d.selectedCharacter === c.id;
+        const canAfford = d.tokens >= c.price;
+        const btnText = equipped
+          ? 'Equipped'
+          : owned
+          ? 'Equip'
+          : `Unlock ★ ${c.price.toLocaleString()}`;
+        const btnCls = equipped ? 'success' : owned || canAfford ? 'primary' : 'disabled';
+        return `
+          <div class="sf-card sf-char-card ${equipped ? 'equipped' : ''}">
+            <canvas class="sf-char-preview" data-char="${c.id}" width="72" height="72"></canvas>
+            <div class="sf-char-info">
+              <div class="sf-card-title">${c.name}</div>
+              <div class="sf-card-sub">${c.subtitle}</div>
+              <p class="sf-card-desc">${c.description}</p>
+              <button class="sf-btn sm ${btnCls}" data-action="buyOrEquipChar" data-param="${c.id}" ${equipped ? 'disabled' : ''}>${btnText}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      for (const cv of this.el.storeContent.querySelectorAll('.sf-char-preview')) {
+        GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
+      }
+    } else if (this.storeTab === 'bonuses') {
+      this.el.storeContent.innerHTML = `
+        <div class="sf-info-banner">No ads or paywalls in HTML5! Claim these classic SwishFish bonus grants to kickstart your upgrades.</div>
+        ${BONUS_OFFERS.map((o) => {
+          const claimed = !!d.claimedOffers[o.id];
+          return `
+            <div class="sf-card">
+              <div class="sf-card-top">
+                <div>
+                  <div class="sf-card-title">${o.name}</div>
+                  <div class="sf-card-sub">${o.desc}</div>
+                </div>
+                <button class="sf-btn sm ${claimed ? 'disabled' : 'primary'}" data-action="claimOffer" data-param="${o.id}" ${claimed ? 'disabled' : ''}>
+                  ${claimed ? 'Claimed ✓' : `+${o.tokens} ★`}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+  }
+
+  _recordPurchase() {
+    const d = this.storage.data;
+    d.purchasesCount = (d.purchasesCount || 0) + 1;
+    this.storage.save();
+    if (d.purchasesCount >= 1) this._unlockStoreAchievement('buy1');
+    if (d.purchasesCount >= 5) this._unlockStoreAchievement('buy5');
+    if (d.purchasesCount >= 15) this._unlockStoreAchievement('buy15');
+    if (this.storage.hasAll25Upgrades()) this._unlockStoreAchievement('max25');
+    if (this.storage.hasAllCharacters()) this._unlockStoreAchievement('allChars');
+  }
+
+  _unlockStoreAchievement(id) {
+    if (this.storage.unlockAchievement(id)) {
+      this.audio.playSfx('trophy');
+      this.onAchievement(id);
+    }
+  }
+
+  _buyUpgrade(id) {
+    const u = POWERUP_UPGRADES.find((p) => p.id === id);
+    if (!u) return;
+    const d = this.storage.data;
+    const lvl = d.upgrades[id] || 0;
+    if (lvl >= 5) return;
+    const tier = u.levels[lvl];
+    if (d.tokens < tier.cost) return;
+    d.tokens -= tier.cost;
+    d.upgrades[id] = lvl + 1;
+    this.audio.playSfx('buy');
+    this._recordPurchase();
+    this._renderStore();
+  }
+
+  _buyUtility(id) {
+    const u = UTILITIES.find((p) => p.id === id);
+    if (!u) return;
+    const d = this.storage.data;
+    if (d.tokens < u.price) return;
+    d.tokens -= u.price;
+    d.utilities[id] = (d.utilities[id] || 0) + 1;
+    this.audio.playSfx('buy');
+    this._recordPurchase();
+    this._renderStore();
+  }
+
+  _buyOrEquipCharacter(id) {
+    const c = CHARACTERS.find((x) => x.id === id);
+    if (!c) return;
+    const d = this.storage.data;
+    if (d.ownedCharacters[id]) {
+      d.selectedCharacter = id;
+      this.storage.save();
+      this.engine.syncCharacterFromStorage();
+      this.audio.playSfx('click');
+      this._renderStore();
+      return;
+    }
+    if (d.tokens < c.price) return;
+    d.tokens -= c.price;
+    d.ownedCharacters[id] = true;
+    d.selectedCharacter = id;
+    this.engine.syncCharacterFromStorage();
+    this.audio.playSfx('buy');
+    this._recordPurchase();
+    this._renderStore();
+  }
+
+  _claimOffer(id) {
+    const o = BONUS_OFFERS.find((x) => x.id === id);
+    if (!o) return;
+    const d = this.storage.data;
+    if (d.claimedOffers[id]) return;
+    d.claimedOffers[id] = true;
+    d.tokens += o.tokens;
+    if (id === 'hangarAutoBonus') d.autoUnlocked = true;
+    this.storage.save();
+    this.audio.playSfx('buy');
+
+    if (BONUS_OFFERS.every((x) => d.claimedOffers[x.id])) {
+      this._unlockStoreAchievement('allOffers');
+    }
+    this._renderStore();
+  }
+
+  // --- The Hangar (Options + Character Select) ---
+  showHangar() {
+    this._hideAllScreens();
+    this.currentScreen = 'hangar';
+    this.el.hangar.classList.remove('sf-hidden');
+    this.audio.playMusic('store');
+    this._renderHangar();
+  }
+
+  _setControlMode(mode) {
+    const d = this.storage.data;
+    if (mode === CONTROL_MODES.AUTO) {
+      // Request iOS 13+ motion permission when tapped on iPhone Safari!
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().catch(() => {});
+      }
+      if (!d.autoUnlocked) {
+        d.autoUnlocked = true;
+        if (!d.claimedOffers.hangarAutoBonus) {
+          d.claimedOffers.hangarAutoBonus = true;
+          d.tokens += 500;
+          this.audio.playSfx('buy');
+          this.showToast('🎉 Auto Mode Unlocked!', '+500 free tokens added to your wallet!');
+        }
+      }
+    }
+    d.controlMode = mode;
+    this.storage.save();
+    this.audio.playSfx('click');
+    this._renderHangar();
+  }
+
+  _selectCharacterInHangar(id) {
+    const d = this.storage.data;
+    if (!d.ownedCharacters[id]) {
+      this.audio.playSfx('click');
+      this.showStore('characters');
+      return;
+    }
+    d.selectedCharacter = id;
+    this.storage.save();
+    this.engine.syncCharacterFromStorage();
+    this.audio.playSfx('click');
+    this._renderHangar();
+  }
+
+  _renderHangar() {
+    const d = this.storage.data;
+    const charSlots = CHARACTERS.map((c) => {
+      const owned = !!d.ownedCharacters[c.id];
+      const active = d.selectedCharacter === c.id;
+      return `
+        <button class="sf-hangar-char ${active ? 'selected' : ''} ${owned ? '' : 'locked'}" data-action="selectChar" data-param="${c.id}">
+          <canvas class="sf-char-preview" data-char="${c.id}" width="64" height="64"></canvas>
+          <span class="sf-hc-name">${c.name}</span>
+          <span class="sf-hc-badge">${active ? 'ACTIVE' : owned ? 'READY' : '🔒 5k'}</span>
+        </button>
+      `;
+    }).join('');
+
+    this.el.hangarContent.innerHTML = `
+      <div class="sf-card">
+        <div class="sf-section-label">Select Aircraft</div>
+        <div class="sf-hangar-grid">${charSlots}</div>
+      </div>
+
+      <div class="sf-card">
+        <div class="sf-setting-row">
+          <div>
+            <div class="sf-card-title">Flight Speed</div>
+            <div class="sf-card-sub">Classic Fast or intense Super Fast</div>
+          </div>
+          <div class="sf-seg">
+            <button class="${d.speedMode === SPEED_MODES.FAST ? 'on' : ''}" data-action="setSpeed" data-param="0">Fast</button>
+            <button class="${d.speedMode === SPEED_MODES.SUPER_FAST ? 'on' : ''}" data-action="setSpeed" data-param="1">Super Fast</button>
+          </div>
+        </div>
+
+        <div class="sf-setting-row">
+          <div>
+            <div class="sf-card-title">Controls</div>
+            <div class="sf-card-sub">${d.autoUnlocked ? 'Manual Drag or Auto Tilt/Follow' : 'Tap Auto to unlock +500 free tokens!'}</div>
+          </div>
+          <div class="sf-seg">
+            <button class="${d.controlMode === CONTROL_MODES.MANUAL ? 'on' : ''}" data-action="setControl" data-param="1">Manual</button>
+            <button class="${d.controlMode === CONTROL_MODES.AUTO ? 'on' : ''}" data-action="setControl" data-param="0">${d.autoUnlocked ? 'Auto' : '🔓 Auto'}</button>
+          </div>
+        </div>
+
+        <div class="sf-setting-row">
+          <div>
+            <div class="sf-card-title">Music & Sound FX</div>
+            <div class="sf-card-sub">Toggle soundtrack and arcade SFX</div>
+          </div>
+          <div class="sf-seg">
+            <button class="${d.musicEnabled ? 'on' : ''}" data-action="toggleMusic">Music ${d.musicEnabled ? 'ON' : 'OFF'}</button>
+            <button class="${d.sfxEnabled ? 'on' : ''}" data-action="toggleSfx">SFX ${d.sfxEnabled ? 'ON' : 'OFF'}</button>
+          </div>
+        </div>
+
+        ${
+          this.showClassicAudioOption
+            ? `
+        <div class="sf-setting-row">
+          <div>
+            <div class="sf-card-title">Audio Style</div>
+            <div class="sf-card-sub">Original 2011 iPhone audio or Modern Synth</div>
+          </div>
+          <div class="sf-seg">
+            <button class="${d.audioMode === 'classic' ? 'on' : ''}" data-action="setAudioMode" data-param="classic">Classic</button>
+            <button class="${d.audioMode === 'synth' ? 'on' : ''}" data-action="setAudioMode" data-param="synth">Synth</button>
+          </div>
+        </div>`
+            : ''
+        }
+      </div>
+
+      <div class="sf-hangar-footer">
+        <button class="sf-btn ghost sm" data-action="resetProgress">Reset Save Data</button>
+      </div>
+    `;
+
+    for (const cv of this.el.hangarContent.querySelectorAll('.sf-char-preview')) {
+      GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
+    }
+  }
+
+  // --- 3-Page Instructions Screen ---
+  showInstructions(page = 0) {
+    this._hideAllScreens();
+    this.currentScreen = 'instructions';
+    this.instructionPage = page;
+    this.el.instructions.classList.remove('sf-hidden');
+    this.audio.playMusic('store');
+    this._renderInstructions();
+  }
+
+  _renderInstructions() {
+    const pages = [
+      {
+        title: '1. Flying & Controls',
+        html: `
+          <div class="sf-card">
+            <p class="sf-card-desc"><b>Goal:</b> Achieve the highest score by jumping clouds and collecting fuel tokens across the tropical archipelago!</p>
+            <ul class="sf-guide-list">
+              <li><b>Steer:</b> Drag left/right on screen (or press <code>A</code>/<code>D</code> / <code>←</code>/<code>→</code>). In Auto mode, tilt your phone or move your cursor.</li>
+              <li><b>Jump Over Clouds:</b> Tap/release (or press <code>Space</code>) to soar above clouds. Jumping costs <b>1 fuel</b> and flies over tokens.</li>
+              <li><b>Power Pack:</b> Swipe <b>UP</b> (or press <code>E</code>/<code>Shift</code> or tap the green HUD button) when ready!</li>
+              <li><b>Wind Gust:</b> Shake phone (or press <code>Q</code>/<code>F</code> or tap the orange HUD button) to blow all clouds away!</li>
+            </ul>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="sf-btn primary sm" data-action="replayTutorial">🎓 Replay Interactive Tutorial</button>
+              <button class="sf-btn secondary sm" data-action="trophies">🏆 View Trophies</button>
+            </div>
+          </div>
+        `,
+      },
+      {
+        title: '2. Power-Ups & Secrets',
+        html: `
+          <div class="sf-card">
+            <ul class="sf-guide-list">
+              <li><b>⚡ Jet Jump:</b> Blasts you at <b>3.5× speed</b> in invulnerable altitude mode — scoring clouds and collecting tokens!</li>
+              <li><b>🔹 Super Shrink:</b> Shrinks your craft to half-size for effortless weaving (+100 pts).</li>
+              <li><b>🛡 Shield:</b> Absorbs 1 normal cloud crash (does not block lightning).</li>
+              <li><b>🔴 Reserve Token:</b> Adds a red emergency backup fuel tank (+50 pts).</li>
+              <li><b>🌪 Wind Control:</b> Unlock in Store to blast every cloud offscreen for <b>+500 pts each</b>!</li>
+              <li><b>✅ Power Pack + ⛈ Storm Cloud Secret:</b> Smash a Storm Cloud while Power Pack is active to gain <b>+2.0s</b> AND activate <b>🧲 Coin Magnet</b>!</li>
+            </ul>
+          </div>
+        `,
+      },
+      {
+        title: '3. Scoring & Fuel Guide',
+        html: `
+          <div class="sf-card">
+            <ul class="sf-guide-list">
+              <li><b>Cloud Jump Bonus:</b> Small <b>+75</b> • Big <b>+150</b> • Biggest <b>+300</b></li>
+              <li><b>Cloud Multiplier:</b> Every cloud jumped adds <b>+3 points/sec</b> continuously!</li>
+              <li><b>Storm Cloud Lightning:</b> Doesn't crash you, but zaps your multiplier back to <b>×00</b>.</li>
+              <li><b>Power Pack Smash:</b> <b>+300</b> per cloud smashed.</li>
+              <li><b>Wind Gust Clear:</b> <b>+500</b> per cloud blown away.</li>
+              <li><b>Yellow Tokens:</b> Small <b>+10 pts / +2 fuel</b> • Big <b>+20 pts / +4 fuel</b> (doubled with Double Tokens!).</li>
+              <li><b>Fuel Drain:</b> 1 unit every <b>20 seconds</b> + 1 unit per jump. Don't run dry!</li>
+            </ul>
+          </div>
+        `,
+      },
+    ];
+
+    const p = pages[this.instructionPage] || pages[0];
+    this.el.instBody.innerHTML = `<h3 class="sf-inst-title">${p.title}</h3>${p.html}`;
+    this.el.instDots.innerHTML = pages
+      .map(
+        (_, i) =>
+          `<button class="sf-tab-pill ${i === this.instructionPage ? 'active' : ''}" data-action="instPage" data-param="${i}">Page ${i + 1}</button>`
+      )
+      .join('');
+  }
+
+  // --- Trophies / Achievements Screen ---
+  showTrophies() {
+    this._hideAllScreens();
+    this.currentScreen = 'trophies';
+    this.el.trophies.classList.remove('sf-hidden');
+    const unlocked = this.storage.data.achievements;
+    const count = Object.keys(unlocked).length;
+    this.el.trophiesSummary.textContent = `${count} of ${ACHIEVEMENTS.length} Trophies Unlocked`;
+    this.el.trophiesList.innerHTML = ACHIEVEMENTS.map((a) => {
+      const done = !!unlocked[a.id];
+      return `
+        <div class="sf-trophy-row ${done ? 'unlocked' : ''}">
+          <div class="sf-trophy-icon">${done ? '🏆' : '🔒'}</div>
+          <div>
+            <div class="sf-card-title">${a.title} <span class="sf-lvl-tag">${a.category}</span></div>
+            <div class="sf-card-sub">${a.desc}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+}

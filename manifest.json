@@ -1,0 +1,10 @@
+{
+  "name": "SwishFish: The Plane Game",
+  "short_name": "SwishFish",
+  "description": "Modernized HTML5 edition of SwishFish: The Plane Game.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0891b2",
+  "theme_color": "#0891b2"
+}

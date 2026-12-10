@@ -1,0 +1,1582 @@
+// SwishFish: The Plane Game — Complete 60 FPS Gameplay & Tutorial Engine
+
+import {
+  WORLD_W,
+  WORLD_H,
+  SCALE_Y,
+  SPEED_MODES,
+  CONTROL_MODES,
+  CHARACTERS,
+  getCoinPatternCoords,
+} from './constants.js';
+
+const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
+
+export class GameEngine {
+  constructor(storage, audio, renderer, callbacks) {
+    this.storage = storage;
+    this.audio = audio;
+    this.renderer = renderer;
+    this.cb = callbacks; // { onHudUpdate, onGameOver, onAchievement, onTutorialStep, onPauseChange, onCountdown }
+
+    this.mode = 'menu'; // 'menu' | 'tutorial' | 'playing' | 'paused' | 'countdown' | 'dying' | 'gameover'
+    this.rafId = null;
+    this.lastTime = 0;
+
+    // Input state
+    this.keys = { left: false, right: false };
+    this.pointer = {
+      active: false,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      movedDist: 0,
+      swipedUp: false,
+      downTime: 0,
+    };
+    this.tiltGamma = 0;
+    this.lastShakeTime = 0;
+
+    // Persistent visual world state
+    this.state = this._createBaseState();
+    this._resetRunState();
+    this._initMenuClouds();
+  }
+
+  _createBaseState() {
+    return {
+      time: 0,
+      waterOffset: 0,
+      islandOffset: 0,
+      screenShake: 0,
+      flashAlpha: 0,
+      windEffectTimer: 0,
+      characterId: this.storage.data.selectedCharacter || 'Plane',
+      player: {
+        x: WORLD_W / 2,
+        y: WORLD_H * 0.78,
+        prevX: WORLD_W / 2,
+        tiltAngle: 0,
+        scale: 1,
+        altitude: 0,
+        isJumping: false,
+        jumpTimer: 0,
+        jumpDuration: 2.0,
+        hidden: false,
+        blinkTimer: 0,
+      },
+      entities: [],
+      particles: [],
+      popups: [],
+      crashingCloud: null,
+      shieldActive: false,
+      jetActive: false,
+      shrinkActive: false,
+      powerPackActive: false,
+      magnetActive: false,
+    };
+  }
+
+  _resetRunState() {
+    const d = this.storage.data;
+    const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
+    this.state.characterId = charDef.id;
+    this.state.entities = [];
+    this.state.particles = [];
+    this.state.popups = [];
+    this.state.crashingCloud = null;
+    this.state.screenShake = 0;
+    this.state.flashAlpha = 0;
+    this.state.windEffectTimer = 0;
+    this.state.shieldActive = false;
+    this.state.jetActive = false;
+    this.state.shrinkActive = false;
+    this.state.powerPackActive = false;
+    this.state.magnetActive = false;
+
+    this.state.player = {
+      x: WORLD_W / 2,
+      y: WORLD_H * charDef.yRatio,
+      prevX: WORLD_W / 2,
+      tiltAngle: 0,
+      scale: 1,
+      altitude: 0,
+      isJumping: false,
+      jumpTimer: 0,
+      jumpDuration: 2.0,
+      hidden: false,
+      blinkTimer: 0,
+    };
+
+    // Active run stats & timers
+    this.score = 0;
+    this.cloudMultiplier = 0; // totalCloudJump (resets on lightning)
+    this.highestCloudsJumped = 0; // cumulative in round (never resets)
+    this.singleJumpClouds = 0;
+    this.hasJumpedAtAll = false;
+    this.runTokens = 0;
+    this.passiveScoreAccum = 0;
+
+    // Utilities consumed for this run
+    this.activeUtils = {
+      largerTank: false,
+      longerJump: false,
+      doubleTokens: false,
+    };
+
+    // Fuel
+    this.maxFuel = 6;
+    this.fuel = 6;
+    this.fuelDrainAccum = 0;
+    this.reserveActive = false;
+    this.reservePercent = 0;
+    this.reserveDrainAccum = 0;
+    this.lowFuelBeepAccum = 0;
+
+    // Speed & Spawning
+    this.baseSpeed = d.speedMode === SPEED_MODES.SUPER_FAST ? 230 : 210;
+    this.gameSpeed = this.baseSpeed;
+    this.islandSpeed = 48;
+    this.spawnTimer = 1.6;
+    this.patternCount = 0;
+    this.shieldSpawnCount = 0;
+    this.shrinkSpawnCount = 0;
+    this.windSpawnCount = 0;
+    this.reserveSpawnCount = 0;
+    this.jetSpawnCount = 0;
+    this.powerPackSpawnCount = 0;
+
+    // Power-up timers
+    this.jetTimer = 0;
+    this.shrinkTimer = 0;
+    this.powerPackTimer = 0;
+    this.powerPackCooldownMax = this.storage.getUpgradeValue('coolDown') || 45;
+    this.powerPackCooldown = this.powerPackCooldownMax;
+    this.windMax = this.storage.getUpgradeValue('windControl') || 0;
+    this.windBullets = this.windMax;
+    this.windLockTimer = 0;
+
+    // Round achievement counters
+    this.roundStats = {
+      windUses: 0,
+      powerPackHits: 0,
+      lightningHits: 0,
+      shieldUses: 0,
+      jetUses: 0,
+      shrinkUses: 0,
+      usedWind: false,
+      usedPowerPack: false,
+      usedJet: false,
+      usedShrink: false,
+      usedShield: false,
+    };
+
+    // Death / transition timers
+    this.deathReason = null; // 'cloud' | 'fuel'
+    this.deathTimer = 0;
+    this.countdownTimer = 0;
+    this.countdownStep = 0;
+    this.hudSyncAccum = 0;
+
+    // Tutorial state
+    this.tutorial = {
+      active: false,
+      fromInstructions: false,
+      skipped: false,
+      step: 'intro', // intro | steer | jumpIntro | jumpPractice | scoringIntro | powerPackPractice | wrapUp | ready
+      steerTimer: 0,
+      steered: false,
+      cloudSpawned: false,
+      powerCloudHit: false,
+      stepDelay: 0,
+    };
+  }
+
+  _initMenuClouds() {
+    this.state.entities = [];
+    for (let i = 0; i < 6; i++) {
+      this.state.entities.push({
+        id: Math.random(),
+        kind: 'cloud',
+        sizeTier: i % 2 === 0 ? 1 : 2,
+        variant: (i % 7) + 1,
+        x: 40 + ((i * 63) % (WORLD_W - 80)),
+        y: (i / 6) * WORLD_H,
+        w: i % 2 === 0 ? 56 : 80,
+        h: i % 2 === 0 ? 40 : 56,
+        flipX: i % 2 === 0,
+        moveDir: 0,
+        moveTimer: 0,
+        seed: i * 1.7,
+        jumpedOver: false,
+      });
+    }
+  }
+
+  startLoop() {
+    if (this.rafId) return;
+    this.lastTime = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      this.lastTime = now;
+      this.update(dt);
+      this.renderer.render(this.state);
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  enterMenu() {
+    this.mode = 'menu';
+    this._resetRunState();
+    this.state.player.y = WORLD_H * 0.49;
+    this._initMenuClouds();
+    this.audio.playMusic('menu');
+  }
+
+  syncCharacterFromStorage() {
+    const d = this.storage.data;
+    const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
+    this.state.characterId = charDef.id;
+    if (this.mode === 'menu') {
+      this.state.player.y = WORLD_H * 0.49;
+    }
+  }
+
+  startTutorial(fromInstructions = false) {
+    this._resetRunState();
+    this.mode = 'tutorial';
+    this.tutorial.active = true;
+    this.tutorial.fromInstructions = fromInstructions;
+    this.tutorial.step = 'intro';
+    this.powerPackCooldown = 0;
+    this.audio.playMusic('menu');
+    this.cb.onTutorialStep?.('intro', this.tutorial);
+    this._emitHud();
+  }
+
+  advanceTutorial(action) {
+    if (this.mode !== 'tutorial') return;
+    const t = this.tutorial;
+    this.audio.playSfx('click');
+    if (action === 'start') {
+      t.step = 'steer';
+      t.steered = false;
+      t.steerTimer = 0;
+      this.cb.onTutorialStep?.('steer', t);
+    } else if (action === 'skip') {
+      t.skipped = true;
+      t.step = 'wrapUp';
+      this.cb.onTutorialStep?.('wrapUp', t);
+    } else if (action === 'toJumpPractice') {
+      t.step = 'jumpPractice';
+      t.cloudSpawned = false;
+      this._spawnTutorialCloud();
+      this.cb.onTutorialStep?.('jumpPractice', t);
+    } else if (action === 'toPowerPack') {
+      t.step = 'powerPackPractice';
+      this.powerPackCooldown = 0;
+      t.powerCloudHit = false;
+      this.cb.onTutorialStep?.('powerPackPractice', t);
+      this._emitHud();
+    } else if (action === 'finish') {
+      if (!t.skipped) {
+        this._checkAchievement('finishTutorial');
+      }
+      if (t.fromInstructions) {
+        this.enterMenu();
+        this.cb.onTutorialStep?.('doneToInstructions', t);
+      } else {
+        this.storage.data.tutorialCompleted = true;
+        this.storage.save();
+        this.startNewRun();
+      }
+    }
+  }
+
+  _spawnTutorialCloud() {
+    this.state.entities = [];
+    this.state.entities.push({
+      id: Math.random(),
+      kind: 'cloud',
+      sizeTier: 2,
+      variant: 2,
+      x: WORLD_W / 2,
+      y: -50,
+      w: 88,
+      h: 62,
+      flipX: false,
+      moveDir: 0,
+      moveTimer: 0,
+      seed: 1,
+      jumpedOver: false,
+    });
+    this.tutorial.cloudSpawned = true;
+  }
+
+  startNewRun() {
+    this._resetRunState();
+    const d = this.storage.data;
+
+    // Consume 1 of each owned utility for this flight (faithful to PlayScene.m:179-236!)
+    if (d.utilities.largerTank > 0) {
+      d.utilities.largerTank--;
+      this.activeUtils.largerTank = true;
+      this.maxFuel = 8;
+      this.fuel = 8;
+    }
+    if (d.utilities.longerJump > 0) {
+      d.utilities.longerJump--;
+      this.activeUtils.longerJump = true;
+    }
+    if (d.utilities.doubleTokens > 0) {
+      d.utilities.doubleTokens--;
+      this.activeUtils.doubleTokens = true;
+    }
+
+    if (this.activeUtils.largerTank && this.activeUtils.longerJump && this.activeUtils.doubleTokens) {
+      this._checkAchievement('allUtils');
+    }
+
+    // Track control mode played for Ambidextrous Pilot achievement
+    if (d.controlMode === CONTROL_MODES.AUTO) d.playedAuto = true;
+    else d.playedManual = true;
+    if (d.playedAuto && d.playedManual) {
+      this._checkAchievement('bothModes');
+    }
+
+    d.gamesPlayed = (d.gamesPlayed || 0) + 1;
+    this.storage.save();
+
+    this.mode = 'playing';
+    this.audio.playMusic('gameplay', true);
+    this._emitHud();
+  }
+
+  pauseGame() {
+    if (this.mode !== 'playing') return;
+    this.mode = 'paused';
+    this.audio.playSfx('click');
+    this.cb.onPauseChange?.(true);
+  }
+
+  resumeGame() {
+    if (this.mode !== 'paused') return;
+    this.audio.playSfx('click');
+    this.cb.onPauseChange?.(false);
+    this.mode = 'countdown';
+    this.countdownTimer = 1.5;
+    this.countdownStep = 3;
+    this.cb.onCountdown?.(3);
+  }
+
+  // --- Controls ---
+  setKey(code, pressed) {
+    if (code === 'ArrowLeft' || code === 'KeyA') this.keys.left = pressed;
+    if (code === 'ArrowRight' || code === 'KeyD') this.keys.right = pressed;
+    if (!pressed) return;
+
+    if (code === 'Escape' || code === 'KeyP') {
+      if (this.mode === 'playing') this.pauseGame();
+      else if (this.mode === 'paused') this.resumeGame();
+      return;
+    }
+    if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+
+    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+      this.triggerJump();
+    } else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyE') {
+      this.triggerPowerPack();
+    } else if (code === 'KeyQ' || code === 'KeyF') {
+      this.triggerWindGust();
+    }
+  }
+
+  onPointerDown(worldX, worldY) {
+    this.audio.unlock();
+    if (this.mode === 'menu') {
+      this.state.player.x = Math.max(28, Math.min(WORLD_W - 28, worldX));
+      return;
+    }
+    if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+
+    this.pointer.active = true;
+    this.pointer.startX = worldX;
+    this.pointer.startY = worldY;
+    this.pointer.lastX = worldX;
+    this.pointer.lastY = worldY;
+    this.pointer.movedDist = 0;
+    this.pointer.swipedUp = false;
+    this.pointer.downTime = performance.now();
+
+    // In Auto mode, tapping immediately jumps (matching original PlayScene ccTouchBegan!)
+    if (this.storage.data.controlMode === CONTROL_MODES.AUTO && this.mode === 'playing') {
+      this.triggerJump();
+    }
+  }
+
+  onPointerMove(worldX, worldY) {
+    if (this.mode === 'menu') {
+      if (this.pointer.active || this.storage.data.controlMode === CONTROL_MODES.AUTO) {
+        this.state.player.x += (Math.max(30, Math.min(WORLD_W - 30, worldX)) - this.state.player.x) * 0.25;
+      }
+      return;
+    }
+    if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+
+    // Desktop Auto mode lets mouse hover smoothly steer
+    if (!this.pointer.active) {
+      if (this.storage.data.controlMode === CONTROL_MODES.AUTO && this.mode === 'playing') {
+        const clamped = this._clampPlayerX(worldX);
+        this.state.player.x += (clamped - this.state.player.x) * 0.22;
+      }
+      return;
+    }
+
+    const dx = worldX - this.pointer.lastX;
+    const dy = worldY - this.pointer.lastY;
+    this.pointer.movedDist += Math.hypot(dx, dy);
+    this.pointer.lastX = worldX;
+    this.pointer.lastY = worldY;
+
+    // Swipe UP gesture -> Activate Power Pack! (matching deltaY > 50 in PlayScene.m)
+    if (!this.pointer.swipedUp && this.pointer.startY - worldY > 48) {
+      this.pointer.swipedUp = true;
+      this.triggerPowerPack();
+      return;
+    }
+
+    // Manual drag horizontal steering
+    if (this.storage.data.controlMode === CONTROL_MODES.MANUAL || this.mode === 'tutorial') {
+      const targetX = this._clampPlayerX(worldX);
+      this.state.player.x = targetX;
+      if (this.mode === 'tutorial' && this.tutorial.step === 'steer' && Math.abs(worldX - this.pointer.startX) > 25) {
+        this.tutorial.steered = true;
+      }
+    }
+  }
+
+  onPointerUp() {
+    if (!this.pointer.active) return;
+    const swiped = this.pointer.swipedUp;
+    const moved = this.pointer.movedDist;
+    const heldMs = performance.now() - this.pointer.downTime;
+    this.pointer.active = false;
+
+    if (swiped) return;
+    if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+
+    // In Manual mode: releasing finger triggers Jump (matching original ccTouchEnded!)
+    // During tutorial steer step, don't jump prematurely
+    if (this.mode === 'tutorial' && this.tutorial.step === 'steer') return;
+    if (this.mode === 'tutorial' && this.tutorial.step === 'powerPackPractice') return;
+
+    if (this.storage.data.controlMode === CONTROL_MODES.MANUAL || this.mode === 'tutorial') {
+      // Allow both classic lift-to-jump and quick tap-to-jump cleanly
+      if (heldMs < 650 || moved < 320) {
+        this.triggerJump();
+      }
+    }
+  }
+
+  onDeviceOrientation(gamma) {
+    if (typeof gamma === 'number' && !Number.isNaN(gamma)) {
+      this.tiltGamma = Math.max(-45, Math.min(45, gamma));
+    }
+  }
+
+  onDeviceMotion(acc) {
+    if (!acc || this.mode !== 'playing') return;
+    const ax = Math.abs(acc.x || 0);
+    const ay = Math.abs(acc.y || 0);
+    const az = Math.abs(acc.z || 0);
+    const now = performance.now();
+    // Matches PlayScene accelerometer shake thresholds with 2.0s debounce
+    if ((ax > 15 || ay > 18 || az > 22) && now - this.lastShakeTime > 2000) {
+      this.lastShakeTime = now;
+      this.triggerWindGust();
+    }
+  }
+
+  _clampPlayerX(x) {
+    const margin = this.state.shrinkActive ? 14 : 28;
+    return Math.max(margin, Math.min(WORLD_W - margin, x));
+  }
+
+  triggerJump() {
+    if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+    if (this.mode === 'tutorial' && this.tutorial.step !== 'jumpPractice') return;
+
+    const p = this.state.player;
+    if (p.isJumping) return;
+    if (this.state.jetActive) return;
+    if (this.state.powerPackActive && this.powerPackTimer >= 1.0) return;
+    if (this.fuel <= 0 && (!this.reserveActive || this.reservePercent <= 0)) return;
+
+    p.isJumping = true;
+    p.jumpDuration = this.activeUtils.longerJump ? 4.0 : 2.0;
+    p.jumpTimer = p.jumpDuration;
+    this.singleJumpClouds = 0;
+    this.hasJumpedAtAll = true;
+    this.audio.playSfx('jump');
+
+    // Subtle lift burst particles
+    this._spawnParticles(p.x, p.y + 18, '#e0f2fe', 8, 80);
+  }
+
+  triggerPowerPack() {
+    if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+    if (this.mode === 'tutorial' && this.tutorial.step !== 'powerPackPractice') return;
+    if (this.powerPackCooldown > 0 || this.state.powerPackActive) return;
+
+    // Cancel active Jet or Shrink (exact original behavior)
+    if (this.state.jetActive) this._endJetJump(false);
+    if (this.state.shrinkActive) this._endShrink(false);
+
+    this.state.powerPackActive = true;
+    this.state.magnetActive = false;
+    this.powerPackTimer =
+      this.mode === 'tutorial' ? 12.0 : this.storage.getUpgradeValue('powerPack') || 2.5;
+
+    this.roundStats.usedPowerPack = true;
+    this._checkAllPowerUpsAchievement();
+
+    this.audio.playSfx('powerPack');
+    if (this.mode === 'playing') this.audio.playMusic('powerpack', true);
+    this._spawnParticles(this.state.player.x, this.state.player.y, '#4ade80', 18, 150);
+    this._addPopup(this.state.player.x, this.state.player.y - 44, 'POWER PACK!', '#4ade80', 18);
+
+    // During tutorial step 5, immediately drop 2 clouds to smash!
+    if (this.mode === 'tutorial' && this.tutorial.step === 'powerPackPractice') {
+      this.state.entities = [
+        {
+          id: Math.random(),
+          kind: 'cloud',
+          sizeTier: 2,
+          variant: 1,
+          x: this.state.player.x,
+          y: -40,
+          w: 86,
+          h: 60,
+          flipX: false,
+          moveDir: 0,
+          moveTimer: 0,
+          seed: 2,
+          jumpedOver: false,
+        },
+        {
+          id: Math.random(),
+          kind: 'cloud',
+          sizeTier: 2,
+          variant: 3,
+          x: WORLD_W / 2,
+          y: -155,
+          w: 86,
+          h: 60,
+          flipX: true,
+          moveDir: 0,
+          moveTimer: 0,
+          seed: 3,
+          jumpedOver: false,
+        },
+      ];
+    }
+
+    this._emitHud();
+  }
+
+  triggerWindGust() {
+    if (this.mode !== 'playing') return;
+    if (this.windBullets <= 0 || this.windLockTimer > 0) return;
+
+    this.windBullets--;
+    this.windLockTimer = 1.0;
+    this.state.windEffectTimer = 0.85;
+    this.state.screenShake = 0.65;
+    this.audio.playSfx('windGust');
+
+    let blownCount = 0;
+    for (const ent of this.state.entities) {
+      if ((ent.kind === 'cloud' || ent.kind === 'storm') && !ent.blownAway && ent.y > -60 && ent.y < WORLD_H + 30) {
+        ent.blownAway = true;
+        blownCount++;
+        this.score += 500;
+        this._addPopup(ent.x, ent.y, '+500', '#38bdf8', 22);
+        this._spawnParticles(ent.x, ent.y, '#ffffff', 8, 120);
+      }
+    }
+    if (blownCount === 0) {
+      this._addPopup(this.state.player.x, this.state.player.y - 45, 'WIND GUST!', '#fb923c', 18);
+    }
+
+    this.roundStats.windUses++;
+    this.roundStats.usedWind = true;
+    if (this.roundStats.windUses >= 10) this._checkAchievement('wind10');
+    this._checkAllPowerUpsAchievement();
+    this._emitHud();
+  }
+
+  // --- Main Frame Update ---
+  update(dt) {
+    this.state.time += dt;
+    this.state.screenShake = Math.max(0, this.state.screenShake - dt * 2.2);
+    if (this.state.windEffectTimer > 0) {
+      this.state.windEffectTimer = Math.max(0, this.state.windEffectTimer - dt);
+    }
+
+    // Update particles & popups even during brief transitions
+    this._updateParticles(dt);
+    this._updatePopups(dt);
+
+    if (this.mode === 'menu') {
+      this._updateMenu(dt);
+      return;
+    }
+    if (this.mode === 'paused' || this.mode === 'gameover') {
+      return;
+    }
+    if (this.mode === 'countdown') {
+      this.countdownTimer -= dt;
+      const step = Math.ceil(this.countdownTimer * 2); // 3, 2, 1 at 0.5s intervals
+      if (step !== this.countdownStep && step > 0) {
+        this.countdownStep = step;
+        this.cb.onCountdown?.(step);
+      }
+      if (this.countdownTimer <= 0) {
+        this.mode = 'playing';
+        this.cb.onCountdown?.(0);
+      }
+      return;
+    }
+    if (this.mode === 'dying') {
+      this._updateDying(dt);
+      return;
+    }
+    if (this.mode === 'tutorial') {
+      this._updateTutorial(dt);
+      return;
+    }
+
+    // Live Playing Mode
+    this._updatePlaying(dt);
+  }
+
+  _updateMenu(dt) {
+    this.state.waterOffset += 38 * dt;
+    this.state.islandOffset += 48 * dt;
+    const p = this.state.player;
+    // Gentle autonomous figure-8 weave in menu background
+    const targetX = WORLD_W / 2 + Math.sin(this.state.time * 0.9) * 75;
+    if (!this.pointer.active) {
+      p.x += (targetX - p.x) * 2.2 * dt;
+    }
+    p.tiltAngle = Math.max(-0.22, Math.min(0.22, (p.x - p.prevX) * 0.08));
+    p.prevX = p.x;
+
+    for (const c of this.state.entities) {
+      c.y += 95 * dt;
+      if (c.y > WORLD_H + 60) {
+        c.y = -60;
+        c.x = 36 + Math.random() * (WORLD_W - 72);
+        c.variant = Math.floor(Math.random() * 7) + 1;
+      }
+    }
+  }
+
+  _updateTutorial(dt) {
+    this.state.waterOffset += 42 * dt;
+    this.state.islandOffset += 55 * dt;
+    this._updatePlayerSteering(dt);
+    this._updatePlayerJump(dt);
+    this._updatePlayerVisualScale(dt);
+
+    const t = this.tutorial;
+    if (t.step === 'steer') {
+      if (t.steered) {
+        t.steerTimer += dt;
+        if (t.steerTimer >= 1.4) {
+          t.step = 'jumpIntro';
+          this.cb.onTutorialStep?.('jumpIntro', t);
+        }
+      }
+      return;
+    }
+
+    if (t.step === 'jumpPractice' || t.step === 'powerPackPractice') {
+      const speed = 195 * SPEED_SCALE;
+      for (let i = this.state.entities.length - 1; i >= 0; i--) {
+        const ent = this.state.entities[i];
+        ent.y += speed * dt;
+
+        // Check collision with tutorial cloud
+        const dist = Math.hypot(this.state.player.x - ent.x, this.state.player.y - ent.y);
+        const hitR = 48;
+        if (dist < hitR && ent.y <= this.state.player.y + 18) {
+          if (t.step === 'jumpPractice') {
+            if (this.state.player.isJumping && !ent.jumpedOver) {
+              ent.jumpedOver = true;
+              this.singleJumpClouds++;
+              this.cloudMultiplier++;
+              this.score += 150;
+              this._addPopup(ent.x, ent.y - 20, '+150', '#fde047', 22);
+              this._spawnParticles(ent.x, ent.y, '#fde047', 10, 90);
+            } else if (!this.state.player.isJumping && !ent.jumpedOver) {
+              // Gentle tutorial retry instead of game over!
+              this.audio.playSfx('crash');
+              this.state.screenShake = 0.5;
+              this._addPopup(WORLD_W / 2, WORLD_H / 2, 'Try Jumping!', '#fca5a5', 22);
+              this._spawnTutorialCloud();
+              return;
+            }
+          } else if (t.step === 'powerPackPractice' && this.state.powerPackActive) {
+            this.state.entities.splice(i, 1);
+            this.score += 300;
+            this.audio.playSfx('smash');
+            this._spawnParticles(ent.x, ent.y, '#4ade80', 18, 160);
+            this._addPopup(ent.x, ent.y, '+300', '#4ade80', 24);
+            t.powerCloudHit = true;
+            t.stepDelay = 0.65;
+            continue;
+          }
+        }
+
+        if (ent.y > WORLD_H + 60) {
+          this.state.entities.splice(i, 1);
+          if (t.step === 'jumpPractice' && !ent.jumpedOver) {
+            this._spawnTutorialCloud();
+          }
+        }
+      }
+
+      if (t.step === 'jumpPractice' && this.cloudMultiplier >= 1 && !this.state.player.isJumping) {
+        t.step = 'scoringIntro';
+        this.cb.onTutorialStep?.('scoringIntro', t);
+      }
+
+      if (t.step === 'powerPackPractice' && t.powerCloudHit) {
+        t.stepDelay -= dt;
+        if (t.stepDelay <= 0) {
+          this.state.powerPackActive = false;
+          t.step = 'wrapUp';
+          this.cb.onTutorialStep?.('wrapUp', t);
+        }
+      }
+    }
+
+    this._emitHud();
+  }
+
+  _updatePlaying(dt) {
+    // 1. Speed progression (UIPlayScene.m:471-495)
+    const speedDiv = Math.min(37, Math.floor(this.score / 800));
+    const currentNormalSpeed = this.baseSpeed + speedDiv * 20;
+    this.gameSpeed = this.state.jetActive ? currentNormalSpeed * 3.5 : currentNormalSpeed;
+    const pixelSpeed = this.gameSpeed * SPEED_SCALE;
+
+    const islandVel = (48 + Math.floor(speedDiv / 6) * 14) * (this.state.jetActive ? 2.4 : 1);
+    this.state.waterOffset += (38 * (this.state.jetActive ? 2.2 : 1)) * dt;
+    this.state.islandOffset += islandVel * dt;
+
+    // 2. Passive score every 1.0s: totalScore += 3 * totalCloudJump
+    this.passiveScoreAccum += dt;
+    if (this.passiveScoreAccum >= 1.0) {
+      this.passiveScoreAccum -= 1.0;
+      if (this.cloudMultiplier > 0) {
+        this.score += 3 * this.cloudMultiplier;
+      }
+      this._checkScoreAchievements();
+    }
+
+    // 3. Fuel & Reserve Fuel drain (every 20.0s)
+    this._updateFuel(dt);
+    if (this.mode !== 'playing') return;
+
+    // 4. Active Power-up Timers & Cooldowns
+    this._updatePowerTimers(dt);
+
+    // 5. Player Steering, Jump, Scale & Blink
+    this._updatePlayerSteering(dt);
+    this._updatePlayerJump(dt);
+    this._updatePlayerVisualScale(dt);
+
+    // 6. Flash fade
+    if (this.state.flashAlpha > 0) {
+      this.state.flashAlpha = Math.max(0, this.state.flashAlpha - dt * 5.5);
+    }
+
+    // 7. Spawning Clouds, Storm Clouds, Coin Patterns, Pickups
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this._spawnWave();
+      this.spawnTimer = this._nextSpawnDelay();
+    }
+
+    // 8. Move Entities & Collisions
+    this._updateEntities(dt, pixelSpeed);
+
+    // 9. Throttled HUD sync (~20 Hz)
+    this.hudSyncAccum += dt;
+    if (this.hudSyncAccum >= 0.05) {
+      this.hudSyncAccum = 0;
+      this._emitHud();
+    }
+  }
+
+  _updatePlayerSteering(dt) {
+    const p = this.state.player;
+    const keySpeed = 330;
+    if (this.keys.left) p.x -= keySpeed * dt;
+    if (this.keys.right) p.x += keySpeed * dt;
+
+    // Tilt / Accelerometer steering in Auto mode
+    if (this.storage.data.controlMode === CONTROL_MODES.AUTO && Math.abs(this.tiltGamma) > 3.5) {
+      p.x += (this.tiltGamma / 28) * 380 * dt;
+    }
+
+    p.x = this._clampPlayerX(p.x);
+    const vx = (p.x - p.prevX) / Math.max(0.001, dt);
+    const targetTilt = Math.max(-0.24, Math.min(0.24, vx * 0.00055));
+    p.tiltAngle += (targetTilt - p.tiltAngle) * Math.min(1, dt * 14);
+    p.prevX = p.x;
+
+    if (p.blinkTimer > 0) {
+      p.blinkTimer -= dt;
+      p.hidden = Math.floor(p.blinkTimer * 20) % 2 === 0;
+      if (p.blinkTimer <= 0) p.hidden = false;
+    }
+  }
+
+  _updatePlayerJump(dt) {
+    const p = this.state.player;
+    if (!p.isJumping) {
+      p.altitude = Math.max(0, p.altitude - dt * 6);
+      return;
+    }
+
+    p.jumpTimer -= dt;
+    const progress = 1 - Math.max(0, p.jumpTimer) / p.jumpDuration;
+    // Smooth sine-arc altitude curve
+    p.altitude = Math.sin(progress * Math.PI);
+
+    if (p.jumpTimer <= 0) {
+      p.isJumping = false;
+      p.altitude = 0;
+
+      // Landing: check multi-cloud jump achievements & consume 1 fuel!
+      if (this.mode === 'playing') {
+        if (this.singleJumpClouds >= 3) this._checkAchievement('tripleJump');
+        if (this.singleJumpClouds >= 4) this._checkAchievement('quadJump');
+        if (this.singleJumpClouds >= 5) this._checkAchievement('jump5Once');
+        if (this.singleJumpClouds >= 10) this._checkAchievement('jump10Once');
+
+        if (this.highestCloudsJumped >= 25) this._checkAchievement('jump25Round');
+        if (this.highestCloudsJumped >= 50) this._checkAchievement('jump50Round');
+        if (this.highestCloudsJumped >= 75) this._checkAchievement('jump75Round');
+
+        this.singleJumpClouds = 0;
+        this._consumeFuelUnit();
+      } else {
+        this.singleJumpClouds = 0;
+      }
+    }
+  }
+
+  _updatePlayerVisualScale(dt) {
+    const p = this.state.player;
+    const baseScale = this.state.shrinkActive ? 0.52 : 1.0;
+    const jumpBoost = p.altitude * (this.state.shrinkActive ? 0.25 : 0.28);
+    const targetScale = baseScale + jumpBoost;
+    p.scale += (targetScale - p.scale) * Math.min(1, dt * 10);
+  }
+
+  _updateFuel(dt) {
+    if (this.fuel > 0) {
+      this.fuelDrainAccum += dt;
+      if (this.fuelDrainAccum >= 20.0) {
+        this.fuelDrainAccum -= 20.0;
+        this._consumeFuelUnit();
+      }
+      if (this.fuel === 1 && !this.reserveActive) {
+        this.lowFuelBeepAccum += dt;
+        if (this.lowFuelBeepAccum >= 2.6) {
+          this.lowFuelBeepAccum = 0;
+          this.audio.playSfx('lowFuel');
+        }
+      }
+    } else if (this.reserveActive && this.reservePercent > 0) {
+      this.reserveDrainAccum += dt;
+      if (this.reserveDrainAccum >= 20.0) {
+        this.reserveDrainAccum -= 20.0;
+        this._consumeFuelUnit();
+      }
+      if (this.reservePercent <= 50) {
+        this.lowFuelBeepAccum += dt;
+        if (this.lowFuelBeepAccum >= 2.6) {
+          this.lowFuelBeepAccum = 0;
+          this.audio.playSfx('lowFuel');
+        }
+      }
+    }
+  }
+
+  _consumeFuelUnit() {
+    if (this.fuel > 0) {
+      this.fuel--;
+      if (this.fuel === 1 && !this.reserveActive) {
+        this.audio.playSfx('lowFuel');
+      }
+      if (this.fuel === 0 && !this.reserveActive) {
+        this._triggerOutOfFuel();
+      }
+    } else if (this.reserveActive) {
+      this.reservePercent -= 50;
+      if (this.reservePercent === 50) {
+        this.audio.playSfx('lowFuel');
+      } else if (this.reservePercent <= 0) {
+        this.reservePercent = 0;
+        this.reserveActive = false;
+        this._triggerOutOfFuel();
+      }
+    } else {
+      this._triggerOutOfFuel();
+    }
+    this._emitHud();
+  }
+
+  _updatePowerTimers(dt) {
+    if (this.windLockTimer > 0) {
+      this.windLockTimer = Math.max(0, this.windLockTimer - dt);
+    }
+
+    // Jet Jump countdown
+    if (this.state.jetActive) {
+      this.jetTimer -= dt;
+      if (this.jetTimer <= 0) {
+        this._endJetJump(true);
+      }
+    }
+
+    // Super Shrink countdown
+    if (this.state.shrinkActive) {
+      this.shrinkTimer -= dt;
+      if (this.shrinkTimer <= 0) {
+        this._endShrink(true);
+      }
+    }
+
+    // Power Pack active vs Cooldown (pauses cooldown during Jet Jump, per original!)
+    if (this.state.powerPackActive) {
+      this.powerPackTimer -= dt;
+      if (this.powerPackTimer <= 0) {
+        this.state.powerPackActive = false;
+        this.state.magnetActive = false;
+        this.powerPackCooldown = this.powerPackCooldownMax;
+        this.audio.playMusic('gameplay', true);
+      }
+    } else if (!this.state.jetActive && this.powerPackCooldown > 0) {
+      this.powerPackCooldown = Math.max(0, this.powerPackCooldown - dt);
+    }
+  }
+
+  _endJetJump(restoreMusic) {
+    this.state.jetActive = false;
+    this.jetTimer = 0;
+    if (restoreMusic && this.mode === 'playing' && !this.state.powerPackActive) {
+      this.audio.playMusic('gameplay', true);
+    }
+  }
+
+  _endShrink(playGrowSound) {
+    this.state.shrinkActive = false;
+    this.shrinkTimer = 0;
+    if (playGrowSound && this.mode === 'playing') {
+      this.audio.playSfx('grow');
+    }
+  }
+
+  _nextSpawnDelay() {
+    const score = this.score;
+    const isSuper = this.storage.data.speedMode === SPEED_MODES.SUPER_FAST;
+    let m = 22 - Math.min(12, Math.floor(score / 1000));
+    m = Math.max(10, m);
+
+    let diff;
+    if (!isSuper) {
+      if (score < 2000) diff = 5;
+      else if (score < 3000) diff = 4;
+      else if (score < 4000) diff = 3;
+      else if (score < 5000) diff = 2;
+      else diff = 1;
+    } else {
+      if (score < 1000) diff = 8;
+      else if (score < 2000) diff = 6;
+      else if (score < 3000) diff = 5;
+      else if (score < 4000) diff = 4;
+      else if (score < 5000) diff = 3;
+      else if (score < 6000) diff = 2;
+      else diff = 1;
+    }
+
+    const raw = (Math.floor(Math.random() * m) + diff) / 10;
+    // Slight adjustment when Jet Jump is active so clouds stream excitingly
+    return Math.max(0.18, this.state.jetActive ? raw * 0.55 : raw);
+  }
+
+  _spawnWave() {
+    // Exact PlayScene.m:4569 randomPattern (1..8)
+    const roll = Math.floor(Math.random() * 8) + 1;
+    if (roll >= 4 && this.score >= (this.patternCount + 1) * 1500) {
+      this.patternCount++;
+      const patternId = roll - 3; // 1..5
+      const baseX = 70 + Math.random() * (WORLD_W - 140);
+      const coords = getCoinPatternCoords(patternId, baseX);
+      for (const pt of coords) {
+        this.state.entities.push({
+          id: Math.random(),
+          kind: 'token',
+          x: pt.x,
+          y: pt.y,
+          w: 28,
+          h: 28,
+          seed: Math.random() * 6,
+        });
+      }
+      return;
+    }
+
+    // CloudPower.m spawn logic (randomNo 0..13)
+    const r = Math.floor(Math.random() * 14);
+    const x = 28 + Math.random() * (WORLD_W - 56);
+
+    if (r <= 3) {
+      this._spawnNormalCloud(x);
+    } else if (r <= 10) {
+      const rp = Math.floor(Math.random() * 9) + 1;
+      if (rp === 1 && this.score > 3500) {
+        this._spawnStormCloud(x);
+      } else if (rp === 4 && !this.state.shieldActive && !this.state.jetActive && this.score >= (this.shieldSpawnCount + 1) * 6000) {
+        this.shieldSpawnCount++;
+        this._spawnPickup('shield', x);
+      } else if (rp === 5 && !this.state.shrinkActive && !this.state.jetActive && this.score >= (this.shrinkSpawnCount + 1) * 5000) {
+        this.shrinkSpawnCount++;
+        this._spawnPickup('shrink', x);
+      } else if (rp === 6 && this.windMax > 0 && this.score >= (this.windSpawnCount + 1) * 4000) {
+        this.windSpawnCount++;
+        this._spawnPickup('wind', x);
+      } else if (rp === 7 && this.score >= (this.reserveSpawnCount + 1) * 2000) {
+        this.reserveSpawnCount++;
+        this._spawnPickup('reserve', x);
+      } else if (rp === 8 && !this.state.jetActive && !this.state.shrinkActive && this.score >= (this.jetSpawnCount + 1) * 4000) {
+        this.jetSpawnCount++;
+        this._spawnPickup('jet', x);
+      } else if (rp === 9 && !this.state.powerPackActive && this.score >= (this.powerPackSpawnCount + 1) * 4000) {
+        this.powerPackSpawnCount++;
+        this._spawnPickup('powerpack', x);
+      } else {
+        // Fallback to normal cloud
+        this._spawnNormalCloud(x, rp >= 4 ? 2 : 1);
+      }
+    } else if (r === 11) {
+      this._spawnPickup('bigToken', x);
+    } else {
+      this._spawnPickup('token', x);
+    }
+  }
+
+  _spawnNormalCloud(x, forceTier = null) {
+    let sizeTier = forceTier;
+    if (!sizeTier) {
+      if (this.score < 2000) sizeTier = 1;
+      else if (this.score < 5000) sizeTier = 2;
+      else sizeTier = Math.random() < 0.5 ? 2 : 3;
+    }
+    const dims = sizeTier === 1 ? [56, 40] : sizeTier === 2 ? [84, 58] : [118, 82];
+
+    let moveDir = 0;
+    if (this.score > 1000) {
+      const rm = Math.floor(Math.random() * 10);
+      if (rm <= 4) moveDir = 1;
+      else if (rm <= 8) moveDir = -1;
+    }
+
+    this.state.entities.push({
+      id: Math.random(),
+      kind: 'cloud',
+      sizeTier,
+      variant: Math.floor(Math.random() * 7) + 1,
+      x,
+      y: -60,
+      w: dims[0],
+      h: dims[1],
+      flipX: moveDir > 0,
+      moveDir,
+      moveTimer: 0,
+      seed: Math.random() * 10,
+      jumpedOver: false,
+      blownAway: false,
+    });
+  }
+
+  _spawnStormCloud(x) {
+    let moveDir = 0;
+    if (this.score > 1000) {
+      const rm = Math.floor(Math.random() * 10);
+      if (rm <= 4) moveDir = 1;
+      else if (rm <= 8) moveDir = -1;
+    }
+    this.state.entities.push({
+      id: Math.random(),
+      kind: 'storm',
+      sizeTier: 2,
+      x,
+      y: -70,
+      w: 98,
+      h: 72,
+      flipX: false,
+      moveDir,
+      moveTimer: 0,
+      seed: Math.random() * 10,
+      hitPlayer: false,
+      blownAway: false,
+    });
+  }
+
+  _spawnPickup(kind, x) {
+    const size = kind === 'bigToken' ? 36 : 30;
+    this.state.entities.push({
+      id: Math.random(),
+      kind,
+      x,
+      y: -36,
+      w: size,
+      h: size,
+      seed: Math.random() * 10,
+    });
+  }
+
+  _updateEntities(dt, pixelSpeed) {
+    const p = this.state.player;
+    const planeRadius = (this.state.shrinkActive ? 22 : 34);
+
+    for (let i = this.state.entities.length - 1; i >= 0; i--) {
+      const ent = this.state.entities[i];
+
+      if (ent.blownAway) {
+        ent.x -= 520 * dt;
+        ent.y -= 40 * dt;
+        if (ent.x < -120) this.state.entities.splice(i, 1);
+        continue;
+      }
+
+      // Vertical scroll
+      ent.y += pixelSpeed * dt;
+
+      // Horizontal cloud drift (reverses every 1.0s, matching PlayScene movementCloud = 1.0s)
+      if ((ent.kind === 'cloud' || ent.kind === 'storm') && ent.moveDir !== 0) {
+        ent.x += ent.moveDir * 105 * dt;
+        ent.moveTimer += dt;
+        if (ent.moveTimer >= 1.0 || ent.x < 30 || ent.x > WORLD_W - 30) {
+          ent.moveTimer = 0;
+          ent.moveDir *= -1;
+          ent.flipX = ent.moveDir > 0;
+        }
+      }
+
+      // Coin Magnet pulls yellow tokens smoothly toward the player's X!
+      if (this.state.magnetActive && (ent.kind === 'token' || ent.kind === 'bigToken') && ent.y > -20) {
+        ent.x += (p.x - ent.x) * Math.min(1, dt * 14);
+        if (Math.random() < 0.25) {
+          this._spawnParticles(ent.x, ent.y, '#fde047', 1, 30);
+        }
+      }
+
+      // Despawn off bottom
+      if (ent.y > WORLD_H + 90) {
+        this.state.entities.splice(i, 1);
+        continue;
+      }
+
+      // Collision Check (only while entity center is at or above plane center, matching PlayScene.m!)
+      if (ent.y <= p.y + 18) {
+        const entRadius = ent.w * (ent.kind === 'reserve' ? 0.45 : 0.4);
+        const dist = Math.hypot(p.x - ent.x, p.y - ent.y);
+        if (dist < planeRadius + entRadius) {
+          const remove = this._handleCollision(ent);
+          if (remove) {
+            this.state.entities.splice(i, 1);
+          }
+          if (this.mode !== 'playing') return;
+        }
+      }
+    }
+  }
+
+  _handleCollision(ent) {
+    const p = this.state.player;
+
+    if (ent.kind === 'cloud') {
+      // Jumping or Jet Jump -> fly safely OVER cloud and score!
+      if (p.isJumping || this.state.jetActive) {
+        if (!ent.jumpedOver) {
+          ent.jumpedOver = true;
+          const pts = ent.sizeTier === 1 ? 75 : ent.sizeTier === 2 ? 150 : 300;
+          this.score += pts;
+          this.singleJumpClouds++;
+          this.cloudMultiplier++;
+          this.highestCloudsJumped++;
+          this._addPopup(ent.x, ent.y - 16, `+${pts}`, '#fde047', 21);
+          this._spawnParticles(ent.x, ent.y, '#ffffff', 6, 70);
+          if (this.highestCloudsJumped >= 25) this._checkAchievement('jump25Round');
+          if (this.highestCloudsJumped >= 50) this._checkAchievement('jump50Round');
+          if (this.highestCloudsJumped >= 75) this._checkAchievement('jump75Round');
+          this._checkScoreAchievements();
+        }
+        return false;
+      }
+
+      // Power Pack -> SMASH cloud for +300!
+      if (this.state.powerPackActive) {
+        this.score += 300;
+        this.roundStats.powerPackHits++;
+        this.audio.playSfx('smash');
+        this.state.screenShake = 0.25;
+        this._spawnParticles(ent.x, ent.y, '#ffffff', 16, 150);
+        this._spawnParticles(ent.x, ent.y, '#4ade80', 8, 120);
+        this._addPopup(ent.x, ent.y, '+300', '#4ade80', 23);
+        if (this.roundStats.powerPackHits >= 5) this._checkAchievement('powerPack5');
+        if (this.roundStats.powerPackHits >= 10) this._checkAchievement('powerPack10');
+        if (this.roundStats.powerPackHits >= 20) this._checkAchievement('powerPack20');
+        this._checkScoreAchievements();
+        return true;
+      }
+
+      // Shield -> absorbs 1 normal cloud hit!
+      if (this.state.shieldActive) {
+        this.state.shieldActive = false;
+        p.blinkTimer = 0.35;
+        this.state.screenShake = 0.5;
+        this.audio.playSfx('shieldBreak');
+        this._spawnParticles(ent.x, ent.y, '#38bdf8', 18, 160);
+        this._addPopup(p.x, p.y - 42, 'SHIELD SAVED!', '#38bdf8', 17);
+        return true;
+      }
+
+      // Unprotected Crash! -> Iconic SwishFish Cloud Zoom Game Over!
+      this._triggerCloudCrash(ent);
+      return true;
+    }
+
+    if (ent.kind === 'storm') {
+      // Jumping or Jet Jump passes safely over storm cloud
+      if (p.isJumping || this.state.jetActive) return false;
+
+      // SECRET COMBO: Power Pack + Storm Cloud -> +2.0s & COIN MAGNET!!
+      if (this.state.powerPackActive) {
+        this.powerPackTimer += 2.0;
+        this.state.magnetActive = true;
+        this.audio.playSfx('magnet');
+        this.state.screenShake = 0.4;
+        this._spawnParticles(ent.x, ent.y, '#facc15', 22, 180);
+        this._addPopup(ent.x, ent.y, 'COIN MAGNET +2s!', '#fde047', 19);
+        this._checkAchievement('magnetCombo');
+        return true;
+      }
+
+      // Normal flight hit by Storm Cloud -> Lightning Jolt resets cloud multiplier to 0 & strips Shield!
+      if (!ent.hitPlayer) {
+        ent.hitPlayer = true;
+        this.cloudMultiplier = 0;
+        if (this.state.shieldActive) this.state.shieldActive = false;
+        p.blinkTimer = 0.4;
+        this.state.flashAlpha = 0.9;
+        this.state.screenShake = 0.85;
+        this.audio.playSfx('thunder');
+        this._spawnParticles(p.x, p.y, '#fde047', 18, 170);
+        this._addPopup(p.x, p.y - 40, 'ZAPPED! x0', '#fde047', 20);
+        this.roundStats.lightningHits++;
+        if (this.roundStats.lightningHits >= 5) this._checkAchievement('lightning5');
+        this._emitHud();
+      }
+      return false;
+    }
+
+    // Tokens (only collectible when NOT regular-jumping, or during Jet/PowerPack!)
+    if (ent.kind === 'token' || ent.kind === 'bigToken') {
+      if (p.isJumping && !this.state.jetActive && !this.state.powerPackActive) return false;
+
+      const isBig = ent.kind === 'bigToken';
+      const mult = this.activeUtils.doubleTokens ? 2 : 1;
+      const tokenGain = (isBig ? 2 : 1) * mult;
+      const ptsGain = (isBig ? 20 : 10) * mult;
+      const fuelGain = isBig ? 4 : 2;
+
+      this.runTokens += tokenGain;
+      this.score += ptsGain;
+      this.fuel = Math.min(this.maxFuel, this.fuel + fuelGain);
+      this.audio.playSfx(isBig ? 'bigToken' : 'token');
+      this._spawnParticles(ent.x, ent.y, '#fde047', isBig ? 14 : 8, 110);
+      this._addPopup(ent.x, ent.y - 12, `+${ptsGain}`, '#fde047', isBig ? 22 : 18);
+
+      // Lifetime token achievements checked live
+      const lifeTotal = this.storage.data.lifetimeTokens + this.runTokens;
+      if (lifeTotal >= 100) this._checkAchievement('lifeTokens100');
+      if (lifeTotal >= 500) this._checkAchievement('lifeTokens500');
+      if (lifeTotal >= 2000) this._checkAchievement('lifeTokens2000');
+      if (lifeTotal >= 5000) this._checkAchievement('lifeTokens5000');
+      if (lifeTotal >= 10000) this._checkAchievement('lifeTokens10000');
+      if (lifeTotal >= 15000) this._checkAchievement('lifeTokens15000');
+      this._checkScoreAchievements();
+      return true;
+    }
+
+    if (ent.kind === 'reserve') {
+      if (p.isJumping && !this.state.jetActive && !this.state.powerPackActive) return false;
+      this.reserveActive = true;
+      this.reservePercent = 100;
+      this.reserveDrainAccum = 0;
+      this.score += 50;
+      this.audio.playSfx('reserve');
+      this._spawnParticles(ent.x, ent.y, '#ef4444', 14, 120);
+      this._addPopup(ent.x, ent.y - 14, 'RESERVE +50', '#fca5a5', 18);
+      return true;
+    }
+
+    if (ent.kind === 'shield') {
+      if (p.isJumping || this.state.shieldActive) return false;
+      this.state.shieldActive = true;
+      this.audio.playSfx('shield');
+      this._spawnParticles(p.x, p.y, '#38bdf8', 16, 130);
+      this._addPopup(p.x, p.y - 40, 'SHIELD ON!', '#7dd3fc', 19);
+      this.roundStats.shieldUses++;
+      this.roundStats.usedShield = true;
+      if (this.roundStats.shieldUses >= 3) this._checkAchievement('shield3');
+      this._checkAllPowerUpsAchievement();
+      return true;
+    }
+
+    if (ent.kind === 'shrink') {
+      if (p.isJumping || this.state.shrinkActive || this.state.jetActive || this.state.powerPackActive) return false;
+      this.state.shrinkActive = true;
+      this.shrinkTimer = this.storage.getUpgradeValue('smallPlane') || 5;
+      this.score += 100;
+      this.audio.playSfx('shrink');
+      this._spawnParticles(p.x, p.y, '#38bdf8', 14, 120);
+      this._addPopup(p.x, p.y - 36, 'SHRINK +100', '#7dd3fc', 19);
+      this.roundStats.shrinkUses++;
+      this.roundStats.usedShrink = true;
+      if (this.roundStats.shrinkUses >= 5) this._checkAchievement('shrink5');
+      this._checkAllPowerUpsAchievement();
+      return true;
+    }
+
+    if (ent.kind === 'wind') {
+      if (p.isJumping) return false;
+      this.windBullets = Math.min(this.windMax, this.windBullets + 1);
+      this.score += 100;
+      this.audio.playSfx('windPickup');
+      this._spawnParticles(ent.x, ent.y, '#fb923c', 12, 110);
+      this._addPopup(ent.x, ent.y - 14, 'WIND +100', '#fdba74', 18);
+      return true;
+    }
+
+    if (ent.kind === 'jet') {
+      if (p.isJumping || this.state.shrinkActive || this.state.powerPackActive || this.state.jetActive) return false;
+      this.state.jetActive = true;
+      this.jetTimer = this.storage.getUpgradeValue('jetJump') || 2;
+      this.audio.playSfx('jetStart');
+      this.audio.playMusic('jet', true);
+      this._spawnParticles(p.x, p.y + 20, '#f97316', 20, 170);
+      this._addPopup(p.x, p.y - 44, 'JET JUMP!', '#fde047', 22);
+      this.roundStats.jetUses++;
+      this.roundStats.usedJet = true;
+      if (this.roundStats.jetUses >= 5) this._checkAchievement('jet5');
+      this._checkAllPowerUpsAchievement();
+      return true;
+    }
+
+    if (ent.kind === 'powerpack') {
+      if (p.isJumping || this.state.shrinkActive || this.state.powerPackActive) return false;
+      this.powerPackCooldown = 0;
+      this.audio.playSfx('windPickup');
+      this._spawnParticles(ent.x, ent.y, '#4ade80', 16, 130);
+      this._addPopup(p.x, p.y - 40, 'POWER READY!', '#4ade80', 19);
+      this._emitHud();
+      return true;
+    }
+
+    return false;
+  }
+
+  _triggerCloudCrash(cloudEnt) {
+    this.mode = 'dying';
+    this.deathReason = 'cloud';
+    this.deathTimer = 1.35;
+    this.state.crashingCloud = { ...cloudEnt, zoomScale: 1 };
+    this.state.screenShake = 1.0;
+    this.audio.stopMusic(true);
+    this.audio.playSfx('crash');
+    this._spawnParticles(this.state.player.x, this.state.player.y, '#ffffff', 24, 200);
+  }
+
+  _triggerOutOfFuel() {
+    if (this.mode === 'dying' || this.mode === 'gameover') return;
+    this.mode = 'dying';
+    this.deathReason = 'fuel';
+    this.deathTimer = 1.85;
+    this.audio.stopMusic(true);
+    this.audio.playSfx('outOfFuel');
+    this._addPopup(this.state.player.x, this.state.player.y - 40, 'OUT OF FUEL!', '#f87171', 22);
+  }
+
+  _updateDying(dt) {
+    this.deathTimer -= dt;
+    if (this.deathReason === 'cloud' && this.state.crashingCloud) {
+      // Iconic SwishFish zooming cloud right into the camera!
+      this.state.crashingCloud.zoomScale += dt * 11;
+      this.state.crashingCloud.x += (WORLD_W / 2 - this.state.crashingCloud.x) * dt * 3;
+      this.state.crashingCloud.y += (WORLD_H / 2 - this.state.crashingCloud.y) * dt * 3;
+      if (this.deathTimer < 0.45) {
+        this.state.flashAlpha = Math.min(0.95, this.state.flashAlpha + dt * 2.5);
+      }
+    } else if (this.deathReason === 'fuel') {
+      // Spiral down into the ocean & splash!
+      this.state.player.scale = Math.max(0, this.state.player.scale - dt * 0.56);
+      this.state.player.tiltAngle += dt * 6.5;
+      this.state.waterOffset += 18 * dt;
+      if (this.deathTimer < 0.35 && this.deathTimer + dt >= 0.35) {
+        this._spawnParticles(this.state.player.x, this.state.player.y, '#e0f2fe', 24, 140);
+      }
+    }
+
+    if (this.deathTimer <= 0) {
+      this._finalizeGameOver();
+    }
+  }
+
+  _finalizeGameOver() {
+    this.mode = 'gameover';
+    const d = this.storage.data;
+    const isNewBestScore = this.score > d.bestScore;
+    const isNewBestClouds = this.highestCloudsJumped > d.bestClouds;
+
+    if (isNewBestScore) d.bestScore = this.score;
+    if (isNewBestClouds) d.bestClouds = this.highestCloudsJumped;
+    d.tokens += this.runTokens;
+    d.lifetimeTokens += this.runTokens;
+    this.storage.save();
+
+    // Check single-round token achievements
+    if (this.runTokens >= 75) this._checkAchievement('roundTokens75');
+    if (this.runTokens >= 150) this._checkAchievement('roundTokens150');
+    if (this.runTokens >= 300) this._checkAchievement('roundTokens300');
+
+    this.cb.onGameOver?.({
+      reason: this.deathReason,
+      score: this.score,
+      clouds: this.highestCloudsJumped,
+      tokens: this.runTokens,
+      bestScore: d.bestScore,
+      bestClouds: d.bestClouds,
+      totalTokens: d.tokens,
+      isNewBestScore,
+      isNewBestClouds,
+    });
+  }
+
+  _checkScoreAchievements() {
+    if (!this.hasJumpedAtAll && this.score >= 2500) this._checkAchievement('noJump2500');
+    if (this.score >= 5000) this._checkAchievement('score5k');
+    if (this.score >= 10000) this._checkAchievement('score10k');
+    if (this.score >= 20000) this._checkAchievement('score20k');
+    if (this.score >= 35000) this._checkAchievement('score35k');
+  }
+
+  _checkAllPowerUpsAchievement() {
+    const r = this.roundStats;
+    if (r.usedWind && r.usedPowerPack && r.usedJet && r.usedShrink && r.usedShield) {
+      this._checkAchievement('allPowerUps');
+    }
+  }
+
+  _checkAchievement(id) {
+    if (this.storage.unlockAchievement(id)) {
+      this.audio.playSfx('trophy');
+      this.cb.onAchievement?.(id);
+    }
+  }
+
+  _spawnParticles(x, y, color, count, speed) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.35 + Math.random() * 0.75);
+      const life = 0.35 + Math.random() * 0.4;
+      this.state.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        color,
+        size: 3 + Math.random() * 4.5,
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  _updateParticles(dt) {
+    for (let i = this.state.particles.length - 1; i >= 0; i--) {
+      const pt = this.state.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) this.state.particles.splice(i, 1);
+    }
+  }
+
+  _addPopup(x, y, text, color = '#fde047', size = 20) {
+    this.state.popups.push({
+      x: Math.max(48, Math.min(WORLD_W - 48, x)),
+      y,
+      text,
+      color,
+      size,
+      life: 0.95,
+      maxLife: 0.95,
+    });
+  }
+
+  _updatePopups(dt) {
+    for (let i = this.state.popups.length - 1; i >= 0; i--) {
+      const pop = this.state.popups[i];
+      pop.y -= 72 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) this.state.popups.splice(i, 1);
+    }
+  }
+
+  _emitHud() {
+    this.cb.onHudUpdate?.({
+      score: this.score,
+      cloudMultiplier: this.cloudMultiplier,
+      fuel: this.fuel,
+      maxFuel: this.maxFuel,
+      reserveActive: this.reserveActive,
+      reservePercent: this.reservePercent,
+      runTokens: this.runTokens,
+      windBullets: this.windBullets,
+      windMax: this.windMax,
+      powerPackCooldown: this.powerPackCooldown,
+      powerPackCooldownMax: this.powerPackCooldownMax,
+      powerPackActive: this.state.powerPackActive,
+      powerPackTimer: this.powerPackTimer,
+      magnetActive: this.state.magnetActive,
+      jetActive: this.state.jetActive,
+      jetTimer: this.jetTimer,
+      shrinkActive: this.state.shrinkActive,
+      shrinkTimer: this.shrinkTimer,
+      shieldActive: this.state.shieldActive,
+      activeUtils: this.activeUtils,
+    });
+  }
+}

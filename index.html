@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SwishFish" />
+  <meta name="theme-color" content="#0891b2" />
+  <meta name="description" content="SwishFish: The Plane Game — Modernized HTML5 edition of the classic iPhone sky-arcade game." />
+  <title>SwishFish: The Plane Game</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230891b2'/%3E%3Cpath d='M32 10 L38 28 L56 32 L38 36 L35 54 L29 54 L26 36 L8 32 L26 28 Z' fill='%23ef4444' stroke='%230f172a' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="sf-shell">
+    <main id="arcadeStage" class="sf-stage" aria-label="SwishFish: The Plane Game">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Live Trophy Toast -->
+      <div id="trophyToast" class="sf-toast" role="status" aria-live="polite">
+        <div id="toastTitle" class="sf-toast-title"></div>
+        <div id="toastDesc" class="sf-toast-desc"></div>
+      </div>
+
+      <!-- Splash Screen -->
+      <section id="screenSplash" class="sf-screen sf-splash" data-action="skipSplash">
+        <div class="sf-splash-logo">SwishFish</div>
+        <div id="splashStamp" class="sf-splash-stamp">ADVENTURES</div>
+        <div class="sf-splash-sub">The Plane Game • Modern HTML5 Edition</div>
+      </section>
+
+      <!-- Main Menu -->
+      <section id="screenMenu" class="sf-screen sf-menu sf-hidden">
+        <div>
+          <div class="sf-menu-topbar">
+            <div class="sf-stat-chip">🏆 Best: <span id="menuBestScore">0</span></div>
+            <div class="sf-stat-chip">🪙 <span id="menuTokens">0</span></div>
+            <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick">🔊 Sound On</button>
+          </div>
+          <div class="sf-title-cloud">
+            <div class="sf-title-kicker">SwishFish Presents</div>
+            <h1 class="sf-title-main" style="margin:0">The Plane</h1>
+            <div class="sf-title-sub">Game</div>
+          </div>
+        </div>
+
+        <div class="sf-menu-actions">
+          <button id="btnPlay" class="sf-btn play-big" data-action="play">✈️ PLAY FLIGHT</button>
+          <div class="sf-menu-row">
+            <button id="btnStore" class="sf-btn primary" data-action="store">🛒 Store</button>
+            <button id="btnHangar" class="sf-btn secondary" data-action="hangar">🛠️ The Hangar</button>
+          </div>
+          <div class="sf-menu-row">
+            <button id="btnInstructions" class="sf-btn ghost" style="white-space:nowrap;font-size:13px;padding:11px 10px" data-action="instructions">📖 How to Play</button>
+            <button id="btnTrophies" class="sf-btn ghost" style="white-space:nowrap;font-size:13px;padding:11px 10px" data-action="trophies">🏆 Trophies <span id="menuTrophyCount">0/40</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pre-Flight Items Summary -->
+      <section id="screenPreflight" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">Pre-Flight Check</h2>
+          <button class="sf-btn ghost sm" data-action="hangar">🛠️ Hangar</button>
+        </div>
+        <div id="preflightBody" class="sf-scroll-body"></div>
+        <div class="sf-progress-outer"><div id="preflightBar" class="sf-progress-inner"></div></div>
+        <div class="sf-menu-row">
+          <button class="sf-btn ghost sm" data-action="menu">Back</button>
+          <button id="btnLaunchNow" class="sf-btn play-big sm" data-action="launchNow">Launch Now ✈️</button>
+        </div>
+      </section>
+
+      <!-- Live HUD -->
+      <section id="screenHud" class="sf-screen sf-hud sf-hidden">
+        <div class="sf-hud-top">
+          <div class="sf-hud-left">
+            <div class="sf-score-box">
+              <div id="hudScore" class="sf-score-num">0</div>
+              <div class="sf-mult-row">
+                <span>☁️ <span id="hudCloudMult">×00</span></span>
+                <span id="hudPps">+0/s</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sf-hud-right">
+            <div class="sf-fuel-box">
+              <div class="sf-fuel-head">
+                <span>⛽ FUEL</span>
+                <span id="hudFuelText">6/6</span>
+              </div>
+              <div class="sf-fuel-track">
+                <div id="hudFuelBar" class="sf-fuel-fill"></div>
+              </div>
+              <div id="hudReserveWrap" class="sf-reserve-wrap sf-hidden">
+                <span>🔴</span>
+                <div class="sf-reserve-track"><div id="hudReserveBar" class="sf-reserve-fill"></div></div>
+              </div>
+            </div>
+            <div class="sf-hud-right-row">
+              <div class="sf-stat-chip">🪙 <span id="hudRunTokens">0</span></div>
+              <button id="btnPause" class="sf-icon-btn" data-action="pause" aria-label="Pause">⏸</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="hudActiveTimer" class="sf-active-pill sf-hidden"></div>
+
+        <div class="sf-hud-sides">
+          <button id="hudWindBtn" class="sf-side-btn wind sf-hidden" data-action="hudWind" title="Trigger Wind Gust (Q)">
+            <span>🌪️</span>
+            <span id="hudWindCount">0</span>
+          </button>
+          <button id="hudPowerBtn" class="sf-side-btn power cooling" data-action="hudPower" title="Activate Power Pack (Swipe Up or E)">
+            <span>⚡</span>
+            <span id="hudPowerLabel">45s</span>
+          </button>
+        </div>
+
+        <div class="sf-hud-bottom">
+          <div id="hudControlHint" class="sf-hint-pill">Drag or A/D: Steer • Tap / Space: Jump • Swipe Up / E: Power Pack</div>
+        </div>
+      </section>
+
+      <!-- Interactive Tutorial Overlay -->
+      <section id="screenTutorial" class="sf-screen sf-tutorial-overlay sf-hidden">
+        <div class="sf-tutorial-card">
+          <h3 id="tutTitle">Flight School</h3>
+          <p id="tutBody"></p>
+          <div id="tutActions" class="sf-tut-actions"></div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screenPause" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-pause-box">
+          <h2 class="sf-sheet-title" style="text-align:center;font-size:28px">Paused</h2>
+          <button class="sf-btn play-big" data-action="resume">▶️ Resume Flight</button>
+          <div class="sf-card">
+            <div class="sf-setting-row">
+              <span class="sf-card-title">Controls</span>
+              <button id="pauseCtrlBtn" class="sf-btn secondary sm" data-action="pauseControlToggle">Manual (Drag)</button>
+            </div>
+            <div class="sf-setting-row">
+              <span class="sf-card-title">Audio</span>
+              <div style="display:flex;gap:6px">
+                <button id="pauseMusicBtn" class="sf-btn ghost sm" data-action="toggleMusic">Music: ON</button>
+                <button id="pauseSfxBtn" class="sf-btn ghost sm" data-action="toggleSfx">SFX: ON</button>
+              </div>
+            </div>
+          </div>
+          <div class="sf-menu-row">
+            <button class="sf-btn primary" data-action="restart">🔄 Restart</button>
+            <button class="sf-btn danger" data-action="quitToMenu">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resume Countdown -->
+      <section id="screenCountdown" class="sf-screen sf-countdown sf-hidden">
+        <div id="countdownNum" class="sf-countdown-num">3</div>
+      </section>
+
+      <!-- Game Over -->
+      <section id="screenGameover" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-gameover-card">
+          <div id="goBadge" class="sf-go-badge cloud">☁️ CLOUD CRASH</div>
+          <h2 id="goTitle" class="sf-sheet-title" style="font-size:26px">Bumped a Cloud!</h2>
+          <div id="goScore" class="sf-go-score">0</div>
+          <div id="goNewBest" class="sf-new-best sf-hidden">★ NEW HIGH SCORE ★</div>
+
+          <div class="sf-go-stats">
+            <div class="sf-go-stat"><span>Clouds Jumped</span><strong id="goClouds">0</strong></div>
+            <div class="sf-go-stat"><span>Tokens Earned</span><strong id="goTokens">+0</strong></div>
+            <div class="sf-go-stat"><span>Best Score</span><strong id="goBestScore">0</strong></div>
+            <div class="sf-go-stat"><span>Best Clouds</span><strong id="goBestClouds">0</strong></div>
+          </div>
+
+          <div class="sf-stat-chip">Total Wallet: 🪙 <span id="goWallet">0</span></div>
+
+          <div style="width:100%;display:flex;flex-direction:column;gap:9px;margin-top:4px">
+            <button class="sf-btn play-big" data-action="restart">✈️ Fly Again</button>
+            <div class="sf-menu-row">
+              <button class="sf-btn primary" data-action="store">🛒 Store</button>
+              <button class="sf-btn ghost" data-action="menu">🏠 Menu</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Store Screen -->
+      <section id="screenStore" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">🛒 Store</h2>
+          <div class="sf-stat-chip">🪙 <span id="storeTokens">0</span></div>
+          <button class="sf-btn ghost sm" data-action="menu">Menu</button>
+        </div>
+        <div class="sf-tabs">
+          <button class="sf-tab-pill active" data-action="storeTab" data-param="powerups">Power-Ups</button>
+          <button class="sf-tab-pill" data-action="storeTab" data-param="utilities">Utilities</button>
+          <button class="sf-tab-pill" data-action="storeTab" data-param="characters">Fleet</button>
+          <button class="sf-tab-pill" data-action="storeTab" data-param="bonuses">Free ★</button>
+        </div>
+        <div id="storeContent" class="sf-scroll-body"></div>
+      </section>
+
+      <!-- The Hangar -->
+      <section id="screenHangar" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">🛠️ The Hangar</h2>
+          <button class="sf-btn ghost sm" data-action="menu">Menu</button>
+        </div>
+        <div id="hangarContent" class="sf-scroll-body"></div>
+      </section>
+
+      <!-- Instructions -->
+      <section id="screenInstructions" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">📖 How to Play</h2>
+          <button class="sf-btn ghost sm" data-action="menu">Menu</button>
+        </div>
+        <div id="instDots" class="sf-tabs"></div>
+        <div id="instBody" class="sf-scroll-body"></div>
+      </section>
+
+      <!-- Trophies -->
+      <section id="screenTrophies" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">🏆 Trophies</h2>
+          <button class="sf-btn ghost sm" data-action="menu">Menu</button>
+        </div>
+        <div id="trophiesSummary" class="sf-info-banner"></div>
+        <div id="trophiesList" class="sf-scroll-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

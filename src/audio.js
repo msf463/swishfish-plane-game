@@ -1,0 +1,323 @@
+// SwishFish: The Plane Game — Dual-Mode Audio Engine
+// Supports Modern Procedural Web Audio Synth (100% self-contained) AND Classic 2011 Audio Files
+
+const CLASSIC_SFX = {
+  stamp: 'assets/audio/adventuresStampPreload.wav',
+  click: 'assets/audio/SoundFX-ButtonPress.wav',
+  jump: 'assets/audio/SoundFX-Jump.wav',
+  token: 'assets/audio/shinyDingToken.mp3',
+  bigToken: 'assets/audio/shinyDingToken.mp3',
+  reserve: 'assets/audio/reserveTokenPowerUp.mp3',
+  shield: 'assets/audio/shieldPowerUp.mp3',
+  shrink: 'assets/audio/shrinkingPowerUp.mp3',
+  grow: 'assets/audio/growingup.mp3',
+  windPickup: 'assets/audio/SoundFX-PowerUp.wav',
+  windGust: 'assets/audio/useOfWindGust.mp3',
+  thunder: 'assets/audio/SoundFX-Thunder.wav',
+  lowFuel: 'assets/audio/halfTokenFuelRemaining.mp3',
+  outOfFuel: 'assets/audio/outOfFuelFalling.m4a',
+  crash: 'assets/audio/SoundFX-Crash.wav',
+  buy: 'assets/audio/storeBuy.mp3',
+  trophy: 'assets/audio/SoundFX-Jump.wav',
+};
+
+const CLASSIC_BGM = {
+  menu: 'assets/audio/Menu.mp3',
+  gameplay: 'assets/audio/Gameplay.mp3',
+  store: 'assets/audio/StoreMusic.mp3',
+  jet: 'assets/audio/jetJumpPowerup.wav',
+  powerpack: 'assets/audio/StoreMusic.mp3',
+};
+
+// Cheerful upbeat tropical sky-arcade chord/melody loops for Synth BGM
+const SYNTH_TRACKS = {
+  menu: {
+    tempo: 132,
+    notes: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46, 523.25, 659.25, 783.99, 1046.5, 987.77, 783.99, 659.25, 587.33],
+    bass: [130.81, 196.0, 146.83, 220.0, 130.81, 196.0, 196.0, 146.83],
+  },
+  gameplay: {
+    tempo: 152,
+    notes: [659.25, 783.99, 880.0, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33, 698.46, 880.0, 783.99, 659.25, 587.33, 523.25, 587.33],
+    bass: [130.81, 130.81, 174.61, 174.61, 196.0, 196.0, 130.81, 196.0],
+  },
+  store: {
+    tempo: 118,
+    notes: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25],
+    bass: [130.81, 164.81, 174.61, 196.0, 146.83, 196.0, 130.81, 196.0],
+  },
+  jet: {
+    tempo: 210,
+    notes: [783.99, 987.77, 1174.66, 1318.51, 1174.66, 987.77, 880.0, 1046.5],
+    bass: [196.0, 246.94, 293.66, 261.63],
+  },
+  powerpack: {
+    tempo: 176,
+    notes: [587.33, 739.99, 880.0, 1174.66, 1108.73, 880.0, 739.99, 880.0],
+    bass: [146.83, 220.0, 196.0, 220.0],
+  },
+};
+
+export class AudioManager {
+  constructor(storage, { allowClassic = true } = {}) {
+    this.storage = storage;
+    this.allowClassic = allowClassic;
+    this.ctx = null;
+    this.currentTrack = null;
+    this.synthTimer = null;
+    this.synthStep = 0;
+    this.classicBgmEl = null;
+    this.classicCache = new Map();
+    this.unlocked = false;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        this.ctx = new AC();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    this.unlocked = true;
+    if (this.currentTrack && this.storage.data.musicEnabled) {
+      this.playMusic(this.currentTrack, true);
+    }
+  }
+
+  useClassic() {
+    return this.allowClassic && this.storage.data.audioMode === 'classic';
+  }
+
+  syncMusicState() {
+    if (!this.storage.data.musicEnabled) {
+      this.stopMusic(false);
+    } else if (this.currentTrack) {
+      this.playMusic(this.currentTrack, true);
+    }
+  }
+
+  stopMusic(clearTrack = true) {
+    if (this.synthTimer) {
+      clearInterval(this.synthTimer);
+      this.synthTimer = null;
+    }
+    if (this.classicBgmEl) {
+      try {
+        this.classicBgmEl.pause();
+        this.classicBgmEl.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+    if (clearTrack) this.currentTrack = null;
+  }
+
+  playMusic(trackName, forceRestart = false) {
+    if (!forceRestart && this.currentTrack === trackName && (this.synthTimer || (this.classicBgmEl && !this.classicBgmEl.paused))) {
+      return;
+    }
+    this.stopMusic(false);
+    this.currentTrack = trackName;
+    if (!this.storage.data.musicEnabled || !this.unlocked) return;
+
+    if (this.useClassic() && CLASSIC_BGM[trackName]) {
+      const src = CLASSIC_BGM[trackName];
+      if (!this.classicBgmEl || !this.classicBgmEl.src.endsWith(src)) {
+        this.classicBgmEl = new Audio(src);
+        this.classicBgmEl.loop = true;
+        this.classicBgmEl.volume = 0.35;
+      }
+      this.classicBgmEl.play().catch(() => {
+        this.startSynthLoop(trackName);
+      });
+      return;
+    }
+
+    this.startSynthLoop(trackName);
+  }
+
+  startSynthLoop(trackName) {
+    const track = SYNTH_TRACKS[trackName] || SYNTH_TRACKS.gameplay;
+    if (!this.ctx) return;
+    this.synthStep = 0;
+    const stepMs = (60 / track.tempo / 2) * 1000;
+    this.synthTimer = setInterval(() => {
+      if (!this.storage.data.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      const note = track.notes[this.synthStep % track.notes.length];
+      const bass = track.bass[Math.floor(this.synthStep / 2) % track.bass.length];
+
+      // Warm marimba-like lead
+      this._tone(note, 'triangle', 0.055, 0.14, now);
+      // Soft sub-bass on even beats
+      if (this.synthStep % 2 === 0) {
+        this._tone(bass, 'sine', 0.06, 0.22, now);
+      }
+      this.synthStep++;
+    }, stepMs);
+  }
+
+  playSfx(name) {
+    if (!this.storage.data.sfxEnabled) return;
+    if (!this.unlocked) this.unlock();
+
+    if (this.useClassic() && CLASSIC_SFX[name]) {
+      try {
+        const audio = new Audio(CLASSIC_SFX[name]);
+        audio.volume = name === 'crash' || name === 'thunder' ? 0.5 : 0.4;
+        audio.play().catch(() => this._playSynthSfx(name));
+        return;
+      } catch {
+        // fall through to synth
+      }
+    }
+    this._playSynthSfx(name);
+  }
+
+  _tone(freq, type, vol, dur, startTime = null, endFreq = null) {
+    if (!this.ctx) return;
+    const t = startTime ?? this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+    }
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  _noise(vol, dur, filterFreq = 800, filterType = 'bandpass') {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const sampleCount = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      ch[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(filterFreq, t);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(t);
+  }
+
+  _playSynthSfx(name) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    switch (name) {
+      case 'click':
+        this._tone(580, 'triangle', 0.12, 0.06, now, 740);
+        break;
+      case 'stamp':
+        this._tone(160, 'sawtooth', 0.16, 0.16, now, 65);
+        this._noise(0.14, 0.12, 420, 'lowpass');
+        break;
+      case 'jump':
+        this._tone(260, 'sine', 0.16, 0.24, now, 680);
+        this._tone(390, 'triangle', 0.09, 0.22, now + 0.03, 920);
+        break;
+      case 'token':
+        this._tone(987.77, 'sine', 0.14, 0.08, now);
+        this._tone(1318.51, 'sine', 0.14, 0.16, now + 0.06);
+        break;
+      case 'bigToken':
+        this._tone(880, 'sine', 0.14, 0.07, now);
+        this._tone(1174.66, 'sine', 0.14, 0.08, now + 0.05);
+        this._tone(1567.98, 'triangle', 0.16, 0.2, now + 0.1);
+        break;
+      case 'reserve':
+        this._tone(523.25, 'triangle', 0.16, 0.09, now);
+        this._tone(659.25, 'triangle', 0.16, 0.09, now + 0.07);
+        this._tone(1046.5, 'sine', 0.18, 0.24, now + 0.14);
+        break;
+      case 'shield':
+        this._tone(440, 'sine', 0.15, 0.28, now, 880);
+        this._tone(660, 'triangle', 0.12, 0.26, now + 0.05, 1320);
+        break;
+      case 'shieldBreak':
+        this._noise(0.18, 0.18, 1600, 'highpass');
+        this._tone(520, 'sawtooth', 0.14, 0.22, now, 140);
+        break;
+      case 'shrink':
+        this._tone(880, 'sine', 0.14, 0.28, now, 280);
+        break;
+      case 'grow':
+        this._tone(280, 'sine', 0.14, 0.28, now, 780);
+        break;
+      case 'windPickup':
+        this._tone(420, 'triangle', 0.12, 0.1, now, 640);
+        this._tone(640, 'sine', 0.12, 0.14, now + 0.08, 960);
+        break;
+      case 'windGust':
+        this._noise(0.26, 0.55, 650, 'bandpass');
+        this._tone(360, 'sine', 0.12, 0.45, now, 120);
+        break;
+      case 'jetStart':
+        this._noise(0.22, 0.42, 1200, 'bandpass');
+        this._tone(220, 'sawtooth', 0.12, 0.35, now, 880);
+        break;
+      case 'powerPack':
+        this._tone(523.25, 'sawtooth', 0.1, 0.12, now);
+        this._tone(659.25, 'sawtooth', 0.1, 0.12, now + 0.06);
+        this._tone(783.99, 'triangle', 0.14, 0.14, now + 0.12);
+        this._tone(1046.5, 'sine', 0.16, 0.25, now + 0.18);
+        break;
+      case 'magnet':
+        this._tone(659.25, 'sine', 0.14, 0.1, now);
+        this._tone(987.77, 'sine', 0.14, 0.1, now + 0.06);
+        this._tone(1318.51, 'triangle', 0.16, 0.22, now + 0.12);
+        this._tone(1567.98, 'sine', 0.14, 0.28, now + 0.18);
+        break;
+      case 'smash':
+        this._noise(0.16, 0.14, 900, 'lowpass');
+        this._tone(320, 'triangle', 0.14, 0.12, now, 520);
+        break;
+      case 'thunder':
+        this._noise(0.32, 0.5, 320, 'lowpass');
+        this._tone(140, 'sawtooth', 0.18, 0.32, now, 42);
+        break;
+      case 'lowFuel':
+        this._tone(740, 'square', 0.08, 0.1, now);
+        this._tone(587, 'square', 0.08, 0.12, now + 0.14);
+        break;
+      case 'outOfFuel':
+        this._tone(520, 'sawtooth', 0.14, 0.85, now, 95);
+        break;
+      case 'crash':
+        this._noise(0.35, 0.45, 280, 'lowpass');
+        this._tone(180, 'sawtooth', 0.22, 0.38, now, 40);
+        break;
+      case 'buy':
+        this._tone(659.25, 'triangle', 0.14, 0.08, now);
+        this._tone(880, 'triangle', 0.14, 0.09, now + 0.07);
+        this._tone(1318.51, 'sine', 0.16, 0.22, now + 0.14);
+        break;
+      case 'trophy':
+        this._tone(587.33, 'triangle', 0.14, 0.09, now);
+        this._tone(783.99, 'triangle', 0.14, 0.09, now + 0.08);
+        this._tone(987.77, 'triangle', 0.14, 0.09, now + 0.16);
+        this._tone(1174.66, 'sine', 0.18, 0.28, now + 0.24);
+        break;
+      default:
+        this._tone(520, 'sine', 0.1, 0.08, now);
+    }
+  }
+}
