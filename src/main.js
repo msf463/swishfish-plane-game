@@ -5,6 +5,7 @@ import { AudioManager } from './audio.js';
 import { GameRenderer } from './renderer.js';
 import { GameEngine } from './engine.js';
 import { LeaderboardClient } from './leaderboard.js';
+import { CloudAccountClient } from './cloud.js';
 import { UIController } from './ui.js';
 
 function boot() {
@@ -16,6 +17,10 @@ function boot() {
   const audio = new AudioManager(storage, { allowClassic: true });
   const renderer = new GameRenderer(canvas);
   const leaderboard = new LeaderboardClient(storage);
+  const cloud = new CloudAccountClient(storage);
+
+  // Auto-save wallet, upgrades, fleet, and progress to cloud whenever local state changes
+  storage.onSave = () => cloud.scheduleSync();
 
   let ui = null;
   const engine = new GameEngine(storage, audio, renderer, {
@@ -28,8 +33,24 @@ function boot() {
     onTiltUpdate: (val) => ui?.onTiltUpdate(val),
   });
 
-  ui = new UIController(root, storage, audio, engine, leaderboard, { showClassicAudioOption: true });
+  ui = new UIController(root, storage, audio, engine, leaderboard, cloud, { showClassicAudioOption: true });
   engine.startLoop();
+
+  // Silently restore login & sync wallet/upgrades when returning to swishfish.com
+  cloud.onChange = () => {
+    engine.syncCharacterFromStorage();
+    ui?.onCloudAccountChange();
+  };
+  cloud.initAutoLogin();
+
+  // Flush any pending cloud save if player closes the tab or switches apps on iPhone
+  const flushCloud = () => {
+    if (cloud.isSignedIn()) cloud.pushProfileNow(true);
+  };
+  window.addEventListener('pagehide', flushCloud);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushCloud();
+  });
 
   window.addEventListener('resize', () => renderer.resize());
 }

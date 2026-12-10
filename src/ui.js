@@ -14,17 +14,21 @@ import {
 import { GameRenderer } from './renderer.js';
 
 export class UIController {
-  constructor(root, storage, audio, engine, leaderboard, { showClassicAudioOption = true } = {}) {
+  constructor(root, storage, audio, engine, leaderboard, cloud, { showClassicAudioOption = true } = {}) {
     this.root = root;
     this.storage = storage;
     this.audio = audio;
     this.engine = engine;
     this.leaderboard = leaderboard;
+    this.cloud = cloud;
     this.showClassicAudioOption = showClassicAudioOption;
 
     this.currentScreen = 'splash';
     this.storeTab = 'powerups';
     this.lbTab = 'all_time';
+    this.accountMode = 'signup'; // 'signup' | 'signin'
+    this.authMessage = null;
+    this.authBusy = false;
     this.instructionPage = 0;
     this.toastQueue = [];
     this.toastActive = false;
@@ -56,6 +60,7 @@ export class UIController {
       gameover: q('screenGameover'),
       store: q('screenStore'),
       hangar: q('screenHangar'),
+      account: q('screenAccount'),
       leaderboard: q('screenLeaderboard'),
       instructions: q('screenInstructions'),
       trophies: q('screenTrophies'),
@@ -67,6 +72,7 @@ export class UIController {
       menuBestScore: q('menuBestScore'),
       menuTokens: q('menuTokens'),
       menuTrophyCount: q('menuTrophyCount'),
+      menuAccountBtn: q('btnMenuAccount'),
       menuAudioBtn: q('btnMenuAudio'),
 
       // HUD dynamic elements
@@ -102,6 +108,7 @@ export class UIController {
       goRankPill: q('goRankPill'),
       goCallsignBox: q('goCallsignBox'),
       goCallsignInput: q('goCallsignInput'),
+      goCloudCta: q('goCloudCta'),
       goClouds: q('goClouds'),
       goTokens: q('goTokens'),
       goBestScore: q('goBestScore'),
@@ -114,6 +121,9 @@ export class UIController {
 
       // Hangar
       hangarContent: q('hangarContent'),
+
+      // Cloud Account
+      accountContent: q('accountContent'),
 
       // Leaderboard
       lbCallsignInput: q('lbCallsignInput'),
@@ -187,13 +197,16 @@ export class UIController {
       this._handleAction(action, param, btn);
     });
 
-    // Press Enter inside any callsign input to save immediately
+    // Press Enter inside any callsign or auth input to submit immediately
     this.root.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       const id = e.target?.id;
       if (id === 'lbCallsignInput') this._saveCallsignFrom(e.target, true);
       else if (id === 'goCallsignInput') this._saveCallsignFrom(e.target, false);
       else if (id === 'hangarCallsignInput') this._saveCallsignFrom(e.target, true);
+      else if (id === 'authEmail' || id === 'authPassword' || id === 'authCallsign') {
+        this._submitAuthForm();
+      }
     });
   }
 
@@ -260,6 +273,26 @@ export class UIController {
         this.audio.playSfx('click');
         this._clearPreflightTimer();
         this.showHangar();
+        break;
+      case 'account':
+        this.audio.playSfx('click');
+        this._clearPreflightTimer();
+        this.showAccount();
+        break;
+      case 'accountMode':
+        this.audio.playSfx('click');
+        this.accountMode = param === 'signin' ? 'signin' : 'signup';
+        this.authMessage = null;
+        this._renderAccount();
+        break;
+      case 'accountSubmit':
+        this._submitAuthForm();
+        break;
+      case 'accountSync':
+        this._manualCloudSync();
+        break;
+      case 'accountSignOut':
+        this._signOutAccount();
         break;
       case 'leaderboard':
         this.audio.playSfx('click');
@@ -447,6 +480,7 @@ export class UIController {
       this.el.gameover,
       this.el.store,
       this.el.hangar,
+      this.el.account,
       this.el.leaderboard,
       this.el.instructions,
       this.el.trophies,
@@ -454,6 +488,13 @@ export class UIController {
     for (const p of panels) {
       if (p) p.classList.add('sf-hidden');
     }
+  }
+
+  onCloudAccountChange() {
+    this._updateMenuStats();
+    if (this.currentScreen === 'account') this._renderAccount();
+    else if (this.currentScreen === 'hangar') this._renderHangar();
+    else if (this.currentScreen === 'store') this._renderStore();
   }
 
   showSplash() {
@@ -491,7 +532,17 @@ export class UIController {
     this.el.menuTrophyCount.textContent = `${unlockedCount}/${ACHIEVEMENTS.length}`;
     if (this.el.menuAudioBtn) {
       const on = d.musicEnabled || d.sfxEnabled;
-      this.el.menuAudioBtn.textContent = on ? '🔊 Sound On' : '🔇 Muted';
+      this.el.menuAudioBtn.textContent = on ? '🔊' : '🔇';
+    }
+    if (this.el.menuAccountBtn) {
+      const signedIn = this.cloud?.isSignedIn();
+      this.el.menuAccountBtn.classList.toggle('signed-in', !!signedIn);
+      if (signedIn) {
+        const label = d.callsign || (this.cloud.getUser()?.email || '').split('@')[0] || 'Synced';
+        this.el.menuAccountBtn.textContent = `☁️ ${label.slice(0, 10)}`;
+      } else {
+        this.el.menuAccountBtn.textContent = '☁️ Save';
+      }
     }
   }
 
@@ -790,6 +841,10 @@ export class UIController {
 
     this.el.goRankPill.classList.add('sf-hidden');
     this.el.goCallsignBox.classList.add('sf-hidden');
+    if (this.el.goCloudCta) {
+      const showGuestCta = this.cloud?.isConfigured() && !this.cloud.isSignedIn();
+      this.el.goCloudCta.classList.toggle('sf-hidden', !showGuestCta);
+    }
 
     if (this.leaderboard?.isConfigured() && res.score > 0) {
       if (this.storage.data.callsign && this.storage.data.callsign.length >= 2) {
@@ -1109,10 +1164,19 @@ export class UIController {
       `;
     }).join('');
 
+    const cloudSignedIn = this.cloud?.isSignedIn();
+    const cloudEmail = this.cloud?.getUser()?.email || '';
+
     this.el.hangarContent.innerHTML = `
       <div class="sf-card">
-        <div class="sf-section-label">Pilot Callsign (Global Leaderboard)</div>
-        <div class="sf-callsign-bar" style="margin-top:6px">
+        <div class="sf-card-top" style="align-items:center">
+          <div>
+            <div class="sf-section-label" style="margin-top:0">Cloud Save &amp; Pilot Profile</div>
+            <div class="sf-card-sub">${cloudSignedIn ? `☁️ Synced as ${this._escapeHtml(cloudEmail)}` : 'Guest mode — create an account to keep your wallet forever'}</div>
+          </div>
+          <button class="sf-btn sm ${cloudSignedIn ? 'secondary' : 'primary'}" data-action="account">${cloudSignedIn ? 'Manage' : '☁️ Save'}</button>
+        </div>
+        <div class="sf-callsign-bar" style="margin-top:8px">
           <input id="hangarCallsignInput" class="sf-input" type="text" maxlength="16" value="${this._escapeHtml(d.callsign || '')}" placeholder="Enter username (2-16 chars)" />
           <button class="sf-btn primary sm" data-action="saveHangarCallsign">Save</button>
         </div>
@@ -1210,6 +1274,161 @@ export class UIController {
       GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
     }
     this.onTiltUpdate(this.engine.getTiltNormalized());
+  }
+
+  // --- Cloud Account & Wallet Save Screen ---
+  showAccount() {
+    this._hideAllScreens();
+    this.currentScreen = 'account';
+    this.authMessage = null;
+    this.el.account.classList.remove('sf-hidden');
+    this.audio.playMusic('store');
+    this._renderAccount();
+  }
+
+  _renderAccount() {
+    const d = this.storage.data;
+    const signedIn = this.cloud?.isSignedIn();
+    const user = this.cloud?.getUser();
+    const msgHtml = this.authMessage
+      ? `<div class="sf-auth-msg ${this.authMessage.type}">${this._escapeHtml(this.authMessage.text)}</div>`
+      : '';
+
+    if (signedIn && user) {
+      const syncedLabel = this.cloud.lastSyncedAt
+        ? new Date(this.cloud.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Just now';
+      this.el.accountContent.innerHTML = `
+        <div class="sf-card">
+          <div class="sf-section-label" style="margin-top:0">Signed In &amp; Auto-Saving</div>
+          <div class="sf-card-title" style="margin-top:4px">${this._escapeHtml(user.email || 'SwishFish Pilot')}</div>
+          <div class="sf-card-sub">Auto-login is active on this device. Last synced: ${this._escapeHtml(syncedLabel)}</div>
+          <div class="sf-go-stats" style="margin-top:10px">
+            <div class="sf-go-stat"><span>Cloud Wallet</span><strong>★ ${d.tokens.toLocaleString()}</strong></div>
+            <div class="sf-go-stat"><span>Best Score</span><strong>${d.bestScore.toLocaleString()}</strong></div>
+          </div>
+          ${msgHtml ? `<div style="margin-top:10px">${msgHtml}</div>` : ''}
+          <div class="sf-menu-row" style="margin-top:12px">
+            <button class="sf-btn secondary sm" data-action="accountSync">☁️ Sync Now</button>
+            <button class="sf-btn danger sm" data-action="accountSignOut">Sign Out</button>
+          </div>
+        </div>
+        <div class="sf-info-banner">
+          Your token wallet, all 25 upgrades, unlocked aircraft, 40 trophies, and high scores sync automatically across iPhone and desktop.
+        </div>
+      `;
+      return;
+    }
+
+    const isSignUp = this.accountMode !== 'signin';
+    this.el.accountContent.innerHTML = `
+      <div class="sf-info-banner">
+        Currently playing as a <b>Guest</b> (★ ${d.tokens.toLocaleString()} in wallet • Best ${d.bestScore.toLocaleString()}).
+        Create a free account to keep your wallet forever and auto-login whenever you return!
+      </div>
+
+      <div class="sf-tabs">
+        <button class="sf-tab-pill ${isSignUp ? 'active' : ''}" data-action="accountMode" data-param="signup">Create Account</button>
+        <button class="sf-tab-pill ${!isSignUp ? 'active' : ''}" data-action="accountMode" data-param="signin">Sign In</button>
+      </div>
+
+      <div class="sf-card">
+        ${msgHtml}
+        <div class="sf-form-stack">
+          ${
+            isSignUp
+              ? `<div>
+                  <label class="sf-field-label" for="authCallsign">Pilot Username (for Leaderboard)</label>
+                  <input id="authCallsign" class="sf-input" style="width:100%" type="text" maxlength="16" value="${this._escapeHtml(d.callsign || '')}" placeholder="e.g. Swishfish" autocomplete="username" />
+                </div>`
+              : ''
+          }
+          <div>
+            <label class="sf-field-label" for="authEmail">Email</label>
+            <input id="authEmail" class="sf-input" style="width:100%" type="email" placeholder="you@example.com" autocomplete="email" />
+          </div>
+          <div>
+            <label class="sf-field-label" for="authPassword">Password (6+ characters)</label>
+            <input id="authPassword" class="sf-input" style="width:100%" type="password" placeholder="••••••••" autocomplete="${isSignUp ? 'new-password' : 'current-password'}" />
+          </div>
+          <button class="sf-btn play-big" style="margin-top:4px;font-size:15px;padding:12px" data-action="accountSubmit" ${this.authBusy ? 'disabled' : ''}>
+            ${this.authBusy ? 'Connecting...' : isSignUp ? '☁️ Create Account & Save Wallet' : '☁️ Sign In & Restore Wallet'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  async _submitAuthForm() {
+    if (this.authBusy || !this.cloud) return;
+    const email = (this.root.querySelector('#authEmail')?.value || '').trim();
+    const password = this.root.querySelector('#authPassword')?.value || '';
+    const rawCallsign = this.root.querySelector('#authCallsign')?.value || this.storage.data.callsign || '';
+    const callsign = this.leaderboard ? this.leaderboard.sanitizeCallsign(rawCallsign) : rawCallsign.trim();
+
+    if (!email || !email.includes('@')) {
+      this.authMessage = { type: 'err', text: 'Please enter a valid email address.' };
+      this._renderAccount();
+      return;
+    }
+    if (password.length < 6) {
+      this.authMessage = { type: 'err', text: 'Password must be at least 6 characters.' };
+      this._renderAccount();
+      return;
+    }
+    if (this.accountMode !== 'signin' && callsign.length > 0 && callsign.length < 2) {
+      this.authMessage = { type: 'err', text: 'Username must be at least 2 characters.' };
+      this._renderAccount();
+      return;
+    }
+
+    this.authBusy = true;
+    this.authMessage = null;
+    this._renderAccount();
+
+    const res =
+      this.accountMode === 'signin'
+        ? await this.cloud.signIn(email, password)
+        : await this.cloud.signUp(email, password, callsign);
+
+    this.authBusy = false;
+
+    if (!res.ok) {
+      this.authMessage = { type: 'err', text: res.error || 'Could not sign in.' };
+      this._renderAccount();
+      return;
+    }
+
+    if (res.needsConfirm) {
+      this.accountMode = 'signin';
+      this.authMessage = { type: 'ok', text: res.message };
+      this._renderAccount();
+      return;
+    }
+
+    this.audio.playSfx('buy');
+    this.engine.syncCharacterFromStorage();
+    this._updateMenuStats();
+    this.showToast('☁️ Cloud Save Active!', `Wallet (★ ${this.storage.data.tokens.toLocaleString()}) synced!`);
+    this.authMessage = { type: 'ok', text: 'Wallet and progress synced to your account!' };
+    this._renderAccount();
+  }
+
+  async _manualCloudSync() {
+    if (!this.cloud?.isSignedIn()) return;
+    this.audio.playSfx('click');
+    const ok = await this.cloud.pushProfileNow();
+    this.authMessage = ok
+      ? { type: 'ok', text: 'Cloud wallet & upgrades synced!' }
+      : { type: 'err', text: 'Sync failed — make sure profiles.sql has been run in Supabase.' };
+    this._renderAccount();
+  }
+
+  async _signOutAccount() {
+    await this.cloud?.signOut();
+    this.audio.playSfx('click');
+    this.authMessage = { type: 'ok', text: 'Signed out. Your local guest progress remains on this device.' };
+    this._renderAccount();
   }
 
   // --- Global Leaderboard Screen ---

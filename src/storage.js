@@ -1,8 +1,9 @@
-// SwishFish: The Plane Game — LocalStorage Persistence Layer
+// SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
 import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES } from './constants.js';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
+const GUEST_COOKIE_KEY = 'sf_save_bak';
 
 function generatePlayerId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -11,10 +12,35 @@ function generatePlayerId() {
   return 'sf_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
 }
 
+function readBackupCookie() {
+  try {
+    const prefix = `${GUEST_COOKIE_KEY}=`;
+    for (const part of document.cookie.split(';')) {
+      const s = part.trim();
+      if (s.startsWith(prefix)) return decodeURIComponent(s.slice(prefix.length));
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+function writeBackupCookie(jsonStr) {
+  try {
+    if (jsonStr.length > 3500) return;
+    const exp = new Date(Date.now() + 365 * 86400000).toUTCString();
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${GUEST_COOKIE_KEY}=${encodeURIComponent(jsonStr)}; expires=${exp}; path=/; SameSite=Lax${secure}`;
+  } catch {
+    // ignore
+  }
+}
+
 export function createDefaultState() {
   return {
     playerId: generatePlayerId(),
     callsign: '',
+    updatedAt: 0,
     tokens: 0,
     lifetimeTokens: 0,
     bestScore: 0,
@@ -32,7 +58,7 @@ export function createDefaultState() {
     playedAuto: false,
     musicEnabled: true,
     sfxEnabled: true,
-    audioMode: 'classic', // 'classic' (original audio files) or 'synth' (Web Audio)
+    audioMode: 'classic',
 
     // Selected & owned characters
     selectedCharacter: 'Plane',
@@ -69,46 +95,131 @@ export function createDefaultState() {
 
 export class GameStorage {
   constructor() {
+    this.onSave = null;
     this.data = this.load();
     if (!this.data.playerId) {
       this.data.playerId = generatePlayerId();
-      this.save();
+      this.save(false);
     }
+  }
+
+  _hydrate(parsed) {
+    const def = createDefaultState();
+    return {
+      ...def,
+      ...parsed,
+      playerId: parsed.playerId || def.playerId,
+      ownedCharacters: { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) },
+      upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
+      utilities: { ...def.utilities, ...(parsed.utilities || {}) },
+      claimedOffers: { ...(parsed.claimedOffers || {}) },
+      achievements: { ...(parsed.achievements || {}) },
+    };
   }
 
   load() {
     const def = createDefaultState();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return def;
-      const parsed = JSON.parse(raw);
-      return {
-        ...def,
-        ...parsed,
-        playerId: parsed.playerId || def.playerId,
-        ownedCharacters: { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) },
-        upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
-        utilities: { ...def.utilities, ...(parsed.utilities || {}) },
-        claimedOffers: { ...(parsed.claimedOffers || {}) },
-        achievements: { ...(parsed.achievements || {}) },
-      };
+      if (raw) return this._hydrate(JSON.parse(raw));
     } catch {
-      return def;
+      // fall through to backup cookie
     }
+    try {
+      const bak = readBackupCookie();
+      if (bak) return this._hydrate(JSON.parse(bak));
+    } catch {
+      // ignore
+    }
+    return def;
   }
 
-  save() {
+  save(triggerCloud = true) {
+    this.data.updatedAt = Date.now();
+    const json = JSON.stringify(this.data);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      localStorage.setItem(STORAGE_KEY, json);
     } catch {
       // Ignore storage quota errors in private contexts
     }
+    writeBackupCookie(json);
+    if (triggerCloud && this.onSave) {
+      this.onSave(this.data);
+    }
+  }
+
+  // Safely merge cloud profile with local data so neither device wipes the other's wallet/progress
+  mergeFromCloud(cloudRaw) {
+    if (!cloudRaw || typeof cloudRaw !== 'object') return;
+    const loc = this.data;
+    const cld = this._hydrate(cloudRaw);
+    const localIsBlank =
+      loc.gamesPlayed === 0 &&
+      loc.tokens === 0 &&
+      loc.bestScore === 0 &&
+      loc.purchasesCount === 0 &&
+      Object.keys(loc.claimedOffers).length === 0;
+
+    if (localIsBlank) {
+      this.data = { ...cld };
+      this.save(false);
+      return;
+    }
+
+    const cloudNewer = (cld.updatedAt || 0) >= (loc.updatedAt || 0);
+    const mergedUpgrades = {};
+    for (const u of POWERUP_UPGRADES) {
+      mergedUpgrades[u.id] = Math.max(loc.upgrades[u.id] || 0, cld.upgrades[u.id] || 0);
+    }
+
+    const mergedOwned = {
+      Plane: true,
+      Balloon: !!(loc.ownedCharacters.Balloon || cld.ownedCharacters.Balloon),
+      Unidentified: !!(loc.ownedCharacters.Unidentified || cld.ownedCharacters.Unidentified),
+      Pinkie: !!(loc.ownedCharacters.Pinkie || cld.ownedCharacters.Pinkie),
+    };
+
+    const mergedUtils = {
+      largerTank: cloudNewer ? cld.utilities.largerTank : Math.max(loc.utilities.largerTank, cld.utilities.largerTank),
+      longerJump: cloudNewer ? cld.utilities.longerJump : Math.max(loc.utilities.longerJump, cld.utilities.longerJump),
+      doubleTokens: cloudNewer ? cld.utilities.doubleTokens : Math.max(loc.utilities.doubleTokens, cld.utilities.doubleTokens),
+    };
+
+    // If cloud is newer (e.g., played & spent/earned tokens on another device), trust cloud wallet;
+    // otherwise keep the higher wallet balance so guest earnings are never lost on login!
+    const mergedTokens = cloudNewer
+      ? Math.max(cld.tokens, loc.tokens === 0 ? cld.tokens : cld.tokens)
+      : Math.max(loc.tokens, cld.tokens);
+
+    this.data = {
+      ...(cloudNewer ? cld : loc),
+      playerId: cld.playerId || loc.playerId,
+      callsign: (cloudNewer ? cld.callsign : loc.callsign) || cld.callsign || loc.callsign || '',
+      tokens: mergedTokens,
+      lifetimeTokens: Math.max(loc.lifetimeTokens || 0, cld.lifetimeTokens || 0),
+      bestScore: Math.max(loc.bestScore || 0, cld.bestScore || 0),
+      bestClouds: Math.max(loc.bestClouds || 0, cld.bestClouds || 0),
+      gamesPlayed: Math.max(loc.gamesPlayed || 0, cld.gamesPlayed || 0),
+      purchasesCount: Math.max(loc.purchasesCount || 0, cld.purchasesCount || 0),
+      tutorialCompleted: !!(loc.tutorialCompleted || cld.tutorialCompleted),
+      autoUnlocked: !!(loc.autoUnlocked || cld.autoUnlocked),
+      playedManual: !!(loc.playedManual || cld.playedManual),
+      playedAuto: !!(loc.playedAuto || cld.playedAuto),
+      ownedCharacters: mergedOwned,
+      upgrades: mergedUpgrades,
+      utilities: mergedUtils,
+      claimedOffers: { ...cld.claimedOffers, ...loc.claimedOffers },
+      achievements: { ...cld.achievements, ...loc.achievements },
+      updatedAt: Math.max(loc.updatedAt || 0, cld.updatedAt || 0, Date.now()),
+    };
+
+    this.save(false);
   }
 
   getPlayerId() {
     if (!this.data.playerId) {
       this.data.playerId = generatePlayerId();
-      this.save();
+      this.save(false);
     }
     return this.data.playerId;
   }

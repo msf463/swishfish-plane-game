@@ -1301,3 +1301,61 @@ html, body {
 .sf-jump-timer.danger .sf-jump-bar-fill {
   background: #f87171;
 }
+
+/* Cloud Account Chip, Guest Save CTA & Auth Form */
+.sf-cloud-chip.signed-in {
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #86efac;
+}
+
+.sf-cloud-cta {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: rgba(14, 165, 233, 0.18);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+
+.sf-cloud-cta:active {
+  transform: translateY(1px);
+}
+
+.sf-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.sf-field-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #bae6fd;
+  margin-bottom: 3px;
+  display: block;
+}
+
+.sf-auth-msg {
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.sf-auth-msg.err {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.sf-auth-msg.ok {
+  background: rgba(34, 197, 94, 0.2);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  color: #bbf7d0;
+}

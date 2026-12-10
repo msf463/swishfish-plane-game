@@ -35,9 +35,10 @@
       <section id="screenMenu" class="sf-screen sf-menu sf-hidden">
         <div>
           <div class="sf-menu-topbar">
-            <div class="sf-stat-chip">🏆 Best: <span id="menuBestScore">0</span></div>
-            <div class="sf-stat-chip">🪙 <span id="menuTokens">0</span></div>
-            <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick">🔊 Sound On</button>
+            <div class="sf-stat-chip">🏆 <span id="menuBestScore">0</span></div>
+            <div class="sf-stat-chip">★ <span id="menuTokens">0</span></div>
+            <button id="btnMenuAccount" class="sf-stat-chip sf-cloud-chip" style="cursor:pointer" data-action="account">☁️ Save</button>
+            <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick" aria-label="Toggle Sound">🔊</button>
           </div>
           <div class="sf-title-cloud">
             <div class="sf-title-kicker">SwishFish Presents</div>
@@ -195,6 +196,7 @@
           </div>
 
           <div class="sf-stat-chip">Total Wallet: ★ <span id="goWallet">0</span></div>
+          <button id="goCloudCta" class="sf-cloud-cta sf-hidden" data-action="account">☁️ Save your wallet &amp; upgrades permanently → Create Free Account</button>
 
           <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:2px">
             <button class="sf-btn play-big" data-action="restart">✈️ Fly Again</button>
@@ -230,6 +232,15 @@
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div id="hangarContent" class="sf-scroll-body"></div>
+      </section>
+
+      <!-- Cloud Account & Wallet Backup -->
+      <section id="screenAccount" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">☁️ Cloud Save</h2>
+          <button class="sf-btn ghost sm" data-action="menu">Menu</button>
+        </div>
+        <div id="accountContent" class="sf-scroll-body"></div>
       </section>
 
       <!-- Global Leaderboard -->
