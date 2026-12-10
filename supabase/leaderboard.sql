@@ -7,7 +7,7 @@ create table if not exists public.swishfish_scores (
   callsign text not null check (char_length(callsign) between 2 and 16),
   score integer not null check (score > 0 and score <= 5000000),
   clouds integer not null default 0 check (clouds >= 0 and clouds <= 10000),
-  "character" text not null default 'Plane' check ("character" in ('Plane', 'Balloon', 'Unidentified', 'Pinkie')),
+  aircraft text not null default 'Plane' check (aircraft in ('Plane', 'Balloon', 'Unidentified', 'Pinkie')),
   speed_mode smallint not null default 0 check (speed_mode in (0, 1)),
   control_mode smallint not null default 1 check (control_mode in (0, 1)),
   created_at timestamptz not null default now()
@@ -32,7 +32,7 @@ create or replace function public.submit_swishfish_score(
   p_callsign text,
   p_score integer,
   p_clouds integer default 0,
-  p_character text default 'Plane',
+  p_aircraft text default 'Plane',
   p_speed_mode smallint default 0,
   p_control_mode smallint default 1
 )
@@ -68,8 +68,8 @@ begin
     raise exception 'Clouds out of valid range';
   end if;
 
-  if p_character not in ('Plane', 'Balloon', 'Unidentified', 'Pinkie') then
-    raise exception 'Invalid character';
+  if p_aircraft not in ('Plane', 'Balloon', 'Unidentified', 'Pinkie') then
+    raise exception 'Invalid aircraft';
   end if;
 
   select count(*) into v_recent_count
@@ -78,8 +78,8 @@ begin
     and s.created_at > now() - interval '8 seconds';
 
   if v_recent_count = 0 then
-    insert into public.swishfish_scores (player_id, callsign, score, clouds, "character", speed_mode, control_mode)
-    values (p_player_id, v_callsign, p_score, p_clouds, p_character, coalesce(p_speed_mode, 0), coalesce(p_control_mode, 1));
+    insert into public.swishfish_scores (player_id, callsign, score, clouds, aircraft, speed_mode, control_mode)
+    values (p_player_id, v_callsign, p_score, p_clouds, p_aircraft, coalesce(p_speed_mode, 0), coalesce(p_control_mode, 1));
   end if;
 
   update public.swishfish_scores s
@@ -116,7 +116,7 @@ returns table (
   callsign text,
   score integer,
   clouds integer,
-  "character" text,
+  aircraft text,
   speed_mode smallint,
   created_at timestamptz
 )
@@ -138,7 +138,7 @@ as $$
       s.callsign,
       s.score,
       s.clouds,
-      s."character",
+      s.aircraft,
       s.speed_mode,
       s.created_at
     from scoped s
@@ -159,7 +159,7 @@ as $$
     b.callsign,
     b.score,
     b.clouds,
-    b."character",
+    b.aircraft,
     b.speed_mode,
     b.created_at
   from best_per_player b

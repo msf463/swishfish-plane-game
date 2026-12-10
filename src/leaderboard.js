@@ -79,7 +79,7 @@ export class LeaderboardClient {
           p_callsign: callsign,
           p_score: Math.floor(score),
           p_clouds: Math.max(0, Math.floor(clouds || 0)),
-          p_character: character || 'Plane',
+          p_aircraft: character || 'Plane',
           p_speed_mode: speedMode ? 1 : 0,
           p_control_mode: controlMode ? 1 : 0,
         }),

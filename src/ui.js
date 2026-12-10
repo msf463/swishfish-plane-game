@@ -1242,7 +1242,7 @@ export class UIController {
     this.el.lbContent.innerHTML = res.rows
       .map((r) => {
         const isMe = r.player_id === myId;
-        const icon = charIcons[r.character] || '✈️';
+        const icon = charIcons[r.aircraft || r.character] || '✈️';
         const rankLabel = medals[r.rank] || `#${r.rank}`;
         const speedTag = r.speed_mode === 1 ? 'Super Fast' : 'Fast';
         const primaryVal = this.lbTab === 'clouds' ? `☁️ ${r.clouds}` : Number(r.score).toLocaleString();
