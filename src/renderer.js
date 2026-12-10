@@ -1304,28 +1304,69 @@ export class GameRenderer {
     // Gold Star Emblem on fuselage
     this.drawStar(ctx, -8.5, 23, 5, 5.4, 2.4, '#fde047', '#854d0e');
 
-    // Cockpit + Animated SwishFish Pilot with Aviator Goggles!
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(0, -1, 9, 11.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const bob = Math.sin(time * 18) * 0.6;
-    ctx.fillStyle = '#94a3b8';
+    // Cockpit + True SwishFish Pilot (smooth grey bulbous snout, nostrils, dorsal ridge)
+    ctx.fillStyle = '#eab308';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(0, -2 + bob, 6.2, 8.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, 10.2, 12.6, 0, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
-    // Cute cyan aviator goggles on SwishFish!
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(-2.6, -6.5 + bob, 2.2, 0, Math.PI * 2);
-    ctx.arc(2.6, -6.5 + bob, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(-2.6, -6.8 + bob, 1.1, 0, Math.PI * 2);
-    ctx.arc(2.6, -6.8 + bob, 1.1, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, 8.6, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bob = Math.sin(time * 16) * 0.55;
+    // Little smooth grey flippers gripping cockpit rim
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(-7.5, -1 + bob, 3.2, 2.0, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(7.5, -1 + bob, 3.2, 2.0, 0.35, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // Smooth soft-grey SwishFish head + bulbous rounded snout
+    const sfGrad = ctx.createRadialGradient(-2, -6 + bob, 1.5, 0, -2 + bob, 10);
+    sfGrad.addColorStop(0, '#cbd5e1');
+    sfGrad.addColorStop(0.6, '#94a3b8');
+    sfGrad.addColorStop(1, '#64748b');
+    ctx.fillStyle = sfGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -10.8 + bob);
+    ctx.bezierCurveTo(6.8, -10.8 + bob, 7.6, -5.8 + bob, 5.4, -2.5 + bob);
+    ctx.bezierCurveTo(6.4, 2.2 + bob, 4.6, 7.8 + bob, 0, 8.2 + bob);
+    ctx.bezierCurveTo(-4.6, 7.8 + bob, -6.4, 2.2 + bob, -5.4, -2.5 + bob);
+    ctx.bezierCurveTo(-7.6, -5.8 + bob, -6.8, -10.8 + bob, 0, -10.8 + bob);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Segmented blocky dorsal ridge along the back of SwishFish
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(-1.5, 1.2 + bob, 3.0, 6.2, 1.2);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-1.4, 3.3 + bob); ctx.lineTo(1.4, 3.3 + bob);
+    ctx.moveTo(-1.4, 5.3 + bob); ctx.lineTo(1.4, 5.3 + bob);
+    ctx.stroke();
+
+    // Two cute nostrils on the rounded bulbous snout
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-2.4, -7.8 + bob, 1.15, 0, Math.PI * 2);
+    ctx.arc(2.4, -7.8 + bob, 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Two cute dark eyes slightly behind the snout
+    ctx.beginPath();
+    ctx.arc(-3.6, -3.6 + bob, 1.25, 0, Math.PI * 2);
+    ctx.arc(3.6, -3.6 + bob, 1.25, 0, Math.PI * 2);
     ctx.fill();
 
     // Lower biplane wing edge
