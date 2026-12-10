@@ -1,10 +1,10 @@
 // SwishFish: The Plane Game — Supabase Leaderboard Configuration
-// Paste your public Supabase Project URL and Publishable/Anon Key below once created.
-// (Both values are designed to be public in browser apps; database security is enforced via RLS + RPC.)
+// Both values are public browser keys; writes are validated & rate-limited via Postgres RLS + RPC.
 
 export const SUPABASE_CONFIG = {
-  url: '',      // e.g. 'https://abcdefghijklmnop.supabase.co'
-  anonKey: '',  // e.g. 'sb_publishable_...' or 'eyJhbGciOi...'
+  url: 'https://kwnoveidckgcykfugmrn.supabase.co',
+  anonKey:
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt3bm92ZWlkY2tnY3lrZnVnbXJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MzA0OTQsImV4cCI6MjExMjUwNjQ5NH0.mDTNss7YwWJlK1Ti9-H5_3v6HoHwohpzRJqMpZTiBCI',
 };
 
 export function isLeaderboardConfigured() {
