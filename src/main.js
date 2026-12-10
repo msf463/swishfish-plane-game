@@ -9,6 +9,13 @@ import { CloudAccountClient } from './cloud.js';
 import { UIController } from './ui.js';
 
 function boot() {
+  const isStandalone =
+    window.navigator.standalone === true ||
+    window.matchMedia?.('(display-mode: standalone)').matches;
+  if (isStandalone) {
+    document.documentElement.classList.add('sf-standalone');
+  }
+
   const root = document.getElementById('app');
   const canvas = document.getElementById('gameCanvas');
   if (!root || !canvas) return;
