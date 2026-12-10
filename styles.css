@@ -793,6 +793,7 @@ html, body {
 
 .sf-seg {
   display: inline-flex;
+  flex-shrink: 0;
   background: rgba(15, 23, 42, 0.65);
   border-radius: 10px;
   padding: 3px;
@@ -802,9 +803,10 @@ html, body {
 .sf-seg button {
   border: none;
   border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: 6px 9px;
+  font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
   background: transparent;
   color: #cbd5e1;
   cursor: pointer;
@@ -1074,4 +1076,159 @@ html, body {
 @keyframes sfPulse {
   from { transform: scale(1); }
   to { transform: scale(1.06); }
+}
+
+/* 3-Column Action Row, Global Leaderboard, Callsign Input & Live Gyroscope Meter */
+.sf-menu-row-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.sf-callsign-bar,
+.sf-callsign-inline {
+  display: flex;
+  gap: 7px;
+  width: 100%;
+}
+
+.sf-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.sf-input:focus {
+  border-color: #fde047;
+}
+
+.sf-rank-pill {
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.sf-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.sf-lb-row.me {
+  background: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.6);
+}
+
+.sf-lb-rank {
+  width: 30px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+.sf-lb-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.sf-lb-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sf-lb-meta {
+  font-size: 11px;
+  color: #bae6fd;
+  margin-top: 1px;
+}
+
+.sf-lb-score {
+  text-align: right;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.sf-lb-clouds {
+  font-size: 11px;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.sf-gyro-box {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(125, 211, 252, 0.25);
+}
+
+.sf-gyro-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #bae6fd;
+  margin-bottom: 6px;
+}
+
+.sf-gyro-head .sf-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sf-gyro-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.sf-gyro-center {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.45);
+  transform: translateX(-50%);
+}
+
+.sf-gyro-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #4ade80;
+  border: 2px solid #052e16;
+  transform: translate(-50%, -50%);
+  transition: left 0.06s linear;
 }

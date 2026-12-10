@@ -52,9 +52,10 @@
             <button id="btnStore" class="sf-btn primary" data-action="store">🛒 Store</button>
             <button id="btnHangar" class="sf-btn secondary" data-action="hangar">🛠️ The Hangar</button>
           </div>
-          <div class="sf-menu-row">
-            <button id="btnInstructions" class="sf-btn ghost" style="white-space:nowrap;font-size:13px;padding:11px 10px" data-action="instructions">📖 How to Play</button>
-            <button id="btnTrophies" class="sf-btn ghost" style="white-space:nowrap;font-size:13px;padding:11px 10px" data-action="trophies">🏆 Trophies <span id="menuTrophyCount">0/40</span></button>
+          <div class="sf-menu-row sf-menu-row-3">
+            <button id="btnLeaderboard" class="sf-btn ghost" style="white-space:nowrap;font-size:12px;padding:10px 6px" data-action="leaderboard">🌎 Ranks</button>
+            <button id="btnInstructions" class="sf-btn ghost" style="white-space:nowrap;font-size:12px;padding:10px 6px" data-action="instructions">📖 Guide</button>
+            <button id="btnTrophies" class="sf-btn ghost" style="white-space:nowrap;font-size:12px;padding:10px 6px" data-action="trophies">🏆 <span id="menuTrophyCount">0/40</span></button>
           </div>
         </div>
       </section>
@@ -142,7 +143,10 @@
           <div class="sf-card">
             <div class="sf-setting-row">
               <span class="sf-card-title">Controls</span>
-              <button id="pauseCtrlBtn" class="sf-btn secondary sm" data-action="pauseControlToggle">Manual (Drag)</button>
+              <div style="display:flex;gap:6px">
+                <button id="pauseCtrlBtn" class="sf-btn secondary sm" data-action="pauseControlToggle">Manual (Drag)</button>
+                <button id="pauseCalibrateBtn" class="sf-btn ghost sm sf-hidden" data-action="calibrateTilt" title="Re-center neutral tilt angle">🎯</button>
+              </div>
             </div>
             <div class="sf-setting-row">
               <span class="sf-card-title">Audio</span>
@@ -168,9 +172,15 @@
       <section id="screenGameover" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-gameover-card">
           <div id="goBadge" class="sf-go-badge cloud">☁️ CLOUD CRASH</div>
-          <h2 id="goTitle" class="sf-sheet-title" style="font-size:26px">Bumped a Cloud!</h2>
+          <h2 id="goTitle" class="sf-sheet-title" style="font-size:24px">Bumped a Cloud!</h2>
           <div id="goScore" class="sf-go-score">0</div>
           <div id="goNewBest" class="sf-new-best sf-hidden">★ NEW HIGH SCORE ★</div>
+          <div id="goRankPill" class="sf-rank-pill sf-hidden"></div>
+
+          <div id="goCallsignBox" class="sf-callsign-inline sf-hidden">
+            <input id="goCallsignInput" class="sf-input" type="text" maxlength="16" placeholder="Pilot callsign for Global Ranks..." />
+            <button class="sf-btn primary sm" data-action="saveGoCallsign">Submit</button>
+          </div>
 
           <div class="sf-go-stats">
             <div class="sf-go-stat"><span>Clouds Jumped</span><strong id="goClouds">0</strong></div>
@@ -179,13 +189,14 @@
             <div class="sf-go-stat"><span>Best Clouds</span><strong id="goBestClouds">0</strong></div>
           </div>
 
-          <div class="sf-stat-chip">Total Wallet: 🪙 <span id="goWallet">0</span></div>
+          <div class="sf-stat-chip">Total Wallet: ★ <span id="goWallet">0</span></div>
 
-          <div style="width:100%;display:flex;flex-direction:column;gap:9px;margin-top:4px">
+          <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:2px">
             <button class="sf-btn play-big" data-action="restart">✈️ Fly Again</button>
-            <div class="sf-menu-row">
-              <button class="sf-btn primary" data-action="store">🛒 Store</button>
-              <button class="sf-btn ghost" data-action="menu">🏠 Menu</button>
+            <div class="sf-menu-row sf-menu-row-3">
+              <button class="sf-btn primary sm" data-action="store">🛒 Store</button>
+              <button class="sf-btn secondary sm" data-action="leaderboard">🌎 Ranks</button>
+              <button class="sf-btn ghost sm" data-action="menu">🏠 Menu</button>
             </div>
           </div>
         </div>
@@ -195,7 +206,7 @@
       <section id="screenStore" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
           <h2 class="sf-sheet-title">🛒 Store</h2>
-          <div class="sf-stat-chip">🪙 <span id="storeTokens">0</span></div>
+          <div class="sf-stat-chip">★ <span id="storeTokens">0</span></div>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div class="sf-tabs">
@@ -214,6 +225,27 @@
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div id="hangarContent" class="sf-scroll-body"></div>
+      </section>
+
+      <!-- Global Leaderboard -->
+      <section id="screenLeaderboard" class="sf-screen sf-modal-screen sf-hidden">
+        <div class="sf-sheet-header">
+          <h2 class="sf-sheet-title">🌎 Global Ranks</h2>
+          <div style="display:flex;gap:6px">
+            <button class="sf-btn ghost sm" data-action="refreshLeaderboard" title="Refresh">🔄</button>
+            <button class="sf-btn ghost sm" data-action="menu">Menu</button>
+          </div>
+        </div>
+        <div class="sf-callsign-bar">
+          <input id="lbCallsignInput" class="sf-input" type="text" maxlength="16" placeholder="Your Pilot Callsign (2-16 chars)" />
+          <button class="sf-btn primary sm" data-action="saveLbCallsign">Save</button>
+        </div>
+        <div class="sf-tabs">
+          <button class="sf-tab-pill active" data-action="lbTab" data-param="all_time">All-Time</button>
+          <button class="sf-tab-pill" data-action="lbTab" data-param="weekly">This Week</button>
+          <button class="sf-tab-pill" data-action="lbTab" data-param="clouds">Most Clouds</button>
+        </div>
+        <div id="lbContent" class="sf-scroll-body"></div>
       </section>
 
       <!-- Instructions -->

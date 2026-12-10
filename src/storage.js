@@ -4,8 +4,17 @@ import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES } from './constants.js';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 
+function generatePlayerId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'sf_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+}
+
 export function createDefaultState() {
   return {
+    playerId: generatePlayerId(),
+    callsign: '',
     tokens: 0,
     lifetimeTokens: 0,
     bestScore: 0,
@@ -17,6 +26,7 @@ export function createDefaultState() {
     // Hangar settings
     speedMode: SPEED_MODES.FAST,
     controlMode: CONTROL_MODES.MANUAL,
+    tiltSensitivity: 1.0, // 0.7 (Low) | 1.0 (Normal) | 1.45 (High)
     autoUnlocked: false,
     playedManual: false,
     playedAuto: false,
@@ -60,6 +70,10 @@ export function createDefaultState() {
 export class GameStorage {
   constructor() {
     this.data = this.load();
+    if (!this.data.playerId) {
+      this.data.playerId = generatePlayerId();
+      this.save();
+    }
   }
 
   load() {
@@ -71,6 +85,7 @@ export class GameStorage {
       return {
         ...def,
         ...parsed,
+        playerId: parsed.playerId || def.playerId,
         ownedCharacters: { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) },
         upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
         utilities: { ...def.utilities, ...(parsed.utilities || {}) },
@@ -90,8 +105,20 @@ export class GameStorage {
     }
   }
 
+  getPlayerId() {
+    if (!this.data.playerId) {
+      this.data.playerId = generatePlayerId();
+      this.save();
+    }
+    return this.data.playerId;
+  }
+
   reset() {
+    const keepId = this.data.playerId;
+    const keepCallsign = this.data.callsign;
     this.data = createDefaultState();
+    this.data.playerId = keepId || generatePlayerId();
+    this.data.callsign = keepCallsign || '';
     this.save();
   }
 

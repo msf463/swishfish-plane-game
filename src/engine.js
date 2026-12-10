@@ -35,7 +35,10 @@ export class GameEngine {
       swipedUp: false,
       downTime: 0,
     };
-    this.tiltGamma = 0;
+    this.rawTiltGamma = 0;
+    this.tiltZero = 0;
+    this.smoothTilt = 0;
+    this.hasGyroData = false;
     this.lastShakeTime = 0;
 
     // Persistent visual world state
@@ -349,6 +352,11 @@ export class GameEngine {
     d.gamesPlayed = (d.gamesPlayed || 0) + 1;
     this.storage.save();
 
+    // Auto-calibrate gyroscope neutral holding angle on takeoff
+    if (this.hasGyroData) {
+      this.calibrateTilt();
+    }
+
     this.mode = 'playing';
     this.audio.playMusic('gameplay', true);
     this._emitHud();
@@ -480,10 +488,49 @@ export class GameEngine {
     }
   }
 
-  onDeviceOrientation(gamma) {
-    if (typeof gamma === 'number' && !Number.isNaN(gamma)) {
-      this.tiltGamma = Math.max(-45, Math.min(45, gamma));
+  onDeviceOrientation(eventOrGamma) {
+    let gamma = null;
+    if (typeof eventOrGamma === 'number') {
+      gamma = eventOrGamma;
+    } else if (eventOrGamma && typeof eventOrGamma.gamma === 'number') {
+      const angle = (window.screen?.orientation?.angle ?? window.orientation ?? 0);
+      if (angle === 90) gamma = eventOrGamma.beta;
+      else if (angle === -90 || angle === 270) gamma = -eventOrGamma.beta;
+      else if (angle === 180) gamma = -eventOrGamma.gamma;
+      else gamma = eventOrGamma.gamma;
     }
+    if (typeof gamma === 'number' && !Number.isNaN(gamma)) {
+      const clamped = Math.max(-55, Math.min(55, gamma));
+      if (!this.hasGyroData) {
+        this.hasGyroData = true;
+        this.rawTiltGamma = clamped;
+        // Clamp initial zero within reasonable neutral range (-20..20 deg)
+        this.tiltZero = Math.max(-20, Math.min(20, clamped));
+        this.smoothTilt = 0;
+      } else {
+        this.rawTiltGamma = clamped;
+        const relative = Math.max(-45, Math.min(45, clamped - this.tiltZero));
+        // Smooth low-pass filter eliminates raw MEMS jitter while remaining crisp
+        this.smoothTilt += (relative - this.smoothTilt) * 0.35;
+      }
+      this.cb.onTiltUpdate?.(this.getTiltNormalized());
+    }
+  }
+
+  calibrateTilt() {
+    this.tiltZero = Math.max(-25, Math.min(25, this.rawTiltGamma || 0));
+    this.smoothTilt = 0;
+    this.cb.onTiltUpdate?.(0);
+  }
+
+  getTiltNormalized() {
+    const sens = this.storage.data.tiltSensitivity || 1.0;
+    const deadzone = 2.6;
+    const rel = this.smoothTilt;
+    if (Math.abs(rel) <= deadzone) return 0;
+    const adj = (Math.abs(rel) - deadzone) / (26 / sens);
+    const curved = Math.pow(Math.min(1, adj), 1.15);
+    return Math.sign(rel) * curved;
   }
 
   onDeviceMotion(acc) {
@@ -829,9 +876,12 @@ export class GameEngine {
     if (this.keys.left) p.x -= keySpeed * dt;
     if (this.keys.right) p.x += keySpeed * dt;
 
-    // Tilt / Accelerometer steering in Auto mode
-    if (this.storage.data.controlMode === CONTROL_MODES.AUTO && Math.abs(this.tiltGamma) > 3.5) {
-      p.x += (this.tiltGamma / 28) * 380 * dt;
+    // Calibrated Gyroscope / Tilt steering in Auto mode
+    if (this.storage.data.controlMode === CONTROL_MODES.AUTO) {
+      const tiltNorm = this.getTiltNormalized();
+      if (tiltNorm !== 0) {
+        p.x += tiltNorm * 420 * dt;
+      }
     }
 
     p.x = this._clampPlayerX(p.x);
@@ -1481,6 +1531,9 @@ export class GameEngine {
       totalTokens: d.tokens,
       isNewBestScore,
       isNewBestClouds,
+      character: this.state.characterId,
+      speedMode: d.speedMode,
+      controlMode: d.controlMode,
     });
   }
 

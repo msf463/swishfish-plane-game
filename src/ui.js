@@ -14,19 +14,26 @@ import {
 import { GameRenderer } from './renderer.js';
 
 export class UIController {
-  constructor(root, storage, audio, engine, { showClassicAudioOption = true } = {}) {
+  constructor(root, storage, audio, engine, leaderboard, { showClassicAudioOption = true } = {}) {
     this.root = root;
     this.storage = storage;
     this.audio = audio;
     this.engine = engine;
+    this.leaderboard = leaderboard;
     this.showClassicAudioOption = showClassicAudioOption;
 
     this.currentScreen = 'splash';
     this.storeTab = 'powerups';
+    this.lbTab = 'all_time';
     this.instructionPage = 0;
     this.toastQueue = [];
     this.toastActive = false;
     this.preflightTimer = null;
+    this.lastGameOver = null;
+    this.gyroStatus =
+      typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'
+        ? 'needsTap'
+        : 'ready';
 
     this._bindDomRefs();
     this._bindEvents();
@@ -49,6 +56,7 @@ export class UIController {
       gameover: q('screenGameover'),
       store: q('screenStore'),
       hangar: q('screenHangar'),
+      leaderboard: q('screenLeaderboard'),
       instructions: q('screenInstructions'),
       trophies: q('screenTrophies'),
       toast: q('trophyToast'),
@@ -88,6 +96,9 @@ export class UIController {
       goTitle: q('goTitle'),
       goScore: q('goScore'),
       goNewBest: q('goNewBest'),
+      goRankPill: q('goRankPill'),
+      goCallsignBox: q('goCallsignBox'),
+      goCallsignInput: q('goCallsignInput'),
       goClouds: q('goClouds'),
       goTokens: q('goTokens'),
       goBestScore: q('goBestScore'),
@@ -100,6 +111,10 @@ export class UIController {
 
       // Hangar
       hangarContent: q('hangarContent'),
+
+      // Leaderboard
+      lbCallsignInput: q('lbCallsignInput'),
+      lbContent: q('lbContent'),
 
       // Instructions
       instBody: q('instBody'),
@@ -151,9 +166,9 @@ export class UIController {
       this.engine.setKey(e.code, false);
     });
 
-    // Mobile Tilt & Shake listeners
+    // Mobile Gyroscope (Tilt) & Accelerometer (Shake) listeners
     window.addEventListener('deviceorientation', (e) => {
-      this.engine.onDeviceOrientation(e.gamma);
+      this.engine.onDeviceOrientation(e);
     });
     window.addEventListener('devicemotion', (e) => {
       this.engine.onDeviceMotion(e.accelerationIncludingGravity || e.acceleration);
@@ -170,6 +185,27 @@ export class UIController {
     });
   }
 
+  requestMotionPermissions() {
+    const reqOri =
+      typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function';
+    const reqMot =
+      typeof DeviceMotionEvent !== 'undefined' &&
+      typeof DeviceMotionEvent.requestPermission === 'function';
+
+    if (reqOri) {
+      DeviceOrientationEvent.requestPermission()
+        .then((res) => {
+          this.gyroStatus = res === 'granted' ? 'granted' : 'denied';
+          if (this.currentScreen === 'hangar') this._renderHangar();
+        })
+        .catch(() => {});
+    }
+    if (reqMot) {
+      DeviceMotionEvent.requestPermission().catch(() => {});
+    }
+  }
+
   _handleAction(action, param) {
     switch (action) {
       case 'skipSplash':
@@ -177,6 +213,9 @@ export class UIController {
         break;
       case 'play':
         this.audio.playSfx('click');
+        if (this.storage.data.controlMode === CONTROL_MODES.AUTO || (this.storage.data.upgrades.windControl || 0) > 0) {
+          this.requestMotionPermissions();
+        }
         if (!this.storage.data.tutorialCompleted) {
           this.launchTutorial(false);
         } else {
@@ -185,6 +224,9 @@ export class UIController {
         break;
       case 'launchNow':
         this.audio.playSfx('click');
+        if (this.storage.data.controlMode === CONTROL_MODES.AUTO || (this.storage.data.upgrades.windControl || 0) > 0) {
+          this.requestMotionPermissions();
+        }
         this._clearPreflightTimer();
         this.launchPlay();
         break;
@@ -206,6 +248,26 @@ export class UIController {
         this.audio.playSfx('click');
         this._clearPreflightTimer();
         this.showHangar();
+        break;
+      case 'leaderboard':
+        this.audio.playSfx('click');
+        this._clearPreflightTimer();
+        this.showLeaderboard(this.lbTab || 'all_time');
+        break;
+      case 'lbTab':
+        this.audio.playSfx('click');
+        this.lbTab = param || 'all_time';
+        this._loadLeaderboard();
+        break;
+      case 'refreshLeaderboard':
+        this.audio.playSfx('click');
+        this._loadLeaderboard();
+        break;
+      case 'saveLbCallsign':
+        this._saveCallsignFrom(this.el.lbCallsignInput, true);
+        break;
+      case 'saveGoCallsign':
+        this._saveCallsignFrom(this.el.goCallsignInput, false);
         break;
       case 'instructions':
         this.audio.playSfx('click');
@@ -232,6 +294,9 @@ export class UIController {
         break;
       case 'restart':
         this.audio.playSfx('click');
+        if (this.storage.data.controlMode === CONTROL_MODES.AUTO || (this.storage.data.upgrades.windControl || 0) > 0) {
+          this.requestMotionPermissions();
+        }
         this.showPreflight();
         break;
       case 'quitToMenu':
@@ -293,6 +358,18 @@ export class UIController {
       case 'setControl':
         this._setControlMode(Number(param));
         break;
+      case 'setTiltSensitivity':
+        this.audio.playSfx('click');
+        this.storage.data.tiltSensitivity = Number(param) || 1.0;
+        this.storage.save();
+        this._renderHangar();
+        break;
+      case 'calibrateTilt':
+        this.requestMotionPermissions();
+        this.engine.calibrateTilt();
+        this.audio.playSfx('click');
+        this.showToast('🎯 Tilt Centered!', 'Neutral gyroscope angle calibrated.');
+        break;
       case 'toggleMusic':
         this.storage.data.musicEnabled = !this.storage.data.musicEnabled;
         this.storage.save();
@@ -321,7 +398,11 @@ export class UIController {
       case 'pauseControlToggle': {
         const d = this.storage.data;
         d.controlMode = d.controlMode === CONTROL_MODES.MANUAL ? CONTROL_MODES.AUTO : CONTROL_MODES.MANUAL;
-        if (d.controlMode === CONTROL_MODES.AUTO) d.autoUnlocked = true;
+        if (d.controlMode === CONTROL_MODES.AUTO) {
+          d.autoUnlocked = true;
+          this.requestMotionPermissions();
+          this.engine.calibrateTilt();
+        }
         this.storage.save();
         this.audio.playSfx('click');
         this._syncPauseSwitches();
@@ -351,6 +432,7 @@ export class UIController {
       this.el.gameover,
       this.el.store,
       this.el.hangar,
+      this.el.leaderboard,
       this.el.instructions,
       this.el.trophies,
     ];
@@ -628,11 +710,22 @@ export class UIController {
   _syncPauseSwitches() {
     const d = this.storage.data;
     const ctrlBtn = this.root.querySelector('#pauseCtrlBtn');
+    const calBtn = this.root.querySelector('#pauseCalibrateBtn');
     const musBtn = this.root.querySelector('#pauseMusicBtn');
     const sfxBtn = this.root.querySelector('#pauseSfxBtn');
     if (ctrlBtn) ctrlBtn.textContent = d.controlMode === CONTROL_MODES.AUTO ? 'Auto (Tilt)' : 'Manual (Drag)';
+    if (calBtn) calBtn.classList.toggle('sf-hidden', d.controlMode !== CONTROL_MODES.AUTO);
     if (musBtn) musBtn.textContent = d.musicEnabled ? 'Music: ON' : 'Music: OFF';
     if (sfxBtn) sfxBtn.textContent = d.sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+  }
+
+  onTiltUpdate(norm) {
+    if (this.currentScreen !== 'hangar') return;
+    const dot = this.root.querySelector('#gyroDot');
+    if (dot) {
+      const pct = 50 + Math.max(-1, Math.min(1, norm)) * 44;
+      dot.style.left = `${pct}%`;
+    }
   }
 
   onCountdown(num) {
@@ -647,6 +740,7 @@ export class UIController {
   onGameOver(res) {
     this._hideAllScreens();
     this.currentScreen = 'gameover';
+    this.lastGameOver = res;
     this.el.gameover.classList.remove('sf-hidden');
 
     const isCloud = res.reason === 'cloud';
@@ -660,6 +754,33 @@ export class UIController {
     this.el.goBestScore.textContent = res.bestScore.toLocaleString();
     this.el.goBestClouds.textContent = res.bestClouds;
     this.el.goWallet.textContent = res.totalTokens.toLocaleString();
+
+    this.el.goRankPill.classList.add('sf-hidden');
+    this.el.goCallsignBox.classList.add('sf-hidden');
+
+    if (this.leaderboard?.isConfigured() && res.score > 0) {
+      if (this.storage.data.callsign && this.storage.data.callsign.length >= 2) {
+        this._submitLastScore();
+      } else {
+        this.el.goCallsignInput.value = '';
+        this.el.goCallsignBox.classList.remove('sf-hidden');
+      }
+    }
+  }
+
+  async _submitLastScore() {
+    if (!this.lastGameOver || !this.leaderboard?.isConfigured()) return;
+    this.el.goRankPill.textContent = '🌎 Submitting to Global Ranks...';
+    this.el.goRankPill.classList.remove('sf-hidden');
+    const out = await this.leaderboard.submitScore(this.lastGameOver);
+    if (out.ok) {
+      this.el.goCallsignBox.classList.add('sf-hidden');
+      this.el.goRankPill.textContent = out.rank
+        ? `🌎 Global Rank #${out.rank} (${this.storage.data.callsign})`
+        : `🌎 Submitted as ${this.storage.data.callsign}`;
+    } else {
+      this.el.goRankPill.textContent = '🌎 Offline — saved locally';
+    }
   }
 
   onAchievement(id) {
@@ -900,13 +1021,8 @@ export class UIController {
   _setControlMode(mode) {
     const d = this.storage.data;
     if (mode === CONTROL_MODES.AUTO) {
-      // Request iOS 13+ motion permission when tapped on iPhone Safari!
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().catch(() => {});
-      }
-      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-        DeviceMotionEvent.requestPermission().catch(() => {});
-      }
+      this.requestMotionPermissions();
+      this.engine.calibrateTilt();
       if (!d.autoUnlocked) {
         d.autoUnlocked = true;
         if (!d.claimedOffers.hangarAutoBonus) {
@@ -939,6 +1055,15 @@ export class UIController {
 
   _renderHangar() {
     const d = this.storage.data;
+    const sens = d.tiltSensitivity || 1.0;
+    const isAuto = d.controlMode === CONTROL_MODES.AUTO;
+    const gyroHint =
+      this.gyroStatus === 'denied'
+        ? 'Safari blocked motion — allow in iOS Settings'
+        : this.engine.hasGyroData
+        ? 'Live Gyroscope Active'
+        : 'Tilt your phone (or move cursor on desktop)';
+
     const charSlots = CHARACTERS.map((c) => {
       const owned = !!d.ownedCharacters[c.id];
       const active = d.selectedCharacter === c.id;
@@ -972,13 +1097,40 @@ export class UIController {
         <div class="sf-setting-row">
           <div>
             <div class="sf-card-title">Controls</div>
-            <div class="sf-card-sub">${d.autoUnlocked ? 'Manual Drag or Auto Tilt/Follow' : 'Tap Auto to unlock +500 free tokens!'}</div>
+            <div class="sf-card-sub">${d.autoUnlocked ? 'Manual Drag or Auto Gyroscope Tilt' : 'Tap Auto to unlock +500 free tokens!'}</div>
           </div>
           <div class="sf-seg">
-            <button class="${d.controlMode === CONTROL_MODES.MANUAL ? 'on' : ''}" data-action="setControl" data-param="1">Manual</button>
-            <button class="${d.controlMode === CONTROL_MODES.AUTO ? 'on' : ''}" data-action="setControl" data-param="0">${d.autoUnlocked ? 'Auto' : '🔓 Auto'}</button>
+            <button class="${!isAuto ? 'on' : ''}" data-action="setControl" data-param="1">Manual</button>
+            <button class="${isAuto ? 'on' : ''}" data-action="setControl" data-param="0">${d.autoUnlocked ? 'Auto' : '🔓 Auto'}</button>
           </div>
         </div>
+
+        ${
+          isAuto
+            ? `
+        <div class="sf-setting-row">
+          <div>
+            <div class="sf-card-title">Tilt Sensitivity</div>
+            <div class="sf-card-sub">Fine-tune iPhone gyroscope responsiveness</div>
+          </div>
+          <div class="sf-seg">
+            <button class="${sens <= 0.8 ? 'on' : ''}" data-action="setTiltSensitivity" data-param="0.7">Low</button>
+            <button class="${sens > 0.8 && sens < 1.2 ? 'on' : ''}" data-action="setTiltSensitivity" data-param="1">Normal</button>
+            <button class="${sens >= 1.2 ? 'on' : ''}" data-action="setTiltSensitivity" data-param="1.45">High</button>
+          </div>
+        </div>
+        <div class="sf-gyro-box">
+          <div class="sf-gyro-head">
+            <span>📱 ${gyroHint}</span>
+            <button class="sf-btn secondary sm" style="padding:4px 8px;font-size:11px" data-action="calibrateTilt">🎯 Re-Center</button>
+          </div>
+          <div class="sf-gyro-track">
+            <div class="sf-gyro-center"></div>
+            <div id="gyroDot" class="sf-gyro-dot"></div>
+          </div>
+        </div>`
+            : ''
+        }
 
         <div class="sf-setting-row">
           <div>
@@ -1016,6 +1168,108 @@ export class UIController {
     for (const cv of this.el.hangarContent.querySelectorAll('.sf-char-preview')) {
       GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
     }
+    this.onTiltUpdate(this.engine.getTiltNormalized());
+  }
+
+  // --- Global Leaderboard Screen ---
+  showLeaderboard(tab = 'all_time') {
+    this._hideAllScreens();
+    this.currentScreen = 'leaderboard';
+    this.lbTab = tab;
+    this.el.leaderboard.classList.remove('sf-hidden');
+    this.el.lbCallsignInput.value = this.storage.data.callsign || '';
+    this.audio.playMusic('store');
+    this._loadLeaderboard();
+  }
+
+  async _saveCallsignFrom(inputEl, fromBoardScreen) {
+    const clean = this.leaderboard.sanitizeCallsign(inputEl?.value || '');
+    if (clean.length < 2) {
+      this.showToast('✈️ Callsign Too Short', 'Enter 2–16 letters or numbers.');
+      return;
+    }
+    this.storage.data.callsign = clean;
+    this.storage.save();
+    if (this.el.lbCallsignInput) this.el.lbCallsignInput.value = clean;
+    this.audio.playSfx('buy');
+    this.showToast('✈️ Callsign Saved!', `Flying globally as ${clean}`);
+
+    if (!fromBoardScreen && this.lastGameOver) {
+      await this._submitLastScore();
+    } else if (fromBoardScreen && this.storage.data.bestScore > 0 && this.leaderboard.isConfigured()) {
+      await this.leaderboard.submitScore({
+        score: this.storage.data.bestScore,
+        clouds: this.storage.data.bestClouds,
+        character: this.storage.data.selectedCharacter,
+        speedMode: this.storage.data.speedMode,
+        controlMode: this.storage.data.controlMode,
+      });
+      this._loadLeaderboard();
+    }
+  }
+
+  async _loadLeaderboard() {
+    for (const tabBtn of this.root.querySelectorAll('[data-action="lbTab"]')) {
+      tabBtn.classList.toggle('active', tabBtn.dataset.param === this.lbTab);
+    }
+
+    if (!this.leaderboard?.isConfigured()) {
+      this.el.lbContent.innerHTML = `
+        <div class="sf-info-banner">
+          <b>Global Leaderboard Ready!</b><br/>
+          Waiting for your Supabase Project URL &amp; Publishable Key in <code>src/config.js</code>.<br/><br/>
+          Your personal Best Score (<b>${this.storage.data.bestScore.toLocaleString()}</b>) and Best Clouds (<b>${this.storage.data.bestClouds}</b>) are safely saved locally and will sync as soon as Supabase is connected!
+        </div>
+      `;
+      return;
+    }
+
+    this.el.lbContent.innerHTML = `<div class="sf-info-banner">Loading global pilots...</div>`;
+    const res = await this.leaderboard.fetchBoard(this.lbTab, 50);
+    if (!res.ok) {
+      this.el.lbContent.innerHTML = `<div class="sf-info-banner">Could not reach leaderboard (${this._escapeHtml(res.error || 'offline')}). Try refreshing!</div>`;
+      return;
+    }
+    if (res.rows.length === 0) {
+      this.el.lbContent.innerHTML = `<div class="sf-info-banner">No flights posted yet for this board — finish a flight to claim <b>#1</b>!</div>`;
+      return;
+    }
+
+    const myId = this.storage.getPlayerId();
+    const charIcons = { Plane: '✈️', Balloon: '🎈', Unidentified: '🛸', Pinkie: '🩷' };
+    const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+    this.el.lbContent.innerHTML = res.rows
+      .map((r) => {
+        const isMe = r.player_id === myId;
+        const icon = charIcons[r.character] || '✈️';
+        const rankLabel = medals[r.rank] || `#${r.rank}`;
+        const speedTag = r.speed_mode === 1 ? 'Super Fast' : 'Fast';
+        const primaryVal = this.lbTab === 'clouds' ? `☁️ ${r.clouds}` : Number(r.score).toLocaleString();
+        const secondaryVal = this.lbTab === 'clouds' ? `${Number(r.score).toLocaleString()} pts` : `☁️ ${r.clouds} clouds`;
+        return `
+          <div class="sf-lb-row ${isMe ? 'me' : ''}">
+            <div class="sf-lb-rank">${rankLabel}</div>
+            <div class="sf-lb-main">
+              <div class="sf-lb-name">${icon} ${this._escapeHtml(r.callsign)}${isMe ? ' <span class="sf-lvl-tag">YOU</span>' : ''}</div>
+              <div class="sf-lb-meta">${speedTag}</div>
+            </div>
+            <div class="sf-lb-score">
+              <div>${primaryVal}</div>
+              <div class="sf-lb-clouds">${secondaryVal}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  _escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   // --- 3-Page Instructions Screen ---
