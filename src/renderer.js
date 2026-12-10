@@ -969,9 +969,27 @@ export class GameRenderer {
       sg.addColorStop(1, '#0284c7');
       ctx.fillStyle = sg;
       ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+      // Crisp miniature airplane silhouette (nose, wings, tail)
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-2, -7, 4, 14);
-      ctx.fillRect(-8, -3, 16, 3.5);
+      ctx.beginPath();
+      ctx.moveTo(0, -10.5);
+      ctx.lineTo(2.4, -3.5);
+      ctx.lineTo(10.5, 0.5);
+      ctx.lineTo(10.5, 3);
+      ctx.lineTo(2.2, 1.5);
+      ctx.lineTo(1.8, 6.5);
+      ctx.lineTo(5.2, 8.8);
+      ctx.lineTo(5.2, 10.5);
+      ctx.lineTo(0, 9.2);
+      ctx.lineTo(-5.2, 10.5);
+      ctx.lineTo(-5.2, 8.8);
+      ctx.lineTo(-1.8, 6.5);
+      ctx.lineTo(-2.2, 1.5);
+      ctx.lineTo(-10.5, 3);
+      ctx.lineTo(-10.5, 0.5);
+      ctx.lineTo(-2.4, -3.5);
+      ctx.closePath();
+      ctx.fill();
     } else if (ent.kind === 'wind') {
       ctx.fillStyle = '#0f172a';
       ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
@@ -1607,6 +1625,90 @@ export class GameRenderer {
     if (charId === 'Balloon') dummy.drawBalloonCraft.call(dummy, ctx, 'normal', time);
     else if (charId === 'Unidentified') dummy.drawUfoCraft.call(dummy, ctx, 'normal', time);
     else dummy.drawBiplaneCraft.call(dummy, ctx, charId === 'Pinkie', 'normal', time);
+    ctx.restore();
+  }
+
+  static drawPowerUpPreview(canvas, powerupId) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+
+    const scale = Math.min(w, h) / 56;
+    const dummy = GameRenderer.prototype;
+
+    const kindMap = {
+      jetJump: 'jet',
+      smallPlane: 'shrink',
+      windControl: 'wind',
+      powerPack: 'powerpack',
+    };
+
+    const pickupKind = kindMap[powerupId];
+    if (pickupKind) {
+      const yOffset = pickupKind === 'jet' ? -3 : 0;
+      ctx.translate(w / 2, h / 2 + yOffset * scale);
+      ctx.scale(scale, scale);
+      dummy.drawPickup.call(dummy, ctx, { kind: pickupKind, x: 0, y: 0, seed: 0 }, 0);
+    } else if (powerupId === 'coolDown') {
+      // Stopwatch + lightning recharge icon matching the Power Pack HUD timer
+      ctx.translate(w / 2, h / 2 + 1.5 * scale);
+      ctx.scale(scale, scale);
+
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      g.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+      g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top stopwatch crown button
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-5, -21, 10, 5);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(-3.5, -19.5, 7, 2.5);
+
+      // Outer watch body
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fill();
+
+      const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
+      bg.addColorStop(0, '#1e3a5f');
+      bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing emerald-cyan recharge arc
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 12.2, -Math.PI / 2, Math.PI * 0.85);
+      ctx.stroke();
+
+      // Golden lightning bolt inside
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(2, -8.5);
+      ctx.lineTo(-5.5, 1);
+      ctx.lineTo(0, 1);
+      ctx.lineTo(-2, 8.5);
+      ctx.lineTo(5.5, -1);
+      ctx.lineTo(0, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 }

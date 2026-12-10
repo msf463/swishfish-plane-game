@@ -926,9 +926,14 @@ export class UIController {
         return `
           <div class="sf-card">
             <div class="sf-card-top">
-              <div>
-                <div class="sf-card-title">${u.name} <span class="sf-lvl-tag">Lv ${lvl}/5</span></div>
-                <div class="sf-card-sub">${u.shortDesc}</div>
+              <div class="sf-card-head">
+                <div class="sf-powerup-icon">
+                  <canvas class="sf-powerup-preview" data-powerup="${u.id}" width="88" height="88"></canvas>
+                </div>
+                <div class="sf-card-head-text">
+                  <div class="sf-card-title">${u.name} <span class="sf-lvl-tag">Lv ${lvl}/5</span></div>
+                  <div class="sf-card-sub">${u.shortDesc}</div>
+                </div>
               </div>
               <div class="sf-stat-pill">${curVal}${u.unit}${nextTier ? ` → <b>${nextTier.value}${u.unit}</b>` : ' MAX'}</div>
             </div>
@@ -943,6 +948,9 @@ export class UIController {
           </div>
         `;
       }).join('');
+      for (const cv of this.el.storeContent.querySelectorAll('.sf-powerup-preview')) {
+        GameRenderer.drawPowerUpPreview(cv, cv.dataset.powerup);
+      }
     } else if (this.storeTab === 'utilities') {
       this.el.storeContent.innerHTML = UTILITIES.map((u) => {
         const owned = d.utilities[u.id] || 0;
