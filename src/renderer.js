@@ -1,23 +1,96 @@
-// SwishFish: The Plane Game — Modernized HiDPI Vector Canvas Renderer
-// Faithfully honors the original WISHE biplane, Pinkie, Hot Air Balloon, Unidentified UFO,
-// all 7 cartoon cloud faces, lightning Storm Clouds, and tropical Aztec-pyramid archipelago!
+// SwishFish: The Plane Game — Modernized HiDPI Vector Canvas Renderer (v2 Visual Overhaul)
+// Features:
+//  - Dynamic Time-of-Day Ocean & Sky Biomes (Tropical Lagoon -> Golden Sunset -> Twilight -> Dawn)
+//  - Organic multi-lobe Tropical Islands (Aztec Step-Pyramids, Tiki Villages w/ docks, Coral Reef Atolls, Crater Lagoon, Palm Islets)
+//  - Tiny animated sailboats & leaping dolphins in the turquoise ocean + misty parallax low clouds
+//  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
+//  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
 import { WORLD_W, WORLD_H } from './constants.js';
 
-// Pre-designed scenic islands inspired by FirstScroll / SecondScroll / ThirdScroll / FourthScroll
 const ISLAND_TEMPLATES = [
-  { type: 'pyramid', x: 255, y: 120, r: 66 },
-  { type: 'palm', x: 75, y: 260, r: 26 },
-  { type: 'village', x: 95, y: 460, r: 74 },
-  { type: 'palm', x: 290, y: 540, r: 24 },
-  { type: 'rocky', x: 230, y: 740, r: 44 },
-  { type: 'palm', x: 60, y: 860, r: 28 },
-  { type: 'pyramid', x: 110, y: 1050, r: 62 },
-  { type: 'palm', x: 285, y: 1160, r: 26 },
-  { type: 'village', x: 265, y: 1360, r: 70 },
-  { type: 'rocky', x: 85, y: 1510, r: 42 },
+  { type: 'pyramid', x: 256, y: 120, r: 68, rot: 0.08 },
+  { type: 'palm', x: 72, y: 265, r: 27, rot: -0.15 },
+  { type: 'atoll', x: 292, y: 410, r: 42, rot: 0.25 },
+  { type: 'village', x: 96, y: 545, r: 74, rot: -0.06 },
+  { type: 'volcano', x: 252, y: 775, r: 58, rot: 0.14 },
+  { type: 'palm', x: 64, y: 925, r: 29, rot: 0.1 },
+  { type: 'pyramid', x: 108, y: 1120, r: 64, rot: -0.12 },
+  { type: 'atoll', x: 290, y: 1250, r: 38, rot: -0.2 },
+  { type: 'village', x: 264, y: 1455, r: 70, rot: 0.09 },
+  { type: 'volcano', x: 88, y: 1645, r: 52, rot: -0.1 },
 ];
-const ISLAND_LOOP_H = 1660;
+const ISLAND_LOOP_H = 1820;
+
+const SEA_LIFE = [
+  { kind: 'boat', x: 165, y: 310, dir: 1, speed: 9 },
+  { kind: 'dolphins', x: 215, y: 690, dir: -1, speed: 14 },
+  { kind: 'boat', x: 140, y: 1040, dir: -1, speed: 8 },
+  { kind: 'dolphins', x: 180, y: 1420, dir: 1, speed: 13 },
+];
+
+const MIST_CLOUDS = [
+  { x: 60, y: 140, r: 44 },
+  { x: 290, y: 360, r: 52 },
+  { x: 120, y: 560, r: 38 },
+  { x: 260, y: 780, r: 48 },
+];
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function lerpRgb(c1, c2, t) {
+  const r = Math.round(lerp(c1[0], c2[0], t));
+  const g = Math.round(lerp(c1[1], c2[1], t));
+  const b = Math.round(lerp(c1[2], c2[2], t));
+  return `rgb(${r},${g},${b})`;
+}
+
+// Smooth biome progression as score climbs:
+// 0..5k: Tropical Lagoon | 5k..12k: Golden Hour Sunset | 12k..22k: Deep Twilight | 22k+: Aurora Dawn
+function getBiomePalette(score, jetActive) {
+  if (jetActive) {
+    return {
+      top: [2, 132, 199],
+      mid: [14, 165, 233],
+      bot: [3, 105, 161],
+      sunTint: 'rgba(254, 240, 138, 0.16)',
+      warmth: 0.15,
+      twilight: 0,
+    };
+  }
+  const s = Math.max(0, score || 0);
+  const tropical = { top: [6, 148, 178], mid: [10, 185, 212], bot: [3, 122, 176], warmth: 0, twilight: 0 };
+  const sunset = { top: [194, 88, 92], mid: [16, 136, 168], bot: [234, 142, 92], warmth: 1, twilight: 0.15 };
+  const twilight = { top: [24, 46, 102], mid: [15, 78, 132], bot: [34, 62, 124], warmth: 0.1, twilight: 1 };
+  const dawn = { top: [20, 118, 152], mid: [52, 168, 182], bot: [242, 164, 118], warmth: 0.65, twilight: 0.25 };
+
+  let a = tropical, b = tropical, t = 0;
+  if (s < 4500) {
+    a = tropical; b = tropical; t = 0;
+  } else if (s < 10500) {
+    a = tropical; b = sunset; t = (s - 4500) / 6000;
+  } else if (s < 18000) {
+    a = sunset; b = twilight; t = (s - 10500) / 7500;
+  } else if (s < 26000) {
+    a = twilight; b = dawn; t = (s - 18000) / 8000;
+  } else {
+    // Cycle smoothly through scenic skies at ultra-high scores!
+    const cyc = ((s - 26000) / 10000) % 4;
+    const arr = [dawn, tropical, sunset, twilight, dawn];
+    const idx = Math.floor(cyc);
+    a = arr[idx]; b = arr[idx + 1]; t = cyc - idx;
+  }
+
+  return {
+    top: [lerp(a.top[0], b.top[0], t), lerp(a.top[1], b.top[1], t), lerp(a.top[2], b.top[2], t)],
+    mid: [lerp(a.mid[0], b.mid[0], t), lerp(a.mid[1], b.mid[1], t), lerp(a.mid[2], b.mid[2], t)],
+    bot: [lerp(a.bot[0], b.bot[0], t), lerp(a.bot[1], b.bot[1], t), lerp(a.bot[2], b.bot[2], t)],
+    warmth: lerp(a.warmth, b.warmth, t),
+    twilight: lerp(a.twilight, b.twilight, t),
+  };
+}
 
 export class GameRenderer {
   constructor(canvas) {
@@ -38,72 +111,81 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // Subtle camera shake on thunder / crash / wind gust
     if (state.screenShake > 0.01) {
-      const mag = state.screenShake * 7;
+      const mag = state.screenShake * 7.5;
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    // 1. Tropical Ocean + Sunlit Caustics + Archipelago Islands
-    this.drawOcean(ctx, state.waterOffset, state.time, state.jetActive);
-    this.drawIslands(ctx, state.islandOffset, state.time);
+    const biome = getBiomePalette(state.score, state.jetActive);
 
-    // 2. Cloud Shadows cast onto the ocean below
+    // 1. Dynamic Ocean + Caustic Shimmer + Sailboats & Dolphins + Archipelago Islands
+    this.drawOcean(ctx, state.waterOffset, state.time, biome);
+    this.drawSeaLife(ctx, state.islandOffset, state.time);
+    this.drawIslands(ctx, state.islandOffset, state.time, biome);
+
+    // 2. Soft low-altitude atmospheric mist clouds (adds real 3D height feel!)
+    this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
+
+    // 3. Cloud Shadows cast onto the ocean below
     for (const ent of state.entities) {
       if (ent.kind === 'cloud' || ent.kind === 'storm') {
         this.drawEntityShadow(ctx, ent);
       }
     }
 
-    // 3. Collectibles & Power-Ups (tokens, reserve, shield, shrink, wind, jet, powerpack)
+    // 4. Magnetic Golden Energy Ribbons (when Coin Magnet is pulling tokens!)
+    if (state.magnetActive) {
+      this.drawMagnetBeams(ctx, state);
+    }
+
+    // 5. Collectibles & Power-Ups
     for (const ent of state.entities) {
       if (ent.kind !== 'cloud' && ent.kind !== 'storm') {
         this.drawPickup(ctx, ent, state.time);
       }
     }
 
-    // 4. Clouds & Storm Clouds (drawn BELOW player when player is jumping / jet-jumping!)
+    // 6. Clouds below player when jumping / jet-jumping
     const playerAboveClouds = state.player.isJumping || state.jetActive;
     if (playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome);
         else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time);
       }
     }
 
-    // 5. Player Craft (with dynamic altitude shadow!)
+    // 7. Wingtip Contrails & Expanding Shockwave Rings
+    this.drawTrails(ctx, state.trails || []);
+    this.drawShockwaves(ctx, state.shockwaves || []);
+
+    // 8. Player Craft (with dynamic altitude shadow!)
     if (!state.player.hidden) {
       this.drawPlayer(ctx, state);
     }
 
-    // 6. Clouds drawn ABOVE normal-altitude player if crashing or at same plane
+    // 9. Clouds above normal-altitude player
     if (!playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome);
         else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time);
       }
     }
 
-    // 7. Jet Jump speed lines / Wind Gust vortex streaks
-    if (state.jetActive) {
-      this.drawSpeedLines(ctx, state.time);
-    }
-    if (state.windEffectTimer > 0) {
-      this.drawWindStreaks(ctx, state.windEffectTimer, state.time);
-    }
+    // 10. Jet Jump speed lines / Wind Gust vortex streaks / Subtle Sun Glare
+    if (state.jetActive) this.drawSpeedLines(ctx, state.time);
+    if (state.windEffectTimer > 0) this.drawWindStreaks(ctx, state.windEffectTimer, state.time);
+    this.drawAtmosphericGlow(ctx, biome, state.time);
 
-    // 8. Particles
+    // 11. Particles & Floating Score Popups
     this.drawParticles(ctx, state.particles);
-
-    // 9. Floating Score Popups
     this.drawPopups(ctx, state.popups);
 
-    // 10. Crash Zooming Cloud (exact signature SwishFish crash zoom!)
+    // 12. Crash Zooming Cloud
     if (state.crashingCloud) {
-      this.drawCloud(ctx, state.crashingCloud, state.time);
+      this.drawCloud(ctx, state.crashingCloud, state.time, biome);
     }
 
-    // 11. Screen Flash (Lightning jolt / crash white fade)
+    // 13. Screen Flash (Lightning jolt / crash white fade)
     if (state.flashAlpha > 0.01) {
       ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, state.flashAlpha)})`;
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -112,221 +194,371 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawOcean(ctx, waterOffset, time, jetActive) {
+  drawOcean(ctx, waterOffset, time, biome) {
     const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    if (jetActive) {
-      grad.addColorStop(0, '#0284c7');
-      grad.addColorStop(0.5, '#0ea5e9');
-      grad.addColorStop(1, '#0369a1');
-    } else {
-      grad.addColorStop(0, '#0891b2');
-      grad.addColorStop(0.48, '#06b6d4');
-      grad.addColorStop(1, '#0284c7');
-    }
+    grad.addColorStop(0, lerpRgb(biome.top, biome.top, 0));
+    grad.addColorStop(0.52, lerpRgb(biome.mid, biome.mid, 0));
+    grad.addColorStop(1, lerpRgb(biome.bot, biome.bot, 0));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // Soft sunlit turquoise wave ripples scrolling downward
+    // Subtle deep-water ocean current bands for richness
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    const bandY = (waterOffset * 0.45) % 240;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    for (let i = -1; i < 4; i++) {
+      ctx.beginPath();
+      ctx.ellipse(WORLD_W * 0.35 + Math.sin(time * 0.4 + i) * 35, i * 240 + bandY, 190, 48, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Layered sunlight water caustics & gentle animated wave crests
+    ctx.strokeStyle = biome.warmth > 0.4 ? 'rgba(254, 240, 138, 0.2)' : 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
-    const tileH = 80;
+    const tileH = 76;
     const offsetY = waterOffset % tileH;
     for (let row = -1; row < Math.ceil(WORLD_H / tileH) + 1; row++) {
       const baseY = row * tileH + offsetY;
       for (let col = 0; col < 5; col++) {
-        const x = col * 84 + ((row % 2) * 38) - 10;
-        const sway = Math.sin(time * 2.2 + row * 1.3 + col) * 4;
+        const x = col * 84 + (row % 2) * 38 - 10;
+        const sway = Math.sin(time * 2.1 + row * 1.2 + col) * 4.5;
         ctx.beginPath();
         ctx.moveTo(x + sway, baseY);
-        ctx.quadraticCurveTo(x + 14 + sway, baseY - 5, x + 28 + sway, baseY);
-        ctx.quadraticCurveTo(x + 42 + sway, baseY + 5, x + 56 + sway, baseY);
+        ctx.quadraticCurveTo(x + 14 + sway, baseY - 4.5, x + 28 + sway, baseY);
+        ctx.quadraticCurveTo(x + 42 + sway, baseY + 4.5, x + 56 + sway, baseY);
         ctx.stroke();
       }
     }
 
-    // Subtle golden sun-shimmer glints on water
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-    for (let i = 0; i < 14; i++) {
-      const gx = ((i * 97) % (WORLD_W - 20)) + 10;
-      const gy = ((i * 131 + waterOffset * 1.15) % (WORLD_H + 40)) - 20;
-      const w = 10 + Math.sin(time * 3 + i) * 5;
-      ctx.fillRect(gx - w / 2, gy, w, 2.2);
+    // Sparkling sunlit water glints (or twinkling star reflections at twilight!)
+    ctx.fillStyle = biome.twilight > 0.45 ? 'rgba(224, 242, 254, 0.34)' : 'rgba(255, 255, 255, 0.22)';
+    for (let i = 0; i < 18; i++) {
+      const gx = ((i * 89 + 23) % (WORLD_W - 24)) + 12;
+      const gy = ((i * 127 + waterOffset * 1.12) % (WORLD_H + 40)) - 20;
+      const sparkle = Math.max(0.2, Math.sin(time * 3.8 + i * 1.7));
+      const w = 6 + sparkle * 9;
+      ctx.globalAlpha = 0.25 + sparkle * 0.55;
+      ctx.fillRect(gx - w / 2, gy, w, 2);
     }
     ctx.restore();
   }
 
-  drawIslands(ctx, islandOffset, time) {
+  drawSeaLife(ctx, islandOffset, time) {
     const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
-    for (const isl of ISLAND_TEMPLATES) {
-      let y = ((isl.y + scroll) % ISLAND_LOOP_H) - 140;
-      if (y < -130 || y > WORLD_H + 130) continue;
-      this.drawSingleIsland(ctx, isl.x, y, isl.r, isl.type, time);
-    }
-  }
-
-  drawSingleIsland(ctx, x, y, r, type, time) {
     ctx.save();
-    ctx.translate(x, y);
-
-    // Shallow turquoise reef halo
-    ctx.fillStyle = 'rgba(103, 232, 249, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(0, 3, r * 1.26, r * 1.04, 0.12, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Animated white surf foam ring
-    const pulse = 1 + Math.sin(time * 2.6 + x * 0.05) * 0.035;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.ellipse(0, 2, r * 1.11 * pulse, r * 0.9 * pulse, 0.1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Warm sandy beach
-    ctx.fillStyle = '#f5d07a';
-    ctx.strokeStyle = '#b47b34';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.96, r * 0.77, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Lush tropical grass center
-    ctx.fillStyle = '#65a30d';
-    ctx.beginPath();
-    ctx.ellipse(-2, -2, r * 0.74, r * 0.56, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (type === 'pyramid') {
-      // Iconic Golden Aztec Step-Pyramid from FirstScroll-hd.png!
-      const tiers = 5;
-      for (let i = 0; i < tiers; i++) {
-        const s = (r * 0.95) * (1 - i * 0.17);
-        const h = s * 0.72;
-        const yOff = -i * 5.2;
-        ctx.fillStyle = i % 2 === 0 ? '#d99b26' : '#eab308';
-        ctx.strokeStyle = '#78480a';
-        ctx.lineWidth = 1.1;
-        ctx.fillRect(-s / 2, yOff - h / 2, s, h);
-        ctx.strokeRect(-s / 2, yOff - h / 2, s, h);
-      }
-      // Central staircase
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(-5, -24, 10, 32);
-      ctx.strokeStyle = '#854d0e';
-      ctx.lineWidth = 1;
-      for (let st = -20; st <= 6; st += 4) {
+    for (const s of SEA_LIFE) {
+      const y = ((s.y + scroll) % ISLAND_LOOP_H) - 100;
+      if (y < -50 || y > WORLD_H + 50) continue;
+      const x = ((s.x + time * s.speed * s.dir) % (WORLD_W + 40) + WORLD_W + 40) % (WORLD_W + 40) - 20;
+      ctx.save();
+      ctx.translate(x, y);
+      if (s.kind === 'boat') {
+        // Tiny peaceful wooden sailboat with white V-wake!
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(-5, st);
-        ctx.lineTo(5, st);
+        ctx.moveTo(-s.dir * 2, 0);
+        ctx.lineTo(-s.dir * 18, -6);
+        ctx.moveTo(-s.dir * 2, 0);
+        ctx.lineTo(-s.dir * 18, 6);
         ctx.stroke();
-      }
-      this.drawPalmTree(ctx, -r * 0.52, -4, 0.8);
-      this.drawPalmTree(ctx, r * 0.52, 6, 0.75);
-      this.drawPalmTree(ctx, -r * 0.25, r * 0.4, 0.7);
-    } else if (type === 'village') {
-      // Tropical Island Village with red-roofed huts (SecondScroll-hd.png!)
-      const huts = [
-        { hx: -24, hy: -12 },
-        { hx: 14, hy: -18 },
-        { hx: -6, hy: 12 },
-        { hx: 26, hy: 8 },
-      ];
-      for (const h of huts) {
         ctx.fillStyle = '#92400e';
-        ctx.fillRect(h.hx - 8, h.hy - 5, 16, 12);
-        ctx.fillStyle = '#dc2626';
         ctx.beginPath();
-        ctx.moveTo(h.hx - 11, h.hy - 3);
-        ctx.lineTo(h.hx, h.hy - 14);
-        ctx.lineTo(h.hx + 11, h.hy - 3);
+        ctx.ellipse(0, 0, 7, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(0, -1);
+        ctx.lineTo(s.dir * 5, -9);
+        ctx.lineTo(-s.dir * 4, -7);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#7f1d1d';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+      } else {
+        // Pair of playful turquoise-shadow dolphin silhouettes gliding in sync
+        for (const off of [0, 12]) {
+          const hop = Math.sin(time * 4.2 + off) * 3;
+          ctx.fillStyle = 'rgba(2, 44, 72, 0.26)';
+          ctx.beginPath();
+          ctx.ellipse(off * 0.7, off * 0.6 + hop, 7, 2.6, 0.25 * s.dir, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(off * 0.7, off * 0.6 + hop, 6 + Math.abs(hop), 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
-      this.drawPalmTree(ctx, -40, 8, 0.85);
-      this.drawPalmTree(ctx, 40, -14, 0.85);
-      this.drawPalmTree(ctx, -8, -32, 0.8);
-      this.drawPalmTree(ctx, 12, 30, 0.75);
-    } else if (type === 'rocky') {
-      // Rocky tropical cove
-      const rocks = [[-10, -4, 11], [8, -8, 9], [4, 6, 10], [-14, 8, 7]];
-      for (const [rx, ry, rr] of rocks) {
-        ctx.fillStyle = '#a8a29e';
-        ctx.strokeStyle = '#57534e';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(rx, ry, rr, rr * 0.72, 0.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      this.drawPalmTree(ctx, 18, -10, 0.8);
-      this.drawPalmTree(ctx, -20, -12, 0.7);
-    } else {
-      // Classic single/twin palm islet
-      this.drawPalmTree(ctx, 0, -2, 0.9);
+      ctx.restore();
     }
-
     ctx.restore();
   }
 
-  drawPalmTree(ctx, x, y, s = 1) {
+  drawMistClouds(ctx, offset, biome) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-    // Shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-    ctx.beginPath();
-    ctx.ellipse(6, 5, 12, 7, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    // Trunk
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 3.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 4);
-    ctx.quadraticCurveTo(3, -6, 1, -14);
-    ctx.stroke();
-    // 5 lush fronds
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.3;
-      ctx.fillStyle = i % 2 === 0 ? '#16a34a' : '#22c55e';
+    ctx.fillStyle = biome.warmth > 0.45 ? 'rgba(254, 215, 170, 0.1)' : 'rgba(255, 255, 255, 0.1)';
+    for (const m of MIST_CLOUDS) {
+      const y = ((m.y + offset) % (WORLD_H + 260)) - 130;
       ctx.beginPath();
-      ctx.moveTo(1, -14);
-      ctx.quadraticCurveTo(
-        1 + Math.cos(a - 0.35) * 11,
-        -14 + Math.sin(a - 0.35) * 11,
-        1 + Math.cos(a) * 17,
-        -14 + Math.sin(a) * 17
-      );
-      ctx.quadraticCurveTo(
-        1 + Math.cos(a + 0.35) * 11,
-        -14 + Math.sin(a + 0.35) * 11,
-        1,
-        -14
-      );
+      ctx.arc(m.x, y, m.r, 0, Math.PI * 2);
+      ctx.arc(m.x + m.r * 0.65, y + 6, m.r * 0.75, 0, Math.PI * 2);
+      ctx.arc(m.x - m.r * 0.6, y + 8, m.r * 0.7, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  drawEntityShadow(ctx, ent) {
-    ctx.save();
-    ctx.translate(ent.x + 14, ent.y + 22);
-    ctx.fillStyle = 'rgba(2, 44, 72, 0.18)';
+  drawIslands(ctx, islandOffset, time, biome) {
+    const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
+    for (const isl of ISLAND_TEMPLATES) {
+      const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 140;
+      if (y < -140 || y > WORLD_H + 140) continue;
+      this.drawSingleIsland(ctx, isl.x, y, isl.r, isl.type, isl.rot || 0, time, biome);
+    }
+  }
+
+  _organicCoastPath(ctx, r, lobes = 5) {
     ctx.beginPath();
-    ctx.ellipse(0, 0, ent.w * 0.48, ent.h * 0.38, 0, 0, Math.PI * 2);
+    const steps = 32;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const wobble = 1 + 0.08 * Math.sin(a * lobes + 0.7) + 0.05 * Math.cos(a * 3 - 0.4);
+      const px = Math.cos(a) * r * wobble;
+      const py = Math.sin(a) * r * 0.82 * wobble;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  drawSingleIsland(ctx, x, y, r, type, rot, time, biome) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+
+    // Outer shallow turquoise coral shelf
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.3)';
+    this._organicCoastPath(ctx, r * 1.3, 5);
+    ctx.fill();
+
+    // Inner emerald-aqua reef
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.34)';
+    this._organicCoastPath(ctx, r * 1.15, 5);
+    ctx.fill();
+
+    // Animated rolling white surf foam
+    const pulse = 1 + Math.sin(time * 2.4 + x * 0.05) * 0.032;
+    ctx.save();
+    ctx.scale(pulse, pulse);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([10, 6]);
+    this._organicCoastPath(ctx, r * 1.07, 5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    if (type === 'atoll') {
+      // Ring-shaped tropical Coral Atoll with glowing crystal inner lagoon!
+      ctx.fillStyle = '#f6d580';
+      ctx.strokeStyle = '#b47b34';
+      ctx.lineWidth = 1.6;
+      this._organicCoastPath(ctx, r * 0.96, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner emerald-cyan lagoon
+      ctx.fillStyle = '#22d3ee';
+      this._organicCoastPath(ctx, r * 0.56, 4);
+      ctx.fill();
+      ctx.fillStyle = '#06b6d4';
+      this._organicCoastPath(ctx, r * 0.34, 4);
+      ctx.fill();
+
+      this.drawPalmTree(ctx, -r * 0.65, -4, 0.72, time);
+      this.drawPalmTree(ctx, r * 0.6, 8, 0.68, time);
+      ctx.restore();
+      return;
+    }
+
+    // Warm sunlit sandy beach
+    const sandGrad = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+    sandGrad.addColorStop(0, '#fef08a');
+    sandGrad.addColorStop(0.7, '#f5cc6c');
+    sandGrad.addColorStop(1, '#d9a441');
+    ctx.fillStyle = sandGrad;
+    ctx.strokeStyle = '#9a6523';
+    ctx.lineWidth = 1.6;
+    this._organicCoastPath(ctx, r * 0.96, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lush layered jungle canopy center
+    const grassGrad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r * 0.8);
+    grassGrad.addColorStop(0, '#84cc16');
+    grassGrad.addColorStop(0.7, '#4d7c0f');
+    grassGrad.addColorStop(1, '#365314');
+    ctx.fillStyle = grassGrad;
+    this._organicCoastPath(ctx, r * 0.76, 5);
+    ctx.fill();
+
+    if (type === 'pyramid') {
+      // Iconic Golden Aztec Step-Pyramid with cast shadow & gleaming capstone
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(-r * 0.44 + 8, -r * 0.32 + 8, r * 0.9, r * 0.66);
+
+      for (let i = 0; i < 5; i++) {
+        const s = r * 0.94 * (1 - i * 0.17);
+        const h = s * 0.72;
+        const yOff = -i * 5.2;
+        const g = ctx.createLinearGradient(-s / 2, yOff - h / 2, s / 2, yOff + h / 2);
+        g.addColorStop(0, i % 2 === 0 ? '#facc15' : '#fde047');
+        g.addColorStop(1, i % 2 === 0 ? '#b45309' : '#ca8a04');
+        ctx.fillStyle = g;
+        ctx.strokeStyle = '#713f12';
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(-s / 2, yOff - h / 2, s, h);
+        ctx.strokeRect(-s / 2, yOff - h / 2, s, h);
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-5, -24, 10, 32);
+      ctx.strokeStyle = '#854d0e';
+      ctx.lineWidth = 1;
+      for (let st = -20; st <= 6; st += 4) {
+        ctx.beginPath(); ctx.moveTo(-5, st); ctx.lineTo(5, st); ctx.stroke();
+      }
+      this.drawPalmTree(ctx, -r * 0.54, -4, 0.82, time);
+      this.drawPalmTree(ctx, r * 0.54, 6, 0.78, time);
+      this.drawPalmTree(ctx, -r * 0.24, r * 0.42, 0.72, time);
+    } else if (type === 'village') {
+      // Wooden Pier Dock + Moored Boat
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(r * 0.62, 12, 24, 7);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(r * 0.62, 18, 24, 2);
+
+      // Terracotta-roofed Tiki Huts (with warm glowing lanterns during Sunset/Twilight!)
+      const huts = [[-24, -12], [14, -18], [-6, 12], [26, 8]];
+      for (const [hx, hy] of huts) {
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(hx - 6, hy - 2, 16, 12);
+        ctx.fillStyle = '#a16207';
+        ctx.fillRect(hx - 8, hy - 5, 16, 12);
+        if (biome.twilight > 0.25 || biome.warmth > 0.4) {
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(hx - 3, hy, 4, 4);
+        }
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(hx - 11.5, hy - 3);
+        ctx.lineTo(hx, hy - 14.5);
+        ctx.lineTo(hx + 11.5, hy - 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
+      this.drawPalmTree(ctx, -40, 8, 0.85, time);
+      this.drawPalmTree(ctx, 40, -14, 0.85, time);
+      this.drawPalmTree(ctx, -8, -32, 0.8, time);
+      this.drawPalmTree(ctx, 12, 30, 0.75, time);
+    } else if (type === 'volcano') {
+      // Lush emerald crater hill with crystal turquoise crater lake!
+      const hill = ctx.createRadialGradient(-8, -8, 4, 0, 0, r * 0.62);
+      hill.addColorStop(0, '#65a30d');
+      hill.addColorStop(0.7, '#3f6212');
+      hill.addColorStop(1, '#365314');
+      ctx.fillStyle = hill;
+      ctx.beginPath();
+      ctx.arc(0, -2, r * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crater rim & glowing aqua lake
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath();
+      ctx.arc(0, -4, r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath();
+      ctx.arc(0, -4, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(-4, -7, r * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      this.drawPalmTree(ctx, -r * 0.55, 8, 0.78, time);
+      this.drawPalmTree(ctx, r * 0.52, -10, 0.74, time);
+    } else {
+      // Swaying Palm Islet
+      this.drawPalmTree(ctx, -3, -2, 0.92, time);
+      this.drawPalmTree(ctx, 9, 4, 0.68, time + 1.2);
+    }
+
+    ctx.restore();
+  }
+
+  drawPalmTree(ctx, x, y, s = 1, time = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    const sway = Math.sin(time * 2.2 + x * 0.1) * 0.08;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(6, 5, 12.5, 7, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.quadraticCurveTo(3, -6, 1 + sway * 10, -14);
+    ctx.stroke();
+
+    const cx = 1 + sway * 10;
+    const cy = -14;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3 + sway;
+      ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#22c55e';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(
+        cx + Math.cos(a - 0.32) * 11,
+        cy + Math.sin(a - 0.32) * 11,
+        cx + Math.cos(a) * 17.5,
+        cy + Math.sin(a) * 17.5
+      );
+      ctx.quadraticCurveTo(
+        cx + Math.cos(a + 0.32) * 11,
+        cy + Math.sin(a + 0.32) * 11,
+        cx,
+        cy
+      );
+      ctx.fill();
+    }
+    // Tiny coconuts cluster
+    ctx.fillStyle = '#713f12';
+    ctx.beginPath();
+    ctx.arc(cx - 1.5, cy + 1.5, 2, 0, Math.PI * 2);
+    ctx.arc(cx + 2, cy + 1, 1.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  drawCloud(ctx, ent, time) {
+  drawEntityShadow(ctx, ent) {
+    ctx.save();
+    ctx.translate(ent.x + 15, ent.y + 24);
+    ctx.fillStyle = 'rgba(2, 44, 72, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ent.w * 0.49, ent.h * 0.39, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawCloud(ctx, ent, time, biome) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
     const bob = Math.sin(time * 3 + ent.seed) * 0.025;
@@ -336,8 +568,6 @@ export class GameRenderer {
     const w = ent.w;
     const h = ent.h;
     const r = Math.min(w, h) * 0.34;
-
-    // Fluffy cloud silhouette (matching the classic puffy SwishFish outlines!)
     const puffs = [
       { x: -w * 0.28, y: h * 0.04, r: r * 0.85 },
       { x: -w * 0.12, y: -h * 0.16, r: r * 1.0 },
@@ -347,7 +577,18 @@ export class GameRenderer {
       { x: -w * 0.14, y: h * 0.16, r: r * 0.84 },
     ];
 
-    // Bold cartoon outline pass
+    // Golden victory halo if player just vaulted over this cloud!
+    if (ent.jumpedOver) {
+      const hg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, w * 0.72);
+      hg.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+      hg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, w * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp cartoon ink outline
     ctx.fillStyle = '#0f172a';
     for (const p of puffs) {
       ctx.beginPath();
@@ -355,23 +596,31 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // Soft cel-shaded inner shadow pass
-    ctx.fillStyle = '#e2e8f0';
+    // Cool sky-blue / sunset underside cel-shading
+    ctx.fillStyle = biome && biome.warmth > 0.5 ? '#fed7aa' : '#cbd5e1';
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y + 1, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Crisp bright white top-lit interior
+    // Plush soft mid-tone body
+    ctx.fillStyle = biome && biome.warmth > 0.5 ? '#fff7ed' : '#f1f5f9';
+    for (const p of puffs) {
+      ctx.beginPath();
+      ctx.arc(p.x - 0.8, p.y - 1.2, p.r * 0.93, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Bright top-lit specular cloud crown
     ctx.fillStyle = '#ffffff';
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x - 1.5, p.y - 2.2, p.r * 0.84, 0, Math.PI * 2);
+      ctx.arc(p.x - 2.2, p.y - 3.2, p.r * 0.76, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Un-flip for expressive cartoon face (all 7 original SwishFish cloud faces!)
+    // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + live reactions!)
     ctx.scale(ent.flipX ? -1 : 1, 1);
     const fs = Math.max(0.55, w / 86);
     ctx.scale(fs, fs);
@@ -380,8 +629,41 @@ export class GameRenderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    // Cute rosy cheeks on happy/jumped clouds
+    if (ent.jumpedOver || ent.variant === 3 || ent.variant === 6 || ent.variant === 7) {
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-16, 4, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(16, 4, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+    }
+
+    // Live surprised reaction when jumped over!
+    if (ent.jumpedOver) {
+      ctx.beginPath();
+      ctx.arc(-9, -6, 4.2, 0, Math.PI * 2);
+      ctx.arc(9, -6, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-10, -7.5, 1.5, 0, Math.PI * 2);
+      ctx.arc(8, -7.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 7, 5, 6.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Periodic cute blink
+    const blinking = Math.sin(time * 1.4 + ent.seed * 3.1) > 0.96;
+
     switch (ent.variant) {
-      case 1: // Cloud 1: Deadpan -_-
+      case 1: // Deadpan -_-
         ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.moveTo(-14, -5); ctx.lineTo(-5, -5);
@@ -389,62 +671,48 @@ export class GameRenderer {
         ctx.moveTo(-13, 8); ctx.lineTo(13, 8);
         ctx.stroke();
         break;
-      case 2: // Cloud 2: Mischievous smirk >:]
-        ctx.beginPath();
-        ctx.arc(-8, -1, 4.2, 0, Math.PI * 2);
-        ctx.arc(8, -1, 4.2, 0, Math.PI * 2);
-        ctx.fill();
+      case 2: // Mischievous smirk >:]
+        if (blinking) {
+          ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.moveTo(-12, -1); ctx.lineTo(-4, -1); ctx.moveTo(4, -1); ctx.lineTo(12, -1); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(-8, -1, 4.2, 0, Math.PI * 2); ctx.arc(8, -1, 4.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-9.2, -2.4, 1.4, 0, Math.PI * 2); ctx.arc(6.8, -2.4, 1.4, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-14, -10); ctx.lineTo(-4, -7);
-        ctx.moveTo(14, -10); ctx.lineTo(4, -7);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-14, -10); ctx.lineTo(-4, -7); ctx.moveTo(14, -10); ctx.lineTo(4, -7); ctx.stroke();
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 7, 9, 0.15, Math.PI * 0.72);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 7, 9, 0.15, Math.PI * 0.72); ctx.stroke();
         break;
-      case 3: // Cloud 3: Happy beaming :)
-        ctx.beginPath();
-        ctx.arc(-9, -6, 4.2, 0, Math.PI * 2);
-        ctx.arc(9, -6, 4.2, 0, Math.PI * 2);
-        ctx.fill();
+      case 3: // Happy beaming :)
+        if (blinking) {
+          ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.moveTo(-13, -6); ctx.lineTo(-5, -6); ctx.moveTo(5, -6); ctx.lineTo(13, -6); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(-9, -6, 4.2, 0, Math.PI * 2); ctx.arc(9, -6, 4.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-10.2, -7.4, 1.4, 0, Math.PI * 2); ctx.arc(7.8, -7.4, 1.4, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.arc(0, 2, 11, 0.2, Math.PI - 0.2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 2, 11, 0.2, Math.PI - 0.2); ctx.stroke();
         break;
-      case 4: // Cloud 4: Sleepy whistling u_u o
+      case 4: // Sleepy whistling u_u o
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(-10, -7, 5, 0.15, Math.PI - 0.15);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(10, -7, 5, 0.15, Math.PI - 0.15);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(-2, 7, 5.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(-10, -7, 5, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.beginPath(); ctx.arc(10, -7, 5, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-2, 7, 5.2, 0, Math.PI * 2); ctx.fill();
         break;
-      case 5: // Cloud 5: Laughing >▽<
+      case 5: // Laughing >▽<
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(-14, -10); ctx.lineTo(-6, -5); ctx.lineTo(-14, 0);
         ctx.moveTo(14, -10); ctx.lineTo(6, -5); ctx.lineTo(14, 0);
         ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 4, 10, 0.18, Math.PI - 0.18);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 4, 10, 0.18, Math.PI - 0.18); ctx.stroke();
         break;
-      case 6: // Cloud 6: Cute eyelashes ^^
+      case 6: // Cute eyelashes ^^
         ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(-9, -4, 5, Math.PI + 0.2, -0.2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(9, -4, 5, Math.PI + 0.2, -0.2);
-        ctx.stroke();
-        // Tiny lashes
+        ctx.beginPath(); ctx.arc(-9, -4, 5, Math.PI + 0.2, -0.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(9, -4, 5, Math.PI + 0.2, -0.2); ctx.stroke();
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(-13, -7); ctx.lineTo(-15, -10);
@@ -453,22 +721,14 @@ export class GameRenderer {
         ctx.moveTo(13, -7); ctx.lineTo(15, -10);
         ctx.stroke();
         ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.arc(0, 3, 10, 0.2, Math.PI - 0.2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 3, 10, 0.2, Math.PI - 0.2); ctx.stroke();
         break;
       case 7:
-      default: // Cloud 7: Joyful ^◡^
+      default: // Joyful ^◡^
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(-9, -4, 4.8, Math.PI + 0.2, -0.2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(9, -4, 4.8, Math.PI + 0.2, -0.2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 3, 11, 0.15, Math.PI - 0.15);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(-9, -4, 4.8, Math.PI + 0.2, -0.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(9, -4, 4.8, Math.PI + 0.2, -0.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 3, 11, 0.15, Math.PI - 0.15); ctx.stroke();
         break;
     }
 
@@ -484,31 +744,48 @@ export class GameRenderer {
     const w = ent.w;
     const h = ent.h;
     const r = Math.min(w, h) * 0.34;
-    const zapping = Math.floor(time * 2.5 + ent.seed) % 2 === 0;
+    const zapping = Math.floor(time * 2.8 + ent.seed) % 2 === 0;
 
-    // Electric purple-gold danger glow
-    const glow = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, w * 0.72);
-    glow.addColorStop(0, zapping ? 'rgba(250, 204, 21, 0.35)' : 'rgba(148, 163, 184, 0.18)');
+    // Subtle rain streaks falling under storm cloud
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      const rx = i * 14;
+      const ry = ((time * 95 + i * 19) % 28) + h * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 3, ry + 11);
+      ctx.stroke();
+    }
+
+    // Electric amber-indigo danger aura
+    const glow = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, w * 0.78);
+    glow.addColorStop(0, zapping ? 'rgba(250, 204, 21, 0.45)' : 'rgba(99, 102, 241, 0.22)');
     glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, w * 0.72, 0, Math.PI * 2);
+    ctx.arc(0, 0, w * 0.78, 0, Math.PI * 2);
     ctx.fill();
 
-    // Animated lightning bolts shooting out below during StormCloud2 phase
+    // Glowing forked lightning bolts during active arc phase
     if (zapping) {
+      ctx.save();
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 10;
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 3.2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       for (const bx of [-18, 14]) {
         ctx.beginPath();
-        ctx.moveTo(bx, h * 0.22);
-        ctx.lineTo(bx - 7, h * 0.48);
+        ctx.moveTo(bx, h * 0.2);
+        ctx.lineTo(bx - 8, h * 0.48);
         ctx.lineTo(bx + 5, h * 0.52);
-        ctx.lineTo(bx - 4, h * 0.84);
+        ctx.lineTo(bx - 5, h * 0.86);
         ctx.stroke();
       }
+      ctx.restore();
     }
 
     const puffs = [
@@ -520,52 +797,55 @@ export class GameRenderer {
       { x: -w * 0.14, y: h * 0.16, r: r * 0.86 },
     ];
 
-    // Dark thunderhead body
     ctx.fillStyle = '#090d16';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r + 2.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#334155';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#64748b';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x - 2, p.y - 2.5, p.r * 0.78, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 2.8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#1e293b';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y + 1, p.r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#475569';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 1.5, p.y - 1.5, p.r * 0.86, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = zapping ? '#94a3b8' : '#64748b';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 2.5, p.y - 3, p.r * 0.65, 0, Math.PI * 2); ctx.fill(); }
 
-    // Iconic lightning-bolt eyes + cheeky grin from StormCloud1-hd.png!
-    ctx.strokeStyle = zapping ? '#fde047' : '#0f172a';
+    // Iconic glowing lightning-bolt eyes + cheeky smirk!
+    ctx.save();
+    if (zapping) {
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 8;
+    }
+    ctx.strokeStyle = zapping ? '#fef08a' : '#0f172a';
     ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    // Left bolt eye
-    ctx.beginPath();
-    ctx.moveTo(-16, -12);
-    ctx.lineTo(-9, -4);
-    ctx.lineTo(-14, -3);
-    ctx.lineTo(-8, 4);
-    ctx.stroke();
-    // Right bolt eye
-    ctx.beginPath();
-    ctx.moveTo(16, -12);
-    ctx.lineTo(9, -4);
-    ctx.lineTo(14, -3);
-    ctx.lineTo(8, 4);
-    ctx.stroke();
-    // Smirk
+    ctx.beginPath(); ctx.moveTo(-16, -12); ctx.lineTo(-9, -4); ctx.lineTo(-14, -3); ctx.lineTo(-8, 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16, -12); ctx.lineTo(9, -4); ctx.lineTo(14, -3); ctx.lineTo(8, 4); ctx.stroke();
+    ctx.restore();
+
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 7, 13, 0.25, Math.PI * 0.78);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 7, 13, 0.25, Math.PI * 0.78); ctx.stroke();
 
+    ctx.restore();
+  }
+
+  drawMagnetBeams(ctx, state) {
+    const p = state.player;
+    ctx.save();
+    for (const ent of state.entities) {
+      if ((ent.kind === 'token' || ent.kind === 'bigToken') && ent.y > -20 && ent.y < WORLD_H) {
+        const dist = Math.hypot(p.x - ent.x, p.y - ent.y);
+        if (dist < 260) {
+          const g = ctx.createLinearGradient(ent.x, ent.y, p.x, p.y);
+          g.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
+          g.addColorStop(1, 'rgba(234, 179, 8, 0.12)');
+          ctx.strokeStyle = g;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(ent.x, ent.y);
+          ctx.quadraticCurveTo((ent.x + p.x) / 2 + Math.sin(state.time * 14 + ent.seed) * 14, (ent.y + p.y) / 2, p.x, p.y);
+          ctx.stroke();
+        }
+      }
+    }
     ctx.restore();
   }
 
@@ -575,193 +855,166 @@ export class GameRenderer {
 
     if (ent.kind === 'token' || ent.kind === 'bigToken') {
       const r = ent.kind === 'bigToken' ? 18 : 13.5;
-      const spin = Math.cos(time * 4.2 + ent.seed);
-      const scaleX = Math.max(0.24, Math.abs(spin));
+      const spin = Math.cos(time * 4.4 + ent.seed);
+      const scaleX = Math.max(0.22, Math.abs(spin));
+      const edgeOff = (1 - scaleX) * 3.5 * (spin >= 0 ? 1 : -1);
 
-      // Subtle glow for big tokens
-      if (ent.kind === 'bigToken') {
-        const g = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.65);
-        g.addColorStop(0, 'rgba(250, 204, 21, 0.45)');
-        g.addColorStop(1, 'rgba(250, 204, 21, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Soft golden halo
+      const haloR = ent.kind === 'bigToken' ? r * 1.85 : r * 1.45;
+      const g = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, haloR);
+      g.addColorStop(0, ent.kind === 'bigToken' ? 'rgba(250, 204, 21, 0.55)' : 'rgba(254, 240, 138, 0.3)');
+      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.fill();
+
+      // 3D metallic coin thickness rim
+      ctx.save();
+      ctx.translate(edgeOff, 0);
+      ctx.scale(scaleX, 1);
+      ctx.fillStyle = '#a16207';
+      ctx.beginPath(); ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
 
       ctx.scale(scaleX, 1);
-      // Outer dark rim
       ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, 0, r + 1.8, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r + 1.8, 0, Math.PI * 2); ctx.fill();
 
-      // Gold segmented coin ring
-      ctx.fillStyle = '#eab308';
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
+      const cg = ctx.createLinearGradient(-r, -r, r, r);
+      cg.addColorStop(0, '#fef08a');
+      cg.addColorStop(0.5, '#facc15');
+      cg.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
 
-      // Inner bright coin face
       ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill();
 
-      // Star emblem (matching FuelPower-hd.png!)
-      this.drawStar(ctx, 0, 0, 5, r * 0.62, r * 0.28, '#fef9c3', '#a16207');
+      this.drawStar(ctx, 0, 0, 5, r * 0.62, r * 0.28, '#fefce8', '#a16207');
+
+      // Diagonal specular shine glint
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.28, -r * 0.32, r * 0.22, r * 0.1, -0.6, 0, Math.PI * 2);
+      ctx.fill();
     } else if (ent.kind === 'reserve') {
-      // Iconic Red Star Reserve Token (ReserveToken-hd.png)
       const r = 15;
       const pulse = 1 + Math.sin(time * 6) * 0.08;
       ctx.scale(pulse, pulse);
+      const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      rg.addColorStop(0, 'rgba(239, 68, 68, 0.5)');
+      rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+
       ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#dc2626';
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r + 2, 0, Math.PI * 2); ctx.fill();
+      const fg = ctx.createLinearGradient(-r, -r, r, r);
+      fg.addColorStop(0, '#f87171');
+      fg.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
       this.drawStar(ctx, 0, 0, 5, r * 0.64, r * 0.28, '#ffffff', '#7f1d1d');
     } else if (ent.kind === 'shield') {
-      // Shield Armor Pickup (ShieldPower-hd.png modernized)
       const pulse = 1 + Math.sin(time * 5) * 0.06;
       ctx.scale(pulse, pulse);
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 24);
-      g.addColorStop(0, 'rgba(56, 189, 248, 0.5)');
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      g.addColorStop(0, 'rgba(56, 189, 248, 0.58)');
       g.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 24, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
 
       ctx.beginPath();
-      ctx.moveTo(0, -18);
-      ctx.lineTo(15, -11);
-      ctx.lineTo(13, 5);
-      ctx.quadraticCurveTo(0, 19, 0, 19);
-      ctx.quadraticCurveTo(0, 19, -13, 5);
-      ctx.lineTo(-15, -11);
-      ctx.closePath();
-      ctx.fillStyle = '#1e293b';
+      ctx.moveTo(0, -18); ctx.lineTo(15, -11); ctx.lineTo(13, 5);
+      ctx.quadraticCurveTo(0, 19, 0, 19); ctx.quadraticCurveTo(0, 19, -13, 5);
+      ctx.lineTo(-15, -11); ctx.closePath();
+      const sg = ctx.createLinearGradient(-14, -16, 14, 16);
+      sg.addColorStop(0, '#0284c7');
+      sg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = sg;
       ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = '#7dd3fc';
       ctx.lineWidth = 2.6;
       ctx.stroke();
 
-      // Tiny plane silhouette inside shield
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(-2.5, -9, 5, 18);
       ctx.fillRect(-10, -4, 20, 4);
       ctx.fillRect(-5, 6, 10, 3);
     } else if (ent.kind === 'jet') {
-      // Jet Jump Golden Chevron Pickup (jetPower-hd.png!)
-      const bob = Math.sin(time * 7) * 2.5;
-      ctx.translate(0, bob);
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 25);
-      g.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+      ctx.translate(0, Math.sin(time * 7) * 2.8);
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 27);
+      g.addColorStop(0, 'rgba(250, 204, 21, 0.6)');
       g.addColorStop(1, 'rgba(250, 204, 21, 0)');
       ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 25, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill();
 
       for (const yo of [-5, 6]) {
         ctx.beginPath();
-        ctx.moveTo(-14, yo + 6);
-        ctx.lineTo(0, yo - 8);
-        ctx.lineTo(14, yo + 6);
-        ctx.lineTo(14, yo + 13);
-        ctx.lineTo(0, yo - 1);
-        ctx.lineTo(-14, yo + 13);
+        ctx.moveTo(-14, yo + 6); ctx.lineTo(0, yo - 8); ctx.lineTo(14, yo + 6);
+        ctx.lineTo(14, yo + 13); ctx.lineTo(0, yo - 1); ctx.lineTo(-14, yo + 13);
         ctx.closePath();
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = '#fde047';
         ctx.fill();
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2.4;
         ctx.stroke();
       }
     } else if (ent.kind === 'shrink') {
-      // Super Shrink Pickup — Mini Craft inside cyan shrink arrows
       const pulse = 0.92 + Math.sin(time * 6) * 0.08;
       ctx.scale(pulse, pulse);
       ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, 0, 17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
-      ctx.fill();
-      // Inward arrows + tiny plane
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+      const sg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
+      sg.addColorStop(0, '#7dd3fc');
+      sg.addColorStop(1, '#0284c7');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-2, -7, 4, 14);
       ctx.fillRect(-8, -3, 16, 3.5);
-      ctx.strokeStyle = '#0c4a6e';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-12, -12); ctx.lineTo(-6, -6);
-      ctx.moveTo(12, 12); ctx.lineTo(6, 6);
-      ctx.stroke();
     } else if (ent.kind === 'wind') {
-      // Wind Bullet Tornado Orb (WindBulletNew-hd.png!)
       ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, 0, 17, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
       const grad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
-      grad.addColorStop(0, '#fb923c');
-      grad.addColorStop(1, '#c2410c');
+      grad.addColorStop(0, '#fdba74');
+      grad.addColorStop(0.5, '#f97316');
+      grad.addColorStop(1, '#9a3412');
       ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
-      ctx.fill();
-      // Swirling funnel lines
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
       for (let i = 0; i < 4; i++) {
         const y = -7 + i * 4.5;
         const w = 10 - i * 2.1;
-        const shift = Math.sin(time * 8 + i) * 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-w + shift, y);
-        ctx.lineTo(w + shift, y);
-        ctx.stroke();
+        const shift = Math.sin(time * 9 + i) * 1.8;
+        ctx.beginPath(); ctx.moveTo(-w + shift, y); ctx.lineTo(w + shift, y); ctx.stroke();
       }
     } else if (ent.kind === 'powerpack') {
-      // Flashing Power Pack Pickup (PowerPackWhite/Black -> emerald flash!)
       const flash = Math.floor(time * 6) % 2 === 0;
-      const r = 16;
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      g.addColorStop(0, 'rgba(74, 222, 128, 0.55)');
+      g.addColorStop(1, 'rgba(74, 222, 128, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-        const px = Math.cos(a) * r;
-        const py = Math.sin(a) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        if (i === 0) ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
+        else ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
       }
       ctx.closePath();
       ctx.fillStyle = flash ? '#22c55e' : '#0f172a';
       ctx.fill();
-      ctx.strokeStyle = flash ? '#dcfce7' : '#22c55e';
+      ctx.strokeStyle = flash ? '#dcfce7' : '#4ade80';
       ctx.lineWidth = 2.6;
       ctx.stroke();
-      // Checkmark / lightning power emblem inside
       ctx.strokeStyle = flash ? '#052e16' : '#4ade80';
       ctx.lineWidth = 3;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-6, 0);
-      ctx.lineTo(-1, 5);
-      ctx.lineTo(7, -6);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-1, 5); ctx.lineTo(7, -6); ctx.stroke();
     }
 
     ctx.restore();
@@ -788,20 +1041,59 @@ export class GameRenderer {
     }
   }
 
+  drawTrails(ctx, trails) {
+    if (trails.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 1; i < trails.length; i++) {
+      const a = trails[i - 1];
+      const b = trails[i];
+      const alpha = Math.max(0, b.life / b.maxLife);
+      ctx.globalAlpha = alpha * 0.65;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 1.6 + alpha * 2.4;
+      // Left & right wingtip ribbons
+      ctx.beginPath();
+      ctx.moveTo(a.x - a.spread, a.y);
+      ctx.lineTo(b.x - b.spread, b.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(a.x + a.spread, a.y);
+      ctx.lineTo(b.x + b.spread, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawShockwaves(ctx, shockwaves) {
+    if (!shockwaves.length) return;
+    ctx.save();
+    for (const sw of shockwaves) {
+      const alpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.globalAlpha = alpha * 0.7;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 3 * alpha + 0.8;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawPlayer(ctx, state) {
     const p = state.player;
     const charId = state.characterId;
-    const altitude = p.altitude; // 0 = normal flight, 1 = peak jump
+    const altitude = p.altitude;
     const visualScale = p.scale;
 
-    // 1. Dynamic Ocean Shadow (separates & softens during jump so altitude is unmistakable!)
+    // 1. Dynamic Ocean Shadow (separates & softens during jump for crisp 3D depth)
     ctx.save();
-    const shadowOffX = 12 + altitude * 28;
-    const shadowOffY = 16 + altitude * 34;
-    const shadowScale = visualScale * (0.92 - altitude * 0.22);
+    const shadowOffX = 12 + altitude * 30;
+    const shadowOffY = 16 + altitude * 36;
+    const shadowScale = visualScale * (0.92 - altitude * 0.24);
     ctx.translate(p.x + shadowOffX, p.y + shadowOffY);
     ctx.scale(shadowScale, shadowScale);
-    ctx.fillStyle = `rgba(2, 44, 72, ${0.26 - altitude * 0.1})`;
+    ctx.fillStyle = `rgba(2, 44, 72, ${0.28 - altitude * 0.12})`;
     ctx.beginPath();
     ctx.ellipse(0, 0, 34, 24, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -809,70 +1101,76 @@ export class GameRenderer {
 
     ctx.save();
     ctx.translate(p.x, p.y);
-    // Subtle banking tilt when steering left/right
     ctx.rotate(p.tiltAngle || 0);
     ctx.scale(visualScale, visualScale);
 
-    // 2. Active Power Auras (Magnet / Power Pack / Jet / Shield)
+    // 2. Active Power Auras (Magnet / Power Pack / Jet)
     if (state.magnetActive) {
       const pulse = 1 + Math.sin(state.time * 12) * 0.08;
       ctx.save();
       ctx.scale(pulse, pulse);
-      const mg = ctx.createRadialGradient(0, 0, 12, 0, 0, 62);
-      mg.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+      const mg = ctx.createRadialGradient(0, 0, 12, 0, 0, 64);
+      mg.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
       mg.addColorStop(0.7, 'rgba(234, 179, 8, 0.22)');
       mg.addColorStop(1, 'rgba(250, 204, 21, 0)');
       ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 62, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.beginPath(); ctx.arc(0, 0, 64, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
       ctx.lineWidth = 2.4;
-      ctx.setLineDash([7, 7]);
-      ctx.beginPath();
-      ctx.arc(0, 0, 50, state.time * 4, state.time * 4 + Math.PI * 2);
-      ctx.stroke();
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, 50, state.time * 4.5, state.time * 4.5 + Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     } else if (state.powerPackActive) {
       const pulse = 1 + Math.sin(state.time * 11) * 0.07;
       ctx.save();
       ctx.scale(pulse, pulse);
-      const pg = ctx.createRadialGradient(0, 0, 10, 0, 0, 58);
-      pg.addColorStop(0, 'rgba(34, 197, 94, 0.38)');
-      pg.addColorStop(0.7, 'rgba(22, 163, 74, 0.18)');
+      const pg = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
+      pg.addColorStop(0, 'rgba(34, 197, 94, 0.44)');
+      pg.addColorStop(0.7, 'rgba(22, 163, 74, 0.2)');
       pg.addColorStop(1, 'rgba(34, 197, 94, 0)');
       ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 58, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(134, 239, 172, 0.85)';
+      ctx.beginPath(); ctx.arc(0, 0, 60, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(134, 239, 172, 0.9)';
       ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, 48, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.stroke();
+      // Orbiting emerald energy motes
+      for (let i = 0; i < 4; i++) {
+        const a = state.time * 5 + (i / 4) * Math.PI * 2;
+        ctx.fillStyle = '#dcfce7';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 48, Math.sin(a) * 48, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // Jet Jump Twin Afterburner Flames
+    // Jet Jump Twin Mach-Diamond Afterburners
     if (state.jetActive) {
-      const fl = 18 + Math.sin(state.time * 45) * 9;
+      const fl = 20 + Math.sin(state.time * 52) * 10;
       for (const fx of [-11, 11]) {
-        const fg = ctx.createLinearGradient(fx, 34, fx, 34 + fl + 14);
-        fg.addColorStop(0, '#fef08a');
-        fg.addColorStop(0.5, '#f97316');
+        const fg = ctx.createLinearGradient(fx, 32, fx, 36 + fl + 18);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(0.28, '#38bdf8');
+        fg.addColorStop(0.6, '#f97316');
         fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
         ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.moveTo(fx - 6, 34);
-        ctx.lineTo(fx, 34 + fl + 14);
-        ctx.lineTo(fx + 6, 34);
+        ctx.moveTo(fx - 7, 32);
+        ctx.lineTo(fx, 36 + fl + 18);
+        ctx.lineTo(fx + 7, 32);
         ctx.closePath();
         ctx.fill();
       }
+      // Translucent Mach cone over nose
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-42, -8);
+      ctx.quadraticCurveTo(0, -56, 42, -8);
+      ctx.stroke();
     }
 
-    // 3. Draw the Selected Character Craft
     const mode = state.magnetActive
       ? 'magnet'
       : state.powerPackActive
@@ -881,151 +1179,169 @@ export class GameRenderer {
       ? 'jet'
       : 'normal';
 
-    if (charId === 'Balloon') {
-      this.drawBalloonCraft(ctx, mode, state.time);
-    } else if (charId === 'Unidentified') {
-      this.drawUfoCraft(ctx, mode, state.time);
-    } else {
-      this.drawBiplaneCraft(ctx, charId === 'Pinkie', mode, state.time);
-    }
+    if (charId === 'Balloon') this.drawBalloonCraft(ctx, mode, state.time);
+    else if (charId === 'Unidentified') this.drawUfoCraft(ctx, mode, state.time);
+    else this.drawBiplaneCraft(ctx, charId === 'Pinkie', mode, state.time);
 
-    // 4. Shield Translucent Protective Dome
+    // Shield Translucent Shimmering Dome with rotating light glint
     if (state.shieldActive) {
-      const sg = ctx.createRadialGradient(-10, -14, 6, 0, 0, 48);
-      sg.addColorStop(0, 'rgba(224, 242, 254, 0.38)');
+      const sg = ctx.createRadialGradient(-12, -16, 6, 0, 0, 49);
+      sg.addColorStop(0, 'rgba(224, 242, 254, 0.44)');
       sg.addColorStop(0.75, 'rgba(56, 189, 248, 0.16)');
-      sg.addColorStop(1, 'rgba(14, 165, 233, 0.45)');
+      sg.addColorStop(1, 'rgba(14, 165, 233, 0.5)');
       ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 48, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.92)';
+      ctx.beginPath(); ctx.arc(0, 0, 49, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.95)';
       ctx.lineWidth = 2.6;
+      ctx.stroke();
+      // Rotating specular arc glint
+      const sa = state.time * 2.2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 43, sa, sa + 0.9);
       ctx.stroke();
     }
 
     ctx.restore();
   }
 
-  // Classic WISHE Biplane (Red or Pretty In Pink) — faithfully redesigned with spinning prop & SwishFish pilot!
   drawBiplaneCraft(ctx, isPink, mode, time) {
-    let bodyColor = isPink ? '#f472b6' : '#ef2b1d';
-    let darkColor = isPink ? '#db2777' : '#b91c1c';
-    let wingTextColor = '#0f172a';
+    let hi = isPink ? '#f9a8d4' : '#ff5a4d';
+    let mid = isPink ? '#f472b6' : '#ef2b1d';
+    let dark = isPink ? '#be185d' : '#991b1b';
     if (mode === 'powerpack') {
-      bodyColor = isPink ? '#10b981' : '#15803d';
-      darkColor = isPink ? '#047857' : '#14532d';
+      hi = '#4ade80'; mid = isPink ? '#10b981' : '#16a34a'; dark = '#14532d';
     } else if (mode === 'magnet') {
-      bodyColor = '#eab308';
-      darkColor = '#a16207';
-    } else if (mode === 'jet') {
-      bodyColor = isPink ? '#ec4899' : '#dc2626';
-      darkColor = isPink ? '#be185d' : '#991b1b';
+      hi = '#fef08a'; mid = '#eab308'; dark = '#a16207';
     }
 
-    // Spinning Nose Propeller
-    const propW = 18 + Math.sin(time * 55) * 14;
-    ctx.strokeStyle = 'rgba(241, 245, 249, 0.85)';
-    ctx.lineWidth = 3.2;
+    // Motion-blurred Spinning Propeller Disc + Brass Spinner Cone
+    const propW = 20 + Math.sin(time * 62) * 14;
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.32)';
+    ctx.beginPath();
+    ctx.ellipse(0, -44, 24, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-propW, -43);
-    ctx.lineTo(propW, -43);
+    ctx.moveTo(-propW, -44);
+    ctx.lineTo(propW, -44);
+    ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -42, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
 
-    // Small rear tail stabilizers
+    // Rear tail stabilizers
     ctx.fillStyle = '#64748b';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-12, 18); ctx.lineTo(-22, 30); ctx.lineTo(-10, 29); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(12, 18); ctx.lineTo(22, 30); ctx.lineTo(10, 29); ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-12, 18); ctx.lineTo(-23, 30); ctx.lineTo(-10, 29); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, 18); ctx.lineTo(23, 30); ctx.lineTo(10, 29); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-    // Fuselage
-    ctx.fillStyle = bodyColor;
+    // 3D Cylindrical Shaded Fuselage
+    const fg = ctx.createLinearGradient(-16, 0, 16, 0);
+    fg.addColorStop(0, dark);
+    fg.addColorStop(0.32, hi);
+    fg.addColorStop(0.68, mid);
+    fg.addColorStop(1, dark);
+    ctx.fillStyle = fg;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 15.5, 41, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 16, 41, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Glossy fuselage highlight
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    // Glossy specular strip
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(-4, -8, 4.5, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(-5, -10, 3.8, 22, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Cute twin nose rivets (from planeImage-hd.png!)
+    // Cute nose rivets
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
     ctx.arc(-4.5, -34, 2.2, 0, Math.PI * 2);
     ctx.arc(4.5, -34, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tail fin (segmented gray dolphin/plane rudder from planeImage-hd.png!)
-    ctx.fillStyle = '#64748b';
+    // Segmented rudder tail fin
+    const tg = ctx.createLinearGradient(-9, 17, 9, 45);
+    tg.addColorStop(0, '#94a3b8');
+    tg.addColorStop(1, '#475569');
+    ctx.fillStyle = tg;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, 17);
-    ctx.lineTo(9, 43);
-    ctx.quadraticCurveTo(0, 47, -9, 43);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.moveTo(0, 17); ctx.lineTo(9, 43); ctx.quadraticCurveTo(0, 47, -9, 43); ctx.closePath();
+    ctx.fill(); ctx.stroke();
 
-    // Gold Star Emblem on left fuselage (from planeImage-hd.png!)
-    this.drawStar(ctx, -8.5, 23, 5, 5.2, 2.4, '#fde047', '#854d0e');
+    // Gold Star Emblem on fuselage
+    this.drawStar(ctx, -8.5, 23, 5, 5.4, 2.4, '#fde047', '#854d0e');
 
-    // Cockpit & Cute Gray SwishFish Pilot!
-    ctx.fillStyle = '#1e293b';
+    // Cockpit + Animated SwishFish Pilot with Aviator Goggles!
+    ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.ellipse(0, -1, 8.5, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, 9, 11.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    // SwishFish gray head & little tail fin
+    const bob = Math.sin(time * 18) * 0.6;
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(0, -2, 6, 8.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -2 + bob, 6.2, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    // Cute cyan aviator goggles on SwishFish!
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(-2.6, -6.5 + bob, 2.2, 0, Math.PI * 2);
+    ctx.arc(2.6, -6.5 + bob, 2.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-    // SwishFish eyes
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(-2.6, -7, 1.3, 0, Math.PI * 2);
-    ctx.arc(2.6, -7, 1.3, 0, Math.PI * 2);
+    ctx.arc(-2.6, -6.8 + bob, 1.1, 0, Math.PI * 2);
+    ctx.arc(2.6, -6.8 + bob, 1.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // Iconic Curved Top Biplane Wing with "WISHE" lettering!
-    ctx.fillStyle = darkColor;
+    // Lower biplane wing edge
+    ctx.fillStyle = dark;
     ctx.beginPath();
-    ctx.moveTo(-40, -10);
-    ctx.quadraticCurveTo(0, -22, 40, -10);
-    ctx.lineTo(39, -3);
-    ctx.quadraticCurveTo(0, -15, -39, -3);
+    ctx.moveTo(-40, -10); ctx.quadraticCurveTo(0, -22, 40, -10);
+    ctx.lineTo(39, -3); ctx.quadraticCurveTo(0, -15, -39, -3);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = bodyColor;
+    // Glossy Curved Upper Biplane Wing with "WISHE"
+    const wg = ctx.createLinearGradient(0, -32, 0, -6);
+    wg.addColorStop(0, hi);
+    wg.addColorStop(0.55, mid);
+    wg.addColorStop(1, dark);
+    ctx.fillStyle = wg;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-42, -21);
-    ctx.quadraticCurveTo(0, -33, 42, -21);
-    ctx.lineTo(40, -6);
-    ctx.quadraticCurveTo(0, -18, -40, -6);
+    ctx.moveTo(-43, -21); ctx.quadraticCurveTo(0, -33.5, 43, -21);
+    ctx.lineTo(40.5, -6); ctx.quadraticCurveTo(0, -18, -40.5, -6);
     ctx.closePath();
-    ctx.fill();
+    ctx.fill(); ctx.stroke();
+
+    // Leading-edge sunlit highlight
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-39, -20.5);
+    ctx.quadraticCurveTo(0, -31.5, 39, -20.5);
     ctx.stroke();
 
-    // Crisp "WISHE" wing banner lettering
-    ctx.fillStyle = wingTextColor;
-    ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const letters = ['W', 'I', 'S', 'H', 'E'];
@@ -1041,22 +1357,12 @@ export class GameRenderer {
     }
   }
 
-  // Hot Air Balloon (Yellow/Red/Blue chevron canopy + wicker basket + SwishFish!)
   drawBalloonCraft(ctx, mode, time) {
-    let topCol = '#facc15';
-    let midCol = '#dc2626';
-    let botCol = '#1d4ed8';
-    if (mode === 'powerpack') {
-      topCol = '#86efac';
-      midCol = '#16a34a';
-      botCol = '#14532d';
-    } else if (mode === 'magnet') {
-      topCol = '#fef08a';
-      midCol = '#eab308';
-      botCol = '#a16207';
-    }
+    let topCol = '#facc15', midCol = '#dc2626', botCol = '#1d4ed8';
+    if (mode === 'powerpack') { topCol = '#86efac'; midCol = '#16a34a'; botCol = '#14532d'; }
+    else if (mode === 'magnet') { topCol = '#fef08a'; midCol = '#eab308'; botCol = '#a16207'; }
 
-    // Ropes connecting canopy to wicker basket
+    // Braided suspension cables
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -1064,36 +1370,38 @@ export class GameRenderer {
     ctx.moveTo(10, 17); ctx.lineTo(8, 30);
     ctx.stroke();
 
-    // Wicker basket
-    ctx.fillStyle = '#b45309';
+    // Detailed woven wicker basket
+    const bg = ctx.createLinearGradient(-11, 29, 11, 45);
+    bg.addColorStop(0, '#d97706');
+    bg.addColorStop(1, '#78350f');
+    ctx.fillStyle = bg;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
     ctx.fillRect(-11, 29, 22, 16);
     ctx.strokeRect(-11, 29, 22, 16);
-    ctx.strokeStyle = '#78350f';
+    ctx.strokeStyle = 'rgba(69, 26, 3, 0.55)';
     ctx.lineWidth = 1;
-    for (let gx = -7; gx <= 7; gx += 4) {
-      ctx.beginPath(); ctx.moveTo(gx, 29); ctx.lineTo(gx, 45); ctx.stroke();
-    }
-    for (let gy = 33; gy <= 41; gy += 4) {
-      ctx.beginPath(); ctx.moveTo(-11, gy); ctx.lineTo(11, gy); ctx.stroke();
-    }
+    for (let gx = -7; gx <= 7; gx += 4) { ctx.beginPath(); ctx.moveTo(gx, 29); ctx.lineTo(gx, 45); ctx.stroke(); }
+    for (let gy = 33; gy <= 41; gy += 4) { ctx.beginPath(); ctx.moveTo(-11, gy); ctx.lineTo(11, gy); ctx.stroke(); }
 
-    // Cute SwishFish peeking out of the basket
+    // SwishFish peeking out of basket
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(0, 27, 6.5, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 27, 6.5, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(-2.5, 25, 1.3, 0, Math.PI * 2);
-    ctx.arc(2.5, 25, 1.3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(-2.5, 25, 1.3, 0, Math.PI * 2); ctx.arc(2.5, 25, 1.3, 0, Math.PI * 2); ctx.fill();
 
-    // Hot Air Balloon Canopy with clipped chevron stripes
+    // Warm pulsing burner glow under canopy
+    const flame = 0.65 + Math.sin(time * 20) * 0.35;
+    const fg = ctx.createRadialGradient(0, 19, 1, 0, 19, 11 * flame);
+    fg.addColorStop(0, '#fef08a');
+    fg.addColorStop(0.6, 'rgba(249, 115, 22, 0.85)');
+    fg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(0, 19, 11 * flame, 0, Math.PI * 2); ctx.fill();
+
+    // 3D Lit Balloon Envelope
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(-13, 18);
@@ -1103,160 +1411,98 @@ export class GameRenderer {
     ctx.save();
     ctx.clip();
 
-    // Top Yellow
-    ctx.fillStyle = topCol;
-    ctx.fillRect(-40, -46, 80, 68);
-    // Mid Red Chevron
+    ctx.fillStyle = topCol; ctx.fillRect(-40, -46, 80, 68);
     ctx.fillStyle = midCol;
     ctx.beginPath();
-    ctx.moveTo(-40, -16);
-    ctx.lineTo(-22, -26);
-    ctx.lineTo(-10, -17);
-    ctx.lineTo(0, -27);
-    ctx.lineTo(10, -17);
-    ctx.lineTo(22, -26);
-    ctx.lineTo(40, -16);
-    ctx.lineTo(40, 24);
-    ctx.lineTo(-40, 24);
-    ctx.closePath();
-    ctx.fill();
-    // Bottom Blue Chevron
+    ctx.moveTo(-40, -16); ctx.lineTo(-22, -26); ctx.lineTo(-10, -17); ctx.lineTo(0, -27);
+    ctx.lineTo(10, -17); ctx.lineTo(22, -26); ctx.lineTo(40, -16); ctx.lineTo(40, 24); ctx.lineTo(-40, 24);
+    ctx.closePath(); ctx.fill();
     ctx.fillStyle = botCol;
-    ctx.beginPath();
-    ctx.moveTo(-40, 6);
-    ctx.lineTo(0, -5);
-    ctx.lineTo(40, 6);
-    ctx.lineTo(40, 24);
-    ctx.lineTo(-40, 24);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-40, 6); ctx.lineTo(0, -5); ctx.lineTo(40, 6); ctx.lineTo(40, 24); ctx.lineTo(-40, 24); ctx.closePath(); ctx.fill();
 
-    // Rib seams
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+    // 3D Spherical shading overlay across canopy
+    const sh = ctx.createRadialGradient(-14, -22, 5, 2, -10, 44);
+    sh.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+    sh.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+    sh.addColorStop(1, 'rgba(15, 23, 42, 0.36)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(-40, -46, 80, 68);
+
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
     ctx.lineWidth = 1.5;
-    for (const rx of [-16, 0, 16]) {
-      ctx.beginPath();
-      ctx.moveTo(0, -44);
-      ctx.quadraticCurveTo(rx * 1.4, -12, rx * 0.6, 18);
-      ctx.stroke();
-    }
-    // Glossy sunlight reflection
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(-13, -24, 7, 13, -0.35, 0, Math.PI * 2);
-    ctx.fill();
+    for (const rx of [-16, 0, 16]) { ctx.beginPath(); ctx.moveTo(0, -44); ctx.quadraticCurveTo(rx * 1.4, -12, rx * 0.6, 18); ctx.stroke(); }
     ctx.restore();
 
-    // Bold canopy outline
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
-
-    // Gentle burner flicker
-    if (Math.sin(time * 18) > 0) {
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.75)';
-      ctx.beginPath();
-      ctx.arc(0, 19, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 
-  // Unidentified UFO (Metallic purple saucer + blinking rim lights + green alien in glass dome!)
   drawUfoCraft(ctx, mode, time) {
-    let rimColor = '#7c3aed';
-    let topColor = '#9333ea';
-    if (mode === 'powerpack') {
-      rimColor = '#15803d';
-      topColor = '#22c55e';
-    } else if (mode === 'magnet') {
-      rimColor = '#ca8a04';
-      topColor = '#facc15';
-    }
+    let hi = '#c084fc', top = '#9333ea', rim = '#581c87';
+    if (mode === 'powerpack') { hi = '#86efac'; top = '#22c55e'; rim = '#14532d'; }
+    else if (mode === 'magnet') { hi = '#fef08a'; top = '#eab308'; rim = '#854d0e'; }
 
-    // Saucer base
-    ctx.fillStyle = rimColor;
+    // Glowing cyan antigravity hover ring underneath saucer
+    const hg = ctx.createRadialGradient(0, 16, 4, 0, 16, 36);
+    hg.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+    hg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.ellipse(0, 16, 36, 15, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Metallic Saucer Base & Deck
+    const rg = ctx.createLinearGradient(-40, 0, 40, 22);
+    rg.addColorStop(0, rim); rg.addColorStop(0.4, hi); rg.addColorStop(0.7, top); rg.addColorStop(1, rim);
+    ctx.fillStyle = rim;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 12, 41, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 12, 41, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Upper saucer deck
-    ctx.fillStyle = topColor;
-    ctx.beginPath();
-    ctx.ellipse(0, 6, 40, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.ellipse(0, 6, 40, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Panel radial lines
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
-    ctx.lineWidth = 1.6;
+    // Chasing neon rim lights
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 18, 6 + Math.sin(a) * 7);
-      ctx.lineTo(Math.cos(a) * 38, 6 + Math.sin(a) * 15);
-      ctx.stroke();
-    }
-
-    // Animated rotating glowing rim lights
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI + 0.15;
+      const a = (i / 6) * Math.PI + 0.12;
       const lx = Math.cos(a) * 35;
       const ly = 11 + Math.sin(a) * 14;
-      const lit = Math.floor(time * 7 + i) % 2 === 0;
-      ctx.fillStyle = lit ? '#ef4444' : '#fca5a5';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
-      ctx.fill();
+      const active = Math.floor(time * 9) % 6 === i;
+      ctx.fillStyle = active ? '#fef08a' : '#ef4444';
+      ctx.beginPath(); ctx.arc(lx, ly, active ? 4 : 3, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Inner dark cockpit ring + colorful control buttons
+    // Inner console & blinking control panel
     ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(0, 4, 21, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 4, 21, 10, 0, 0, Math.PI * 2); ctx.fill();
     const btns = [[-13, 2, '#38bdf8'], [-9, 4, '#facc15'], [11, 2, '#ec4899'], [14, 5, '#4ade80']];
-    for (const [bx, by, bc] of btns) {
-      ctx.fillStyle = bc;
-      ctx.fillRect(bx, by, 3.5, 2.5);
-    }
+    for (const [bx, by, bc] of btns) { ctx.fillStyle = bc; ctx.fillRect(bx, by, 3.5, 2.5); }
 
-    // Cute Green Two-Antenna Alien Pilot (from UnidentifiedCharacter-hd.png!)
-    ctx.fillStyle = '#22c55e';
+    // Cute Green Alien Pilot with bobbing glowing antennae
+    const sway = Math.sin(time * 6) * 1.4;
+    const ag = ctx.createRadialGradient(-3, -10, 2, 0, -6, 16);
+    ag.addColorStop(0, '#86efac'); ag.addColorStop(0.6, '#22c55e'); ag.addColorStop(1, '#15803d');
+    ctx.fillStyle = ag;
     ctx.strokeStyle = '#14532d';
     ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(0, -6, 10.5, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Dorsal ridge detail
-    ctx.strokeStyle = '#15803d';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(0, 6);
-    ctx.stroke();
-    // Two antennae
+    ctx.beginPath(); ctx.ellipse(0, -6, 10.5, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = '#16a34a';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(-5, -19); ctx.lineTo(-10, -28);
-    ctx.moveTo(5, -19); ctx.lineTo(10, -28);
+    ctx.moveTo(-5, -19); ctx.lineTo(-10 + sway, -28);
+    ctx.moveTo(5, -19); ctx.lineTo(10 + sway, -28);
     ctx.stroke();
-    ctx.fillStyle = '#4ade80';
+    ctx.fillStyle = '#86efac';
     ctx.beginPath();
-    ctx.arc(-10, -28, 2.8, 0, Math.PI * 2);
-    ctx.arc(10, -28, 2.8, 0, Math.PI * 2);
+    ctx.arc(-10 + sway, -28, 3, 0, Math.PI * 2);
+    ctx.arc(10 + sway, -28, 3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Clear Glass Dome with specular highlight
-    const dg = ctx.createLinearGradient(-16, -34, 18, 6);
-    dg.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-    dg.addColorStop(0.5, 'rgba(224, 242, 254, 0.14)');
-    dg.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+    // Gleaming Glass Dome with crisp specular reflection
+    const dg = ctx.createLinearGradient(-18, -36, 18, 8);
+    dg.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+    dg.addColorStop(0.45, 'rgba(224, 242, 254, 0.14)');
+    dg.addColorStop(1, 'rgba(148, 163, 184, 0.14)');
     ctx.fillStyle = dg;
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.lineWidth = 1.8;
@@ -1265,48 +1511,56 @@ export class GameRenderer {
     ctx.quadraticCurveTo(24, 12, 0, 12);
     ctx.quadraticCurveTo(-24, 12, -24, 2);
     ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.fill(); ctx.stroke();
 
-    // Specular arc glint
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, 18, Math.PI + 0.45, Math.PI + 1.15);
+    ctx.arc(0, 0, 18, Math.PI + 0.45, Math.PI + 1.18);
     ctx.stroke();
   }
 
   drawSpeedLines(ctx, time) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
-    for (let i = 0; i < 16; i++) {
-      const x = ((i * 53) % WORLD_W);
-      const y = ((time * 950 + i * 110) % (WORLD_H + 120)) - 60;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x, y + 42);
-      ctx.stroke();
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 47) % WORLD_W;
+      const y = ((time * 1050 + i * 110) % (WORLD_H + 140)) - 70;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 48); ctx.stroke();
     }
     ctx.restore();
   }
 
   drawWindStreaks(ctx, timer, time) {
     ctx.save();
-    const alpha = Math.min(0.85, timer * 1.1);
+    const alpha = Math.min(0.88, timer * 1.15);
     ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
-    for (let i = 0; i < 12; i++) {
-      const y = 60 + i * 48;
-      const x = WORLD_W - ((time * 1100 + i * 95) % (WORLD_W + 180)) + 90;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x - 36, y - 10, x - 74, y);
-      ctx.stroke();
+    for (let i = 0; i < 14; i++) {
+      const y = 50 + i * 44;
+      const x = WORLD_W - ((time * 1150 + i * 95) % (WORLD_W + 180)) + 90;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 36, y - 12, x - 78, y); ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  drawAtmosphericGlow(ctx, biome, time) {
+    ctx.save();
+    // Soft upper-left tropical sunbeam glow (shifts warm gold during sunset!)
+    const sunColor = biome.warmth > 0.35
+      ? `rgba(253, 186, 116, ${0.14 + biome.warmth * 0.14})`
+      : biome.twilight > 0.4
+      ? 'rgba(125, 211, 252, 0.08)'
+      : 'rgba(254, 249, 195, 0.12)';
+    const sg = ctx.createRadialGradient(36, 48, 8, 36, 48, 220 + Math.sin(time * 0.8) * 14);
+    sg.addColorStop(0, sunColor);
+    sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     ctx.restore();
   }
 
@@ -1331,8 +1585,8 @@ export class GameRenderer {
       const a = Math.max(0, Math.min(1, pop.life / pop.maxLife));
       ctx.globalAlpha = a;
       ctx.font = `900 ${pop.size || 20}px system-ui, -apple-system, sans-serif`;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.strokeText(pop.text, pop.x, pop.y);
       ctx.fillStyle = pop.color || '#fde047';
       ctx.fillText(pop.text, pop.x, pop.y);
@@ -1340,7 +1594,6 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // Helper to draw a small character preview on a dedicated UI mini-canvas
   static drawCharacterPreview(canvas, charId, time = 0) {
     const ctx = canvas.getContext('2d');
     const w = canvas.width;

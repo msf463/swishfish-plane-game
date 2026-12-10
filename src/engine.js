@@ -50,6 +50,7 @@ export class GameEngine {
   _createBaseState() {
     return {
       time: 0,
+      score: 0,
       waterOffset: 0,
       islandOffset: 0,
       screenShake: 0,
@@ -72,6 +73,8 @@ export class GameEngine {
       entities: [],
       particles: [],
       popups: [],
+      trails: [],
+      shockwaves: [],
       crashingCloud: null,
       shieldActive: false,
       jetActive: false,
@@ -85,9 +88,12 @@ export class GameEngine {
     const d = this.storage.data;
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
     this.state.characterId = charDef.id;
+    this.state.score = 0;
     this.state.entities = [];
     this.state.particles = [];
     this.state.popups = [];
+    this.state.trails = [];
+    this.state.shockwaves = [];
     this.state.crashingCloud = null;
     this.state.screenShake = 0;
     this.state.flashAlpha = 0;
@@ -564,8 +570,9 @@ export class GameEngine {
     this.hasJumpedAtAll = true;
     this.audio.playSfx('jump');
 
-    // Subtle lift burst particles
-    this._spawnParticles(p.x, p.y + 18, '#e0f2fe', 8, 80);
+    // Subtle lift burst particles & shockwave ring
+    this._spawnParticles(p.x, p.y + 18, '#e0f2fe', 10, 88);
+    this._spawnShockwave(p.x, p.y + 4, '#bae6fd', 56);
     this._emitHud();
   }
 
@@ -669,9 +676,11 @@ export class GameEngine {
       this.state.windEffectTimer = Math.max(0, this.state.windEffectTimer - dt);
     }
 
-    // Update particles & popups even during brief transitions
+    // Update particles, popups, trails & shockwaves
+    this.state.score = this.score;
     this._updateParticles(dt);
     this._updatePopups(dt);
+    this._updateTrailsAndShockwaves(dt);
 
     if (this.mode === 'menu') {
       this._updateMenu(dt);
@@ -1289,6 +1298,7 @@ export class GameEngine {
         this.roundStats.powerPackHits++;
         this.audio.playSfx('smash');
         this.state.screenShake = 0.25;
+        this._spawnShockwave(ent.x, ent.y, '#4ade80', 14, 72);
         this._spawnParticles(ent.x, ent.y, '#ffffff', 16, 150);
         this._spawnParticles(ent.x, ent.y, '#4ade80', 8, 120);
         this._addPopup(ent.x, ent.y, '+300', '#4ade80', 23);
@@ -1305,6 +1315,7 @@ export class GameEngine {
         p.blinkTimer = 0.35;
         this.state.screenShake = 0.5;
         this.audio.playSfx('shieldBreak');
+        this._spawnShockwave(p.x, p.y, '#38bdf8', 22, 90);
         this._spawnParticles(ent.x, ent.y, '#38bdf8', 18, 160);
         this._addPopup(p.x, p.y - 42, 'SHIELD SAVED!', '#38bdf8', 17);
         return true;
@@ -1325,6 +1336,7 @@ export class GameEngine {
         this.state.magnetActive = true;
         this.audio.playSfx('magnet');
         this.state.screenShake = 0.4;
+        this._spawnShockwave(ent.x, ent.y, '#fde047', 18, 110);
         this._spawnParticles(ent.x, ent.y, '#facc15', 22, 180);
         this._addPopup(ent.x, ent.y, 'COIN MAGNET +2s!', '#fde047', 19);
         this._checkAchievement('magnetCombo');
@@ -1340,6 +1352,7 @@ export class GameEngine {
         this.state.flashAlpha = 0.9;
         this.state.screenShake = 0.85;
         this.audio.playSfx('thunder');
+        this._spawnShockwave(p.x, p.y, '#fde047', 16, 86);
         this._spawnParticles(p.x, p.y, '#fde047', 18, 170);
         this._addPopup(p.x, p.y - 40, 'ZAPPED! x0', '#fde047', 20);
         this.roundStats.lightningHits++;
@@ -1603,6 +1616,50 @@ export class GameEngine {
       pop.y -= 72 * dt;
       pop.life -= dt;
       if (pop.life <= 0) this.state.popups.splice(i, 1);
+    }
+  }
+
+  _spawnShockwave(x, y, color = '#ffffff', maxR = 64) {
+    this.state.shockwaves.push({ x, y, color, r: 10, maxR, life: 0.36, maxLife: 0.36 });
+  }
+
+  _updateTrailsAndShockwaves(dt) {
+    const p = this.state.player;
+    const activeFlight = this.mode === 'playing' || this.mode === 'tutorial' || this.mode === 'menu';
+    if (activeFlight && !p.hidden) {
+      const speedMult = this.state.jetActive ? 2.8 : 1;
+      // Record wingtip / craft trail point
+      const trailColor = this.state.magnetActive
+        ? 'rgba(250, 204, 21, 0.7)'
+        : this.state.powerPackActive
+        ? 'rgba(74, 222, 128, 0.7)'
+        : this.state.jetActive
+        ? 'rgba(251, 146, 60, 0.78)'
+        : p.isJumping
+        ? 'rgba(224, 242, 254, 0.65)'
+        : 'rgba(255, 255, 255, 0.32)';
+      this.state.trails.push({
+        x: p.x,
+        y: p.y + (this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
+        spread: (this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
+        color: trailColor,
+        life: 0.34,
+        maxLife: 0.34,
+        vy: 150 * speedMult,
+      });
+    }
+    for (let i = this.state.trails.length - 1; i >= 0; i--) {
+      const tr = this.state.trails[i];
+      tr.y += tr.vy * dt;
+      tr.life -= dt;
+      if (tr.life <= 0) this.state.trails.splice(i, 1);
+    }
+    for (let i = this.state.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.state.shockwaves[i];
+      sw.life -= dt;
+      const prog = 1 - Math.max(0, sw.life) / sw.maxLife;
+      sw.r = 10 + (sw.maxR - 10) * prog;
+      if (sw.life <= 0) this.state.shockwaves.splice(i, 1);
     }
   }
 
