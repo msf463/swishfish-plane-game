@@ -8,6 +8,7 @@ export const WORLD_H = 640;
 // Scale ratio from original 320x480 logical points to modern 360x640 (9:16)
 export const SCALE_X = WORLD_W / 320;
 export const SCALE_Y = WORLD_H / 480;
+export const TROPHY_REWARD_TOKENS = 100;
 
 export const SPEED_MODES = {
   FAST: 0,

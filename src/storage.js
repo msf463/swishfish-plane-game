@@ -1,6 +1,6 @@
 // SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
-import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES } from './constants.js';
+import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS } from './constants.js';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 const GUEST_COOKIE_KEY = 'sf_save_bak';
@@ -249,6 +249,8 @@ export class GameStorage {
   unlockAchievement(id) {
     if (this.data.achievements[id]) return false;
     this.data.achievements[id] = Date.now();
+    this.data.tokens += TROPHY_REWARD_TOKENS;
+    this.data.lifetimeTokens += TROPHY_REWARD_TOKENS;
     this.save();
     return true;
   }

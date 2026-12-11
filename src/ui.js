@@ -10,6 +10,7 @@ import {
   UTILITIES,
   BONUS_OFFERS,
   ACHIEVEMENTS,
+  TROPHY_REWARD_TOKENS,
 } from './constants.js';
 import { GameRenderer } from './renderer.js';
 
@@ -889,7 +890,14 @@ export class UIController {
   onAchievement(id) {
     const ach = ACHIEVEMENTS.find((a) => a.id === id);
     if (!ach) return;
-    this.showToast(`🏆 ${ach.title}`, ach.desc);
+    this._updateMenuStats();
+    if (this.el.storeTokens) {
+      this.el.storeTokens.textContent = this.storage.data.tokens.toLocaleString();
+    }
+    if (this.el.goWallet) {
+      this.el.goWallet.textContent = this.storage.data.tokens.toLocaleString();
+    }
+    this.showToast(`🏆 ${ach.title} (+${TROPHY_REWARD_TOKENS} ★)`, ach.desc);
   }
 
   showToast(title, desc) {
@@ -1753,14 +1761,14 @@ export class UIController {
     this.el.trophies.classList.remove('sf-hidden');
     const unlocked = this.storage.data.achievements;
     const count = Object.keys(unlocked).length;
-    this.el.trophiesSummary.textContent = `${count} of ${ACHIEVEMENTS.length} Trophies Unlocked`;
+    this.el.trophiesSummary.textContent = `${count} of ${ACHIEVEMENTS.length} Trophies Unlocked • +${TROPHY_REWARD_TOKENS} ★ per trophy`;
     this.el.trophiesList.innerHTML = ACHIEVEMENTS.map((a) => {
       const done = !!unlocked[a.id];
       return `
         <div class="sf-trophy-row ${done ? 'unlocked' : ''}">
           <div class="sf-trophy-icon">${done ? '🏆' : '🔒'}</div>
           <div>
-            <div class="sf-card-title">${a.title} <span class="sf-lvl-tag">${a.category}</span></div>
+            <div class="sf-card-title">${a.title} <span class="sf-lvl-tag">${a.category}</span> <span class="sf-stat-pill" style="font-size:10px;padding:2px 7px">${done ? `✓ +${TROPHY_REWARD_TOKENS} ★` : `+${TROPHY_REWARD_TOKENS} ★`}</span></div>
             <div class="sf-card-sub">${a.desc}</div>
           </div>
         </div>
