@@ -527,27 +527,9 @@ export class GameEngine {
     const tx = Math.max(40, Math.min(WORLD_W - 40, worldX));
     const ty = Math.max(WORLD_H * 0.34, Math.min(WORLD_H * 0.68, worldY));
 
-    // 1. Direct tap on the plane -> joyful hop & happy wing-wag (never teleports!)
-    if (Math.hypot(worldX - p.x, worldY - p.y) < 46) {
-      mp.planeTaps = (mp.planeTaps || 0) + 1;
-      mp.hopDuration = 0.78;
-      mp.hopTimer = mp.hopDuration;
-      mp.wagTimer = 0.68;
-      if (mp.planeTaps % 3 === 0) {
-        mp.spinDuration = 0.82;
-        mp.spinTimer = mp.spinDuration;
-        mp.spinDir = mp.spinDir * -1;
-        mp.jetFxTimer = Math.max(mp.jetFxTimer, 0.9);
-      }
-      mp.targetX = p.x;
-      mp.targetY = p.y;
-      mp.holdTimer = 1.6;
-      const cheers = ['SWISH!', 'WHEEE!', 'ZOOM!', 'HEY THERE!'];
-      const cheer = cheers[(mp.planeTaps - 1) % cheers.length];
-      this._spawnShockwave(p.x, p.y, '#fef08a', 54);
-      this._spawnParticles(p.x, p.y, '#fde047', 12, 125);
-      this._addPopup(p.x, p.y - 34, cheer, '#fde047', 18);
-      this.audio.playSfx('jump');
+    // 1. Direct tap on the plane -> cycles through all playful plane trick animations!
+    if (Math.hypot(worldX - p.x, worldY - p.y) < 52) {
+      this._triggerMenuPlaneTrick();
       return;
     }
 
@@ -563,7 +545,6 @@ export class GameEngine {
         mp.targetX = tx;
         mp.targetY = ty;
         mp.holdTimer = 3.0;
-        mp.wagTimer = 0.45;
         return;
       }
     }
@@ -572,41 +553,99 @@ export class GameEngine {
     mp.targetX = tx;
     mp.targetY = ty;
     mp.holdTimer = 3.2;
-    mp.wagTimer = 0.48;
-    // Give a gentle little hop when tapped high in the sky
-    if (worldY < p.y - 45 && mp.hopTimer <= 0) {
-      mp.hopDuration = 0.56;
-      mp.hopTimer = mp.hopDuration;
-    }
     this._spawnShockwave(worldX, worldY, 'rgba(224, 242, 254, 0.9)', 38);
     this._spawnParticles(worldX, worldY, '#bae6fd', 7, 72);
     this.audio.playSfx('click');
+  }
+
+  _triggerMenuPlaneTrick() {
+    const mp = this.menuPlay;
+    const p = this.state.player;
+    mp.planeTaps = (mp.planeTaps || 0) + 1;
+    const trick = ((mp.planeTaps - 1) % 5) + 1;
+
+    mp.targetX = p.x;
+    mp.targetY = p.y;
+    mp.holdTimer = 1.8;
+
+    if (trick === 1) {
+      // Trick 1: Joyful Hop & Happy Wing-Wag!
+      mp.hopDuration = 0.78;
+      mp.hopTimer = mp.hopDuration;
+      mp.wagTimer = 0.72;
+      this._spawnShockwave(p.x, p.y, '#fef08a', 58);
+      this._spawnParticles(p.x, p.y, '#fde047', 14, 135);
+      this._addPopup(p.x, p.y - 36, 'SWISH!', '#fde047', 20);
+      this.audio.playSfx('jump');
+    } else if (trick === 2) {
+      // Trick 2: Afterburner 360° Barrel-Roll Stunt!
+      mp.jetFxTimer = 1.2;
+      mp.hopDuration = 0.88;
+      mp.hopTimer = mp.hopDuration;
+      mp.spinDuration = 0.86;
+      mp.spinTimer = mp.spinDuration;
+      mp.spinDir = mp.spinDir * -1;
+      this._spawnShockwave(p.x, p.y, '#fb923c', 74);
+      this._spawnParticles(p.x, p.y, '#f97316', 14, 150);
+      this._spawnParticles(p.x, p.y, '#fde047', 12, 130);
+      this._addPopup(p.x, p.y - 38, 'BARREL ROLL!', '#fb923c', 19);
+      this.audio.playSfx('jetStart');
+    } else if (trick === 3) {
+      // Trick 3: Shimmering Aqua Shield Bubble + Hop!
+      mp.shieldFxTimer = 2.2;
+      mp.hopDuration = 0.68;
+      mp.hopTimer = mp.hopDuration;
+      mp.wagTimer = 0.6;
+      this._spawnShockwave(p.x, p.y, '#38bdf8', 68);
+      this._spawnParticles(p.x, p.y, '#67e8f9', 14, 130);
+      this._addPopup(p.x, p.y - 38, 'SKY ACE!', '#67e8f9', 20);
+      this.audio.playSfx('shield');
+    } else if (trick === 4) {
+      // Trick 4: Cute Mini-Plane Zoomies!
+      mp.miniFxTimer = 2.4;
+      mp.hopDuration = 0.62;
+      mp.hopTimer = mp.hopDuration;
+      mp.wagTimer = 0.9;
+      mp.targetX = p.x < WORLD_W / 2 ? WORLD_W * 0.72 : WORLD_W * 0.28;
+      mp.targetY = WORLD_H * 0.48;
+      mp.holdTimer = 2.4;
+      this._spawnShockwave(p.x, p.y, '#c4b5fd', 64);
+      this._spawnParticles(p.x, p.y, '#a78bfa', 14, 130);
+      this._addPopup(p.x, p.y - 34, 'MINI MODE!', '#e9d5ff', 19);
+      this.audio.playSfx('shrink');
+    } else {
+      // Trick 5: Celebratory Turbo Spin + Rainbow Sparks!
+      mp.jetFxTimer = 1.05;
+      mp.hopDuration = 0.84;
+      mp.hopTimer = mp.hopDuration;
+      mp.spinDuration = 0.78;
+      mp.spinTimer = mp.spinDuration;
+      mp.spinDir = mp.spinDir * -1;
+      const colors = ['#fde047', '#38bdf8', '#fb7185', '#4ade80'];
+      for (const col of colors) {
+        this._spawnParticles(p.x, p.y, col, 5, 145);
+      }
+      this._spawnShockwave(p.x, p.y, '#fde047', 72);
+      this._addPopup(p.x, p.y - 38, 'WHEEE!', '#fde047', 20);
+      this.audio.playSfx('bigToken');
+    }
   }
 
   triggerMenuLogoFun(logoWorldX = WORLD_W / 2, logoWorldY = WORLD_H * 0.23) {
     if (this.mode !== 'menu') return 0;
     this.audio.unlock();
     const mp = this.menuPlay;
-    const p = this.state.player;
     mp.logoTaps = (mp.logoTaps || 0) + 1;
-    const trick = ((mp.logoTaps - 1) % 5) + 1;
+    const effect = ((mp.logoTaps - 1) % 3) + 1;
 
-    if (trick === 1) {
-      // Trick 1: Golden Cloud Sparkle Burst + Happy Plane Hop!
+    if (effect === 1) {
+      // Effect 1: Golden Cloud Sparkle & Puff Burst around the logo
       this._spawnShockwave(logoWorldX, logoWorldY, '#fef08a', 82);
-      this._spawnParticles(logoWorldX - 42, logoWorldY + 6, '#fde047', 12, 145);
-      this._spawnParticles(logoWorldX + 44, logoWorldY - 4, '#ffffff', 12, 130);
-      mp.hopDuration = 0.78;
-      mp.hopTimer = mp.hopDuration;
-      mp.wagTimer = 0.7;
-      mp.targetX = WORLD_W / 2;
-      mp.targetY = WORLD_H * 0.47;
-      mp.holdTimer = 2.2;
-      this._addPopup(p.x, p.y - 36, 'SWISH!', '#fde047', 20);
+      this._spawnParticles(logoWorldX - 44, logoWorldY + 6, '#fde047', 12, 145);
+      this._spawnParticles(logoWorldX + 46, logoWorldY - 4, '#ffffff', 12, 130);
       this.audio.playSfx('token');
-      this.audio.playSfx('jump');
-    } else if (trick === 2) {
-      // Trick 2: Playful Sky Breeze scattering all background clouds!
+    } else if (effect === 2) {
+      // Effect 2: Playful Sky Breeze scattering background clouds
       this.state.windEffectTimer = 0.6;
       this._spawnShockwave(logoWorldX, logoWorldY, '#bae6fd', 96);
       this._spawnParticles(logoWorldX, logoWorldY + 12, '#e0f2fe', 16, 165);
@@ -616,55 +655,23 @@ export class GameEngine {
         c.boopVy = -85 - Math.random() * 55;
         this._spawnParticles(c.x, c.y, '#ffffff', 6, 95);
       }
-      mp.wagTimer = 0.75;
-      this._addPopup(p.x, p.y - 36, 'WHOOSH!', '#7dd3fc', 20);
       this.audio.playSfx('windGust');
-    } else if (trick === 3) {
-      // Trick 3: Afterburner 360° Barrel-Roll Stunt!
-      mp.jetFxTimer = 1.2;
-      mp.hopDuration = 0.88;
-      mp.hopTimer = mp.hopDuration;
-      mp.spinDuration = 0.86;
-      mp.spinTimer = mp.spinDuration;
-      mp.spinDir = mp.spinDir * -1;
-      this._spawnShockwave(p.x, p.y, '#fb923c', 74);
-      this._spawnParticles(logoWorldX, logoWorldY, '#f97316', 14, 155);
-      this._spawnParticles(p.x, p.y, '#fde047', 14, 150);
-      this._addPopup(p.x, p.y - 38, 'BARREL ROLL!', '#fb923c', 19);
-      this.audio.playSfx('jetStart');
-    } else if (trick === 4) {
-      // Trick 4: Rainbow Star Shower + Shimmering Aqua Shield Bubble!
+    } else {
+      // Effect 3: Rainbow Comic Star Shower from the logo clouds
       const colors = ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#c084fc'];
       for (let i = 0; i < colors.length; i++) {
         this._spawnParticles(
           logoWorldX - 72 + i * 36,
           logoWorldY + 14 + (i % 2) * 10,
           colors[i],
-          6,
-          140
+          7,
+          145
         );
       }
-      mp.shieldFxTimer = 2.2;
-      mp.hopDuration = 0.65;
-      mp.hopTimer = mp.hopDuration;
-      this._spawnShockwave(p.x, p.y, '#38bdf8', 68);
-      this._addPopup(p.x, p.y - 38, 'SKY ACE!', '#67e8f9', 20);
-      this.audio.playSfx('shield');
-    } else {
-      // Trick 5: Cute Mini-Plane Zoomies!
-      mp.miniFxTimer = 2.4;
-      mp.hopDuration = 0.62;
-      mp.hopTimer = mp.hopDuration;
-      mp.wagTimer = 0.9;
-      mp.targetX = p.x < WORLD_W / 2 ? WORLD_W * 0.72 : WORLD_W * 0.28;
-      mp.targetY = WORLD_H * 0.48;
-      mp.holdTimer = 2.4;
-      this._spawnShockwave(logoWorldX, logoWorldY, '#c4b5fd', 76);
-      this._spawnParticles(p.x, p.y, '#a78bfa', 14, 130);
-      this._addPopup(p.x, p.y - 34, 'MINI MODE!', '#e9d5ff', 19);
-      this.audio.playSfx('shrink');
+      this._spawnShockwave(logoWorldX, logoWorldY, '#fde047', 88);
+      this.audio.playSfx('bigToken');
     }
-    return trick;
+    return effect;
   }
 
   onDeviceOrientation(eventOrGamma) {
