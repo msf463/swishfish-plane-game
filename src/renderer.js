@@ -1703,191 +1703,374 @@ export class GameRenderer {
   }
 
   drawBiplaneCraft(ctx, isPink, mode, time) {
-    let hi = isPink ? '#f9a8d4' : '#ff5a4d';
-    let mid = isPink ? '#f472b6' : '#ef2b1d';
-    let dark = isPink ? '#be185d' : '#991b1b';
+    // Vibrant, clean cartoon cel-shaded palette (no muddy gradients!)
+    let hi = isPink ? '#fbcfe8' : '#ff6b5b';
+    let main = isPink ? '#f472b6' : '#ff3b30';
+    let shade = isPink ? '#db2777' : '#d6221c';
+    let deep = isPink ? '#9d174d' : '#991b1b';
+    let stripe = isPink ? '#fff1f2' : '#fef08a';
     if (mode === 'powerpack') {
-      hi = '#4ade80'; mid = isPink ? '#10b981' : '#16a34a'; dark = '#14532d';
+      hi = '#86efac'; main = isPink ? '#10b981' : '#22c55e'; shade = '#15803d'; deep = '#14532d'; stripe = '#dcfce7';
     } else if (mode === 'magnet') {
-      hi = '#fef08a'; mid = '#eab308'; dark = '#a16207';
+      hi = '#fef9c3'; main = '#facc15'; shade = '#ca8a04'; deep = '#854d0e'; stripe = '#ffffff';
     }
 
-    // Motion-blurred Spinning Propeller Disc + Brass Spinner Cone
+    // 1. Motion-blurred Spinning Propeller Disc + Glossy Brass Spinner Cone (kept & polished!)
     const propW = 20 + Math.sin(time * 62) * 14;
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.32)';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(0, -44, 24, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -45, 25, 4.4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-propW, -44);
-    ctx.lineTo(propW, -44);
+    ctx.moveTo(-propW, -45);
+    ctx.lineTo(propW, -45);
     ctx.stroke();
+    // Brass spinner cone
     ctx.fillStyle = '#facc15';
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(0, -42, 4, 0, Math.PI * 2);
+    ctx.arc(0, -42.5, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(-1.2, -43.5, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Playful Swept Rear Tail Stabilizers (matching plane color w/ crisp stripe tips!)
+    ctx.fillStyle = main;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    // Left stabilizer
+    ctx.beginPath();
+    ctx.moveTo(-9, 21);
+    ctx.quadraticCurveTo(-22, 23, -24, 30);
+    ctx.quadraticCurveTo(-24, 34, -18, 34);
+    ctx.lineTo(-8, 31);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Right stabilizer
+    ctx.beginPath();
+    ctx.moveTo(9, 21);
+    ctx.quadraticCurveTo(22, 23, 24, 30);
+    ctx.quadraticCurveTo(24, 34, 18, 34);
+    ctx.lineTo(8, 31);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cute stripe accents on tail tips
+    ctx.fillStyle = stripe;
+    ctx.beginPath();
+    ctx.ellipse(-18, 29.5, 3, 2, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(18, 29.5, 3, 2, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Lower Biplane Wing peeking behind fuselage (clean rounded tips + dark outline)
+    ctx.fillStyle = shade;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(-36, -12);
+    ctx.quadraticCurveTo(0, -22, 36, -12);
+    ctx.quadraticCurveTo(40, -10, 39, -5.5);
+    ctx.quadraticCurveTo(38, -2.5, 34, -3);
+    ctx.quadraticCurveTo(0, -12.5, -34, -3);
+    ctx.quadraticCurveTo(-38, -2.5, -39, -5.5);
+    ctx.quadraticCurveTo(-40, -10, -36, -12);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Rear tail stabilizers
-    ctx.fillStyle = '#64748b';
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-12, 18); ctx.lineTo(-23, 30); ctx.lineTo(-10, 29); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(12, 18); ctx.lineTo(23, 30); ctx.lineTo(10, 29); ctx.closePath(); ctx.fill(); ctx.stroke();
-
-    // 3D Cylindrical Shaded Fuselage
-    const fg = ctx.createLinearGradient(-16, 0, 16, 0);
-    fg.addColorStop(0, dark);
-    fg.addColorStop(0.32, hi);
-    fg.addColorStop(0.68, mid);
-    fg.addColorStop(1, dark);
-    ctx.fillStyle = fg;
+    // 4. Tapered Vintage-Racer Cartoon Fuselage (chunky round nose tapering cleanly to tail)
+    ctx.fillStyle = main;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 16, 41, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, -41.5);
+    ctx.bezierCurveTo(13, -41.5, 17, -28, 16.5, -6);
+    ctx.bezierCurveTo(16, 16, 11.5, 34, 0, 41);
+    ctx.bezierCurveTo(-11.5, 34, -16, 16, -16.5, -6);
+    ctx.bezierCurveTo(-17, -28, -13, -41.5, 0, -41.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Clean cartoon cel-shading (crisp shadow on right side, bright glossy highlight on left!)
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.ellipse(11, 2, 10, 44, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Bright candy gloss highlight along left fuselage curve
+    ctx.fillStyle = hi;
+    ctx.beginPath();
+    ctx.ellipse(-6.5, -4, 5.2, 30, 0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(-7.5, -12, 2.2, 16, 0.05, 0, Math.PI * 2);
+    ctx.fill();
+    // Vintage racing nose cowling band (cream/gold trim ring!)
+    ctx.fillStyle = stripe;
+    ctx.fillRect(-18, -36.5, 36, 4.2);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-18, -36.5); ctx.lineTo(18, -36.5);
+    ctx.moveTo(-18, -32.3); ctx.lineTo(18, -32.3);
+    ctx.stroke();
+    ctx.restore();
+
+    // Re-stroke crisp outer fuselage outline
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -41.5);
+    ctx.bezierCurveTo(13, -41.5, 17, -28, 16.5, -6);
+    ctx.bezierCurveTo(16, 16, 11.5, 34, 0, 41);
+    ctx.bezierCurveTo(-11.5, 34, -16, 16, -16.5, -6);
+    ctx.bezierCurveTo(-17, -28, -13, -41.5, 0, -41.5);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Cute nose air-intake rivets
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-4.6, -38.8, 1.8, 0, Math.PI * 2);
+    ctx.arc(4.6, -38.8, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Ribbed Vintage Vertical Tail Fin + Gold Star Emblem
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 17);
+    ctx.lineTo(8.5, 42);
+    ctx.quadraticCurveTo(0, 46.5, -8.5, 42);
+    ctx.closePath();
+    ctx.fill();
+    // Clean two-tone cel shade on right half of rudder
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(0, 16, 10, 32);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.lineWidth = 1.2;
+    for (const ry of [26, 32, 38]) {
+      ctx.beginPath(); ctx.moveTo(-9, ry); ctx.lineTo(9, ry); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.stroke();
+
+    // Gold Star Decal on fuselage
+    this.drawStar(ctx, -8.2, 22, 5, 5.4, 2.4, '#fde047', '#854d0e');
+
+    // 6. Cockpit + Animated Fluttering Aviator Scarf + True SwishFish Pilot!
+    const bob = Math.sin(time * 16) * 0.5;
+    const scarfWave = Math.sin(time * 22) * 3.5;
+
+    // Padded leather-gold cockpit rim
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 10.6, 12.6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Glossy specular strip
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(-5, -10, 3.8, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cute nose rivets
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(-4.5, -34, 2.2, 0, Math.PI * 2);
-    ctx.arc(4.5, -34, 2.2, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, 8.6, 10.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Segmented rudder tail fin
-    const tg = ctx.createLinearGradient(-9, 17, 9, 45);
-    tg.addColorStop(0, '#94a3b8');
-    tg.addColorStop(1, '#475569');
-    ctx.fillStyle = tg;
+    // Fluttering white aviator scarf streaming out behind SwishFish in the wind!
+    ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.4;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(0, 17); ctx.lineTo(9, 43); ctx.quadraticCurveTo(0, 47, -9, 43); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    // Gold Star Emblem on fuselage
-    this.drawStar(ctx, -8.5, 23, 5, 5.4, 2.4, '#fde047', '#854d0e');
-
-    // Cockpit + True SwishFish Pilot (smooth grey bulbous snout, nostrils, dorsal ridge)
-    ctx.fillStyle = '#eab308';
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(0, -1, 10.2, 12.6, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(0, -1, 8.6, 11, 0, 0, Math.PI * 2);
+    ctx.moveTo(3, 6 + bob);
+    ctx.quadraticCurveTo(9 + scarfWave * 0.5, 12, 6 + scarfWave, 19);
+    ctx.lineTo(1.5 + scarfWave * 0.8, 18);
+    ctx.quadraticCurveTo(4 + scarfWave * 0.4, 12, -1, 7 + bob);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    const bob = Math.sin(time * 16) * 0.55;
     // Little smooth grey flippers gripping cockpit rim
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#cbd5e1';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.ellipse(-7.5, -1 + bob, 3.2, 2.0, -0.35, 0, Math.PI * 2);
-    ctx.ellipse(7.5, -1 + bob, 3.2, 2.0, 0.35, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
+    ctx.ellipse(-7.8, 1 + bob, 3.3, 2.1, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(7.8, 1 + bob, 3.3, 2.1, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
     // Smooth soft-grey SwishFish head + bulbous rounded snout
-    const sfGrad = ctx.createRadialGradient(-2, -6 + bob, 1.5, 0, -2 + bob, 10);
-    sfGrad.addColorStop(0, '#cbd5e1');
-    sfGrad.addColorStop(0.6, '#94a3b8');
+    const sfGrad = ctx.createRadialGradient(-2, -4 + bob, 1.5, 0, 0 + bob, 10);
+    sfGrad.addColorStop(0, '#e2e8f0');
+    sfGrad.addColorStop(0.55, '#94a3b8');
     sfGrad.addColorStop(1, '#64748b');
     ctx.fillStyle = sfGrad;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(0, -10.8 + bob);
-    ctx.bezierCurveTo(6.8, -10.8 + bob, 7.6, -5.8 + bob, 5.4, -2.5 + bob);
-    ctx.bezierCurveTo(6.4, 2.2 + bob, 4.6, 7.8 + bob, 0, 8.2 + bob);
-    ctx.bezierCurveTo(-4.6, 7.8 + bob, -6.4, 2.2 + bob, -5.4, -2.5 + bob);
-    ctx.bezierCurveTo(-7.6, -5.8 + bob, -6.8, -10.8 + bob, 0, -10.8 + bob);
+    ctx.moveTo(0, -8.8 + bob);
+    ctx.bezierCurveTo(6.8, -8.8 + bob, 7.6, -3.8 + bob, 5.4, -0.5 + bob);
+    ctx.bezierCurveTo(6.4, 4.2 + bob, 4.6, 9.6 + bob, 0, 10.0 + bob);
+    ctx.bezierCurveTo(-4.6, 9.6 + bob, -6.4, 4.2 + bob, -5.4, -0.5 + bob);
+    ctx.bezierCurveTo(-7.6, -3.8 + bob, -6.8, -8.8 + bob, 0, -8.8 + bob);
     ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.fill();
+    ctx.stroke();
 
     // Segmented blocky dorsal ridge along the back of SwishFish
     ctx.fillStyle = '#cbd5e1';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.roundRect(-1.5, 1.2 + bob, 3.0, 6.2, 1.2);
-    ctx.fill(); ctx.stroke();
+    ctx.roundRect(-1.5, 3.2 + bob, 3.0, 5.8, 1.2);
+    ctx.fill();
+    ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(-1.4, 3.3 + bob); ctx.lineTo(1.4, 3.3 + bob);
-    ctx.moveTo(-1.4, 5.3 + bob); ctx.lineTo(1.4, 5.3 + bob);
+    ctx.moveTo(-1.4, 5.1 + bob); ctx.lineTo(1.4, 5.1 + bob);
+    ctx.moveTo(-1.4, 7.0 + bob); ctx.lineTo(1.4, 7.0 + bob);
     ctx.stroke();
 
     // Two cute nostrils on the rounded bulbous snout
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(-2.4, -7.8 + bob, 1.15, 0, Math.PI * 2);
-    ctx.arc(2.4, -7.8 + bob, 1.15, 0, Math.PI * 2);
+    ctx.arc(-2.4, -5.8 + bob, 1.15, 0, Math.PI * 2);
+    ctx.arc(2.4, -5.8 + bob, 1.15, 0, Math.PI * 2);
     ctx.fill();
 
-    // Two cute dark eyes slightly behind the snout
-    ctx.beginPath();
-    ctx.arc(-3.6, -3.6 + bob, 1.25, 0, Math.PI * 2);
-    ctx.arc(3.6, -3.6 + bob, 1.25, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Lower biplane wing edge
-    ctx.fillStyle = dark;
-    ctx.beginPath();
-    ctx.moveTo(-40, -10); ctx.quadraticCurveTo(0, -22, 40, -10);
-    ctx.lineTo(39, -3); ctx.quadraticCurveTo(0, -15, -39, -3);
-    ctx.closePath();
-    ctx.fill();
-
-    // Glossy Curved Upper Biplane Wing with "WISHE"
-    const wg = ctx.createLinearGradient(0, -32, 0, -6);
-    wg.addColorStop(0, hi);
-    wg.addColorStop(0.55, mid);
-    wg.addColorStop(1, dark);
-    ctx.fillStyle = wg;
+    // Cute aviator goggles resting on SwishFish's brow
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-5.2, -2.5 + bob, 10.4, 2.2);
+    ctx.fillStyle = '#38bdf8';
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-43, -21); ctx.quadraticCurveTo(0, -33.5, 43, -21);
-    ctx.lineTo(40.5, -6); ctx.quadraticCurveTo(0, -18, -40.5, -6);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.arc(-2.4, -1.6 + bob, 2.0, 0, Math.PI * 2);
+    ctx.arc(2.4, -1.6 + bob, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(-3.0, -2.1 + bob, 0.7, 0, Math.PI * 2);
+    ctx.arc(1.8, -2.1 + bob, 0.7, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Leading-edge sunlit highlight
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-    ctx.lineWidth = 1.8;
+    // 7. Fun, Glossy Swept Upper Biplane Wing (clean cartoon cel-shading + rounded wingtips + racing stripes!)
+    const drawUpperWingPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-40, -23.5);
+      ctx.quadraticCurveTo(0, -35.5, 40, -23.5);
+      ctx.quadraticCurveTo(46.5, -21, 45.5, -13.5);
+      ctx.quadraticCurveTo(44.5, -7.5, 38.5, -8.5);
+      ctx.quadraticCurveTo(0, -19.5, -38.5, -8.5);
+      ctx.quadraticCurveTo(-44.5, -7.5, -45.5, -13.5);
+      ctx.quadraticCurveTo(-46.5, -21, -40, -23.5);
+      ctx.closePath();
+    };
+
+    // Base vibrant bright candy color
+    ctx.fillStyle = main;
+    drawUpperWingPath();
+    ctx.fill();
+
+    // Crisp cartoon cel-shaded bands clipped cleanly inside the wing!
+    ctx.save();
+    drawUpperWingPath();
+    ctx.clip();
+
+    // Bright sunny leading-edge highlight band
+    ctx.fillStyle = hi;
     ctx.beginPath();
-    ctx.moveTo(-39, -20.5);
-    ctx.quadraticCurveTo(0, -31.5, 39, -20.5);
+    ctx.moveTo(-48, -26);
+    ctx.quadraticCurveTo(0, -37, 48, -26);
+    ctx.lineTo(48, -19);
+    ctx.quadraticCurveTo(0, -30, -48, -19);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle crisp glossy white specular gleam along front edge
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-36, -23);
+    ctx.quadraticCurveTo(0, -33.2, 36, -23);
     ctx.stroke();
 
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 11px system-ui, -apple-system, sans-serif';
+    // Crisp thin cel-shadow ONLY along bottom trailing lip (zero muddy wash across the whole wing!)
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.moveTo(-48, -10.5);
+    ctx.quadraticCurveTo(0, -21.5, 48, -10.5);
+    ctx.lineTo(48, -4);
+    ctx.quadraticCurveTo(0, -15, -48, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fun vintage racing stripes on both wingtips!
+    ctx.fillStyle = stripe;
+    ctx.fillRect(-43, -34, 5.2, 28);
+    ctx.fillRect(37.8, -34, 5.2, 28);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-37.8, -34); ctx.lineTo(-37.8, -6);
+    ctx.moveTo(37.8, -34); ctx.lineTo(37.8, -6);
+    ctx.stroke();
+
+    // Cute tiny silver wing-strut caps
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    for (const sx of [-23, 23]) {
+      ctx.beginPath();
+      ctx.arc(sx, -23.5, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Crisp bold cartoon outline around the upper wing
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
+    drawUpperWingPath();
+    ctx.stroke();
+
+    // 8. Bold, Playful Arcade "WISHE" Wing Lettering (crisp creamy-white w/ thick dark outline & curved arc!)
+    ctx.font = '900 13.5px "SF Pro Rounded", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
     const letters = ['W', 'I', 'S', 'H', 'E'];
-    const xs = [-28, -14, 0, 14, 28];
-    const ys = [-14.5, -18.5, -20, -18.5, -14.5];
-    const rots = [-0.22, -0.1, 0, 0.1, 0.22];
+    const xs = [-26.5, -13.2, 0, 13.2, 26.5];
+    const ys = [-16.6, -20.2, -21.6, -20.2, -16.6];
+    const rots = [-0.23, -0.11, 0, 0.11, 0.23];
     for (let i = 0; i < 5; i++) {
       ctx.save();
       ctx.translate(xs[i], ys[i]);
       ctx.rotate(rots[i]);
+      // Subtle arcade drop shadow
+      ctx.fillStyle = deep;
+      ctx.fillText(letters[i], 0, 1.5);
+      // Thick crisp cartoon outline + creamy-white fill so it pops joyfully!
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3.6;
+      ctx.strokeText(letters[i], 0, 0);
+      ctx.fillStyle = '#fffbeb';
       ctx.fillText(letters[i], 0, 0);
       ctx.restore();
     }
