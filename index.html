@@ -17,6 +17,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preload" as="image" href="assets/art/splash-welcome.jpg" />
+  <link rel="preload" as="image" href="assets/art/title-logo.webp" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -52,63 +53,12 @@
             <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick" aria-label="Toggle Sound">🔊</button>
           </div>
 
-          <!-- Modernized Two-Cloud "The Plane" + "Game" Logo -->
+          <!-- Modernized Studio-Grade "The Plane Game" Two-Cloud Logo -->
           <div id="menuTitleClouds" class="sf-title-clouds" aria-label="The Plane Game">
-            <!-- Left-Upper Cloud: "The Plane" -->
-            <svg class="sf-cloud-svg sf-cloud-left" viewBox="0 0 260 165" role="img" aria-label="The Plane">
-              <defs>
-                <linearGradient id="sfCloudFillL" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ffffff" />
-                  <stop offset="72%" stop-color="#f1f8ff" />
-                  <stop offset="100%" stop-color="#cfe4f7" />
-                </linearGradient>
-                <linearGradient id="sfPlaneRed" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ff5b4d" />
-                  <stop offset="48%" stop-color="#dc2626" />
-                  <stop offset="100%" stop-color="#991b1b" />
-                </linearGradient>
-                <filter id="sfCloudShadowL" x="-10%" y="-10%" width="125%" height="130%">
-                  <feDropShadow dx="0" dy="7" stdDeviation="5" flood-color="#082f49" flood-opacity="0.34" />
-                </filter>
-              </defs>
-              <g filter="url(#sfCloudShadowL)">
-                <path d="M55 138 C22 138 8 112 16 86 C20 71 33 61 48 59 C47 30 74 11 104 19 C118 6 149 4 168 18 C186 15 207 26 212 45 C235 48 250 70 245 94 C240 119 218 134 194 132 C182 146 156 152 134 146 C115 154 88 152 72 140 Z"
-                  fill="url(#sfCloudFillL)" stroke="#0f172a" stroke-width="5.5" stroke-linejoin="round" />
-                <!-- Subtle inner glossy puff highlights -->
-                <path d="M62 46 C70 28 92 22 108 28" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.9" />
-                <path d="M126 20 C142 14 162 18 172 28" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.85" />
-                <path d="M206 58 C222 62 232 74 233 88" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.7" />
-              </g>
-              <text x="122" y="57" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="31" fill="#0f172a" letter-spacing="-0.5">The</text>
-              <g transform="translate(131 104) rotate(-13)">
-                <text x="0" y="3" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="52" fill="#0f172a" stroke="#0f172a" stroke-width="8" stroke-linejoin="round" letter-spacing="-1">Plane</text>
-                <text x="0" y="0" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="52" fill="url(#sfPlaneRed)" stroke="#0f172a" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round" letter-spacing="-1">Plane</text>
-              </g>
-              <!-- Sparkle accent -->
-              <path d="M35 34 L38 41 L45 44 L38 47 L35 54 L32 47 L25 44 L32 41 Z" fill="#fde047" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round" />
-            </svg>
-
-            <!-- Right-Lower Overlapping Cloud: "Game" -->
-            <svg class="sf-cloud-svg sf-cloud-right" viewBox="0 0 210 128" role="img" aria-label="Game">
-              <defs>
-                <linearGradient id="sfCloudFillR" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ffffff" />
-                  <stop offset="70%" stop-color="#f1f8ff" />
-                  <stop offset="100%" stop-color="#c9e2f8" />
-                </linearGradient>
-                <filter id="sfCloudShadowR" x="-10%" y="-10%" width="125%" height="130%">
-                  <feDropShadow dx="0" dy="6" stdDeviation="4.5" flood-color="#082f49" flood-opacity="0.34" />
-                </filter>
-              </defs>
-              <g filter="url(#sfCloudShadowR)">
-                <path d="M46 106 C20 106 7 86 14 64 C19 50 32 42 46 42 C51 20 74 9 98 15 C115 11 139 18 148 36 C168 36 190 48 195 68 C201 89 186 108 162 108 C150 118 127 120 111 114 C94 121 67 119 53 108 Z"
-                  fill="url(#sfCloudFillR)" stroke="#0f172a" stroke-width="5.2" stroke-linejoin="round" />
-                <path d="M58 34 C68 21 86 19 98 24" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.9" />
-                <path d="M156 48 C170 50 181 59 184 70" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.75" />
-              </g>
-              <text x="105" y="83" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="44" fill="#0f172a" stroke="#ffffff" stroke-width="2" paint-order="stroke" letter-spacing="-1">Game</text>
-              <path d="M188 20 L190.5 26 L196.5 28.5 L190.5 31 L188 37 L185.5 31 L179.5 28.5 L185.5 26 Z" fill="#fde047" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
-            </svg>
+            <picture>
+              <source srcset="assets/art/title-logo.webp" type="image/webp" />
+              <img class="sf-title-logo-img" src="assets/art/title-logo.png" alt="The Plane Game" width="780" height="452" decoding="async" />
+            </picture>
           </div>
         </div>
 

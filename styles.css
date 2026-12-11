@@ -197,62 +197,38 @@ html, body {
   color: #ffffff;
 }
 
-/* Modernized Two-Cloud "The Plane" + "Game" Logo */
+/* Modernized Studio-Grade "The Plane Game" Two-Cloud Logo */
 .sf-title-clouds {
-  position: relative;
   width: 100%;
-  max-width: 336px;
-  height: 158px;
+  max-width: 342px;
   margin: 4px auto 0;
+  display: flex;
+  justify-content: center;
   pointer-events: none;
 }
 
-.sf-cloud-svg {
-  position: absolute;
+.sf-title-logo-img {
   display: block;
-  overflow: visible;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(2, 44, 72, 0.36));
+  will-change: transform;
 }
 
-.sf-cloud-left {
-  top: 0;
-  left: 0;
-  width: 68%;
-  z-index: 2;
+.sf-title-clouds.sf-clouds-in .sf-title-logo-img {
+  animation:
+    sfTitlePopIn 0.56s cubic-bezier(0.22, 1.24, 0.36, 1) both,
+    sfTitleFloat 3.6s ease-in-out 0.6s infinite;
 }
 
-.sf-cloud-right {
-  top: 44px;
-  right: 0;
-  width: 54%;
-  z-index: 3;
+@keyframes sfTitlePopIn {
+  from { transform: translateY(-28px) scale(0.84); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-.sf-title-clouds.sf-clouds-in .sf-cloud-left {
-  animation: sfCloudSlideLeft 0.55s cubic-bezier(0.22, 1.18, 0.36, 1) both, sfCloudBobL 3.6s ease-in-out 0.6s infinite;
-}
-
-.sf-title-clouds.sf-clouds-in .sf-cloud-right {
-  animation: sfCloudSlideRight 0.55s cubic-bezier(0.22, 1.18, 0.36, 1) 0.08s both, sfCloudBobR 3.8s ease-in-out 0.7s infinite;
-}
-
-@keyframes sfCloudSlideLeft {
-  from { transform: translateX(-110px) scale(0.92); opacity: 0; }
-  to { transform: translateX(0) scale(1); opacity: 1; }
-}
-
-@keyframes sfCloudSlideRight {
-  from { transform: translateX(110px) scale(0.92); opacity: 0; }
-  to { transform: translateX(0) scale(1); opacity: 1; }
-}
-
-@keyframes sfCloudBobL {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes sfCloudBobR {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(4px); }
+@keyframes sfTitleFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-0.6deg); }
 }
 
 .sf-menu-actions {
