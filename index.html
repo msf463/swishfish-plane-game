@@ -16,6 +16,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="preload" as="image" href="assets/art/splash-welcome.jpg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -29,11 +30,16 @@
         <div id="toastDesc" class="sf-toast-desc"></div>
       </div>
 
-      <!-- Splash Screen -->
+      <!-- Modernized Welcome / Splash Screen -->
       <section id="screenSplash" class="sf-screen sf-splash" data-action="skipSplash">
-        <div class="sf-splash-logo">SwishFish</div>
-        <div id="splashStamp" class="sf-splash-stamp">ADVENTURES</div>
-        <div class="sf-splash-sub">The Plane Game • Modern HTML5 Edition</div>
+        <div class="sf-splash-stamp-wrap">
+          <div id="splashStamp" class="sf-splash-stamp">ADVENTURES</div>
+        </div>
+        <div class="sf-splash-footer">
+          <div class="sf-splash-only">only available at:</div>
+          <div class="sf-splash-url">www.swishfish.com</div>
+          <div class="sf-splash-tap">Tap anywhere to fly</div>
+        </div>
       </section>
 
       <!-- Main Menu -->
@@ -45,10 +51,64 @@
             <button id="btnMenuAccount" class="sf-stat-chip sf-cloud-chip" style="cursor:pointer" data-action="account">☁️ Save</button>
             <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick" aria-label="Toggle Sound">🔊</button>
           </div>
-          <div class="sf-title-cloud">
-            <div class="sf-title-kicker">SwishFish Presents</div>
-            <h1 class="sf-title-main" style="margin:0">The Plane</h1>
-            <div class="sf-title-sub">Game</div>
+
+          <!-- Modernized Two-Cloud "The Plane" + "Game" Logo -->
+          <div id="menuTitleClouds" class="sf-title-clouds" aria-label="The Plane Game">
+            <!-- Left-Upper Cloud: "The Plane" -->
+            <svg class="sf-cloud-svg sf-cloud-left" viewBox="0 0 260 165" role="img" aria-label="The Plane">
+              <defs>
+                <linearGradient id="sfCloudFillL" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="72%" stop-color="#f1f8ff" />
+                  <stop offset="100%" stop-color="#cfe4f7" />
+                </linearGradient>
+                <linearGradient id="sfPlaneRed" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ff5b4d" />
+                  <stop offset="48%" stop-color="#dc2626" />
+                  <stop offset="100%" stop-color="#991b1b" />
+                </linearGradient>
+                <filter id="sfCloudShadowL" x="-10%" y="-10%" width="125%" height="130%">
+                  <feDropShadow dx="0" dy="7" stdDeviation="5" flood-color="#082f49" flood-opacity="0.34" />
+                </filter>
+              </defs>
+              <g filter="url(#sfCloudShadowL)">
+                <path d="M55 138 C22 138 8 112 16 86 C20 71 33 61 48 59 C47 30 74 11 104 19 C118 6 149 4 168 18 C186 15 207 26 212 45 C235 48 250 70 245 94 C240 119 218 134 194 132 C182 146 156 152 134 146 C115 154 88 152 72 140 Z"
+                  fill="url(#sfCloudFillL)" stroke="#0f172a" stroke-width="5.5" stroke-linejoin="round" />
+                <!-- Subtle inner glossy puff highlights -->
+                <path d="M62 46 C70 28 92 22 108 28" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.9" />
+                <path d="M126 20 C142 14 162 18 172 28" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.85" />
+                <path d="M206 58 C222 62 232 74 233 88" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.7" />
+              </g>
+              <text x="122" y="57" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="31" fill="#0f172a" letter-spacing="-0.5">The</text>
+              <g transform="translate(131 104) rotate(-13)">
+                <text x="0" y="3" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="52" fill="#0f172a" stroke="#0f172a" stroke-width="8" stroke-linejoin="round" letter-spacing="-1">Plane</text>
+                <text x="0" y="0" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="52" fill="url(#sfPlaneRed)" stroke="#0f172a" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round" letter-spacing="-1">Plane</text>
+              </g>
+              <!-- Sparkle accent -->
+              <path d="M35 34 L38 41 L45 44 L38 47 L35 54 L32 47 L25 44 L32 41 Z" fill="#fde047" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+
+            <!-- Right-Lower Overlapping Cloud: "Game" -->
+            <svg class="sf-cloud-svg sf-cloud-right" viewBox="0 0 210 128" role="img" aria-label="Game">
+              <defs>
+                <linearGradient id="sfCloudFillR" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="70%" stop-color="#f1f8ff" />
+                  <stop offset="100%" stop-color="#c9e2f8" />
+                </linearGradient>
+                <filter id="sfCloudShadowR" x="-10%" y="-10%" width="125%" height="130%">
+                  <feDropShadow dx="0" dy="6" stdDeviation="4.5" flood-color="#082f49" flood-opacity="0.34" />
+                </filter>
+              </defs>
+              <g filter="url(#sfCloudShadowR)">
+                <path d="M46 106 C20 106 7 86 14 64 C19 50 32 42 46 42 C51 20 74 9 98 15 C115 11 139 18 148 36 C168 36 190 48 195 68 C201 89 186 108 162 108 C150 118 127 120 111 114 C94 121 67 119 53 108 Z"
+                  fill="url(#sfCloudFillR)" stroke="#0f172a" stroke-width="5.2" stroke-linejoin="round" />
+                <path d="M58 34 C68 21 86 19 98 24" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.9" />
+                <path d="M156 48 C170 50 181 59 184 70" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.75" />
+              </g>
+              <text x="105" y="83" text-anchor="middle" font-family="'SF Pro Rounded','Nunito',system-ui,sans-serif" font-weight="900" font-size="44" fill="#0f172a" stroke="#ffffff" stroke-width="2" paint-order="stroke" letter-spacing="-1">Game</text>
+              <path d="M188 20 L190.5 26 L196.5 28.5 L190.5 31 L188 37 L185.5 31 L179.5 28.5 L185.5 26 Z" fill="#fde047" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+            </svg>
           </div>
         </div>
 
@@ -179,13 +239,18 @@
         <div id="countdownNum" class="sf-countdown-num">3</div>
       </section>
 
-      <!-- Game Over -->
-      <section id="screenGameover" class="sf-screen sf-modal-screen sf-hidden">
-        <div class="sf-gameover-card">
+      <!-- Modernized Game Over Screen (Cloud Crash & Out-of-Fuel Artwork) -->
+      <section id="screenGameover" class="sf-screen sf-gameover-screen cloud sf-hidden">
+        <div class="sf-go-hero">
           <div id="goBadge" class="sf-go-badge cloud">☁️ CLOUD CRASH</div>
-          <h2 id="goTitle" class="sf-sheet-title" style="font-size:24px">Bumped a Cloud!</h2>
-          <div id="goScore" class="sf-go-score">0</div>
-          <div id="goNewBest" class="sf-new-best sf-hidden">★ NEW HIGH SCORE ★</div>
+          <h2 id="goTitle" class="sf-go-headline">Don't hit the clouds!</h2>
+          <div class="sf-go-score-row">
+            <div id="goScore" class="sf-go-score">0</div>
+            <div id="goNewBest" class="sf-new-best sf-hidden">★ NEW BEST ★</div>
+          </div>
+        </div>
+
+        <div class="sf-go-panel">
           <div id="goRankPill" class="sf-rank-pill sf-hidden"></div>
 
           <div id="goCallsignBox" class="sf-callsign-inline sf-hidden">
@@ -194,16 +259,18 @@
           </div>
 
           <div class="sf-go-stats">
-            <div class="sf-go-stat"><span>Clouds Jumped</span><strong id="goClouds">0</strong></div>
-            <div class="sf-go-stat"><span>Tokens Earned</span><strong id="goTokens">+0</strong></div>
-            <div class="sf-go-stat"><span>Best Score</span><strong id="goBestScore">0</strong></div>
-            <div class="sf-go-stat"><span>Best Clouds</span><strong id="goBestClouds">0</strong></div>
+            <div class="sf-go-stat"><span>☁️ Clouds</span><strong id="goClouds">0</strong></div>
+            <div class="sf-go-stat"><span>★ Earned</span><strong id="goTokens">+0</strong></div>
+            <div class="sf-go-stat"><span>🏆 Best</span><strong id="goBestScore">0</strong></div>
+            <div class="sf-go-stat"><span>☁️ Best</span><strong id="goBestClouds">0</strong></div>
           </div>
 
-          <div class="sf-stat-chip">Total Wallet: ★ <span id="goWallet">0</span></div>
-          <button id="goCloudCta" class="sf-cloud-cta sf-hidden" data-action="account">☁️ Save your wallet &amp; upgrades permanently → Create Free Account</button>
+          <div class="sf-go-wallet-row">
+            <div class="sf-stat-chip">Wallet: ★ <span id="goWallet">0</span></div>
+          </div>
+          <button id="goCloudCta" class="sf-cloud-cta sf-hidden" data-action="account">☁️ Save wallet &amp; upgrades → Free Cloud Account</button>
 
-          <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:2px">
+          <div class="sf-go-actions">
             <button class="sf-btn play-big" data-action="restart">✈️ Fly Again</button>
             <div class="sf-menu-row sf-menu-row-3">
               <button class="sf-btn primary sm" data-action="store">🛒 Store</button>

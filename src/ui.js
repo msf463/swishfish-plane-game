@@ -500,26 +500,34 @@ export class UIController {
   showSplash() {
     this._hideAllScreens();
     this.currentScreen = 'splash';
-    this.el.splash.classList.remove('sf-hidden');
+    this.el.splash.classList.remove('sf-hidden', 'sf-splash-shake');
+    const stamp = this.root.querySelector('#splashStamp');
+    if (stamp) stamp.classList.remove('sf-stamped');
     this.engine.enterMenu();
     setTimeout(() => {
       if (this.currentScreen === 'splash') {
-        const stamp = this.root.querySelector('#splashStamp');
         if (stamp) stamp.classList.add('sf-stamped');
+        this.el.splash.classList.add('sf-splash-shake');
         this.audio.playSfx('stamp');
       }
-    }, 450);
+    }, 520);
     setTimeout(() => {
       if (this.currentScreen === 'splash') {
         this.showMenu();
       }
-    }, 1750);
+    }, 2200);
   }
 
   showMenu() {
     this._hideAllScreens();
     this.currentScreen = 'menu';
     this.el.menu.classList.remove('sf-hidden');
+    const clouds = this.root.querySelector('#menuTitleClouds');
+    if (clouds) {
+      clouds.classList.remove('sf-clouds-in');
+      void clouds.offsetWidth;
+      clouds.classList.add('sf-clouds-in');
+    }
     this.engine.enterMenu();
     this._updateMenuStats();
   }
@@ -825,12 +833,13 @@ export class UIController {
     this._hideAllScreens();
     this.currentScreen = 'gameover';
     this.lastGameOver = res;
-    this.el.gameover.classList.remove('sf-hidden');
-
     const isCloud = res.reason === 'cloud';
+    this.el.gameover.classList.remove('sf-hidden', 'cloud', 'fuel');
+    this.el.gameover.classList.add(isCloud ? 'cloud' : 'fuel');
+
     this.el.goBadge.textContent = isCloud ? '☁️ CLOUD CRASH' : '⛽ OUT OF FUEL';
     this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
-    this.el.goTitle.textContent = isCloud ? 'Bumped a Cloud!' : 'Tank Ran Dry!';
+    this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
     this.el.goScore.textContent = res.score.toLocaleString();
     this.el.goNewBest.classList.toggle('sf-hidden', !res.isNewBestScore);
     this.el.goClouds.textContent = res.clouds;
