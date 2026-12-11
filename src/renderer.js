@@ -55,33 +55,34 @@ const MIST_CLOUDS = [
   { x: 260, y: 780, r: 48 },
 ];
 
-const SPACE_LOOP_H = 2400;
-const SPACE_STARS = Array.from({ length: 56 }, (_, i) => ({
-  x: ((i * 73 + 19) % 344) + 8,
+const SPACE_LOOP_H = 2640;
+const SPACE_STARS = Array.from({ length: 78 }, (_, i) => ({
+  x: ((i * 73 + 19) % 346) + 7,
   y: ((i * 139 + 41) % 640),
-  r: i % 7 === 0 ? 2.4 : i % 3 === 0 ? 1.6 : 1.05,
-  depth: i % 3 === 0 ? 0.55 : 0.28,
-  sparkle: i % 9 === 0,
-  color: i % 8 === 0 ? '#fef08a' : i % 6 === 0 ? '#bae6fd' : i % 11 === 0 ? '#f9a8d4' : '#ffffff',
+  r: i % 11 === 0 ? 2.5 : i % 4 === 0 ? 1.65 : i % 2 === 0 ? 1.15 : 0.8,
+  depth: i % 5 === 0 ? 0.62 : i % 2 === 0 ? 0.34 : 0.16,
+  sparkle: i % 10 === 0,
+  color: i % 8 === 0 ? '#fef08a' : i % 6 === 0 ? '#bae6fd' : i % 13 === 0 ? '#f9a8d4' : i % 17 === 0 ? '#a7f3d0' : '#ffffff',
   seed: i * 1.37,
 }));
 
 const SPACE_OBJECTS = [
-  { kind: 'saturn',    x: 274, y: 165,  r: 44, rot: -0.26, seed: 1.1 },
-  { kind: 'astronaut', x: 74,  y: 380,  r: 22, rot: 0.2,   seed: 2.3 },
-  { kind: 'mars',      x: 92,  y: 670,  r: 38, rot: 0.12,  seed: 3.5 },
-  { kind: 'satellite', x: 286, y: 890,  r: 22, rot: -0.35, seed: 4.7 },
-  { kind: 'icegiant',  x: 264, y: 1185, r: 42, rot: 0.18,  seed: 5.9 },
-  { kind: 'moon',      x: 84,  y: 1465, r: 32, rot: -0.1,  seed: 7.1 },
-  { kind: 'astronaut', x: 282, y: 1740, r: 21, rot: -0.25, seed: 8.3 },
-  { kind: 'saturn',    x: 92,  y: 2045, r: 40, rot: 0.24,  seed: 9.5 },
-  { kind: 'satellite', x: 268, y: 2260, r: 20, rot: 0.3,   seed: 10.7 },
+  { kind: 'saturn',    x: 268, y: 170,  size: 148, rot: -0.05, flipX: false, seed: 1.1 },
+  { kind: 'astronaut', x: 76,  y: 385,  size: 74,  rot: 0.08,  flipX: false, seed: 2.3 },
+  { kind: 'mars',      x: 94,  y: 665,  size: 112, rot: 0.06,  flipX: false, seed: 3.5 },
+  { kind: 'satellite', x: 276, y: 900,  size: 86,  rot: -0.10, flipX: false, seed: 4.7 },
+  { kind: 'icegiant',  x: 262, y: 1185, size: 136, rot: 0.05,  flipX: false, seed: 5.9 },
+  { kind: 'rocket',    x: 84,  y: 1425, size: 78,  rot: 0.0,   flipX: false, seed: 6.4 },
+  { kind: 'moon',      x: 272, y: 1685, size: 96,  rot: -0.08, flipX: false, seed: 7.1 },
+  { kind: 'astronaut', x: 84,  y: 1935, size: 72,  rot: -0.10, flipX: true,  seed: 8.3 },
+  { kind: 'saturn',    x: 96,  y: 2215, size: 134, rot: 0.10,  flipX: true,  seed: 9.5 },
+  { kind: 'satellite', x: 266, y: 2450, size: 80,  rot: 0.12,  flipX: true,  seed: 10.7 },
 ];
 
 const SPACE_COMETS = [
-  { seed: 0.5, period: 6.4, speed: 290, angle: 0.62, yStart: 80,  color: '#67e8f9' },
-  { seed: 3.4, period: 8.2, speed: 255, angle: 2.48, yStart: 240, color: '#fde047' },
-  { seed: 6.1, period: 9.6, speed: 310, angle: 0.52, yStart: 420, color: '#c4b5fd' },
+  { seed: 0.5, period: 6.0, speed: 300, angle: 0.62, yStart: 75,  color: '#67e8f9', inner: '#e0f2fe' },
+  { seed: 3.1, period: 7.8, speed: 265, angle: 2.48, yStart: 235, color: '#fde047', inner: '#fef9c3' },
+  { seed: 5.8, period: 9.2, speed: 315, angle: 0.52, yStart: 415, color: '#c4b5fd', inner: '#f3e8ff' },
 ];
 
 function lerp(a, b, t) {
@@ -146,9 +147,11 @@ export class GameRenderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.islandSprites = {};
     this.boatSprites = {};
+    this.spaceSprites = {};
     this._lastBoatTime = 0;
     this._loadIslandSprites();
     this._loadBoatSprites();
+    this._loadSpaceSprites();
     this._initBoats();
     this.resize();
   }
@@ -184,6 +187,23 @@ export class GameRenderer {
       };
       img.src = `assets/art/boats/boat-${type}.webp`;
       this.boatSprites[type] = img;
+    }
+  }
+
+  _loadSpaceSprites() {
+    if (typeof Image === 'undefined') return;
+    const types = ['saturn', 'mars', 'icegiant', 'moon', 'astronaut', 'satellite', 'rocket'];
+    for (const type of types) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onerror = () => {
+        if (!img._triedPng) {
+          img._triedPng = true;
+          img.src = `assets/art/space/space-${type}.png`;
+        }
+      };
+      img.src = `assets/art/space/space-${type}.webp`;
+      this.spaceSprites[type] = img;
     }
   }
 
@@ -354,23 +374,38 @@ export class GameRenderer {
 
     // 1. Rich Comic-Book Deep Cosmos Gradient
     const sg = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    sg.addColorStop(0, '#070a24');
-    sg.addColorStop(0.38, '#13164a');
-    sg.addColorStop(0.75, '#1e1654');
-    sg.addColorStop(1, '#0b183d');
+    sg.addColorStop(0, '#05081d');
+    sg.addColorStop(0.32, '#101442');
+    sg.addColorStop(0.68, '#1b144f');
+    sg.addColorStop(1, '#091638');
     ctx.fillStyle = sg;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // 2. Soft Vibrant Cosmic Nebula Clouds (teal, violet & cosmic magenta wisps)
-    const nebScroll = (islandOffset * 0.22) % 900;
+    // 2. Swirling Comic Milky Way Galactic Dust Band + Layered Nebula Blooms
+    ctx.save();
+    const mwScroll = (islandOffset * 0.14) % 880;
+    ctx.translate(WORLD_W * 0.5, ((mwScroll) % 880) - 180);
+    ctx.rotate(-0.42);
+    const mwGrad = ctx.createLinearGradient(0, -140, 0, 140);
+    mwGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
+    mwGrad.addColorStop(0.35, 'rgba(99, 102, 241, 0.14)');
+    mwGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.18)');
+    mwGrad.addColorStop(0.68, 'rgba(192, 132, 252, 0.14)');
+    mwGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    ctx.fillStyle = mwGrad;
+    ctx.fillRect(-320, -140, 640, 280);
+    ctx.restore();
+
+    const nebScroll = (islandOffset * 0.22) % 920;
     const nebulae = [
-      { x: 75,  y: ((140 + nebScroll) % 900) - 130, r: 155, col: 'rgba(139, 92, 246, 0.22)' },
-      { x: 295, y: ((460 + nebScroll) % 900) - 130, r: 165, col: 'rgba(6, 182, 212, 0.20)' },
-      { x: 160, y: ((760 + nebScroll) % 900) - 130, r: 150, col: 'rgba(236, 72, 153, 0.16)' },
+      { x: 68,  y: ((140 + nebScroll) % 920) - 140, r: 165, col: 'rgba(139, 92, 246, 0.24)' },
+      { x: 300, y: ((465 + nebScroll) % 920) - 140, r: 175, col: 'rgba(6, 182, 212, 0.21)' },
+      { x: 155, y: ((775 + nebScroll) % 920) - 140, r: 155, col: 'rgba(236, 72, 153, 0.17)' },
     ];
     for (const nb of nebulae) {
-      const ng = ctx.createRadialGradient(nb.x, nb.y, 12, nb.x, nb.y, nb.r);
+      const ng = ctx.createRadialGradient(nb.x, nb.y, 10, nb.x, nb.y, nb.r);
       ng.addColorStop(0, nb.col);
+      ng.addColorStop(0.55, nb.col.replace(/0\.\d+\)/, '0.07)'));
       ng.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = ng;
       ctx.beginPath();
@@ -378,14 +413,27 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // 3. Multi-layer Twinkling Parallax Starfield
+    // 3. Multi-layer Twinkling Parallax Starfield (3 depth tiers + 4-point comic sparkles)
     for (const st of SPACE_STARS) {
       const sy = ((st.y + islandOffset * st.depth) % (WORLD_H + 20)) - 10;
-      const tw = 0.45 + 0.55 * Math.sin(time * 3.8 + st.seed);
+      const tw = 0.42 + 0.58 * Math.sin(time * 3.6 + st.seed);
       ctx.globalAlpha = spaceFactor * tw;
       if (st.sparkle) {
-        this._drawSparkleTwinkle(ctx, st.x, sy, st.r * (1.7 + tw * 0.7), st.color);
+        const sr = st.r * (1.75 + tw * 0.8);
+        this._drawSparkleTwinkle(ctx, st.x, sy, sr, st.color);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(st.x, sy, st.r * 0.55, 0, Math.PI * 2);
+        ctx.fill();
       } else {
+        if (st.r > 1.5) {
+          ctx.fillStyle = st.color;
+          ctx.globalAlpha = spaceFactor * tw * 0.28;
+          ctx.beginPath();
+          ctx.arc(st.x, sy, st.r * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = spaceFactor * tw;
+        }
         ctx.fillStyle = st.color;
         ctx.beginPath();
         ctx.arc(st.x, sy, st.r, 0, Math.PI * 2);
@@ -394,70 +442,174 @@ export class GameRenderer {
     }
     ctx.globalAlpha = Math.min(1, spaceFactor);
 
-    // 4. Streaking Comic Comets / Shooting Stars zipping diagonally across space!
+    // 4. Upgraded Cel-Shaded Comic Comets streaking across deep space!
     for (const cm of SPACE_COMETS) {
       const cyc = (time + cm.seed) % cm.period;
-      if (cyc < 1.9) {
+      if (cyc < 1.95) {
         const dist = cyc * cm.speed;
         const fromLeft = Math.cos(cm.angle) >= 0;
-        const startX = fromLeft ? -45 : WORLD_W + 45;
+        const startX = fromLeft ? -55 : WORLD_W + 55;
         const cx = startX + Math.cos(cm.angle) * dist;
         const cy = cm.yStart + Math.sin(cm.angle) * dist;
-        const tailLen = 78;
-        const tx = cx - Math.cos(cm.angle) * tailLen;
-        const ty = cy - Math.sin(cm.angle) * tailLen;
+        const tailLen = 96;
+        const dx = Math.cos(cm.angle);
+        const dy = Math.sin(cm.angle);
+        const px = -dy;
+        const py = dx;
+        const tx = cx - dx * tailLen;
+        const ty = cy - dy * tailLen;
 
+        // Soft glowing tapered comet tail cone
         const cg = ctx.createLinearGradient(cx, cy, tx, ty);
         cg.addColorStop(0, '#ffffff');
-        cg.addColorStop(0.28, cm.color);
+        cg.addColorStop(0.22, cm.color);
+        cg.addColorStop(0.65, cm.color + '55');
         cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.strokeStyle = cg;
-        ctx.lineWidth = 4.6;
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.moveTo(cx + px * 5.2, cy + py * 5.2);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(cx - px * 5.2, cy - py * 5.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp inner bright streak
+        ctx.strokeStyle = cm.inner || '#ffffff';
+        ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(tx, ty);
+        ctx.lineTo(cx - dx * tailLen * 0.55, cy - dy * tailLen * 0.55);
         ctx.stroke();
 
-        // Glowing comic comet nucleus
-        ctx.fillStyle = '#0d253f';
-        ctx.beginPath(); ctx.arc(cx, cy, 5.8, 0, Math.PI * 2); ctx.fill();
+        // Trailing tiny stardust sparkles along the tail
+        for (let s = 1; s <= 3; s++) {
+          const frac = s * 0.24;
+          const jitter = Math.sin(time * 18 + cm.seed + s * 2.1) * 4.2;
+          const sx = cx - dx * tailLen * frac + px * jitter;
+          const sy = cy - dy * tailLen * frac + py * jitter;
+          this._drawSparkleTwinkle(ctx, sx, sy, 3.4 - s * 0.6, cm.color);
+        }
+
+        // Bold comic-outlined glowing icy comet head
+        const hg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 13);
+        hg.addColorStop(0, '#ffffff');
+        hg.addColorStop(0.45, cm.color);
+        hg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#0b1536';
+        ctx.beginPath(); ctx.arc(cx, cy, 6.2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = cm.color;
-        ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, 4.4, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(cx - 0.8, cy - 0.8, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx - 1.0, cy - 1.0, 2.3, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // 5. Scrolling Comic-Book Planets, Moons, Floating Astronauts & Mini Satellites!
+    // 5. Scrolling Studio Comic-Book Planets, Moons, Astronauts, Satellites & Rockets!
     const objScroll = ((islandOffset * 0.72) % SPACE_LOOP_H + SPACE_LOOP_H) % SPACE_LOOP_H;
     for (const obj of SPACE_OBJECTS) {
-      const oy = ((obj.y + objScroll) % SPACE_LOOP_H) - 110;
-      if (oy < -110 || oy > WORLD_H + 110) continue;
+      const oy = ((obj.y + objScroll) % SPACE_LOOP_H) - 120;
+      if (oy < -120 || oy > WORLD_H + 120) continue;
       this._drawSpaceObject(ctx, obj, obj.x, oy, time);
     }
 
-    // 6. Receding Curved Blue Earth Atmosphere Horizon during Blast-Off Transition!
+    // 6. Detailed Receding Comic Earth Globe Horizon during Blast-Off Transition!
     if (spaceWarpTimer > 0) {
       const prog = 1 - Math.min(1, spaceWarpTimer / 2.8);
-      const earthY = WORLD_H + 140 + prog * 340;
-      const earthR = 390;
+      const earthY = WORLD_H + 145 + prog * 345;
+      const earthR = 395;
       ctx.save();
-      const atmo = ctx.createRadialGradient(WORLD_W / 2, earthY, earthR * 0.86, WORLD_W / 2, earthY, earthR * 1.15);
-      atmo.addColorStop(0, 'rgba(14, 165, 233, 0.92)');
-      atmo.addColorStop(0.6, 'rgba(56, 189, 248, 0.45)');
+      // Luminous turquoise-cyan atmospheric outer glow
+      const atmo = ctx.createRadialGradient(WORLD_W / 2, earthY, earthR * 0.88, WORLD_W / 2, earthY, earthR * 1.16);
+      atmo.addColorStop(0, 'rgba(14, 165, 233, 0.94)');
+      atmo.addColorStop(0.55, 'rgba(56, 189, 248, 0.48)');
       atmo.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = atmo;
       ctx.beginPath();
-      ctx.arc(WORLD_W / 2, earthY, earthR * 1.15, 0, Math.PI * 2);
+      ctx.arc(WORLD_W / 2, earthY, earthR * 1.16, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#0284c7';
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 4;
+      // Clipped vibrant ocean + stylized emerald comic continents + swirling white cloud wisps!
+      ctx.save();
       ctx.beginPath();
       ctx.arc(WORLD_W / 2, earthY, earthR * 0.94, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.clip();
+
+      const og = ctx.createRadialGradient(WORLD_W * 0.42, earthY - earthR * 0.85, 20, WORLD_W / 2, earthY, earthR);
+      og.addColorStop(0, '#38bdf8');
+      og.addColorStop(0.55, '#0284c7');
+      og.addColorStop(1, '#0369a1');
+      ctx.fillStyle = og;
+      ctx.fillRect(0, earthY - earthR, WORLD_W, earthR * 1.2);
+
+      // Organic comic-book continents & tropical island chains along the receding Earth curve!
+      const topY = earthY - earthR * 0.94;
+      const landmasses = [
+        { x: 54,  y: topY + 66, r: 44, lobes: 6, seed: 1.4, rot: -0.25 },
+        { x: 186, y: topY + 46, r: 34, lobes: 5, seed: 3.1, rot: 0.12 },
+        { x: 306, y: topY + 68, r: 48, lobes: 6, seed: 5.2, rot: 0.22 },
+        { x: 132, y: topY + 86, r: 22, lobes: 5, seed: 7.4, rot: -0.1 },
+      ];
+      for (const lm of landmasses) {
+        ctx.save();
+        ctx.translate(lm.x, lm.y);
+        ctx.rotate(lm.rot);
+        ctx.scale(1.38, 0.72);
+        // Shallow turquoise coastal shelf
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        this._organicCoastPath(ctx, lm.r * 1.18, lm.lobes, lm.seed);
+        ctx.fill();
+        // Warm sandy beach rim + crisp comic dark outline
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#0f3d2e';
+        ctx.lineWidth = 2.6;
+        this._organicCoastPath(ctx, lm.r, lm.lobes, lm.seed);
+        ctx.fill();
+        ctx.stroke();
+        // Lush emerald continent interior
+        ctx.fillStyle = '#16a34a';
+        this._organicCoastPath(ctx, lm.r * 0.88, lm.lobes, lm.seed + 0.2);
+        ctx.fill();
+        // Sunlit lime highlands
+        ctx.fillStyle = '#4ade80';
+        ctx.translate(-lm.r * 0.12, -lm.r * 0.14);
+        this._organicCoastPath(ctx, lm.r * 0.56, lm.lobes, lm.seed + 0.5);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Sculpted swirling white planetary weather bands
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      for (const [cx, cy, rx, ry, rot] of [
+        [98,  topY + 34, 46, 7.5, -0.16],
+        [130, topY + 39, 26, 5.5, -0.10],
+        [246, topY + 46, 54, 8.2, 0.18],
+        [218, topY + 52, 28, 5.2, 0.12],
+        [176, topY + 82, 62, 8.8, -0.04],
+      ]) {
+        ctx.save();
+        ctx.translate(cx + Math.sin(time * 0.4 + cx) * 6, cy);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore(); // end Earth globe clip
+
+      // Crisp bright comic atmosphere rim + ink contour
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, earthY, earthR * 0.94, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, earthY, earthR * 0.94 + 2.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -466,215 +618,133 @@ export class GameRenderer {
   }
 
   _drawSpaceObject(ctx, obj, x, y, time) {
-    ctx.save();
-    ctx.translate(x, y);
-    const r = obj.r;
+    const sprite = this.spaceSprites?.[obj.kind];
+    const sz = obj.size || (obj.r ? obj.r * 2.4 : 96);
 
-    if (obj.kind === 'saturn') {
-      ctx.rotate(obj.rot);
-      // Back half of planetary ring
-      ctx.strokeStyle = '#0d1b3e';
-      ctx.lineWidth = 13;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, Math.PI, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#fde68a';
-      ctx.lineWidth = 8.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, Math.PI, Math.PI * 2);
-      ctx.stroke();
-
-      // Planet sphere with comic outline & warm bands
-      ctx.fillStyle = '#0d1b3e';
-      ctx.beginPath(); ctx.arc(0, 0, r + 2.8, 0, Math.PI * 2); ctx.fill();
+    if (sprite && sprite.complete && sprite.naturalWidth > 0) {
       ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
-      const pg = ctx.createLinearGradient(-r, -r, r, r);
-      pg.addColorStop(0, '#fef08a');
-      pg.addColorStop(0.5, '#f59e0b');
-      pg.addColorStop(1, '#b45309');
-      ctx.fillStyle = pg;
-      ctx.fillRect(-r, -r, r * 2, r * 2);
-      // Comic cloud stripes
-      ctx.fillStyle = 'rgba(255, 251, 235, 0.35)';
-      ctx.fillRect(-r, -r * 0.42, r * 2, r * 0.22);
-      ctx.fillStyle = 'rgba(180, 83, 9, 0.38)';
-      ctx.fillRect(-r, r * 0.14, r * 2, r * 0.24);
-      // Glossy top-left crescent
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.beginPath(); ctx.arc(-r * 0.32, -r * 0.32, r * 0.32, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      let dx = 0;
+      let dy = 0;
+      let angle = obj.rot || 0;
 
-      // Front half of planetary ring sweeping cleanly across the front!
-      ctx.strokeStyle = '#0d1b3e';
-      ctx.lineWidth = 13;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, 0, Math.PI);
-      ctx.stroke();
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 8.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, 0, Math.PI);
-      ctx.stroke();
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.66, r * 0.42, 0, 0.08, Math.PI - 0.08);
-      ctx.stroke();
-    } else if (obj.kind === 'mars') {
-      ctx.rotate(obj.rot);
-      ctx.fillStyle = '#0d1b3e';
-      ctx.beginPath(); ctx.arc(0, 0, r + 2.8, 0, Math.PI * 2); ctx.fill();
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
-      const mg = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.12, 0, 0, r);
-      mg.addColorStop(0, '#fb923c');
-      mg.addColorStop(0.58, '#ea580c');
-      mg.addColorStop(1, '#9a3412');
-      ctx.fillStyle = mg;
-      ctx.fillRect(-r, -r, r * 2, r * 2);
-      // Polar ice cap
-      ctx.fillStyle = 'rgba(255, 247, 237, 0.8)';
-      ctx.beginPath(); ctx.ellipse(0, -r * 0.88, r * 0.5, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-      // Cartoon craters
-      for (const [cx, cy, cr] of [[-12, -4, 7.5], [10, 8, 9.5], [-4, 16, 5.5], [14, -12, 4.8]]) {
-        ctx.fillStyle = '#9a3412';
-        ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#c2410c';
-        ctx.beginPath(); ctx.arc(cx + 1.4, cy + 1.4, cr * 0.78, 0, Math.PI * 2); ctx.fill();
+      if (obj.kind === 'astronaut') {
+        dx = Math.sin(time * 0.95 + obj.seed) * 11;
+        dy = Math.cos(time * 1.15 + obj.seed) * 5.5;
+        angle += Math.sin(time * 0.8 + obj.seed) * 0.24;
+      } else if (obj.kind === 'satellite') {
+        dy = Math.sin(time * 0.9 + obj.seed) * 4;
+        angle += Math.sin(time * 0.65 + obj.seed) * 0.16;
+      } else if (obj.kind === 'rocket') {
+        const dir = obj.flipX ? -1 : 1;
+        dx = Math.sin(time * 0.75 + obj.seed) * 14 * dir;
+        dy = Math.sin(time * 2.4 + obj.seed) * 4.5;
+        angle += Math.sin(time * 1.8 + obj.seed) * 0.06;
       }
-      ctx.restore();
-    } else if (obj.kind === 'icegiant') {
-      ctx.rotate(obj.rot);
-      ctx.fillStyle = '#0d1b3e';
-      ctx.beginPath(); ctx.arc(0, 0, r + 2.8, 0, Math.PI * 2); ctx.fill();
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
-      const ig = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
-      ig.addColorStop(0, '#a5f3fc');
-      ig.addColorStop(0.55, '#06b6d4');
-      ig.addColorStop(1, '#1d4ed8');
-      ctx.fillStyle = ig;
-      ctx.fillRect(-r, -r, r * 2, r * 2);
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(-r, -8); ctx.quadraticCurveTo(0, -16, r, -4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-r, 12); ctx.quadraticCurveTo(0, 4, r, 16); ctx.stroke();
-      ctx.restore();
-      // Orbiting tiny comic mini-moon!
-      const ma = time * 1.15 + obj.seed;
-      const mx = Math.cos(ma) * (r + 16);
-      const my = Math.sin(ma) * (r * 0.45);
-      ctx.fillStyle = '#0d1b3e';
-      ctx.beginPath(); ctx.arc(mx, my, 7.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath(); ctx.arc(mx, my, 5.2, 0, Math.PI * 2); ctx.fill();
-    } else if (obj.kind === 'moon') {
-      ctx.fillStyle = '#0d1b3e';
-      ctx.beginPath(); ctx.arc(0, 0, r + 2.6, 0, Math.PI * 2); ctx.fill();
-      const lg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-      lg.addColorStop(0, '#f8fafc');
-      lg.addColorStop(0.65, '#cbd5e1');
-      lg.addColorStop(1, '#64748b');
-      ctx.fillStyle = lg;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      for (const [cx, cy, cr] of [[-10, -7, 6.2], [9, 6, 8.0], [-5, 12, 4.6], [10, -11, 4.2]]) {
-        ctx.fillStyle = '#94a3b8';
-        ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#cbd5e1';
-        ctx.beginPath(); ctx.arc(cx + 1.2, cy + 1.2, cr * 0.72, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (obj.kind === 'astronaut') {
-      // Adorable zero-G floating comic astronaut gently tumbling & waving!
-      const driftX = Math.sin(time * 0.9 + obj.seed) * 9;
-      const spin = obj.rot + Math.sin(time * 0.75 + obj.seed) * 0.36;
-      const wave = Math.sin(time * 4.5 + obj.seed) * 0.4;
-      ctx.translate(driftX, 0);
-      ctx.rotate(spin);
 
-      // Curving floating tether ribbon
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(0, 12);
-      ctx.bezierCurveTo(-12, 24, 14, 34, -4, 46);
-      ctx.stroke();
+      ctx.translate(x + dx, y + dy);
 
-      // White backpack jetpack
-      ctx.fillStyle = '#cbd5e1';
-      ctx.strokeStyle = '#0d1b3e';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.roundRect(-10, -4, 20, 18, 4); ctx.fill(); ctx.stroke();
-
-      // Cute floating legs
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath(); ctx.roundRect(-7, 10, 5.5, 11, 3); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.roundRect(1.5, 10, 5.5, 10, 3); ctx.fill(); ctx.stroke();
-
-      // Torso spacesuit with tiny blue/red chest control badge
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.roundRect(-8, -3, 16, 15, 5); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(-4, 1, 8, 4);
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(-3, 6.5, 3, 2);
-
-      // Waving cartoon arms!
-      ctx.save();
-      ctx.translate(-8, 0);
-      ctx.rotate(-0.7 + wave);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.roundRect(-10, -2.5, 11, 5, 2.5); ctx.fill(); ctx.stroke();
-      ctx.restore();
-      ctx.save();
-      ctx.translate(8, 0);
-      ctx.rotate(0.5 - wave * 0.5);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.roundRect(-1, -2.5, 11, 5, 2.5); ctx.fill(); ctx.stroke();
-      ctx.restore();
-
-      // Oversized comic helmet + reflective golden astronaut visor!
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(0, -11, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      const vg = ctx.createLinearGradient(-7, -17, 7, -6);
-      vg.addColorStop(0, '#fef08a');
-      vg.addColorStop(0.5, '#f59e0b');
-      vg.addColorStop(1, '#92400e');
-      ctx.fillStyle = vg;
-      ctx.beginPath(); ctx.ellipse(0, -11, 7.2, 5.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.beginPath(); ctx.ellipse(-2.5, -13.2, 2.5, 1.3, -0.4, 0, Math.PI * 2); ctx.fill();
-    } else if (obj.kind === 'satellite') {
-      // Cute retro comic satellite with blue solar wings & blinking beacon!
-      ctx.rotate(obj.rot + Math.sin(time * 0.6 + obj.seed) * 0.22);
-      ctx.strokeStyle = '#0d1b3e';
-      ctx.lineWidth = 2.0;
-      // Twin solar panel wings
-      for (const sx of [-24, 9]) {
-        ctx.fillStyle = '#2563eb';
-        ctx.beginPath(); ctx.roundRect(sx, -5.5, 15, 11, 2); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#93c5fd';
-        ctx.lineWidth = 1.0;
+      // Subtle atmospheric / cosmic glow behind planets & rocket engine
+      if (obj.kind === 'saturn' || obj.kind === 'mars' || obj.kind === 'icegiant' || obj.kind === 'moon') {
+        const glowColor =
+          obj.kind === 'saturn' ? 'rgba(251, 191, 36, 0.22)' :
+          obj.kind === 'mars' ? 'rgba(249, 115, 22, 0.22)' :
+          obj.kind === 'icegiant' ? 'rgba(56, 189, 248, 0.24)' :
+          'rgba(226, 232, 240, 0.18)';
+        const glowR = sz * 0.56;
+        const gg = ctx.createRadialGradient(0, 0, glowR * 0.35, 0, 0, glowR);
+        gg.addColorStop(0, glowColor);
+        gg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = gg;
         ctx.beginPath();
-        ctx.moveTo(sx + 5, -5.5); ctx.lineTo(sx + 5, 5.5);
-        ctx.moveTo(sx + 10, -5.5); ctx.lineTo(sx + 10, 5.5);
-        ctx.moveTo(sx, 0); ctx.lineTo(sx + 15, 0);
-        ctx.stroke();
-        ctx.strokeStyle = '#0d1b3e';
-        ctx.lineWidth = 2.0;
+        ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+        ctx.fill();
       }
-      // Golden cylindrical satellite body + dish
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath(); ctx.roundRect(-7, -8, 14, 16, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath(); ctx.arc(0, 10, 6, Math.PI, 0); ctx.fill(); ctx.stroke();
-      // Blinking red/cyan antenna beacon
-      const blink = Math.sin(time * 6 + obj.seed) > 0;
-      ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, -15); ctx.stroke();
-      ctx.fillStyle = blink ? '#ef4444' : '#38bdf8';
-      ctx.beginPath(); ctx.arc(0, -16, 2.8, 0, Math.PI * 2); ctx.fill();
+
+      // Animated zero-G tether ribbon gently floating behind the astronaut
+      if (obj.kind === 'astronaut') {
+        ctx.save();
+        ctx.rotate(angle * 0.5);
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        const sway = Math.sin(time * 2.4 + obj.seed) * 7;
+        ctx.beginPath();
+        ctx.moveTo(obj.flipX ? -sz * 0.16 : sz * 0.16, sz * 0.14);
+        ctx.bezierCurveTo(
+          (obj.flipX ? -sz * 0.38 : sz * 0.38) + sway, sz * 0.36,
+          (obj.flipX ? -sz * 0.08 : sz * 0.08) - sway, sz * 0.54,
+          (obj.flipX ? -sz * 0.24 : sz * 0.24) + sway * 0.5, sz * 0.72
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.rotate(angle);
+      if (obj.flipX) ctx.scale(-1, 1);
+
+      // Draw crisp studio comic-book sprite!
+      ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
+
+      // Live animated flourishes layered cleanly over each studio sprite!
+      if (obj.kind === 'saturn') {
+        // Twinkling icy starlight glint along the sweeping ring
+        const tw = Math.sin(time * 3.6 + obj.seed);
+        if (tw > 0.15) {
+          this._drawSparkleTwinkle(ctx, sz * 0.32, -sz * 0.14, 5.2 * ((tw - 0.15) / 0.85), '#fef9c3');
+        }
+      } else if (obj.kind === 'icegiant') {
+        // Orbiting tiny comic mini-moon circling smoothly around the Ice Giant!
+        const ma = time * 1.15 + obj.seed;
+        const mx = Math.cos(ma) * (sz * 0.44);
+        const my = Math.sin(ma) * (sz * 0.22);
+        ctx.fillStyle = '#0d1b3e';
+        ctx.beginPath(); ctx.arc(mx, my, 6.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.arc(mx, my, 4.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(mx - 1.2, my - 1.2, 1.5, 0, Math.PI * 2); ctx.fill();
+      } else if (obj.kind === 'satellite') {
+        // Blinking red/cyan antenna beacon + subtle pulsing radar waves from dish
+        const blink = Math.sin(time * 6.5 + obj.seed) > 0;
+        const bx = sz * 0.055;
+        const by = -sz * 0.305;
+        const bg = ctx.createRadialGradient(bx, by, 0.5, bx, by, 7.5);
+        bg.addColorStop(0, blink ? 'rgba(254, 240, 138, 0.95)' : 'rgba(56, 189, 248, 0.85)');
+        bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, Math.PI * 2); ctx.fill();
+
+        const pulse = (time * 1.3 + obj.seed) % 1;
+        ctx.strokeStyle = `rgba(125, 211, 252, ${((1 - pulse) * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(-sz * 0.25, sz * 0.14, 6 + pulse * 16, Math.PI * 0.55, Math.PI * 1.12);
+        ctx.stroke();
+      } else if (obj.kind === 'rocket') {
+        // Pulsing rocket thruster glow + sparkling comic exhaust stardust
+        const fl = 0.8 + Math.sin(time * 24 + obj.seed) * 0.22;
+        const rg = ctx.createRadialGradient(-sz * 0.28, sz * 0.28, 2, -sz * 0.28, sz * 0.28, sz * 0.22 * fl);
+        rg.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+        rg.addColorStop(0.55, 'rgba(249, 115, 22, 0.28)');
+        rg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(-sz * 0.28, sz * 0.28, sz * 0.22 * fl, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      return;
     }
 
+    // Lightweight vector fallback while space sprites finish decoding on first frame
+    ctx.save();
+    ctx.translate(x, y);
+    const r = sz * 0.34;
+    ctx.fillStyle = '#0d1b3e';
+    ctx.beginPath(); ctx.arc(0, 0, r + 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = obj.kind === 'mars' ? '#ea580c' : obj.kind === 'icegiant' ? '#06b6d4' : '#f59e0b';
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
