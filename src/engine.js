@@ -44,6 +44,7 @@ export class GameEngine {
     // Persistent visual world state
     this.state = this._createBaseState();
     this._resetRunState();
+    this._resetMenuPlay();
     this._initMenuClouds();
   }
 
@@ -236,9 +237,33 @@ export class GameEngine {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  _resetMenuPlay() {
+    this.menuPlay = {
+      targetX: WORLD_W / 2,
+      targetY: WORLD_H * 0.49,
+      vx: 0,
+      vy: 0,
+      holdTimer: 0,
+      dragging: false,
+      hopTimer: 0,
+      hopDuration: 0.72,
+      spinTimer: 0,
+      spinDuration: 0.82,
+      spinDir: 1,
+      wagTimer: 0,
+      jetFxTimer: 0,
+      shieldFxTimer: 0,
+      miniFxTimer: 0,
+      baseTilt: 0,
+      logoTaps: 0,
+      planeTaps: 0,
+    };
+  }
+
   enterMenu() {
     this.mode = 'menu';
     this._resetRunState();
+    this._resetMenuPlay();
     this.state.player.y = WORLD_H * 0.49;
     this._initMenuClouds();
     this.audio.playMusic('menu');
@@ -410,7 +435,7 @@ export class GameEngine {
   onPointerDown(worldX, worldY) {
     this.audio.unlock();
     if (this.mode === 'menu') {
-      this.state.player.x = Math.max(28, Math.min(WORLD_W - 28, worldX));
+      this._handleMenuTap(worldX, worldY);
       return;
     }
     if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
@@ -432,8 +457,10 @@ export class GameEngine {
 
   onPointerMove(worldX, worldY) {
     if (this.mode === 'menu') {
-      if (this.pointer.active || this.storage.data.controlMode === CONTROL_MODES.AUTO) {
-        this.state.player.x += (Math.max(30, Math.min(WORLD_W - 30, worldX)) - this.state.player.x) * 0.25;
+      if (this.menuPlay?.dragging) {
+        this.menuPlay.targetX = Math.max(40, Math.min(WORLD_W - 40, worldX));
+        this.menuPlay.targetY = Math.max(WORLD_H * 0.34, Math.min(WORLD_H * 0.68, worldY));
+        this.menuPlay.holdTimer = 2.8;
       }
       return;
     }
@@ -472,6 +499,9 @@ export class GameEngine {
   }
 
   onPointerUp() {
+    if (this.menuPlay) {
+      this.menuPlay.dragging = false;
+    }
     if (!this.pointer.active) return;
     const swiped = this.pointer.swipedUp;
     this.pointer.active = false;
@@ -487,6 +517,154 @@ export class GameEngine {
     if (this.storage.data.controlMode === CONTROL_MODES.MANUAL || this.mode === 'tutorial') {
       this.triggerJump();
     }
+  }
+
+  _handleMenuTap(worldX, worldY) {
+    const mp = this.menuPlay;
+    const p = this.state.player;
+    mp.dragging = true;
+
+    const tx = Math.max(40, Math.min(WORLD_W - 40, worldX));
+    const ty = Math.max(WORLD_H * 0.34, Math.min(WORLD_H * 0.68, worldY));
+
+    // 1. Direct tap on the plane -> joyful hop & happy wing-wag (never teleports!)
+    if (Math.hypot(worldX - p.x, worldY - p.y) < 46) {
+      mp.planeTaps = (mp.planeTaps || 0) + 1;
+      mp.hopDuration = 0.78;
+      mp.hopTimer = mp.hopDuration;
+      mp.wagTimer = 0.68;
+      if (mp.planeTaps % 3 === 0) {
+        mp.spinDuration = 0.82;
+        mp.spinTimer = mp.spinDuration;
+        mp.spinDir = mp.spinDir * -1;
+        mp.jetFxTimer = Math.max(mp.jetFxTimer, 0.9);
+      }
+      mp.targetX = p.x;
+      mp.targetY = p.y;
+      mp.holdTimer = 1.6;
+      const cheers = ['SWISH!', 'WHEEE!', 'ZOOM!', 'HEY THERE!'];
+      const cheer = cheers[(mp.planeTaps - 1) % cheers.length];
+      this._spawnShockwave(p.x, p.y, '#fef08a', 54);
+      this._spawnParticles(p.x, p.y, '#fde047', 12, 125);
+      this._addPopup(p.x, p.y - 34, cheer, '#fde047', 18);
+      this.audio.playSfx('jump');
+      return;
+    }
+
+    // 2. Direct tap on a floating menu cloud -> boop the cloud away & bank gently toward it!
+    for (const c of this.state.entities) {
+      if (c.kind === 'cloud' && Math.hypot(worldX - c.x, worldY - c.y) < Math.max(c.w, c.h) * 0.62) {
+        const pushX = c.x >= p.x ? 1 : -1;
+        c.boopVx = pushX * (95 + Math.random() * 55);
+        c.boopVy = -65 - Math.random() * 35;
+        this._spawnShockwave(c.x, c.y, '#e0f2fe', 48);
+        this._spawnParticles(c.x, c.y, '#ffffff', 11, 110);
+        this.audio.playSfx('token');
+        mp.targetX = tx;
+        mp.targetY = ty;
+        mp.holdTimer = 3.0;
+        mp.wagTimer = 0.45;
+        return;
+      }
+    }
+
+    // 3. Tap anywhere else in open sky -> expanding sky ripple & smooth gradual glide over!
+    mp.targetX = tx;
+    mp.targetY = ty;
+    mp.holdTimer = 3.2;
+    mp.wagTimer = 0.48;
+    // Give a gentle little hop when tapped high in the sky
+    if (worldY < p.y - 45 && mp.hopTimer <= 0) {
+      mp.hopDuration = 0.56;
+      mp.hopTimer = mp.hopDuration;
+    }
+    this._spawnShockwave(worldX, worldY, 'rgba(224, 242, 254, 0.9)', 38);
+    this._spawnParticles(worldX, worldY, '#bae6fd', 7, 72);
+    this.audio.playSfx('click');
+  }
+
+  triggerMenuLogoFun(logoWorldX = WORLD_W / 2, logoWorldY = WORLD_H * 0.23) {
+    if (this.mode !== 'menu') return 0;
+    this.audio.unlock();
+    const mp = this.menuPlay;
+    const p = this.state.player;
+    mp.logoTaps = (mp.logoTaps || 0) + 1;
+    const trick = ((mp.logoTaps - 1) % 5) + 1;
+
+    if (trick === 1) {
+      // Trick 1: Golden Cloud Sparkle Burst + Happy Plane Hop!
+      this._spawnShockwave(logoWorldX, logoWorldY, '#fef08a', 82);
+      this._spawnParticles(logoWorldX - 42, logoWorldY + 6, '#fde047', 12, 145);
+      this._spawnParticles(logoWorldX + 44, logoWorldY - 4, '#ffffff', 12, 130);
+      mp.hopDuration = 0.78;
+      mp.hopTimer = mp.hopDuration;
+      mp.wagTimer = 0.7;
+      mp.targetX = WORLD_W / 2;
+      mp.targetY = WORLD_H * 0.47;
+      mp.holdTimer = 2.2;
+      this._addPopup(p.x, p.y - 36, 'SWISH!', '#fde047', 20);
+      this.audio.playSfx('token');
+      this.audio.playSfx('jump');
+    } else if (trick === 2) {
+      // Trick 2: Playful Sky Breeze scattering all background clouds!
+      this.state.windEffectTimer = 0.6;
+      this._spawnShockwave(logoWorldX, logoWorldY, '#bae6fd', 96);
+      this._spawnParticles(logoWorldX, logoWorldY + 12, '#e0f2fe', 16, 165);
+      for (const c of this.state.entities) {
+        const dir = c.x < WORLD_W / 2 ? -1 : 1;
+        c.boopVx = dir * (160 + Math.random() * 80);
+        c.boopVy = -85 - Math.random() * 55;
+        this._spawnParticles(c.x, c.y, '#ffffff', 6, 95);
+      }
+      mp.wagTimer = 0.75;
+      this._addPopup(p.x, p.y - 36, 'WHOOSH!', '#7dd3fc', 20);
+      this.audio.playSfx('windGust');
+    } else if (trick === 3) {
+      // Trick 3: Afterburner 360° Barrel-Roll Stunt!
+      mp.jetFxTimer = 1.2;
+      mp.hopDuration = 0.88;
+      mp.hopTimer = mp.hopDuration;
+      mp.spinDuration = 0.86;
+      mp.spinTimer = mp.spinDuration;
+      mp.spinDir = mp.spinDir * -1;
+      this._spawnShockwave(p.x, p.y, '#fb923c', 74);
+      this._spawnParticles(logoWorldX, logoWorldY, '#f97316', 14, 155);
+      this._spawnParticles(p.x, p.y, '#fde047', 14, 150);
+      this._addPopup(p.x, p.y - 38, 'BARREL ROLL!', '#fb923c', 19);
+      this.audio.playSfx('jetStart');
+    } else if (trick === 4) {
+      // Trick 4: Rainbow Star Shower + Shimmering Aqua Shield Bubble!
+      const colors = ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#c084fc'];
+      for (let i = 0; i < colors.length; i++) {
+        this._spawnParticles(
+          logoWorldX - 72 + i * 36,
+          logoWorldY + 14 + (i % 2) * 10,
+          colors[i],
+          6,
+          140
+        );
+      }
+      mp.shieldFxTimer = 2.2;
+      mp.hopDuration = 0.65;
+      mp.hopTimer = mp.hopDuration;
+      this._spawnShockwave(p.x, p.y, '#38bdf8', 68);
+      this._addPopup(p.x, p.y - 38, 'SKY ACE!', '#67e8f9', 20);
+      this.audio.playSfx('shield');
+    } else {
+      // Trick 5: Cute Mini-Plane Zoomies!
+      mp.miniFxTimer = 2.4;
+      mp.hopDuration = 0.62;
+      mp.hopTimer = mp.hopDuration;
+      mp.wagTimer = 0.9;
+      mp.targetX = p.x < WORLD_W / 2 ? WORLD_W * 0.72 : WORLD_W * 0.28;
+      mp.targetY = WORLD_H * 0.48;
+      mp.holdTimer = 2.4;
+      this._spawnShockwave(logoWorldX, logoWorldY, '#c4b5fd', 76);
+      this._spawnParticles(p.x, p.y, '#a78bfa', 14, 130);
+      this._addPopup(p.x, p.y - 34, 'MINI MODE!', '#e9d5ff', 19);
+      this.audio.playSfx('shrink');
+    }
+    return trick;
   }
 
   onDeviceOrientation(eventOrGamma) {
@@ -716,22 +894,98 @@ export class GameEngine {
   }
 
   _updateMenu(dt) {
-    this.state.waterOffset += 38 * dt;
-    this.state.islandOffset += 48 * dt;
+    const mp = this.menuPlay;
     const p = this.state.player;
-    // Gentle autonomous figure-8 weave in menu background
-    const targetX = WORLD_W / 2 + Math.sin(this.state.time * 0.9) * 75;
-    if (!this.pointer.active) {
-      p.x += (targetX - p.x) * 2.2 * dt;
+    const boostScroll = mp.jetFxTimer > 0 ? 1.85 : 1;
+    this.state.waterOffset += 38 * boostScroll * dt;
+    this.state.islandOffset += 48 * boostScroll * dt;
+
+    if (this.state.windEffectTimer > 0) {
+      this.state.windEffectTimer = Math.max(0, this.state.windEffectTimer - dt);
     }
-    p.tiltAngle = Math.max(-0.22, Math.min(0.22, (p.x - p.prevX) * 0.08));
+
+    // Smooth destination: user tap/drag target while active, else gentle autonomous figure-8
+    const cruiseX = WORLD_W / 2 + Math.sin(this.state.time * 0.85) * 72;
+    const cruiseY = WORLD_H * 0.49 + Math.sin(this.state.time * 1.7) * 14;
+    if (!mp.dragging && mp.holdTimer > 0) {
+      mp.holdTimer = Math.max(0, mp.holdTimer - dt);
+    }
+    const aimX = mp.holdTimer > 0 || mp.dragging ? mp.targetX : cruiseX;
+    const aimY = mp.holdTimer > 0 || mp.dragging ? mp.targetY : cruiseY;
+
+    // Gentle, gradual velocity-damped flight (never snaps or teleports!)
+    const dx = aimX - p.x;
+    const dy = aimY - p.y;
+    const maxVx = mp.miniFxTimer > 0 ? 195 : 160;
+    const maxVy = 115;
+    const desiredVx = Math.max(-maxVx, Math.min(maxVx, dx * 2.5));
+    const desiredVy = Math.max(-maxVy, Math.min(maxVy, dy * 2.4));
+    const accel = Math.min(1, 5.2 * dt);
+    mp.vx += (desiredVx - mp.vx) * accel;
+    mp.vy += (desiredVy - mp.vy) * accel;
+
+    p.x = Math.max(36, Math.min(WORLD_W - 36, p.x + mp.vx * dt));
+    p.y = Math.max(WORLD_H * 0.32, Math.min(WORLD_H * 0.70, p.y + mp.vy * dt));
     p.prevX = p.x;
 
+    // Playful hop arc (altitude + shadow separation)
+    if (mp.hopTimer > 0) {
+      mp.hopTimer = Math.max(0, mp.hopTimer - dt);
+      const prog = 1 - mp.hopTimer / Math.max(0.01, mp.hopDuration);
+      p.altitude = Math.sin(prog * Math.PI);
+      p.isJumping = mp.hopTimer > 0;
+    } else {
+      p.altitude += (0 - p.altitude) * Math.min(1, 10 * dt);
+      p.isJumping = false;
+    }
+
+    // Playful visual FX timers (afterburner, bubble shield, mini-plane)
+    if (mp.jetFxTimer > 0) mp.jetFxTimer = Math.max(0, mp.jetFxTimer - dt);
+    if (mp.shieldFxTimer > 0) mp.shieldFxTimer = Math.max(0, mp.shieldFxTimer - dt);
+    if (mp.miniFxTimer > 0) mp.miniFxTimer = Math.max(0, mp.miniFxTimer - dt);
+    this.state.jetActive = mp.jetFxTimer > 0;
+    this.state.shieldActive = mp.shieldFxTimer > 0;
+
+    const baseScale = mp.miniFxTimer > 0 ? 0.66 : 1.0;
+    const targetScale = baseScale * (1 + p.altitude * 0.42);
+    p.scale += (targetScale - p.scale) * Math.min(1, 9.5 * dt);
+
+    // Graceful banking + subtle wing-wag + optional smooth 360° barrel-roll twirl
+    const targetBank = Math.max(-0.3, Math.min(0.3, mp.vx * 0.002));
+    mp.baseTilt += (targetBank - mp.baseTilt) * Math.min(1, 7.5 * dt);
+    let wagOffset = 0;
+    if (mp.wagTimer > 0) {
+      mp.wagTimer = Math.max(0, mp.wagTimer - dt);
+      wagOffset = Math.sin(mp.wagTimer * 24) * 0.14 * Math.min(1, mp.wagTimer / 0.45);
+    }
+    let spinAngle = 0;
+    if (mp.spinTimer > 0) {
+      mp.spinTimer = Math.max(0, mp.spinTimer - dt);
+      const prog = 1 - mp.spinTimer / Math.max(0.01, mp.spinDuration);
+      const eased = prog < 0.5 ? 4 * prog * prog * prog : 1 - Math.pow(-2 * prog + 2, 3) / 2;
+      spinAngle = eased * Math.PI * 2 * mp.spinDir;
+    }
+    p.tiltAngle = mp.baseTilt + wagOffset + spinAngle;
+
+    // Background menu clouds (supporting gentle boop / breeze impulses)
+    const damp = Math.pow(0.08, dt);
     for (const c of this.state.entities) {
-      c.y += 95 * dt;
-      if (c.y > WORLD_H + 60) {
-        c.y = -60;
+      if (c.boopVx) {
+        c.x += c.boopVx * dt;
+        c.boopVx *= damp;
+        if (Math.abs(c.boopVx) < 1) c.boopVx = 0;
+      }
+      if (c.boopVy) {
+        c.y += c.boopVy * dt;
+        c.boopVy *= damp;
+        if (Math.abs(c.boopVy) < 1) c.boopVy = 0;
+      }
+      c.y += 95 * boostScroll * dt;
+      if (c.y > WORLD_H + 60 || c.x < -90 || c.x > WORLD_W + 90) {
+        c.y = -60 - Math.random() * 40;
         c.x = 36 + Math.random() * (WORLD_W - 72);
+        c.boopVx = 0;
+        c.boopVy = 0;
         c.variant = Math.floor(Math.random() * 7) + 1;
       }
     }

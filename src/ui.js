@@ -237,6 +237,27 @@ export class UIController {
       case 'skipSplash':
         this.showMenu();
         break;
+      case 'tapTitleLogo': {
+        const logoEl = this.root.querySelector('#menuTitleClouds');
+        let worldX = WORLD_W / 2;
+        let worldY = WORLD_H * 0.23;
+        if (logoEl && this.el.canvas) {
+          const lr = logoEl.getBoundingClientRect();
+          const cr = this.el.canvas.getBoundingClientRect();
+          if (cr.width > 0 && cr.height > 0) {
+            worldX = ((lr.left + lr.width * 0.5 - cr.left) / cr.width) * WORLD_W;
+            worldY = ((lr.top + lr.height * 0.5 - cr.top) / cr.height) * WORLD_H;
+          }
+        }
+        const trick = this.engine.triggerMenuLogoFun(worldX, worldY);
+        if (logoEl && trick) {
+          const animClass = `sf-logo-boing-${((trick - 1) % 3) + 1}`;
+          logoEl.classList.remove('sf-clouds-in', 'sf-logo-boing-1', 'sf-logo-boing-2', 'sf-logo-boing-3');
+          void logoEl.offsetWidth;
+          logoEl.classList.add(animClass);
+        }
+        break;
+      }
       case 'play':
         this.audio.playSfx('click');
         if (this.storage.data.controlMode === CONTROL_MODES.AUTO || (this.storage.data.upgrades.windControl || 0) > 0) {
@@ -538,7 +559,7 @@ export class UIController {
     this.el.menu.classList.remove('sf-hidden');
     const clouds = this.root.querySelector('#menuTitleClouds');
     if (clouds) {
-      clouds.classList.remove('sf-clouds-in');
+      clouds.classList.remove('sf-clouds-in', 'sf-logo-boing-1', 'sf-logo-boing-2', 'sf-logo-boing-3');
       void clouds.offsetWidth;
       clouds.classList.add('sf-clouds-in');
     }

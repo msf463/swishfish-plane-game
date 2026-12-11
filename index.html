@@ -50,7 +50,7 @@
 
       <!-- Main Menu -->
       <section id="screenMenu" class="sf-screen sf-menu sf-hidden">
-        <div>
+        <div class="sf-menu-top">
           <div class="sf-menu-topbar">
             <div class="sf-stat-chip">🏆 <span id="menuBestScore">0</span></div>
             <div class="sf-stat-chip">★ <span id="menuTokens">0</span></div>
@@ -59,10 +59,10 @@
           </div>
 
           <!-- Modernized Studio-Grade "The Plane Game" Two-Cloud Logo -->
-          <div id="menuTitleClouds" class="sf-title-clouds" aria-label="The Plane Game">
+          <div id="menuTitleClouds" class="sf-title-clouds" data-action="tapTitleLogo" role="button" tabindex="0" aria-label="The Plane Game — tap for a surprise!">
             <picture>
               <source srcset="assets/art/title-logo.webp" type="image/webp" />
-              <img class="sf-title-logo-img" src="assets/art/title-logo.png" alt="The Plane Game" width="780" height="452" decoding="async" />
+              <img class="sf-title-logo-img" src="assets/art/title-logo.png" alt="The Plane Game" width="780" height="452" decoding="async" draggable="false" />
             </picture>
           </div>
         </div>
