@@ -1122,20 +1122,10 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // 5. Hand-inked inner puff crease dimples & glossy top-left cartoon sheen arcs
-    ctx.strokeStyle = warm ? 'rgba(251, 146, 60, 0.42)' : 'rgba(147, 197, 228, 0.65)';
-    ctx.lineWidth = 2.0;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(-w * 0.14, h * 0.16, r * 0.54, 0.4, 1.35);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(w * 0.13, h * 0.16, r * 0.52, 1.75, 2.7);
-    ctx.stroke();
-
-    // Glossy white top highlight crescents (matching studio logo cloud sheen!)
+    // 5. Glossy white top highlight crescents (matching studio logo cloud sheen!)
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.lineWidth = Math.max(2.2, r * 0.15);
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.72, Math.PI * 1.12, Math.PI * 1.56);
     ctx.stroke();
@@ -1598,58 +1588,65 @@ export class GameRenderer {
     if (ent.kind === 'token' || ent.kind === 'bigToken') {
       const isBig = ent.kind === 'bigToken';
       const r = isBig ? 19.5 : 14.8;
-      const angle = time * 4.2 + ent.seed;
-      const spin = Math.cos(angle);
-      const isFrontStar = spin >= 0;
-      const scaleX = Math.max(0.16, Math.abs(spin));
-      const thickness = (isBig ? 5.2 : 4.2) * (1 - scaleX * 0.72);
-      const edgeOff = thickness * (isFrontStar ? 1 : -1);
+      const angle = time * 3.8 + ent.seed;
+      const c = Math.cos(angle); // +1 front Star, 0 edge-on, -1 back SwishFish
+      const s = Math.sin(angle); // smooth continuous rim projection [-1, +1]
+      const isFrontStar = c >= 0;
+      const faceScale = Math.abs(c); // goes smoothly all the way to 0 at edge-on!
+      const halfT = isBig ? 3.1 : 2.5; // half of 3D coin thickness
+      // True 3D cylinder: front face sits at -halfT*s, back face at +halfT*s (ZERO jump when c crosses 0!)
+      const visibleFaceX = isFrontStar ? -halfT * s : halfT * s;
+      const farFaceX = -visibleFaceX;
+      const minX = Math.min(visibleFaceX, farFaceX);
+      const spanW = Math.abs(farFaceX - visibleFaceX);
+      const outR = r + 2.2;
 
       // Gentle joyful vertical float bob
-      ctx.translate(0, Math.sin(time * 4.6 + ent.seed) * 1.8);
+      ctx.translate(0, Math.sin(time * 4.2 + ent.seed) * 1.6);
 
       // 1. Radiant warm cartoon golden aura
-      const haloR = isBig ? r * 1.95 : r * 1.55;
+      const haloR = isBig ? r * 1.9 : r * 1.5;
       const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, haloR);
-      g.addColorStop(0, isBig ? 'rgba(250, 204, 21, 0.62)' : 'rgba(254, 240, 138, 0.36)');
-      g.addColorStop(0.65, isBig ? 'rgba(245, 158, 11, 0.2)' : 'rgba(250, 204, 21, 0.1)');
+      g.addColorStop(0, isBig ? 'rgba(250, 204, 21, 0.58)' : 'rgba(254, 240, 138, 0.34)');
+      g.addColorStop(0.65, isBig ? 'rgba(245, 158, 11, 0.18)' : 'rgba(250, 204, 21, 0.08)');
       g.addColorStop(1, 'rgba(250, 204, 21, 0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.fill();
 
-      // 2. Unified thick comic-book black outline around the entire 3D extruded coin!
+      // 2. Unified thick comic-book dark-navy outline (100% continuous ellipse geometry at every angle 0°..360°!)
       ctx.fillStyle = '#0d253f';
-      ctx.save();
-      ctx.translate(edgeOff, 0);
-      ctx.scale(scaleX, 1);
-      ctx.beginPath(); ctx.arc(0, 0, r + 2.2, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.fillRect(Math.min(0, edgeOff), -(r + 2.2), Math.abs(edgeOff), (r + 2.2) * 2);
-      ctx.save();
-      ctx.scale(scaleX, 1);
-      ctx.beginPath(); ctx.arc(0, 0, r + 2.2, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      const outRx = r * faceScale + 2.2;
+      ctx.beginPath();
+      ctx.ellipse(farFaceX, 0, outRx, outR, 0, 0, Math.PI * 2);
+      ctx.ellipse(visibleFaceX, 0, outRx, outR, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (spanW > 0.01) {
+        ctx.fillRect(minX, -outR, spanW, outR * 2);
+      }
 
-      // 3. Chunky 3D Milled Gold Edge (metallic bronze-gold rim + bright reeded coin ridges!)
+      // 3. Continuous 3D Milled Gold Rim (far disc + connecting metallic cylinder band + reeded ridges!)
       const edgeGrad = ctx.createLinearGradient(0, -r, 0, r);
-      edgeGrad.addColorStop(0, '#fde047');
-      edgeGrad.addColorStop(0.28, '#d97706');
-      edgeGrad.addColorStop(0.68, '#92400e');
+      edgeGrad.addColorStop(0, '#fef08a');
+      edgeGrad.addColorStop(0.25, '#f59e0b');
+      edgeGrad.addColorStop(0.65, '#b45309');
       edgeGrad.addColorStop(1, '#78350f');
       ctx.fillStyle = edgeGrad;
-      ctx.save();
-      ctx.translate(edgeOff, 0);
-      ctx.scale(scaleX, 1);
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.fillRect(Math.min(0, edgeOff), -r, Math.abs(edgeOff), r * 2);
+      if (faceScale > 0.005) {
+        ctx.beginPath();
+        ctx.ellipse(farFaceX, 0, r * faceScale, r, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (spanW > 0.01) {
+        ctx.fillRect(minX, -r, spanW, r * 2);
+      }
 
-      // Horizontal milled coin edge ridges visible as coin rotates edge-on!
-      if (Math.abs(edgeOff) > 1.4) {
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+      // Smoothly fading milled coin ridges along the visible edge band
+      const edgeAlpha = Math.min(1, Math.max(0, (spanW - 1.2) / 3.0)) * 0.62;
+      if (edgeAlpha > 0.04) {
+        ctx.strokeStyle = `rgba(254, 249, 195, ${edgeAlpha.toFixed(2)})`;
         ctx.lineWidth = 1.1;
-        const x0 = Math.min(0, edgeOff) + 0.5;
-        const x1 = Math.max(0, edgeOff) - 0.5;
+        const x0 = minX + 0.5;
+        const x1 = minX + spanW - 0.5;
         for (let k = -3; k <= 3; k++) {
           const ry = k * (r * 0.25);
           ctx.beginPath();
@@ -1659,134 +1656,131 @@ export class GameRenderer {
         }
       }
 
-      // 4. Main Spinning Coin Face (Front = Raised Cartoon Star | Back = Indented SwishFish Emblem!)
-      ctx.save();
-      ctx.scale(scaleX, 1);
+      // 4. Visible Coin Face (smoothly narrows to 0 at edge-on and opens cleanly on the opposite side!)
+      if (faceScale > 0.025) {
+        ctx.save();
+        ctx.translate(visibleFaceX, 0);
+        ctx.scale(faceScale, 1);
 
-      // Outer beveled gold rim
-      const rimG = ctx.createLinearGradient(-r, -r, r, r);
-      rimG.addColorStop(0, '#fef9c3');
-      rimG.addColorStop(0.32, '#facc15');
-      rimG.addColorStop(0.75, '#eab308');
-      rimG.addColorStop(1, '#b45309');
-      ctx.fillStyle = rimG;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        // Outer beveled gold rim
+        const rimG = ctx.createLinearGradient(-r, -r, r, r);
+        rimG.addColorStop(0, '#fef9c3');
+        rimG.addColorStop(0.32, '#facc15');
+        rimG.addColorStop(0.75, '#eab308');
+        rimG.addColorStop(1, '#b45309');
+        ctx.fillStyle = rimG;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
 
-      // Recessed inner coin face bevel (cast top-left rim shadow + bottom-right bright rim catchlight)
-      const innerR = r * 0.79;
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, Math.PI * 0.72, Math.PI * 1.78); ctx.stroke();
-      ctx.strokeStyle = '#fef9c3';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, -Math.PI * 0.22, Math.PI * 0.72); ctx.stroke();
+        // Recessed inner coin face bevel
+        const innerR = r * 0.79;
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, Math.PI * 0.72, Math.PI * 1.78); ctx.stroke();
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, -Math.PI * 0.22, Math.PI * 0.72); ctx.stroke();
 
-      // Inner coin field fill
-      const faceG = ctx.createLinearGradient(-innerR, -innerR, innerR, innerR);
-      faceG.addColorStop(0, '#fde047');
-      faceG.addColorStop(0.5, '#facc15');
-      faceG.addColorStop(1, '#d97706');
-      ctx.fillStyle = faceG;
-      ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.fill();
+        // Inner coin field fill
+        const faceG = ctx.createLinearGradient(-innerR, -innerR, innerR, innerR);
+        faceG.addColorStop(0, '#fde047');
+        faceG.addColorStop(0.5, '#facc15');
+        faceG.addColorStop(1, '#d97706');
+        ctx.fillStyle = faceG;
+        ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.fill();
 
-      // Tiny cartoon mint dots around the outer bevel ring (classic arcade doubloon detail!)
-      if (scaleX > 0.35) {
-        const dotRing = r * 0.895;
-        ctx.fillStyle = 'rgba(146, 64, 14, 0.55)';
-        for (let i = 0; i < 8; i++) {
-          const da = (i / 8) * Math.PI * 2 + Math.PI / 8;
-          ctx.beginPath();
-          ctx.arc(Math.cos(da) * dotRing, Math.sin(da) * dotRing, isBig ? 1.15 : 0.9, 0, Math.PI * 2);
-          ctx.fill();
+        // Smoothly fading cartoon mint dots around the outer bevel ring
+        const dotAlpha = Math.min(1, Math.max(0, (faceScale - 0.18) / 0.35)) * 0.55;
+        if (dotAlpha > 0.03) {
+          const dotRing = r * 0.895;
+          ctx.fillStyle = `rgba(146, 64, 14, ${dotAlpha.toFixed(2)})`;
+          for (let i = 0; i < 8; i++) {
+            const da = (i / 8) * Math.PI * 2 + Math.PI / 8;
+            ctx.beginPath();
+            ctx.arc(Math.cos(da) * dotRing, Math.sin(da) * dotRing, isBig ? 1.15 : 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
-      }
 
-      if (isFrontStar) {
-        // --- SIDE A: Raised Sculpted Cartoon Star ---
-        // Soft drop shadow beneath raised star
+        if (isFrontStar) {
+          // --- SIDE A: Raised Sculpted Cartoon Star ---
+          ctx.save();
+          ctx.translate(1.2, 1.5);
+          this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, 'rgba(120, 53, 15, 0.45)', null);
+          ctx.restore();
+
+          const starG = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
+          starG.addColorStop(0, '#ffffff');
+          starG.addColorStop(0.45, '#fef08a');
+          starG.addColorStop(1, '#eab308');
+          this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, starG, '#92400e');
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.1, -r * 0.14, r * 0.14, r * 0.08, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // --- SIDE B: Indented / Debossed Official SwishFish Emblem ---
+          const embR = r * 0.58;
+
+          ctx.save();
+          ctx.translate(1.15, 1.35);
+          this._traceSwishFishEmblem(ctx, embR);
+          ctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          this._traceSwishFishEmblem(ctx, embR);
+          const debossG = ctx.createLinearGradient(-embR, -embR, embR, embR);
+          debossG.addColorStop(0, '#92400e');
+          debossG.addColorStop(0.55, '#b45309');
+          debossG.addColorStop(1, '#d97706');
+          ctx.fillStyle = debossG;
+          ctx.fill();
+
+          ctx.clip();
+          ctx.translate(1.5, 1.7);
+          this._traceSwishFishEmblem(ctx, embR);
+          ctx.fillStyle = '#ca8a04';
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          this._traceSwishFishEmblem(ctx, embR);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.8)';
+          ctx.lineWidth = 1.05;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Smooth continuous glossy sheen band tied cleanly to face tilt
         ctx.save();
-        ctx.translate(1.2, 1.5);
-        this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, 'rgba(120, 53, 15, 0.45)', null);
-        ctx.restore();
-
-        // Raised bright cartoon star
-        const starG = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
-        starG.addColorStop(0, '#ffffff');
-        starG.addColorStop(0.45, '#fef08a');
-        starG.addColorStop(1, '#eab308');
-        this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, starG, '#92400e');
-
-        // Crisp inner top highlight dot on star center
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2); ctx.clip();
+        const sweep = s * r * 1.1;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.34 * faceScale).toFixed(2)})`;
         ctx.beginPath();
-        ctx.ellipse(-r * 0.1, -r * 0.14, r * 0.14, r * 0.08, -0.5, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // --- SIDE B: Indented / Debossed Official SwishFish Emblem (IMG_3694.jpeg) ---
-        const embR = r * 0.58;
-
-        // 1. Bright gold bottom-right rim catchlight (creates crisp pressed-in indentation illusion!)
-        ctx.save();
-        ctx.translate(1.15, 1.35);
-        this._traceSwishFishEmblem(ctx, embR);
-        ctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
+        ctx.moveTo(sweep - r * 0.3, -r);
+        ctx.lineTo(sweep + r * 0.08, -r);
+        ctx.lineTo(sweep - r * 0.26, r);
+        ctx.lineTo(sweep - r * 0.64, r);
+        ctx.closePath();
         ctx.fill();
         ctx.restore();
 
-        // 2. Deep recessed carved-gold interior fill
-        ctx.save();
-        this._traceSwishFishEmblem(ctx, embR);
-        const debossG = ctx.createLinearGradient(-embR, -embR, embR, embR);
-        debossG.addColorStop(0, '#92400e');
-        debossG.addColorStop(0.55, '#b45309');
-        debossG.addColorStop(1, '#d97706');
-        ctx.fillStyle = debossG;
-        ctx.fill();
-
-        // 3. Carved top-left inner cast shadow clipped cleanly inside the indentation
-        ctx.clip();
-        ctx.translate(1.5, 1.7);
-        this._traceSwishFishEmblem(ctx, embR);
-        ctx.fillStyle = '#ca8a04';
-        ctx.fill();
-        ctx.restore();
-
-        // 4. Crisp subtle stamped outline edge around indentation
-        ctx.save();
-        this._traceSwishFishEmblem(ctx, embR);
-        ctx.strokeStyle = 'rgba(120, 53, 15, 0.8)';
-        ctx.lineWidth = 1.05;
-        ctx.lineJoin = 'round';
-        ctx.stroke();
-        ctx.restore();
+        ctx.restore(); // end visible face
       }
 
-      // 5. Sweeping glossy comic reflection band moving smoothly with coin rotation!
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2); ctx.clip();
-      const sweep = Math.sin(angle) * r * 1.15;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-      ctx.beginPath();
-      ctx.moveTo(sweep - r * 0.32, -r);
-      ctx.lineTo(sweep + r * 0.06, -r);
-      ctx.lineTo(sweep - r * 0.28, r);
-      ctx.lineTo(sweep - r * 0.66, r);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
-      ctx.restore(); // end scaleX coin face
-
-      // 6. Crisp 4-point cartoon twinkle sparkle glinting off the coin rim!
-      const tw = Math.sin(time * 5.2 + ent.seed * 2.1);
+      // 5. Crisp 4-point cartoon twinkle sparkle glinting smoothly off the coin rim
+      const tw = Math.sin(time * 4.8 + ent.seed * 2.1);
       if (tw > 0.35 || isBig) {
         const twScale = isBig ? (0.55 + (tw + 1) * 0.3) : (tw - 0.35) / 0.65;
-        this._drawSparkleTwinkle(ctx, -r * 0.62 * scaleX - 2, -r * 0.68, (isBig ? 6.2 : 4.6) * twScale, '#ffffff');
+        this._drawSparkleTwinkle(ctx, -(r * 0.6 * faceScale + halfT + 1.5), -r * 0.68, (isBig ? 6.0 : 4.5) * twScale, '#ffffff');
       }
       if (isBig) {
-        const tw2 = Math.cos(time * 4.7 + ent.seed);
+        const tw2 = Math.cos(time * 4.4 + ent.seed);
         if (tw2 > 0.1) {
-          this._drawSparkleTwinkle(ctx, r * 0.68 * scaleX + 2, r * 0.56, 4.8 * tw2, '#fef08a');
+          this._drawSparkleTwinkle(ctx, r * 0.65 * faceScale + halfT + 1.5, r * 0.56, 4.6 * tw2, '#fef08a');
         }
       }
     } else if (ent.kind === 'reserve') {
