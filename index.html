@@ -168,7 +168,22 @@
               </div>
             </div>
             <div class="sf-hud-right-row">
-              <div class="sf-stat-chip">🪙 <span id="hudRunTokens">0</span></div>
+              <div class="sf-stat-chip">
+                <svg class="sf-coin-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="display:block;flex-shrink:0">
+                  <defs>
+                    <linearGradient id="sfHudCoinG" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fef08a" />
+                      <stop offset="50%" stop-color="#facc15" />
+                      <stop offset="100%" stop-color="#ca8a04" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="12" cy="12" r="11" fill="#0f172a" />
+                  <circle cx="12" cy="12" r="9.6" fill="url(#sfHudCoinG)" />
+                  <circle cx="12" cy="12" r="7.5" fill="#fde047" />
+                  <polygon points="12,5.6 13.7,9.6 18,10 14.7,12.8 15.7,17.1 12,14.8 8.3,17.1 9.3,12.8 6,10 10.3,9.6" fill="#fefce8" stroke="#a16207" stroke-width="0.9" stroke-linejoin="round" />
+                </svg>
+                <span id="hudRunTokens">0</span>
+              </div>
               <button id="btnPause" class="sf-icon-btn" data-action="pause" aria-label="Pause">⏸</button>
             </div>
           </div>
