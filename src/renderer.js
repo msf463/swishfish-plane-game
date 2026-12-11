@@ -9,20 +9,18 @@
 import { WORLD_W, WORLD_H } from './constants.js';
 
 const ISLAND_TEMPLATES = [
-  { type: 'pyramid', x: 254, y: 120, r: 72, rot: 0.08, seed: 1.1, lobes: 5 },
-  { type: 'palm', x: 70, y: 275, r: 30, rot: -0.15, seed: 2.4, lobes: 4 },
-  { type: 'lighthouse', x: 276, y: 440, r: 60, rot: 0.12, seed: 3.7, lobes: 6 },
-  { type: 'village', x: 96, y: 625, r: 78, rot: -0.06, seed: 4.9, lobes: 5 },
-  { type: 'atoll', x: 282, y: 830, r: 48, rot: 0.22, seed: 6.2, lobes: 6 },
-  { type: 'volcano', x: 102, y: 1025, r: 66, rot: -0.1, seed: 7.5, lobes: 5 },
-  { type: 'palm', x: 292, y: 1185, r: 31, rot: 0.14, seed: 8.8, lobes: 4 },
-  { type: 'cove', x: 112, y: 1365, r: 68, rot: -0.08, seed: 10.1, lobes: 6 },
-  { type: 'pyramid', x: 256, y: 1575, r: 68, rot: -0.12, seed: 11.4, lobes: 5 },
-  { type: 'atoll', x: 76, y: 1755, r: 44, rot: -0.2, seed: 12.7, lobes: 5 },
-  { type: 'village', x: 262, y: 1945, r: 74, rot: 0.09, seed: 14.0, lobes: 6 },
-  { type: 'lighthouse', x: 88, y: 2140, r: 56, rot: -0.14, seed: 15.3, lobes: 5 },
+  { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
+  { type: 'atoll',      x: 88,  y: 355, r: 68, rot: -0.14, seed: 2.4, lobes: 5, flipX: false },
+  { type: 'village',    x: 268, y: 590, r: 80, rot: 0.06, seed: 3.7, lobes: 5, flipX: false },
+  { type: 'cove',       x: 96,  y: 830, r: 78, rot: -0.09, seed: 4.9, lobes: 6, flipX: false },
+  { type: 'volcano',    x: 264, y: 1075, r: 82, rot: 0.1, seed: 6.2, lobes: 5, flipX: false },
+  { type: 'pyramid',    x: 96,  y: 1320, r: 80, rot: -0.08, seed: 7.5, lobes: 5, flipX: false },
+  { type: 'atoll',      x: 274, y: 1555, r: 66, rot: 0.18, seed: 8.8, lobes: 5, flipX: true },
+  { type: 'lighthouse', x: 92,  y: 1785, r: 72, rot: -0.1, seed: 10.1, lobes: 6, flipX: true },
+  { type: 'cove',       x: 264, y: 2020, r: 76, rot: 0.11, seed: 11.4, lobes: 6, flipX: true },
+  { type: 'village',    x: 94,  y: 2255, r: 78, rot: -0.07, seed: 12.7, lobes: 5, flipX: true },
 ];
-const ISLAND_LOOP_H = 2280;
+const ISLAND_LOOP_H = 2480;
 
 // Official SwishFish emblem silhouette (normalized [-1, 1], traced from IMG_3694.jpeg) for coin back indentation
 const SWISHFISH_COIN_EMBLEM = [
@@ -120,7 +118,26 @@ export class GameRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.islandSprites = {};
+    this._loadIslandSprites();
     this.resize();
+  }
+
+  _loadIslandSprites() {
+    if (typeof Image === 'undefined') return;
+    const types = ['pyramid', 'village', 'lighthouse', 'cove', 'volcano', 'atoll'];
+    for (const type of types) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onerror = () => {
+        if (!img._triedPng) {
+          img._triedPng = true;
+          img.src = `assets/art/islands/island-${type}.png`;
+        }
+      };
+      img.src = `assets/art/islands/island-${type}.webp`;
+      this.islandSprites[type] = img;
+    }
   }
 
   resize() {
@@ -407,8 +424,8 @@ export class GameRenderer {
   drawIslands(ctx, islandOffset, time, biome) {
     const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
     for (const isl of ISLAND_TEMPLATES) {
-      const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 150;
-      if (y < -160 || y > WORLD_H + 160) continue;
+      const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 170;
+      if (y < -180 || y > WORLD_H + 180) continue;
       this.drawSingleIsland(
         ctx,
         isl.x,
@@ -419,7 +436,8 @@ export class GameRenderer {
         time,
         biome,
         isl.seed || 1,
-        isl.lobes || 5
+        isl.lobes || 5,
+        !!isl.flipX
       );
     }
   }
@@ -534,7 +552,80 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5) {
+  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5, flipX = false) {
+    const sprite = this.islandSprites?.[type];
+    if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      if (flipX) ctx.scale(-1, 1);
+
+      const drawSize = r * 2.55;
+
+      // 1. Crisp Studio Comic-Book Island Sprite (with custom contour-hugging turquoise shoal & shoreline foam!)
+      ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+
+      // 3. Live Animated Landmark Details (so the illustrated islands breathe with the game world!)
+      if (type === 'lighthouse') {
+        // Rotating golden lighthouse beacon sweeping gently across the coastal waters!
+        const lx = -drawSize * 0.13;
+        const ly = -drawSize * 0.16;
+        const beamA = time * 1.45 + seed;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(beamA);
+        const bg = ctx.createLinearGradient(0, 0, drawSize * 0.44, 0);
+        bg.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
+        bg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(drawSize * 0.44, -drawSize * 0.12);
+        ctx.lineTo(drawSize * 0.44, drawSize * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (type === 'village') {
+        // Warm flickering beach campfire glow
+        const fx = -drawSize * 0.24;
+        const fy = drawSize * 0.13;
+        const fl = 0.85 + Math.sin(time * 13 + seed) * 0.15;
+        const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, drawSize * 0.1 * fl);
+        fg.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
+        fg.addColorStop(0.5, 'rgba(251, 146, 60, 0.28)');
+        fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fx, fy, drawSize * 0.1 * fl, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'cove') {
+        // Glinting cartoon gold sparkle over the open pirate treasure chest!
+        const tw = Math.sin(time * 4.5 + seed);
+        if (tw > 0.2) {
+          this._drawSparkleTwinkle(ctx, drawSize * 0.14, drawSize * 0.05, 5.5 * ((tw - 0.2) / 0.8), '#fef08a');
+        }
+      } else if (type === 'volcano') {
+        // Sparkling frothy waterfall mist shimmer in the turquoise crater lagoon
+        const mistA = 0.35 + Math.sin(time * 7 + seed) * 0.2;
+        ctx.fillStyle = `rgba(255, 255, 255, ${mistA.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(drawSize * 0.06, -drawSize * 0.09, drawSize * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'pyramid') {
+        // Subtle glowing golden temple braziers at the pyramid crown
+        const bp = 0.45 + Math.sin(time * 11 + seed) * 0.2;
+        ctx.fillStyle = `rgba(254, 240, 138, ${bp.toFixed(2)})`;
+        for (const [bx, by] of [[-0.042, -0.042], [0.042, -0.042], [-0.042, 0.036], [0.042, 0.036]]) {
+          ctx.beginPath();
+          ctx.arc(drawSize * bx, drawSize * by, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
