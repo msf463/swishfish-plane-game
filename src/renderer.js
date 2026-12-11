@@ -36,13 +36,10 @@ const SWISHFISH_COIN_EMBLEM = [
 ];
 
 const SEA_LIFE = [
-  { kind: 'boat', x: 165, y: 310, dir: 1, speed: 9, sail: '#ffffff' },
   { kind: 'dolphins', x: 215, y: 690, dir: -1, speed: 14 },
   { kind: 'manta', x: 125, y: 920, dir: 1, speed: 7 },
-  { kind: 'boat', x: 145, y: 1220, dir: -1, speed: 8, sail: '#fde047' },
   { kind: 'dolphins', x: 205, y: 1500, dir: 1, speed: 13 },
   { kind: 'manta', x: 240, y: 1840, dir: -1, speed: 6.5 },
-  { kind: 'boat', x: 175, y: 2060, dir: 1, speed: 8.5, sail: '#f87171' },
 ];
 
 const SEAGULL_FLOCKS = [
@@ -119,7 +116,11 @@ export class GameRenderer {
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.islandSprites = {};
+    this.boatSprites = {};
+    this._lastBoatTime = 0;
     this._loadIslandSprites();
+    this._loadBoatSprites();
+    this._initBoats();
     this.resize();
   }
 
@@ -140,6 +141,53 @@ export class GameRenderer {
     }
   }
 
+  _loadBoatSprites() {
+    if (typeof Image === 'undefined') return;
+    const types = ['sailboat', 'cruiser', 'pirate'];
+    for (const type of types) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onerror = () => {
+        if (!img._triedPng) {
+          img._triedPng = true;
+          img.src = `assets/art/boats/boat-${type}.png`;
+        }
+      };
+      img.src = `assets/art/boats/boat-${type}.webp`;
+      this.boatSprites[type] = img;
+    }
+  }
+
+  _initBoats() {
+    // 6 miniature to-scale boats spread across the 2480px archipelago loop
+    const defs = [
+      { type: 'sailboat', x: 182, y: 240,  size: 30, baseSpeed: 13.5, heading: 0.7 },
+      { type: 'cruiser',  x: 175, y: 690,  size: 27, baseSpeed: 17.0, heading: -0.9 },
+      { type: 'pirate',   x: 206, y: 920,  size: 33, baseSpeed: 12.0, heading: 2.2 },
+      { type: 'sailboat', x: 192, y: 1420, size: 29, baseSpeed: 14.0, heading: -1.4 },
+      { type: 'cruiser',  x: 165, y: 1875, size: 27, baseSpeed: 16.5, heading: 1.1 },
+      { type: 'pirate',   x: 195, y: 2150, size: 32, baseSpeed: 12.5, heading: -2.1 },
+    ];
+    this.boats = defs.map((d, idx) => {
+      const startApproach = idx % 3 === 1;
+      const islIdx = idx % ISLAND_TEMPLATES.length;
+      const dock = startApproach ? this._getIslandDockSpot(ISLAND_TEMPLATES[islIdx]) : null;
+      return {
+        ...d,
+        seed: idx * 2.31 + 0.7,
+        speed: d.baseSpeed,
+        state: startApproach ? 'approach' : 'roam',
+        targetX: dock ? dock.x : Math.max(36, Math.min(WORLD_W - 36, d.x + (idx % 2 === 0 ? 75 : -75))),
+        targetY: dock ? dock.y : (d.y + 120) % ISLAND_LOOP_H,
+        targetIslandIdx: islIdx,
+        lastDockedIdx: -1,
+        stateTimer: 5 + idx * 1.6,
+        wake: [],
+        wakeAccum: 0,
+      };
+    });
+  }
+
   resize() {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(WORLD_W * this.dpr);
@@ -158,10 +206,11 @@ export class GameRenderer {
 
     const biome = getBiomePalette(state.score, state.jetActive);
 
-    // 1. Dynamic Ocean + Caustic Shimmer + Sailboats, Dolphins & Manta Rays + Lush Tropical Islands
+    // 1. Dynamic Ocean + Caustic Shimmer + Dolphins & Manta Rays + Comic Islands + Autonomous Boats
     this.drawOcean(ctx, state.waterOffset, state.time, biome);
     this.drawSeaLife(ctx, state.islandOffset, state.time);
     this.drawIslands(ctx, state.islandOffset, state.time, biome);
+    this.drawBoats(ctx, state.islandOffset, state.time);
     this.drawSeagulls(ctx, state.islandOffset, state.time);
 
     // 2. Soft low-altitude atmospheric mist clouds (adds real 3D height feel!)
@@ -368,6 +417,228 @@ export class GameRenderer {
       }
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  _wrapLoopDelta(dy) {
+    let d = dy % ISLAND_LOOP_H;
+    if (d > ISLAND_LOOP_H * 0.5) d -= ISLAND_LOOP_H;
+    if (d < -ISLAND_LOOP_H * 0.5) d += ISLAND_LOOP_H;
+    return d;
+  }
+
+  _getIslandDockSpot(isl) {
+    // Natural coastal anchorage right off the island's open-channel side (beside pier/cove, never over land!)
+    const channelSide = isl.x > WORLD_W * 0.5 ? -1 : 1;
+    const dockDist = isl.r * 1.18;
+    const angleOff = isl.type === 'cove' || isl.type === 'atoll' ? 0.42 : 0.25;
+    const dx = channelSide * Math.cos(angleOff) * dockDist;
+    const dy = Math.sin(angleOff) * dockDist * (isl.flipX ? -1 : 1);
+    return {
+      x: Math.max(24, Math.min(WORLD_W - 24, isl.x + dx)),
+      y: ((isl.y + dy) % ISLAND_LOOP_H + ISLAND_LOOP_H) % ISLAND_LOOP_H,
+    };
+  }
+
+  _pickBoatDestination(boat) {
+    // ~55% chance to stop by a nearby island cove/dock; otherwise sail freely across open ocean!
+    let bestIdx = -1;
+    let bestDist = 440;
+    for (let i = 0; i < ISLAND_TEMPLATES.length; i++) {
+      if (i === boat.lastDockedIdx) continue;
+      const isl = ISLAND_TEMPLATES[i];
+      const d = Math.hypot(isl.x - boat.x, this._wrapLoopDelta(isl.y - boat.y));
+      if (d < bestDist && d > 90) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0 && Math.random() < 0.55) {
+      const dock = this._getIslandDockSpot(ISLAND_TEMPLATES[bestIdx]);
+      boat.state = 'approach';
+      boat.targetIslandIdx = bestIdx;
+      boat.targetX = dock.x;
+      boat.targetY = dock.y;
+      boat.stateTimer = 14;
+      return;
+    }
+
+    // Open-water random waypoint avoiding island interiors
+    boat.state = 'roam';
+    for (let tries = 0; tries < 6; tries++) {
+      const wx = 34 + Math.random() * (WORLD_W - 68);
+      const wy = ((boat.y + (Math.random() - 0.5) * 420) % ISLAND_LOOP_H + ISLAND_LOOP_H) % ISLAND_LOOP_H;
+      let clear = true;
+      for (const isl of ISLAND_TEMPLATES) {
+        if (Math.hypot(wx - isl.x, this._wrapLoopDelta(wy - isl.y)) < isl.r * 1.16) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear || tries === 5) {
+        boat.targetX = wx;
+        boat.targetY = wy;
+        break;
+      }
+    }
+    boat.stateTimer = 7 + Math.random() * 6;
+  }
+
+  _updateBoats(time) {
+    if (!this.boats) return;
+    const dt = this._lastBoatTime > 0 ? Math.min(0.05, Math.max(0, time - this._lastBoatTime)) : 0.016;
+    this._lastBoatTime = time;
+    if (dt <= 0) return;
+
+    for (const b of this.boats) {
+      b.stateTimer -= dt;
+
+      if (b.state === 'docked') {
+        // Resting peacefully beside the island shore, decelerating smoothly to 0
+        b.speed += (0 - b.speed) * Math.min(1, 4 * dt);
+        if (b.stateTimer <= 0) {
+          b.lastDockedIdx = b.targetIslandIdx;
+          this._pickBoatDestination(b);
+        }
+      } else {
+        const dx = b.targetX - b.x;
+        const dy = this._wrapLoopDelta(b.targetY - b.y);
+        const dist = Math.hypot(dx, dy);
+
+        // Compute desired heading (0 = straight UP, matching sprite orientation)
+        let desiredHeading = Math.atan2(dx, -dy);
+
+        // Gentle island coastline avoidance so boats gracefully curve around land!
+        for (let i = 0; i < ISLAND_TEMPLATES.length; i++) {
+          const isl = ISLAND_TEMPLATES[i];
+          const ix = b.x - isl.x;
+          const iy = this._wrapLoopDelta(b.y - isl.y);
+          const idist = Math.hypot(ix, iy);
+          const safeR = isl.r * (b.state === 'approach' && i === b.targetIslandIdx ? 1.04 : 1.24);
+          if (idist < safeR && idist > 0.1) {
+            const awayHeading = Math.atan2(ix, -iy);
+            const blend = Math.min(1, (safeR - idist) / (isl.r * 0.35));
+            let diff = awayHeading - desiredHeading;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            desiredHeading += diff * blend * 0.85;
+          }
+        }
+
+        // Smooth shortest-arc rudder turn
+        let hDiff = desiredHeading - b.heading;
+        while (hDiff > Math.PI) hDiff -= Math.PI * 2;
+        while (hDiff < -Math.PI) hDiff += Math.PI * 2;
+        const maxTurn = 1.45 * dt;
+        b.heading += Math.max(-maxTurn, Math.min(maxTurn, hDiff));
+
+        // Target speed (gently slows as it pulls into an island dock!)
+        let targetSpeed = b.baseSpeed;
+        if (b.state === 'approach' && dist < 44) {
+          targetSpeed = b.baseSpeed * Math.max(0.24, dist / 44);
+        }
+        b.speed += (targetSpeed - b.speed) * Math.min(1, 2.8 * dt);
+
+        b.x += Math.sin(b.heading) * b.speed * dt;
+        b.y = ((b.y - Math.cos(b.heading) * b.speed * dt) % ISLAND_LOOP_H + ISLAND_LOOP_H) % ISLAND_LOOP_H;
+
+        // Keep gently inside navigable ocean margins
+        if (b.x < 18) { b.x = 18; b.heading = Math.abs(b.heading); }
+        if (b.x > WORLD_W - 18) { b.x = WORLD_W - 18; b.heading = -Math.abs(b.heading); }
+
+        // Arrive at island anchorage -> stop & bob peacefully for 4.5-8.5s!
+        if (b.state === 'approach' && dist < 12) {
+          b.state = 'docked';
+          b.stateTimer = 4.5 + Math.random() * 4.0;
+        } else if (dist < 18 || b.stateTimer <= 0) {
+          this._pickBoatDestination(b);
+        }
+      }
+
+      // Record soft stern wake foam points while moving
+      b.wakeAccum += dt;
+      if (b.speed > 3.5 && b.wakeAccum >= 0.14) {
+        b.wakeAccum = 0;
+        const sternX = b.x - Math.sin(b.heading) * (b.size * 0.42);
+        const sternY = ((b.y + Math.cos(b.heading) * (b.size * 0.42)) % ISLAND_LOOP_H + ISLAND_LOOP_H) % ISLAND_LOOP_H;
+        b.wake.push({ x: sternX, y: sternY, heading: b.heading, life: 1.5, maxLife: 1.5 });
+        if (b.wake.length > 14) b.wake.shift();
+      }
+      for (let i = b.wake.length - 1; i >= 0; i--) {
+        b.wake[i].life -= dt;
+        if (b.wake[i].life <= 0) b.wake.splice(i, 1);
+      }
+    }
+  }
+
+  drawBoats(ctx, islandOffset, time) {
+    this._updateBoats(time);
+    if (!this.boats) return;
+
+    const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
+    ctx.save();
+
+    for (const b of this.boats) {
+      const sy = ((b.y + scroll) % ISLAND_LOOP_H) - 170;
+      if (sy < -60 || sy > WORLD_H + 60) continue;
+
+      // 1. Curved soft white foam wake trailing behind the moving boat
+      if (b.wake.length > 1) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < b.wake.length; i++) {
+          const wp = b.wake[i];
+          const wy = ((wp.y + scroll) % ISLAND_LOOP_H) - 170;
+          if (Math.abs(wy - sy) > 120) continue;
+          const prog = 1 - wp.life / wp.maxLife;
+          const alpha = (1 - prog) * 0.42;
+          const spread = 2.2 + prog * 6.5;
+          const px = Math.cos(wp.heading) * spread;
+          const py = Math.sin(wp.heading) * spread;
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          const dotR = 1.1 + prog * 1.4;
+          ctx.beginPath();
+          ctx.arc(wp.x + px, wy + py, dotR, 0, Math.PI * 2);
+          ctx.arc(wp.x - px, wy - py, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.save();
+      const bob = Math.sin(time * 2.6 + b.seed) * 1.0;
+      const roll = Math.sin(time * 2.1 + b.seed) * 0.045;
+      ctx.translate(b.x, sy + bob);
+
+      // 2. Gentle concentric anchor ripples when stopped beside an island!
+      if (b.state === 'docked' || b.speed < 3.5) {
+        const rp = (time * 0.55 + b.seed) % 1;
+        ctx.strokeStyle = `rgba(224, 242, 254, ${((1 - rp) * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.size * (0.34 + rp * 0.34), b.size * (0.28 + rp * 0.28), b.heading, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 3. Soft drop shadow on the ocean surface
+      ctx.save();
+      ctx.translate(2.2, 3.0);
+      ctx.rotate(b.heading + roll);
+      ctx.fillStyle = 'rgba(2, 44, 72, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.size * 0.22, b.size * 0.44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Crisp miniature studio comic-book boat sprite!
+      ctx.rotate(b.heading + roll);
+      const sprite = this.boatSprites?.[b.type];
+      if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+        ctx.drawImage(sprite, -b.size / 2, -b.size / 2, b.size, b.size);
+      }
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
