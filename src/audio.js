@@ -383,6 +383,20 @@ export class AudioManager {
         this._tone(987.77, 'triangle', 0.14, 0.09, now + 0.16);
         this._tone(1174.66, 'sine', 0.18, 0.28, now + 0.24);
         break;
+      case 'spaceWarp':
+        this._noise(0.18, 0.75, 1600, 'bandpass');
+        this._tone(240, 'sine', 0.14, 0.55, now, 980);
+        this._tone(523.25, 'triangle', 0.12, 0.18, now + 0.18, 1046.5);
+        this._tone(783.99, 'sine', 0.13, 0.34, now + 0.32, 1567.98);
+        break;
+      case 'laser':
+        this._tone(1280, 'sawtooth', 0.08, 0.16, now, 260);
+        this._tone(920, 'square', 0.05, 0.12, now + 0.02, 220);
+        break;
+      case 'laserHit':
+        this._noise(0.22, 0.24, 1200, 'bandpass');
+        this._tone(420, 'sawtooth', 0.16, 0.22, now, 95);
+        break;
       default:
         this._tone(520, 'sine', 0.1, 0.08, now);
     }

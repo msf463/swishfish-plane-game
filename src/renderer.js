@@ -55,6 +55,35 @@ const MIST_CLOUDS = [
   { x: 260, y: 780, r: 48 },
 ];
 
+const SPACE_LOOP_H = 2400;
+const SPACE_STARS = Array.from({ length: 56 }, (_, i) => ({
+  x: ((i * 73 + 19) % 344) + 8,
+  y: ((i * 139 + 41) % 640),
+  r: i % 7 === 0 ? 2.4 : i % 3 === 0 ? 1.6 : 1.05,
+  depth: i % 3 === 0 ? 0.55 : 0.28,
+  sparkle: i % 9 === 0,
+  color: i % 8 === 0 ? '#fef08a' : i % 6 === 0 ? '#bae6fd' : i % 11 === 0 ? '#f9a8d4' : '#ffffff',
+  seed: i * 1.37,
+}));
+
+const SPACE_OBJECTS = [
+  { kind: 'saturn',    x: 274, y: 165,  r: 44, rot: -0.26, seed: 1.1 },
+  { kind: 'astronaut', x: 74,  y: 380,  r: 22, rot: 0.2,   seed: 2.3 },
+  { kind: 'mars',      x: 92,  y: 670,  r: 38, rot: 0.12,  seed: 3.5 },
+  { kind: 'satellite', x: 286, y: 890,  r: 22, rot: -0.35, seed: 4.7 },
+  { kind: 'icegiant',  x: 264, y: 1185, r: 42, rot: 0.18,  seed: 5.9 },
+  { kind: 'moon',      x: 84,  y: 1465, r: 32, rot: -0.1,  seed: 7.1 },
+  { kind: 'astronaut', x: 282, y: 1740, r: 21, rot: -0.25, seed: 8.3 },
+  { kind: 'saturn',    x: 92,  y: 2045, r: 40, rot: 0.24,  seed: 9.5 },
+  { kind: 'satellite', x: 268, y: 2260, r: 20, rot: 0.3,   seed: 10.7 },
+];
+
+const SPACE_COMETS = [
+  { seed: 0.5, period: 6.4, speed: 290, angle: 0.62, yStart: 80,  color: '#67e8f9' },
+  { seed: 3.4, period: 8.2, speed: 255, angle: 2.48, yStart: 240, color: '#fde047' },
+  { seed: 6.1, period: 9.6, speed: 310, angle: 0.52, yStart: 420, color: '#c4b5fd' },
+];
+
 function lerp(a, b, t) {
   return a + (b - a) * t;
 }
@@ -205,22 +234,37 @@ export class GameRenderer {
     }
 
     const biome = getBiomePalette(state.score, state.jetActive);
+    const spaceFactor = Math.max(0, Math.min(1, state.spaceFactor || 0));
+    const earthAlpha = 1 - spaceFactor;
 
-    // 1. Dynamic Ocean + Caustic Shimmer + Dolphins & Manta Rays + Comic Islands + Autonomous Boats
-    this.drawOcean(ctx, state.waterOffset, state.time, biome);
-    this.drawSeaLife(ctx, state.islandOffset, state.time);
-    this.drawIslands(ctx, state.islandOffset, state.time, biome);
-    this.drawBoats(ctx, state.islandOffset, state.time);
-    this.drawSeagulls(ctx, state.islandOffset, state.time);
+    // 1. Dynamic Ocean + Tropical Archipelago (fades smoothly away as you blast into Outer Space!)
+    if (earthAlpha > 0.01) {
+      this.drawOcean(ctx, state.waterOffset, state.time, biome);
+      ctx.save();
+      ctx.globalAlpha = earthAlpha;
+      this.drawSeaLife(ctx, state.islandOffset, state.time);
+      this.drawIslands(ctx, state.islandOffset, state.time, biome);
+      this.drawBoats(ctx, state.islandOffset, state.time);
+      this.drawSeagulls(ctx, state.islandOffset, state.time);
+      this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
+      ctx.restore();
+    }
 
-    // 2. Soft low-altitude atmospheric mist clouds (adds real 3D height feel!)
-    this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
+    // 1b. Outer Space Deep Cosmos (twinkling stars, nebulae, comic planets, comets, astronauts, satellites!)
+    if (spaceFactor > 0.01) {
+      this.drawSpaceWorld(ctx, state.islandOffset, state.time, spaceFactor, state.spaceWarpTimer || 0);
+    }
 
-    // 3. Cloud Shadows cast onto the ocean below
-    for (const ent of state.entities) {
-      if (ent.kind === 'cloud' || ent.kind === 'storm') {
-        this.drawEntityShadow(ctx, ent);
+    // 3. Cloud Shadows cast onto the ocean below (fades out cleanly in zero-G Outer Space!)
+    if (earthAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = earthAlpha;
+      for (const ent of state.entities) {
+        if (ent.kind === 'cloud' || ent.kind === 'storm' || ent.kind === 'alien') {
+          this.drawEntityShadow(ctx, ent);
+        }
       }
+      ctx.restore();
     }
 
     // 4. Magnetic Golden Energy Ribbons (when Coin Magnet is pulling tokens!)
@@ -228,19 +272,22 @@ export class GameRenderer {
       this.drawMagnetBeams(ctx, state);
     }
 
-    // 5. Collectibles & Power-Ups
+    // 5. Collectibles & Power-Ups + Active Alien Laser Bolts
     for (const ent of state.entities) {
-      if (ent.kind !== 'cloud' && ent.kind !== 'storm') {
+      if (ent.kind === 'laser') {
+        this.drawAlienLaser(ctx, ent, state.time);
+      } else if (ent.kind !== 'cloud' && ent.kind !== 'storm' && ent.kind !== 'alien') {
         this.drawPickup(ctx, ent, state.time);
       }
     }
 
-    // 6. Clouds below player when jumping / jet-jumping
+    // 6. Clouds / Storm Clouds / Falling Alien Clouds below player when jumping / jet-jumping
     const playerAboveClouds = state.player.isJumping || state.jetActive;
     if (playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome);
-        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor);
+        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor);
+        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
       }
     }
 
@@ -248,31 +295,48 @@ export class GameRenderer {
     this.drawTrails(ctx, state.trails || []);
     this.drawShockwaves(ctx, state.shockwaves || []);
 
-    // 8. Player Craft (with dynamic altitude shadow!)
+    // 8. Player Craft (with dynamic altitude shadow & space fishbowl helmet in Outer Space!)
     if (!state.player.hidden) {
       this.drawPlayer(ctx, state);
     }
 
-    // 9. Clouds above normal-altitude player
+    // 9. Clouds / Storm Clouds / Falling Alien Clouds above normal-altitude player
     if (!playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome);
-        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor);
+        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor);
+        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
       }
     }
 
-    // 10. Jet Jump speed lines / Wind Gust vortex streaks / Subtle Sun Glare
-    if (state.jetActive) this.drawSpeedLines(ctx, state.time);
+    // 10. Jet Jump / Space Warp speed lines, Wind Gust vortex streaks, Subtle Sun Glare
+    if (state.jetActive || (state.spaceWarpTimer || 0) > 0.25) {
+      this.drawSpeedLines(ctx, state.time);
+    }
     if (state.windEffectTimer > 0) this.drawWindStreaks(ctx, state.windEffectTimer, state.time);
-    this.drawAtmosphericGlow(ctx, biome, state.time);
+    if (earthAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = earthAlpha;
+      this.drawAtmosphericGlow(ctx, biome, state.time);
+      ctx.restore();
+    }
+
+    // 10b. Dramatic Outer Space Launch Banner (non-blocking)
+    if ((state.spaceWarpTimer || 0) > 0) {
+      this.drawSpaceBanner(ctx, state.spaceWarpTimer, state.time);
+    }
 
     // 11. Particles & Floating Score Popups
     this.drawParticles(ctx, state.particles);
     this.drawPopups(ctx, state.popups);
 
-    // 12. Crash Zooming Cloud
+    // 12. Crash Zooming Cloud (handles normal or alien cloud!)
     if (state.crashingCloud) {
-      this.drawCloud(ctx, state.crashingCloud, state.time, biome);
+      if (state.crashingCloud.kind === 'alien') {
+        this.drawAlienCloud(ctx, state.crashingCloud, state.time);
+      } else {
+        this.drawCloud(ctx, state.crashingCloud, state.time, biome, spaceFactor);
+      }
     }
 
     // 13. Screen Flash (Lightning jolt / crash white fade)
@@ -280,6 +344,372 @@ export class GameRenderer {
       ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, state.flashAlpha)})`;
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     }
+
+    ctx.restore();
+  }
+
+  drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, spaceFactor);
+
+    // 1. Rich Comic-Book Deep Cosmos Gradient
+    const sg = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    sg.addColorStop(0, '#070a24');
+    sg.addColorStop(0.38, '#13164a');
+    sg.addColorStop(0.75, '#1e1654');
+    sg.addColorStop(1, '#0b183d');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. Soft Vibrant Cosmic Nebula Clouds (teal, violet & cosmic magenta wisps)
+    const nebScroll = (islandOffset * 0.22) % 900;
+    const nebulae = [
+      { x: 75,  y: ((140 + nebScroll) % 900) - 130, r: 155, col: 'rgba(139, 92, 246, 0.22)' },
+      { x: 295, y: ((460 + nebScroll) % 900) - 130, r: 165, col: 'rgba(6, 182, 212, 0.20)' },
+      { x: 160, y: ((760 + nebScroll) % 900) - 130, r: 150, col: 'rgba(236, 72, 153, 0.16)' },
+    ];
+    for (const nb of nebulae) {
+      const ng = ctx.createRadialGradient(nb.x, nb.y, 12, nb.x, nb.y, nb.r);
+      ng.addColorStop(0, nb.col);
+      ng.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.arc(nb.x, nb.y, nb.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Multi-layer Twinkling Parallax Starfield
+    for (const st of SPACE_STARS) {
+      const sy = ((st.y + islandOffset * st.depth) % (WORLD_H + 20)) - 10;
+      const tw = 0.45 + 0.55 * Math.sin(time * 3.8 + st.seed);
+      ctx.globalAlpha = spaceFactor * tw;
+      if (st.sparkle) {
+        this._drawSparkleTwinkle(ctx, st.x, sy, st.r * (1.7 + tw * 0.7), st.color);
+      } else {
+        ctx.fillStyle = st.color;
+        ctx.beginPath();
+        ctx.arc(st.x, sy, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = Math.min(1, spaceFactor);
+
+    // 4. Streaking Comic Comets / Shooting Stars zipping diagonally across space!
+    for (const cm of SPACE_COMETS) {
+      const cyc = (time + cm.seed) % cm.period;
+      if (cyc < 1.9) {
+        const dist = cyc * cm.speed;
+        const fromLeft = Math.cos(cm.angle) >= 0;
+        const startX = fromLeft ? -45 : WORLD_W + 45;
+        const cx = startX + Math.cos(cm.angle) * dist;
+        const cy = cm.yStart + Math.sin(cm.angle) * dist;
+        const tailLen = 78;
+        const tx = cx - Math.cos(cm.angle) * tailLen;
+        const ty = cy - Math.sin(cm.angle) * tailLen;
+
+        const cg = ctx.createLinearGradient(cx, cy, tx, ty);
+        cg.addColorStop(0, '#ffffff');
+        cg.addColorStop(0.28, cm.color);
+        cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.strokeStyle = cg;
+        ctx.lineWidth = 4.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // Glowing comic comet nucleus
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath(); ctx.arc(cx, cy, 5.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = cm.color;
+        ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx - 0.8, cy - 0.8, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 5. Scrolling Comic-Book Planets, Moons, Floating Astronauts & Mini Satellites!
+    const objScroll = ((islandOffset * 0.72) % SPACE_LOOP_H + SPACE_LOOP_H) % SPACE_LOOP_H;
+    for (const obj of SPACE_OBJECTS) {
+      const oy = ((obj.y + objScroll) % SPACE_LOOP_H) - 110;
+      if (oy < -110 || oy > WORLD_H + 110) continue;
+      this._drawSpaceObject(ctx, obj, obj.x, oy, time);
+    }
+
+    // 6. Receding Curved Blue Earth Atmosphere Horizon during Blast-Off Transition!
+    if (spaceWarpTimer > 0) {
+      const prog = 1 - Math.min(1, spaceWarpTimer / 2.8);
+      const earthY = WORLD_H + 140 + prog * 340;
+      const earthR = 390;
+      ctx.save();
+      const atmo = ctx.createRadialGradient(WORLD_W / 2, earthY, earthR * 0.86, WORLD_W / 2, earthY, earthR * 1.15);
+      atmo.addColorStop(0, 'rgba(14, 165, 233, 0.92)');
+      atmo.addColorStop(0.6, 'rgba(56, 189, 248, 0.45)');
+      atmo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = atmo;
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, earthY, earthR * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, earthY, earthR * 0.94, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  _drawSpaceObject(ctx, obj, x, y, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    const r = obj.r;
+
+    if (obj.kind === 'saturn') {
+      ctx.rotate(obj.rot);
+      // Back half of planetary ring
+      ctx.strokeStyle = '#0d1b3e';
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      // Planet sphere with comic outline & warm bands
+      ctx.fillStyle = '#0d1b3e';
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+      const pg = ctx.createLinearGradient(-r, -r, r, r);
+      pg.addColorStop(0, '#fef08a');
+      pg.addColorStop(0.5, '#f59e0b');
+      pg.addColorStop(1, '#b45309');
+      ctx.fillStyle = pg;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      // Comic cloud stripes
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.35)';
+      ctx.fillRect(-r, -r * 0.42, r * 2, r * 0.22);
+      ctx.fillStyle = 'rgba(180, 83, 9, 0.38)';
+      ctx.fillRect(-r, r * 0.14, r * 2, r * 0.24);
+      // Glossy top-left crescent
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath(); ctx.arc(-r * 0.32, -r * 0.32, r * 0.32, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Front half of planetary ring sweeping cleanly across the front!
+      ctx.strokeStyle = '#0d1b3e';
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.82, r * 0.48, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.66, r * 0.42, 0, 0.08, Math.PI - 0.08);
+      ctx.stroke();
+    } else if (obj.kind === 'mars') {
+      ctx.rotate(obj.rot);
+      ctx.fillStyle = '#0d1b3e';
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+      const mg = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.12, 0, 0, r);
+      mg.addColorStop(0, '#fb923c');
+      mg.addColorStop(0.58, '#ea580c');
+      mg.addColorStop(1, '#9a3412');
+      ctx.fillStyle = mg;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      // Polar ice cap
+      ctx.fillStyle = 'rgba(255, 247, 237, 0.8)';
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.88, r * 0.5, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      // Cartoon craters
+      for (const [cx, cy, cr] of [[-12, -4, 7.5], [10, 8, 9.5], [-4, 16, 5.5], [14, -12, 4.8]]) {
+        ctx.fillStyle = '#9a3412';
+        ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c2410c';
+        ctx.beginPath(); ctx.arc(cx + 1.4, cy + 1.4, cr * 0.78, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (obj.kind === 'icegiant') {
+      ctx.rotate(obj.rot);
+      ctx.fillStyle = '#0d1b3e';
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+      const ig = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+      ig.addColorStop(0, '#a5f3fc');
+      ig.addColorStop(0.55, '#06b6d4');
+      ig.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = ig;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-r, -8); ctx.quadraticCurveTo(0, -16, r, -4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r, 12); ctx.quadraticCurveTo(0, 4, r, 16); ctx.stroke();
+      ctx.restore();
+      // Orbiting tiny comic mini-moon!
+      const ma = time * 1.15 + obj.seed;
+      const mx = Math.cos(ma) * (r + 16);
+      const my = Math.sin(ma) * (r * 0.45);
+      ctx.fillStyle = '#0d1b3e';
+      ctx.beginPath(); ctx.arc(mx, my, 7.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(mx, my, 5.2, 0, Math.PI * 2); ctx.fill();
+    } else if (obj.kind === 'moon') {
+      ctx.fillStyle = '#0d1b3e';
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.6, 0, Math.PI * 2); ctx.fill();
+      const lg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+      lg.addColorStop(0, '#f8fafc');
+      lg.addColorStop(0.65, '#cbd5e1');
+      lg.addColorStop(1, '#64748b');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      for (const [cx, cy, cr] of [[-10, -7, 6.2], [9, 6, 8.0], [-5, 12, 4.6], [10, -11, 4.2]]) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.arc(cx + 1.2, cy + 1.2, cr * 0.72, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (obj.kind === 'astronaut') {
+      // Adorable zero-G floating comic astronaut gently tumbling & waving!
+      const driftX = Math.sin(time * 0.9 + obj.seed) * 9;
+      const spin = obj.rot + Math.sin(time * 0.75 + obj.seed) * 0.36;
+      const wave = Math.sin(time * 4.5 + obj.seed) * 0.4;
+      ctx.translate(driftX, 0);
+      ctx.rotate(spin);
+
+      // Curving floating tether ribbon
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.bezierCurveTo(-12, 24, 14, 34, -4, 46);
+      ctx.stroke();
+
+      // White backpack jetpack
+      ctx.fillStyle = '#cbd5e1';
+      ctx.strokeStyle = '#0d1b3e';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.roundRect(-10, -4, 20, 18, 4); ctx.fill(); ctx.stroke();
+
+      // Cute floating legs
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.roundRect(-7, 10, 5.5, 11, 3); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(1.5, 10, 5.5, 10, 3); ctx.fill(); ctx.stroke();
+
+      // Torso spacesuit with tiny blue/red chest control badge
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(-8, -3, 16, 15, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-4, 1, 8, 4);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-3, 6.5, 3, 2);
+
+      // Waving cartoon arms!
+      ctx.save();
+      ctx.translate(-8, 0);
+      ctx.rotate(-0.7 + wave);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(-10, -2.5, 11, 5, 2.5); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(8, 0);
+      ctx.rotate(0.5 - wave * 0.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(-1, -2.5, 11, 5, 2.5); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // Oversized comic helmet + reflective golden astronaut visor!
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, -11, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const vg = ctx.createLinearGradient(-7, -17, 7, -6);
+      vg.addColorStop(0, '#fef08a');
+      vg.addColorStop(0.5, '#f59e0b');
+      vg.addColorStop(1, '#92400e');
+      ctx.fillStyle = vg;
+      ctx.beginPath(); ctx.ellipse(0, -11, 7.2, 5.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath(); ctx.ellipse(-2.5, -13.2, 2.5, 1.3, -0.4, 0, Math.PI * 2); ctx.fill();
+    } else if (obj.kind === 'satellite') {
+      // Cute retro comic satellite with blue solar wings & blinking beacon!
+      ctx.rotate(obj.rot + Math.sin(time * 0.6 + obj.seed) * 0.22);
+      ctx.strokeStyle = '#0d1b3e';
+      ctx.lineWidth = 2.0;
+      // Twin solar panel wings
+      for (const sx of [-24, 9]) {
+        ctx.fillStyle = '#2563eb';
+        ctx.beginPath(); ctx.roundRect(sx, -5.5, 15, 11, 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(sx + 5, -5.5); ctx.lineTo(sx + 5, 5.5);
+        ctx.moveTo(sx + 10, -5.5); ctx.lineTo(sx + 10, 5.5);
+        ctx.moveTo(sx, 0); ctx.lineTo(sx + 15, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#0d1b3e';
+        ctx.lineWidth = 2.0;
+      }
+      // Golden cylindrical satellite body + dish
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.roundRect(-7, -8, 14, 16, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(0, 10, 6, Math.PI, 0); ctx.fill(); ctx.stroke();
+      // Blinking red/cyan antenna beacon
+      const blink = Math.sin(time * 6 + obj.seed) > 0;
+      ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, -15); ctx.stroke();
+      ctx.fillStyle = blink ? '#ef4444' : '#38bdf8';
+      ctx.beginPath(); ctx.arc(0, -16, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  drawSpaceBanner(ctx, warpTimer, time) {
+    const dur = 2.8;
+    const elapsed = dur - warpTimer;
+    let alpha = 1;
+    if (elapsed < 0.32) alpha = elapsed / 0.32;
+    else if (warpTimer < 0.55) alpha = warpTimer / 0.55;
+    const scale = elapsed < 0.35 ? 0.8 + (elapsed / 0.35) * 0.24 : 1 + Math.sin(time * 8) * 0.018;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(WORLD_W / 2, 138);
+    ctx.scale(scale, scale);
+
+    // Comic space badge pill
+    const bw = 256;
+    const bh = 52;
+    ctx.fillStyle = 'rgba(13, 21, 56, 0.88)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 18px "Fredoka", "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('🚀 OUTER SPACE!', 0, -6);
+    ctx.font = '800 11px "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText('Watch out for Alien Laser Clouds!', 0, 13);
 
     ctx.restore();
   }
@@ -1410,7 +1840,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawCloud(ctx, ent, time, biome) {
+  drawCloud(ctx, ent, time, biome, spaceFactor = 0) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -1497,6 +1927,7 @@ export class GameRenderer {
     ctx.stroke();
 
     // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + richer live animations!)
+    ctx.save();
     ctx.scale(ent.flipX ? -1 : 1, 1);
     const fs = Math.max(0.56, w / 84);
     ctx.scale(fs, fs);
@@ -1525,132 +1956,214 @@ export class GameRenderer {
     // 6 Varied Animated Cartoon Reactions when the plane jumps over this cloud!
     if (ent.jumpedOver) {
       this._drawCloudJumpReaction(ctx, jumpReact, time, ent.seed || 0, ent.jumpedTime || 0);
-      ctx.restore();
-      return;
+    } else {
+      // Periodic cute blink + subtle eye glance
+      const blinkWave = Math.sin(time * 1.45 + ent.seed * 3.1);
+      const blinking = blinkWave > 0.955;
+      const glanceX = Math.sin(time * 1.1 + ent.seed * 2.3) * 1.2;
+
+      switch (ent.variant) {
+        case 1: { // Deadpan -_- with slow bored eyebrow twitch
+          const browShift = Math.sin(time * 2.2 + ent.seed) > 0.85 ? -1.4 : 0;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(-14.5, -5 + browShift); ctx.lineTo(-4.5, -5 + browShift);
+          ctx.moveTo(4.5, -5); ctx.lineTo(14.5, -5);
+          ctx.moveTo(-12.5, 8); ctx.lineTo(12.5, 8);
+          ctx.stroke();
+          break;
+        }
+        case 2: { // Mischievous smirk >:] with shifty pupils & animated brows
+          const browDip = Math.sin(time * 3.6 + ent.seed) * 1.1;
+          if (blinking) {
+            ctx.lineWidth = 2.8;
+            ctx.beginPath(); ctx.moveTo(-12.5, -1); ctx.lineTo(-4, -1); ctx.moveTo(4, -1); ctx.lineTo(12.5, -1); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(-8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.arc(8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(-9.7 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.arc(7.3 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(-14.5, -10.5 - browDip); ctx.lineTo(-3.5, -6.5 + browDip);
+          ctx.moveTo(14.5, -10.5 - browDip); ctx.lineTo(3.5, -6.5 + browDip);
+          ctx.stroke();
+          ctx.lineWidth = 3.1;
+          ctx.beginPath(); ctx.arc(0.5, 6.5, 9.5, 0.14, Math.PI * 0.76); ctx.stroke();
+          break;
+        }
+        case 3: { // Happy beaming :) with sparkly eyes & cheerful open grin
+          if (blinking) {
+            ctx.lineWidth = 2.8;
+            ctx.beginPath(); ctx.arc(-9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(-9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.arc(9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(-10.3 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.arc(7.7 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(-7.6 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.arc(10.4 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#0d253f';
+          ctx.beginPath();
+          ctx.arc(0, 2.5, 10.5, 0.12, Math.PI - 0.12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(0, 9.2, 5.2, 3.0, 0, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case 4: { // Sleepy whistling u_u o with pulsing breath & drifting translucent snooze bubble!
+          const puff = Math.sin(time * 2.5 + ent.seed);
+          const mouthR = 4.6 + puff * 1.1;
+          ctx.lineWidth = 3.0;
+          ctx.beginPath(); ctx.arc(-10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
+          ctx.beginPath(); ctx.arc(10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
+          ctx.fillStyle = '#0d253f';
+          ctx.beginPath(); ctx.arc(-1.5, 7, mouthR, 0, Math.PI * 2); ctx.fill();
+          const bubR = 4.0 + (puff + 1) * 2.6;
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(3.5 + bubR * 0.6, 6 - bubR * 0.3, bubR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          break;
+        }
+        case 5: { // Laughing >▽< with happy giggle bounce & open laughing mouth
+          const gigY = Math.abs(Math.sin(time * 8 + ent.seed)) * -1.4;
+          ctx.translate(0, gigY);
+          ctx.lineWidth = 3.1;
+          ctx.beginPath();
+          ctx.moveTo(-14.5, -10); ctx.lineTo(-6, -5); ctx.lineTo(-14.5, 0);
+          ctx.moveTo(14.5, -10); ctx.lineTo(6, -5); ctx.lineTo(14.5, 0);
+          ctx.stroke();
+          ctx.fillStyle = '#0d253f';
+          ctx.beginPath();
+          ctx.arc(0, 3.2, 9.8, 0.14, Math.PI - 0.14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(0, 9.5, 4.8, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case 6: { // Cute fluttering eyelashes ^^
+          const flutter = Math.sin(time * 4.2 + ent.seed) * 0.7;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(-9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-13.5, -6.5); ctx.lineTo(-16, -9.8 + flutter);
+          ctx.moveTo(-9.2, -8.5); ctx.lineTo(-9.2, -12.2 + flutter);
+          ctx.moveTo(9.2, -8.5); ctx.lineTo(9.2, -12.2 + flutter);
+          ctx.moveTo(13.5, -6.5); ctx.lineTo(16, -9.8 + flutter);
+          ctx.stroke();
+          ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.arc(0, 3.2, 10, 0.2, Math.PI - 0.2); ctx.stroke();
+          break;
+        }
+        case 7:
+        default: { // Joyful ^◡^ with happy bounce
+          const hopY = Math.sin(time * 4.5 + ent.seed) * 1.1;
+          ctx.translate(0, hopY);
+          ctx.lineWidth = 3.1;
+          ctx.beginPath(); ctx.arc(-9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
+          ctx.beginPath(); ctx.arc(9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 3, 11, 0.15, Math.PI - 0.15); ctx.stroke();
+          break;
+        }
+      }
     }
+    ctx.restore(); // end face transform
 
-    // Periodic cute blink + subtle eye glance
-    const blinkWave = Math.sin(time * 1.45 + ent.seed * 3.1);
-    const blinking = blinkWave > 0.955;
-    const glanceX = Math.sin(time * 1.1 + ent.seed * 2.3) * 1.2;
-
-    switch (ent.variant) {
-      case 1: { // Deadpan -_- with slow bored eyebrow twitch
-        const browShift = Math.sin(time * 2.2 + ent.seed) > 0.85 ? -1.4 : 0;
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(-14.5, -5 + browShift); ctx.lineTo(-4.5, -5 + browShift);
-        ctx.moveTo(4.5, -5); ctx.lineTo(14.5, -5);
-        ctx.moveTo(-12.5, 8); ctx.lineTo(12.5, 8);
-        ctx.stroke();
-        break;
-      }
-      case 2: { // Mischievous smirk >:] with shifty pupils & animated brows
-        const browDip = Math.sin(time * 3.6 + ent.seed) * 1.1;
-        if (blinking) {
-          ctx.lineWidth = 2.8;
-          ctx.beginPath(); ctx.moveTo(-12.5, -1); ctx.lineTo(-4, -1); ctx.moveTo(4, -1); ctx.lineTo(12.5, -1); ctx.stroke();
-        } else {
-          ctx.beginPath(); ctx.arc(-8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.arc(8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(-9.7 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.arc(7.3 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.moveTo(-14.5, -10.5 - browDip); ctx.lineTo(-3.5, -6.5 + browDip);
-        ctx.moveTo(14.5, -10.5 - browDip); ctx.lineTo(3.5, -6.5 + browDip);
-        ctx.stroke();
-        ctx.lineWidth = 3.1;
-        ctx.beginPath(); ctx.arc(0.5, 6.5, 9.5, 0.14, Math.PI * 0.76); ctx.stroke();
-        break;
-      }
-      case 3: { // Happy beaming :) with sparkly eyes & cheerful open grin
-        if (blinking) {
-          ctx.lineWidth = 2.8;
-          ctx.beginPath(); ctx.arc(-9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
-          ctx.beginPath(); ctx.arc(9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
-        } else {
-          ctx.beginPath(); ctx.arc(-9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.arc(9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(-10.3 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.arc(7.7 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.arc(-7.6 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.arc(10.4 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.fill();
-        }
-        // Happy D-shaped comic smile with pink tongue
-        ctx.fillStyle = '#0d253f';
-        ctx.beginPath();
-        ctx.arc(0, 2.5, 10.5, 0.12, Math.PI - 0.12);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fb7185';
-        ctx.beginPath();
-        ctx.ellipse(0, 9.2, 5.2, 3.0, 0, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
-      case 4: { // Sleepy whistling u_u o with pulsing breath & drifting translucent snooze bubble!
-        const puff = Math.sin(time * 2.5 + ent.seed);
-        const mouthR = 4.6 + puff * 1.1;
-        ctx.lineWidth = 3.0;
-        ctx.beginPath(); ctx.arc(-10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
-        ctx.beginPath(); ctx.arc(10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
-        ctx.fillStyle = '#0d253f';
-        ctx.beginPath(); ctx.arc(-1.5, 7, mouthR, 0, Math.PI * 2); ctx.fill();
-        // Cute expanding sleepy bubble right off the whistling mouth
-        const bubR = 4.0 + (puff + 1) * 2.6;
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(3.5 + bubR * 0.6, 6 - bubR * 0.3, bubR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        break;
-      }
-      case 5: { // Laughing >▽< with happy giggle bounce & open laughing mouth
-        const gigY = Math.abs(Math.sin(time * 8 + ent.seed)) * -1.4;
-        ctx.translate(0, gigY);
-        ctx.lineWidth = 3.1;
-        ctx.beginPath();
-        ctx.moveTo(-14.5, -10); ctx.lineTo(-6, -5); ctx.lineTo(-14.5, 0);
-        ctx.moveTo(14.5, -10); ctx.lineTo(6, -5); ctx.lineTo(14.5, 0);
-        ctx.stroke();
-        ctx.fillStyle = '#0d253f';
-        ctx.beginPath();
-        ctx.arc(0, 3.2, 9.8, 0.14, Math.PI - 0.14);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fb7185';
-        ctx.beginPath();
-        ctx.ellipse(0, 9.5, 4.8, 2.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
-      case 6: { // Cute fluttering eyelashes ^^
-        const flutter = Math.sin(time * 4.2 + ent.seed) * 0.7;
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.arc(-9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(-13.5, -6.5); ctx.lineTo(-16, -9.8 + flutter);
-        ctx.moveTo(-9.2, -8.5); ctx.lineTo(-9.2, -12.2 + flutter);
-        ctx.moveTo(9.2, -8.5); ctx.lineTo(9.2, -12.2 + flutter);
-        ctx.moveTo(13.5, -6.5); ctx.lineTo(16, -9.8 + flutter);
-        ctx.stroke();
-        ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.arc(0, 3.2, 10, 0.2, Math.PI - 0.2); ctx.stroke();
-        break;
-      }
-      case 7:
-      default: { // Joyful ^◡^ with happy bounce
-        const hopY = Math.sin(time * 4.5 + ent.seed) * 1.1;
-        ctx.translate(0, hopY);
-        ctx.lineWidth = 3.1;
-        ctx.beginPath(); ctx.arc(-9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
-        ctx.beginPath(); ctx.arc(9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 3, 11, 0.15, Math.PI - 0.15); ctx.stroke();
-        break;
-      }
+    // Outer Space Mode: Glossy Comic Fishbowl / Astronaut Space Helmet right over the cloud!
+    if (spaceFactor > 0.25) {
+      ctx.save();
+      ctx.scale(ent.flipX ? -1 : 1, 1);
+      ctx.globalAlpha = Math.min(1, (spaceFactor - 0.25) / 0.5);
+      this._drawCloudSpaceHelmet(ctx, w, h, time, ent.seed || 0);
+      ctx.restore();
     }
 
     ctx.restore();
+  }
+
+  _drawCloudSpaceHelmet(ctx, w, h, time, seed) {
+    const rx = w * 0.62;
+    const ry = h * 0.68;
+
+    // Cute springy bobbing space antenna on top of the fishbowl helmet!
+    const sway = Math.sin(time * 5 + seed) * 3.2;
+    ctx.strokeStyle = '#0d253f';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -ry + 2);
+    ctx.quadraticCurveTo(sway * 0.5, -ry - 7, sway, -ry - 13);
+    ctx.stroke();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+    // Glowing antenna bulb
+    ctx.fillStyle = '#0d253f';
+    ctx.beginPath(); ctx.arc(sway, -ry - 14, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = Math.sin(time * 7 + seed) > 0 ? '#fde047' : '#38bdf8';
+    ctx.beginPath(); ctx.arc(sway, -ry - 14, 2.8, 0, Math.PI * 2); ctx.fill();
+
+    // Translucent glass fishbowl dome with subtle aqua inner edge glow
+    const glassG = ctx.createRadialGradient(-rx * 0.28, -ry * 0.32, rx * 0.1, 0, 0, rx);
+    glassG.addColorStop(0, 'rgba(224, 242, 254, 0.28)');
+    glassG.addColorStop(0.68, 'rgba(125, 211, 252, 0.10)');
+    glassG.addColorStop(0.92, 'rgba(56, 189, 248, 0.32)');
+    glassG.addColorStop(1, 'rgba(186, 230, 253, 0.45)');
+    ctx.fillStyle = glassG;
+    ctx.beginPath();
+    ctx.ellipse(0, -1, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp comic glass rim (bold dark-navy outer + bright cyan glass inner line)
+    ctx.strokeStyle = '#0d253f';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -1, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -1, rx - 2.0, ry - 2.0, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Glossy comic window reflection crescent on upper-left glass
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.lineWidth = Math.max(2.6, rx * 0.08);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(0, -1, rx * 0.82, ry * 0.80, 0, Math.PI * 1.12, Math.PI * 1.44);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(-rx * 0.56, -ry * 0.52, Math.max(1.8, rx * 0.045), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Metallic astronaut helmet collar ring at the bottom of the fishbowl!
+    const collarY = ry * 0.82;
+    const collarW = rx * 1.16;
+    const collarH = Math.max(7.5, ry * 0.22);
+    const cg = ctx.createLinearGradient(-collarW / 2, collarY, collarW / 2, collarY);
+    cg.addColorStop(0, '#94a3b8');
+    cg.addColorStop(0.25, '#f8fafc');
+    cg.addColorStop(0.5, '#facc15');
+    cg.addColorStop(0.75, '#f8fafc');
+    cg.addColorStop(1, '#64748b');
+    ctx.fillStyle = cg;
+    ctx.strokeStyle = '#0d253f';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-collarW / 2, collarY - collarH / 2, collarW, collarH, collarH / 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   _drawCloudJumpReaction(ctx, reaction, time, seed, jumpedTime) {
@@ -1926,7 +2439,7 @@ export class GameRenderer {
     ctx.stroke();
   }
 
-  drawStormCloud(ctx, ent, time) {
+  drawStormCloud(ctx, ent, time, spaceFactor = 0) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -2097,6 +2610,203 @@ export class GameRenderer {
     } else {
       ctx.beginPath(); ctx.arc(0, 7, 13, 0.25, Math.PI * 0.78); ctx.stroke();
     }
+
+    if (spaceFactor > 0.25) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (spaceFactor - 0.25) / 0.5);
+      this._drawCloudSpaceHelmet(ctx, w, h, time, ent.seed || 0);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawAlienCloud(ctx, ent, time) {
+    ctx.save();
+    ctx.translate(ent.x, ent.y);
+
+    const w = ent.w;
+    const h = ent.h;
+    const r = Math.min(w, h) * 0.34;
+    const charging = ent.laserState === 'charge';
+    const charge = ent.laserCharge || 0;
+    const zoom = ent.zoomScale || 1;
+    const wobble = Math.sin(time * 5.2 + ent.seed) * 0.05;
+    ctx.rotate(wobble);
+    ctx.scale(zoom, zoom);
+
+    // 1. Neon-Lime Laser Targeting Telegraph Line & Glowing Plasma Emitter Orb!
+    if (charging && !ent.jumpedOver) {
+      const aimAngle = ent.aimAngle ?? Math.PI / 2;
+      const sx = Math.cos(aimAngle) * 26;
+      const sy = Math.sin(aimAngle) * 26;
+      const beamLen = 280;
+      const ex = sx + Math.cos(aimAngle) * beamLen;
+      const ey = sy + Math.sin(aimAngle) * beamLen;
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(163, 230, 53, ${(0.28 + charge * 0.62).toFixed(2)})`;
+      ctx.lineWidth = 1.8 + charge * 2.2;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -time * 120;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Charging neon plasma orb at emitter tip
+      const orbR = 5 + charge * 7 + Math.sin(time * 36) * 1.4;
+      const og = ctx.createRadialGradient(sx, sy, 1, sx, sy, orbR * 2);
+      og.addColorStop(0, '#ffffff');
+      og.addColorStop(0.45, '#a3e635');
+      og.addColorStop(1, 'rgba(163, 230, 53, 0)');
+      ctx.fillStyle = og;
+      ctx.beginPath(); ctx.arc(sx, sy, orbR * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Cosmic Alien Glow Aura
+    const ag = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, w * 0.78);
+    ag.addColorStop(0, charging ? 'rgba(163, 230, 53, 0.52)' : 'rgba(74, 222, 128, 0.28)');
+    ag.addColorStop(0.7, 'rgba(139, 92, 246, 0.16)');
+    ag.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    ctx.fillStyle = ag;
+    ctx.beginPath(); ctx.arc(0, 0, w * 0.78, 0, Math.PI * 2); ctx.fill();
+
+    // 3. Twin Bobbing Comic Alien Antennae behind the top puffs
+    const antSway = Math.sin(time * 7 + ent.seed) * 3.5;
+    for (const side of [-1, 1]) {
+      const ax = side * 18;
+      const ay = -h * 0.42;
+      const tipX = side * 26 + antSway * side;
+      const tipY = -h * 0.72;
+      ctx.strokeStyle = '#072219';
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(ax + side * 4, ay - 12, tipX, tipY); ctx.stroke();
+      ctx.strokeStyle = '#84cc16';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.fillStyle = '#072219';
+      ctx.beginPath(); ctx.arc(tipX, tipY, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = charging ? '#fef08a' : '#bef264';
+      ctx.beginPath(); ctx.arc(tipX, tipY, 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 4. Sculpted Toxic-Lime Comic Alien Cloud Body
+    const puffs = [
+      { x: -w * 0.29, y: h * 0.05, r: r * 0.86 },
+      { x: -w * 0.12, y: -h * 0.16, r: r * 1.02 },
+      { x: w * 0.14,  y: -h * 0.14, r: r * 0.98 },
+      { x: w * 0.30,  y: h * 0.06, r: r * 0.84 },
+      { x: w * 0.10,  y: h * 0.17, r: r * 0.87 },
+      { x: -w * 0.14, y: h * 0.17, r: r * 0.86 },
+    ];
+    // Thick dark-emerald comic ink outline
+    ctx.fillStyle = '#062018';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3.2, 0, Math.PI * 2); ctx.fill(); }
+    // Deep cosmic-violet/green underside shadow
+    ctx.fillStyle = '#15803d';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y + 1.3, p.r, 0, Math.PI * 2); ctx.fill(); }
+    // Vibrant alien-lime body
+    ctx.fillStyle = '#4ade80';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 1.2, p.y - 1.4, p.r * 0.90, 0, Math.PI * 2); ctx.fill(); }
+    // Bright neon-chartreuse top highlight puffs
+    ctx.fillStyle = charging ? '#d9f99d' : '#bef264';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 2.2, p.y - 3.6, p.r * 0.68, 0, Math.PI * 2); ctx.fill(); }
+
+    // 5. Sleek Mini UFO Saucer Crown perched on top of the alien cloud!
+    ctx.fillStyle = '#64748b';
+    ctx.strokeStyle = '#062018';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.38, 22, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Glowing UFO rim lights
+    for (let i = -2; i <= 2; i++) {
+      const lit = Math.floor(time * 8 + i) % 3 === 0;
+      ctx.fillStyle = lit ? '#fef08a' : '#38bdf8';
+      ctx.beginPath(); ctx.arc(i * 7.5, -h * 0.38, 2.0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 6. Expressive 3-Eyed Comic Alien Face (switches to hilarious shocked face if jumped over!)
+    const eyes = [[-13, -3, 4.6], [0, -11, 5.2], [13, -3, 4.6]];
+    for (const [ex, ey, er] of eyes) {
+      ctx.fillStyle = charging ? '#fef08a' : '#0f172a';
+      ctx.strokeStyle = '#062018';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(ex, ey, er, er * (ent.jumpedOver ? 1.2 : 1.05), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = charging ? '#062018' : '#a3e635';
+      ctx.beginPath(); ctx.arc(ex, ey + (ent.jumpedOver ? -1 : 0.4), er * 0.46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex - 1.3, ey - 1.5, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Alien mouth (shocked O if jumped over, wicked toothy grin while hunting/firing!)
+    ctx.strokeStyle = '#062018';
+    ctx.lineWidth = 2.8;
+    ctx.lineCap = 'round';
+    if (ent.jumpedOver) {
+      ctx.fillStyle = '#062018';
+      ctx.beginPath(); ctx.ellipse(0, 11, 5.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#062018';
+      ctx.beginPath();
+      ctx.arc(0, 7, 11, 0.14, Math.PI - 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Cute jagged comic alien fang teeth
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-6, 8.5); ctx.lineTo(-3.5, 13); ctx.lineTo(-1, 8.5);
+      ctx.moveTo(1, 8.5);  ctx.lineTo(3.5, 13);  ctx.lineTo(6, 8.5);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  drawAlienLaser(ctx, ent, time) {
+    ctx.save();
+    ctx.translate(ent.x, ent.y);
+    const angle = ent.angle ?? Math.PI / 2;
+    ctx.rotate(angle);
+
+    const len = 34;
+    const thick = 7.5 + Math.sin(time * 42 + ent.seed) * 1.1;
+
+    // 1. Glowing outer plasma halo
+    const lg = ctx.createRadialGradient(0, 0, 2, 0, 0, len * 0.72);
+    lg.addColorStop(0, 'rgba(163, 230, 53, 0.65)');
+    lg.addColorStop(0.6, 'rgba(74, 222, 128, 0.25)');
+    lg.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.ellipse(0, 0, len * 0.78, thick * 1.9, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Bold comic-book dark outline around plasma bolt
+    ctx.fillStyle = '#052e16';
+    ctx.beginPath();
+    ctx.roundRect(-len * 0.55, -(thick * 0.5 + 2.2), len * 1.1, thick + 4.4, (thick + 4.4) / 2);
+    ctx.fill();
+
+    // 3. Bright neon-lime plasma capsule
+    const bg = ctx.createLinearGradient(-len * 0.5, 0, len * 0.5, 0);
+    bg.addColorStop(0, '#4ade80');
+    bg.addColorStop(0.55, '#bef264');
+    bg.addColorStop(1, '#ffffff');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(-len * 0.5, -thick * 0.5, len, thick, thick / 2);
+    ctx.fill();
+
+    // 4. Crisp white-hot core streak
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-len * 0.32, -thick * 0.22, len * 0.72, thick * 0.44, thick * 0.22);
+    ctx.fill();
 
     ctx.restore();
   }
@@ -2557,21 +3267,24 @@ export class GameRenderer {
   drawPlayer(ctx, state) {
     const p = state.player;
     const charId = state.characterId;
-    const altitude = p.altitude;
-    const visualScale = p.scale;
+    const altitude = p.altitude || 0;
+    const visualScale = p.scale || 1;
+    const earthAlpha = 1 - Math.max(0, Math.min(1, state.spaceFactor || 0));
 
-    // 1. Dynamic Ocean Shadow (separates & softens during jump for crisp 3D depth)
-    ctx.save();
-    const shadowOffX = 12 + altitude * 30;
-    const shadowOffY = 16 + altitude * 36;
-    const shadowScale = visualScale * (0.92 - altitude * 0.24);
-    ctx.translate(p.x + shadowOffX, p.y + shadowOffY);
-    ctx.scale(shadowScale, shadowScale);
-    ctx.fillStyle = `rgba(2, 44, 72, ${0.28 - altitude * 0.12})`;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 34, 24, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // 1. Dynamic Ocean Shadow (separates & softens during jump; fades cleanly away in zero-G Outer Space!)
+    if (earthAlpha > 0.05) {
+      ctx.save();
+      const shadowOffX = 12 + altitude * 30;
+      const shadowOffY = 16 + altitude * 36;
+      const shadowScale = visualScale * (0.92 - altitude * 0.24);
+      ctx.translate(p.x + shadowOffX, p.y + shadowOffY);
+      ctx.scale(shadowScale, shadowScale);
+      ctx.fillStyle = `rgba(2, 44, 72, ${((0.28 - altitude * 0.12) * earthAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -2656,6 +3369,31 @@ export class GameRenderer {
     if (charId === 'Balloon') this.drawBalloonCraft(ctx, mode, state.time);
     else if (charId === 'Unidentified') this.drawUfoCraft(ctx, mode, state.time);
     else this.drawBiplaneCraft(ctx, charId === 'Pinkie', mode, state.time);
+
+    // Cute Glass Fishbowl Space Helmet over SwishFish's head while flying in Outer Space!
+    const sf = state.spaceFactor || 0;
+    if (sf > 0.35 && charId !== 'Unidentified') {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (sf - 0.35) / 0.45);
+      const hy = charId === 'Balloon' ? 22 : 3;
+      const hr = charId === 'Balloon' ? 11.5 : 13.5;
+      const hg = ctx.createRadialGradient(-3.5, hy - 4, 1.5, 0, hy, hr);
+      hg.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
+      hg.addColorStop(0.7, 'rgba(125, 211, 252, 0.12)');
+      hg.addColorStop(1, 'rgba(56, 189, 248, 0.46)');
+      ctx.fillStyle = hg;
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.88)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(0, hy, hr - 1.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, hy, hr - 3.4, Math.PI * 1.12, Math.PI * 1.48); ctx.stroke();
+      ctx.restore();
+    }
 
     // Shield Translucent Shimmering Dome with rotating light glint
     if (state.shieldActive) {

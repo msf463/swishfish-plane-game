@@ -4,6 +4,7 @@ import {
   WORLD_W,
   WORLD_H,
   SCALE_Y,
+  SPACE_WORLD_SCORE,
   SPEED_MODES,
   CONTROL_MODES,
   CHARACTERS,
@@ -82,6 +83,9 @@ export class GameEngine {
       shrinkActive: false,
       powerPackActive: false,
       magnetActive: false,
+      spaceFactor: 0,
+      spaceWarpTimer: 0,
+      spaceEntered: false,
     };
   }
 
@@ -104,6 +108,9 @@ export class GameEngine {
     this.state.shrinkActive = false;
     this.state.powerPackActive = false;
     this.state.magnetActive = false;
+    this.state.spaceFactor = 0;
+    this.state.spaceWarpTimer = 0;
+    this.state.spaceEntered = false;
 
     this.state.player = {
       x: WORLD_W / 2,
@@ -854,13 +861,17 @@ export class GameEngine {
     this.audio.playSfx('windGust');
 
     let blownCount = 0;
-    for (const ent of this.state.entities) {
-      if ((ent.kind === 'cloud' || ent.kind === 'storm') && !ent.blownAway && ent.y > -60 && ent.y < WORLD_H + 30) {
+    for (let i = this.state.entities.length - 1; i >= 0; i--) {
+      const ent = this.state.entities[i];
+      if (ent.kind === 'laser') {
+        this._spawnParticles(ent.x, ent.y, '#a3e635', 5, 110);
+        this.state.entities.splice(i, 1);
+      } else if ((ent.kind === 'cloud' || ent.kind === 'storm' || ent.kind === 'alien') && !ent.blownAway && ent.y > -60 && ent.y < WORLD_H + 30) {
         ent.blownAway = true;
         blownCount++;
         this.score += 500;
         this._addPopup(ent.x, ent.y, '+500', '#38bdf8', 22);
-        this._spawnParticles(ent.x, ent.y, '#ffffff', 8, 120);
+        this._spawnParticles(ent.x, ent.y, ent.kind === 'alien' ? '#a3e635' : '#ffffff', 8, 120);
       }
     }
     if (blownCount === 0) {
@@ -1149,6 +1160,25 @@ export class GameEngine {
       this.spawnTimer = this._nextSpawnDelay();
     }
 
+    // 7b. Outer Space Blast-Off Transition at 15,000 pts!
+    if (!this.state.spaceEntered && this.score >= SPACE_WORLD_SCORE) {
+      this.state.spaceEntered = true;
+      this.state.spaceWarpTimer = 2.8;
+      this.state.flashAlpha = 0.65;
+      this.state.screenShake = 0.52;
+      this.audio.playSfx('spaceWarp');
+      this._spawnShockwave(this.state.player.x, this.state.player.y, '#38bdf8', 120);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#fde047', 18, 185);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#38bdf8', 16, 175);
+      this._addPopup(this.state.player.x, this.state.player.y - 44, 'BLAST OFF! ✨', '#fde047', 21);
+    }
+    if (this.state.spaceEntered && this.state.spaceFactor < 1) {
+      this.state.spaceFactor = Math.min(1, this.state.spaceFactor + dt * 0.44);
+    }
+    if (this.state.spaceWarpTimer > 0) {
+      this.state.spaceWarpTimer = Math.max(0, this.state.spaceWarpTimer - dt);
+    }
+
     // 8. Move Entities & Collisions
     this._updateEntities(dt, pixelSpeed);
 
@@ -1394,7 +1424,12 @@ export class GameEngine {
       this._spawnNormalCloud(x);
     } else if (r <= 10) {
       const rp = Math.floor(Math.random() * 9) + 1;
-      if (rp === 1 && this.score > 3500) {
+      const activeAliens = this.state.spaceFactor > 0.65
+        ? this.state.entities.filter((e) => e.kind === 'alien' && !e.blownAway).length
+        : 99;
+      if (this.state.spaceFactor > 0.65 && (rp === 2 || rp === 3) && activeAliens < 2) {
+        this._spawnAlienCloud(Math.max(54, Math.min(WORLD_W - 54, x)));
+      } else if (rp === 1 && this.score > 3500) {
         this._spawnStormCloud(x);
       } else if (rp === 4 && !this.state.shieldActive && !this.state.jetActive && this.score >= (this.shieldSpawnCount + 1) * 6000) {
         this.shieldSpawnCount++;
@@ -1496,6 +1531,54 @@ export class GameEngine {
     });
   }
 
+  _spawnAlienCloud(x) {
+    const moveDir = Math.random() < 0.5 ? 1 : -1;
+    this.state.entities.push({
+      id: Math.random(),
+      kind: 'alien',
+      sizeTier: 2,
+      x,
+      y: -76,
+      w: 94,
+      h: 72,
+      flipX: false,
+      moveDir,
+      moveTimer: 0,
+      seed: Math.random() * 10,
+      jumpedOver: false,
+      blownAway: false,
+      laserState: 'idle',
+      laserTimer: 0.45 + Math.random() * 0.35,
+      laserCharge: 0,
+      aimX: x,
+      aimAngle: Math.PI / 2,
+      shotsFired: 0,
+    });
+  }
+
+  _spawnAlienLaser(alien) {
+    const speed = 365 * SPEED_SCALE;
+    const angle = alien.aimAngle ?? Math.PI / 2;
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed;
+    const sx = alien.x + Math.cos(angle) * 28;
+    const sy = alien.y + Math.sin(angle) * 28;
+    this.state.entities.push({
+      id: Math.random(),
+      kind: 'laser',
+      x: sx,
+      y: sy,
+      vx,
+      vy,
+      angle,
+      w: 18,
+      h: 36,
+      seed: Math.random() * 10,
+    });
+    this._spawnParticles(sx, sy, '#a3e635', 7, 115);
+    this.audio.playSfx('laser');
+  }
+
   _updateEntities(dt, pixelSpeed) {
     const p = this.state.player;
     const planeRadius = (this.state.shrinkActive ? 22 : 34);
@@ -1510,18 +1593,66 @@ export class GameEngine {
         continue;
       }
 
-      // Vertical scroll
-      ent.y += pixelSpeed * dt;
+      // Alien laser projectiles fly along their aimed velocity vector
+      if (ent.kind === 'laser') {
+        ent.x += ent.vx * dt;
+        ent.y += ent.vy * dt;
+        if (ent.y > WORLD_H + 60 || ent.y < -80 || ent.x < -60 || ent.x > WORLD_W + 60) {
+          this.state.entities.splice(i, 1);
+          continue;
+        }
+        const dist = Math.hypot(p.x - ent.x, p.y - ent.y);
+        if (dist < planeRadius * 0.72 + 11) {
+          const remove = this._handleCollision(ent);
+          if (remove) this.state.entities.splice(i, 1);
+          if (this.mode !== 'playing') return;
+        }
+        continue;
+      }
+
+      // Vertical scroll (Alien Clouds descend slightly slower while lining up laser shots!)
+      ent.y += (ent.kind === 'alien' ? pixelSpeed * 0.78 : pixelSpeed) * dt;
 
       // Horizontal cloud drift (reverses every 1.0s, matching PlayScene movementCloud = 1.0s)
-      if ((ent.kind === 'cloud' || ent.kind === 'storm') && ent.moveDir !== 0) {
-        ent.x += ent.moveDir * 105 * dt;
+      if ((ent.kind === 'cloud' || ent.kind === 'storm' || ent.kind === 'alien') && ent.moveDir !== 0) {
+        const hSpd = ent.kind === 'alien' ? (ent.laserState === 'charge' ? 32 : 88) : 105;
+        ent.x += ent.moveDir * hSpd * dt;
         ent.moveTimer += dt;
-        if (ent.moveTimer >= 1.0 || ent.x < 30 || ent.x > WORLD_W - 30) {
+        if (ent.moveTimer >= 1.0 || ent.x < 34 || ent.x > WORLD_W - 34) {
           ent.moveTimer = 0;
           ent.moveDir *= -1;
           ent.flipX = ent.moveDir > 0;
         }
+      }
+
+      // Falling Alien Cloud targeting telegraph -> fires dodgeable plasma laser beam!
+      if (ent.kind === 'alien' && !ent.jumpedOver && ent.y > 22 && ent.y < p.y - 105 && ent.shotsFired < 2) {
+        ent.laserTimer -= dt;
+        if (ent.laserState === 'idle' && ent.laserTimer <= 0) {
+          ent.laserState = 'charge';
+          ent.laserTimer = 0.62;
+          ent.laserCharge = 0;
+          // Lock fair downward trajectory toward player's current lane (clamped to +-26° cone)
+          const dx = p.x - ent.x;
+          const dy = Math.max(120, p.y - ent.y);
+          const rawAngle = Math.atan2(dy, dx);
+          ent.aimAngle = Math.max(Math.PI / 2 - 0.45, Math.min(Math.PI / 2 + 0.45, rawAngle));
+        } else if (ent.laserState === 'charge') {
+          ent.laserCharge = Math.min(1, 1 - ent.laserTimer / 0.62);
+          if (ent.laserTimer <= 0) {
+            this._spawnAlienLaser(ent);
+            ent.shotsFired++;
+            ent.laserState = 'cooldown';
+            ent.laserCharge = 0;
+            ent.laserTimer = 1.35;
+          }
+        } else if (ent.laserState === 'cooldown' && ent.laserTimer <= 0) {
+          ent.laserState = 'idle';
+          ent.laserTimer = 0.25;
+        }
+      } else if (ent.kind === 'alien') {
+        ent.laserState = 'idle';
+        ent.laserCharge = 0;
       }
 
       // Coin Magnet pulls yellow tokens smoothly toward the player's X!
@@ -1677,6 +1808,102 @@ export class GameEngine {
         this._emitHud();
       }
       return false;
+    }
+
+    if (ent.kind === 'alien') {
+      // Jumping or Jet Jump vaults safely over the Alien Cloud for bonus points!
+      if (p.isJumping || this.state.jetActive) {
+        if (!ent.jumpedOver) {
+          ent.jumpedOver = true;
+          this.score += 350;
+          this.singleJumpClouds++;
+          this.cloudMultiplier++;
+          this.highestCloudsJumped++;
+          this._addPopup(ent.x, ent.y - 16, '+350', '#a3e635', 22);
+          this._spawnParticles(ent.x, ent.y, '#a3e635', 8, 95);
+          this._checkScoreAchievements();
+        }
+        return false;
+      }
+
+      // Power Pack -> SMASH Alien Cloud for +400!
+      if (this.state.powerPackActive) {
+        this.score += 400;
+        this.roundStats.powerPackHits++;
+        this.audio.playSfx('smash');
+        this.state.screenShake = 0.3;
+        this._spawnShockwave(ent.x, ent.y, '#a3e635', 84);
+        this._spawnParticles(ent.x, ent.y, '#a3e635', 18, 165);
+        this._spawnParticles(ent.x, ent.y, '#fde047', 10, 140);
+        this._addPopup(ent.x, ent.y, '+400', '#a3e635', 23);
+        this._checkScoreAchievements();
+        return true;
+      }
+
+      // Shield absorbs an Alien Cloud hit!
+      if (this.state.shieldActive) {
+        this.state.shieldActive = false;
+        p.blinkTimer = 0.35;
+        this.state.screenShake = 0.5;
+        this.audio.playSfx('shieldBreak');
+        this._spawnShockwave(p.x, p.y, '#38bdf8', 90);
+        this._spawnParticles(ent.x, ent.y, '#38bdf8', 18, 160);
+        this._addPopup(p.x, p.y - 42, 'SHIELD SAVED!', '#38bdf8', 17);
+        return true;
+      }
+
+      // Unprotected crash -> Game Over!
+      this._triggerCloudCrash(ent);
+      return true;
+    }
+
+    if (ent.kind === 'laser') {
+      // Jumping or Jet Jump cleanly dodges above the laser bolt!
+      if (p.isJumping || this.state.jetActive) return false;
+
+      // Power Pack vaporizes lasers cleanly!
+      if (this.state.powerPackActive) {
+        this.score += 50;
+        this._spawnParticles(ent.x, ent.y, '#a3e635', 10, 130);
+        this._addPopup(ent.x, ent.y - 10, '+50', '#a3e635', 17);
+        return true;
+      }
+
+      // Shield blocks the laser bolt!
+      if (this.state.shieldActive) {
+        this.state.shieldActive = false;
+        p.blinkTimer = 0.35;
+        this.state.screenShake = 0.45;
+        this.audio.playSfx('shieldBreak');
+        this._spawnShockwave(p.x, p.y, '#38bdf8', 78);
+        this._spawnParticles(ent.x, ent.y, '#38bdf8', 14, 150);
+        this._addPopup(p.x, p.y - 40, 'SHIELD BLOCKED!', '#38bdf8', 17);
+        return true;
+      }
+
+      // Unprotected Laser Hit -> zaps fuel & resets multiplier!
+      this.cloudMultiplier = 0;
+      p.blinkTimer = 0.45;
+      this.state.flashAlpha = 0.72;
+      this.state.screenShake = 0.75;
+      this.audio.playSfx('laserHit');
+      this._spawnShockwave(p.x, p.y, '#a3e635', 74);
+      this._spawnParticles(p.x, p.y, '#a3e635', 16, 165);
+      this._addPopup(p.x, p.y - 40, 'LASER HIT!', '#a3e635', 20);
+      if (this.fuel > 0) {
+        this.fuel = Math.max(0, this.fuel - 1.5);
+        if (this.fuel <= 0 && !this.reserveActive) {
+          this._triggerOutOfFuel();
+        }
+      } else if (this.reserveActive) {
+        this.reservePercent = Math.max(0, this.reservePercent - 28);
+        if (this.reservePercent <= 0) {
+          this.reserveActive = false;
+          this._triggerOutOfFuel();
+        }
+      }
+      this._emitHud();
+      return true;
     }
 
     // Tokens (only collectible when NOT regular-jumping, or during Jet/PowerPack!)

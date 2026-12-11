@@ -9,6 +9,7 @@ export const WORLD_H = 640;
 export const SCALE_X = WORLD_W / 320;
 export const SCALE_Y = WORLD_H / 480;
 export const TROPHY_REWARD_TOKENS = 100;
+export const SPACE_WORLD_SCORE = 15000;
 
 export const SPEED_MODES = {
   FAST: 0,
