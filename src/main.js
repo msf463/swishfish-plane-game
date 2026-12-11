@@ -11,7 +11,8 @@ import { UIController } from './ui.js';
 function boot() {
   const isStandalone =
     window.navigator.standalone === true ||
-    window.matchMedia?.('(display-mode: standalone)').matches;
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches;
   if (isStandalone) {
     document.documentElement.classList.add('sf-standalone');
   }
