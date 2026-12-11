@@ -1143,10 +1143,16 @@ export class GameRenderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Pulsing cute rosy cheeks on happy/cute/jumped clouds
-    if (ent.jumpedOver || ent.variant === 3 || ent.variant === 5 || ent.variant === 6 || ent.variant === 7) {
+    // Pulsing cute rosy cheeks on happy/cute/jumped clouds (skip on angry/cool reactions)
+    const jumpReact = ent.jumpedOver
+      ? (typeof ent.jumpReaction === 'number' ? ent.jumpReaction : Math.floor((ent.seed || 0) * 10) % 6)
+      : -1;
+    const showCheeks = ent.jumpedOver
+      ? (jumpReact === 0 || jumpReact === 1 || jumpReact === 5)
+      : (ent.variant === 3 || ent.variant === 5 || ent.variant === 6 || ent.variant === 7);
+    if (showCheeks) {
       const cheekPulse = 1 + Math.sin(time * 5 + ent.seed) * 0.1;
-      ctx.fillStyle = 'rgba(251, 113, 133, 0.4)';
+      ctx.fillStyle = jumpReact === 5 ? 'rgba(244, 63, 94, 0.48)' : 'rgba(251, 113, 133, 0.4)';
       ctx.beginPath();
       ctx.ellipse(-16.5, 4.5, 4.8 * cheekPulse, 3.0 * cheekPulse, -0.1, 0, Math.PI * 2);
       ctx.ellipse(16.5, 4.5, 4.8 * cheekPulse, 3.0 * cheekPulse, 0.1, 0, Math.PI * 2);
@@ -1154,34 +1160,9 @@ export class GameRenderer {
       ctx.fillStyle = '#0d253f';
     }
 
-    // Live surprised reaction when jumped over! (wide sparkling eyes + "O" gasp + cartoon sweat drop!)
+    // 6 Varied Animated Cartoon Reactions when the plane jumps over this cloud!
     if (ent.jumpedOver) {
-      // Wide shocked eyes with glossy white sclera ring
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0d253f';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.arc(-9.5, -5.5, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(9.5, -5.5, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#0d253f';
-      ctx.beginPath(); ctx.arc(-9.5, -6.5, 2.8, 0, Math.PI * 2); ctx.arc(9.5, -6.5, 2.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(-10.5, -7.8, 1.2, 0, Math.PI * 2); ctx.arc(8.5, -7.8, 1.2, 0, Math.PI * 2); ctx.fill();
-      // Shocked "O" mouth with pink inner tongue
-      ctx.fillStyle = '#0d253f';
-      ctx.beginPath(); ctx.ellipse(0, 7.5, 5.4, 6.8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fb7185';
-      ctx.beginPath(); ctx.ellipse(0, 10.2, 3.2, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-      // Animated cartoon sweat drop popping off upper-right temple
-      const dropY = -14 + Math.sin(time * 10 + ent.seed) * 2.2;
-      ctx.fillStyle = '#38bdf8';
-      ctx.strokeStyle = '#0d253f';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(21, dropY - 5.5);
-      ctx.quadraticCurveTo(25, dropY + 1, 21, dropY + 4.5);
-      ctx.quadraticCurveTo(17, dropY + 1, 21, dropY - 5.5);
-      ctx.fill();
-      ctx.stroke();
+      this._drawCloudJumpReaction(ctx, jumpReact, time, ent.seed || 0, ent.jumpedTime || 0);
       ctx.restore();
       return;
     }
@@ -1308,6 +1289,232 @@ export class GameRenderer {
     }
 
     ctx.restore();
+  }
+
+  _drawCloudJumpReaction(ctx, reaction, time, seed, jumpedTime) {
+    // Crisp bouncy spring pop-in when freshly vaulted over
+    const age = jumpedTime > 0 ? Math.max(0, time - jumpedTime) : 1;
+    const pop = age < 0.28 ? 1 + Math.sin((age / 0.28) * Math.PI) * 0.22 : 1;
+    ctx.scale(pop, pop);
+
+    switch (reaction) {
+      case 0: {
+        // 0. Classic Shocked Gasp + Bobbing Sweat Drop (O_O)
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(-9.5, -5.5, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(9.5, -5.5, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath(); ctx.arc(-9.5, -6.6, 2.8, 0, Math.PI * 2); ctx.arc(9.5, -6.6, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-10.5, -7.8, 1.2, 0, Math.PI * 2); ctx.arc(8.5, -7.8, 1.2, 0, Math.PI * 2); ctx.fill();
+        // Shocked "O" mouth with pink inner tongue
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath(); ctx.ellipse(0, 7.5, 5.4, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath(); ctx.ellipse(0, 10.2, 3.2, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+        // Bobbing cartoon sweat drop
+        const dropY = -14 + Math.sin(time * 10 + seed) * 2.2;
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(21, dropY - 5.5);
+        ctx.quadraticCurveTo(25, dropY + 1, 21, dropY + 4.5);
+        ctx.quadraticCurveTo(17, dropY + 1, 21, dropY - 5.5);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+
+      case 1: {
+        // 1. Star-Struck Amazed Fan (★_★) with pulsing golden star eyes & big cheering grin!
+        const starPulse = 1 + Math.sin(time * 11 + seed) * 0.14;
+        for (const ex of [-9.5, 9.5]) {
+          ctx.save();
+          ctx.translate(ex, -5.2);
+          ctx.rotate(Math.sin(time * 6 + seed + ex) * 0.18);
+          ctx.scale(starPulse, starPulse);
+          this.drawStar(ctx, 0, 0, 5, 6.6, 3.1, '#fde047', '#0d253f');
+          ctx.restore();
+        }
+        // Joyful wide-open amazed grin
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath();
+        ctx.arc(0, 3.0, 10.8, 0.1, Math.PI - 0.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.ellipse(0, 9.5, 5.5, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Twinkling fanboy sparkles on cheeks
+        this._drawSparkleTwinkle(ctx, -21, -13, 3.6 + Math.sin(time * 9) * 1.0, '#fde047');
+        this._drawSparkleTwinkle(ctx, 21, -11, 3.2 + Math.cos(time * 9) * 1.0, '#ffffff');
+        break;
+      }
+
+      case 2: {
+        // 2. Dizzy Whooshed Swirl Eyes (@_@) + wavy stunned mouth + orbiting tiny stars!
+        const spin = time * 8.5;
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 2.0;
+        for (const [ex, dir] of [[-9.5, 1], [9.5, -1]]) {
+          ctx.save();
+          ctx.translate(ex, -5.0);
+          ctx.rotate(spin * dir);
+          ctx.beginPath();
+          for (let t = 0; t <= 22; t++) {
+            const a = (t / 22) * Math.PI * 3.4;
+            const sr = (t / 22) * 5.6;
+            const sx = Math.cos(a) * sr;
+            const sy = Math.sin(a) * sr;
+            if (t === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        // Wavy dizzy "~" mouth
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-9, 8.5);
+        ctx.quadraticCurveTo(-4.5, 4.5, 0, 8.5);
+        ctx.quadraticCurveTo(4.5, 12.5, 9, 8.5);
+        ctx.stroke();
+        // Tiny orbiting stars above head
+        for (let i = 0; i < 2; i++) {
+          const oa = time * 5.5 + i * Math.PI;
+          const ox = Math.cos(oa) * 14;
+          const oy = -18 + Math.sin(oa) * 3.2;
+          this.drawStar(ctx, ox, oy, 5, 3.8, 1.8, '#fde047', '#0d253f');
+        }
+        break;
+      }
+
+      case 3: {
+        // 3. Comically Grumpy / Shaken Fist (>Д<) with pulsing red comic anger-vein pop!
+        const shakeX = Math.sin(time * 34 + seed) * 1.2;
+        ctx.translate(shakeX, 0);
+        // Tight annoyed > < eyes
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 3.1;
+        ctx.beginPath();
+        ctx.moveTo(-14.5, -10); ctx.lineTo(-5.5, -4.5); ctx.lineTo(-14, -0.5);
+        ctx.moveTo(14.5, -10); ctx.lineTo(5.5, -4.5); ctx.lineTo(14, -0.5);
+        ctx.stroke();
+        // Comic shouting "hey!" mouth
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath();
+        ctx.moveTo(-9.5, 10.5);
+        ctx.quadraticCurveTo(0, 1.5, 9.5, 10.5);
+        ctx.quadraticCurveTo(0, 12.8, -9.5, 10.5);
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.ellipse(0, 9.5, 4.4, 2.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Pulsing red comic cross-vein pop (💢) on upper-right temple
+        const vp = 1 + Math.sin(time * 14) * 0.16;
+        ctx.save();
+        ctx.translate(18.5, -13.5);
+        ctx.scale(vp, vp);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(-4, -1.5); ctx.quadraticCurveTo(-1.2, -1.2, -1.5, -4);
+        ctx.moveTo(4, -1.5); ctx.quadraticCurveTo(1.2, -1.2, 1.5, -4);
+        ctx.moveTo(-4, 1.5); ctx.quadraticCurveTo(-1.2, 1.2, -1.5, 4);
+        ctx.moveTo(4, 1.5); ctx.quadraticCurveTo(1.2, 1.2, 1.5, 4);
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+
+      case 4: {
+        // 4. Cool Impressed Sunglasses (😎) sliding onto face + confident smirk!
+        const dropIn = age < 0.24 ? (1 - age / 0.24) * -12 : 0;
+        ctx.save();
+        ctx.translate(0, dropIn);
+        // Thick glossy cartoon shades
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 2.0;
+        // Left & right lenses
+        for (const lx of [-10, 10]) {
+          ctx.beginPath();
+          ctx.moveTo(lx - 7.5, -9.5);
+          ctx.lineTo(lx + 7.5, -9.5);
+          ctx.lineTo(lx + 6.2, -1.2);
+          ctx.quadraticCurveTo(lx, 1.8, lx - 6.2, -1.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        // Bridge + side arms
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-3.2, -7.2); ctx.lineTo(3.2, -7.2);
+        ctx.moveTo(-17.5, -8.5); ctx.lineTo(-21, -7.0);
+        ctx.moveTo(17.5, -8.5); ctx.lineTo(21, -7.0);
+        ctx.stroke();
+        // Animated white diagonal lens glint
+        const gl = Math.sin(time * 5 + seed) * 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-13.5 + gl, -7.8); ctx.lineTo(-9.5 + gl, -2.5);
+        ctx.moveTo(6.5 + gl, -7.8); ctx.lineTo(10.5 + gl, -2.5);
+        ctx.stroke();
+        ctx.restore();
+        // Smooth impressed side-smirk
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.arc(1.5, 5.2, 8.8, 0.12, Math.PI * 0.72);
+        ctx.stroke();
+        break;
+      }
+
+      case 5:
+      default: {
+        // 5. Heart-Eyes Adoring Fan (😍) with pulsing pink cartoon hearts + joyful cheering grin!
+        const hp = 1 + Math.sin(time * 10 + seed) * 0.14;
+        for (const hx of [-9.5, 9.5]) {
+          ctx.save();
+          ctx.translate(hx, -4.8);
+          ctx.scale(hp, hp);
+          ctx.fillStyle = '#fb7185';
+          ctx.strokeStyle = '#0d253f';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 5.0);
+          ctx.bezierCurveTo(-7.2, 0.6, -7.2, -5.6, -3.2, -5.6);
+          ctx.bezierCurveTo(-1.0, -5.6, 0, -3.4, 0, -2.4);
+          ctx.bezierCurveTo(0, -3.4, 1.0, -5.6, 3.2, -5.6);
+          ctx.bezierCurveTo(7.2, -5.6, 7.2, 0.6, 0, 5.0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Tiny glossy highlight dot on heart
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.beginPath(); ctx.arc(-2.4, -2.8, 1.2, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        // Happy cheering cat/smile grin
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath();
+        ctx.arc(0, 3.2, 9.8, 0.14, Math.PI - 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.ellipse(0, 9.2, 4.8, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+    }
   }
 
   _drawRadialLightningBolt(ctx, angle, startR, endR, seed, flickFrame) {

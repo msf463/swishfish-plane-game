@@ -1051,6 +1051,8 @@ export class GameEngine {
           if (t.step === 'jumpPractice') {
             if (this.state.player.isJumping && !ent.jumpedOver) {
               ent.jumpedOver = true;
+              ent.jumpReaction = this._pickJumpReaction();
+              ent.jumpedTime = this.state.time;
               this.singleJumpClouds++;
               this.cloudMultiplier++;
               this.score += 150;
@@ -1572,6 +1574,15 @@ export class GameEngine {
     }
   }
 
+  _pickJumpReaction() {
+    let pick = Math.floor(Math.random() * 6);
+    if (pick === this._lastJumpReaction) {
+      pick = (pick + 1 + Math.floor(Math.random() * 5)) % 6;
+    }
+    this._lastJumpReaction = pick;
+    return pick;
+  }
+
   _handleCollision(ent) {
     const p = this.state.player;
 
@@ -1580,6 +1591,8 @@ export class GameEngine {
       if (p.isJumping || this.state.jetActive) {
         if (!ent.jumpedOver) {
           ent.jumpedOver = true;
+          ent.jumpReaction = this._pickJumpReaction();
+          ent.jumpedTime = this.state.time;
           const pts = ent.sizeTier === 1 ? 75 : ent.sizeTier === 2 ? 150 : 300;
           this.score += pts;
           this.singleJumpClouds++;
