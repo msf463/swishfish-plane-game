@@ -281,7 +281,7 @@ export class UIController {
         break;
       case 'accountMode':
         this.audio.playSfx('click');
-        this.accountMode = param === 'signin' ? 'signin' : 'signup';
+        this.accountMode = param || 'pin';
         this.authMessage = null;
         this._renderAccount();
         break;
@@ -290,6 +290,9 @@ export class UIController {
         break;
       case 'accountSync':
         this._manualCloudSync();
+        break;
+      case 'copySyncLink':
+        this._copySyncLink();
         break;
       case 'accountSignOut':
         this._signOutAccount();
@@ -544,10 +547,13 @@ export class UIController {
     }
     if (this.el.menuAccountBtn) {
       const signedIn = this.cloud?.isSignedIn();
-      this.el.menuAccountBtn.classList.toggle('signed-in', !!signedIn);
+      const autoActive = this.cloud?.isAutoSaveActive();
+      this.el.menuAccountBtn.classList.toggle('signed-in', !!(signedIn || autoActive));
       if (signedIn) {
-        const label = d.callsign || (this.cloud.getUser()?.email || '').split('@')[0] || 'Synced';
+        const label = this.cloud.getDisplayName() || 'Synced';
         this.el.menuAccountBtn.textContent = `☁️ ${label.slice(0, 10)}`;
+      } else if (autoActive) {
+        this.el.menuAccountBtn.textContent = d.callsign ? `☁️ ${d.callsign.slice(0, 10)}` : '☁️ Auto';
       } else {
         this.el.menuAccountBtn.textContent = '☁️ Save';
       }
@@ -1182,16 +1188,19 @@ export class UIController {
     }).join('');
 
     const cloudSignedIn = this.cloud?.isSignedIn();
-    const cloudEmail = this.cloud?.getUser()?.email || '';
+    const cloudName = this.cloud?.getDisplayName() || '';
+    const cloudSub = cloudSignedIn
+      ? `☁️ Synced everywhere as ${this._escapeHtml(cloudName || 'Pilot')}`
+      : '☁️ Auto-saving on this device — set a 4-digit PIN to sync anywhere';
 
     this.el.hangarContent.innerHTML = `
       <div class="sf-card">
         <div class="sf-card-top" style="align-items:center">
           <div>
             <div class="sf-section-label" style="margin-top:0">Cloud Save &amp; Pilot Profile</div>
-            <div class="sf-card-sub">${cloudSignedIn ? `☁️ Synced as ${this._escapeHtml(cloudEmail)}` : 'Guest mode — create an account to keep your wallet forever'}</div>
+            <div class="sf-card-sub">${cloudSub}</div>
           </div>
-          <button class="sf-btn sm ${cloudSignedIn ? 'secondary' : 'primary'}" data-action="account">${cloudSignedIn ? 'Manage' : '☁️ Save'}</button>
+          <button class="sf-btn sm ${cloudSignedIn ? 'secondary' : 'primary'}" data-action="account">${cloudSignedIn ? 'Manage' : 'Set PIN'}</button>
         </div>
         <div class="sf-callsign-bar" style="margin-top:8px">
           <input id="hangarCallsignInput" class="sf-input" type="text" maxlength="16" value="${this._escapeHtml(d.callsign || '')}" placeholder="Enter username (2-16 chars)" />
@@ -1293,11 +1302,12 @@ export class UIController {
     this.onTiltUpdate(this.engine.getTiltNormalized());
   }
 
-  // --- Cloud Account & Wallet Save Screen ---
+  // --- Frictionless Cloud Save (Silent Auto-Save + 1-Step Username & 4-Digit PIN) ---
   showAccount() {
     this._hideAllScreens();
     this.currentScreen = 'account';
     this.authMessage = null;
+    this.accountMode = 'pin';
     this.el.account.classList.remove('sf-hidden');
     this.audio.playMusic('store');
     this._renderAccount();
@@ -1305,96 +1315,166 @@ export class UIController {
 
   _renderAccount() {
     const d = this.storage.data;
-    const signedIn = this.cloud?.isSignedIn();
-    const user = this.cloud?.getUser();
+    const hasPin = this.cloud?.hasPinAccount();
+    const isLegacyEmail = this.cloud?.isLegacyEmailSignedIn();
+    const displayName = this.cloud?.getDisplayName() || d.callsign || 'SwishFish Pilot';
+    const syncedLabel = this.cloud?.lastSyncedAt
+      ? new Date(this.cloud.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Auto-saving live';
     const msgHtml = this.authMessage
       ? `<div class="sf-auth-msg ${this.authMessage.type}">${this._escapeHtml(this.authMessage.text)}</div>`
       : '';
 
-    if (signedIn && user) {
-      const syncedLabel = this.cloud.lastSyncedAt
-        ? new Date(this.cloud.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : 'Just now';
+    if (hasPin || isLegacyEmail) {
+      const badgeNote = hasPin
+        ? 'Linked permanently on this device — zero logins needed when you come back!'
+        : `Signed in via email (${this._escapeHtml(this.cloud.getUser()?.email || '')}). Auto-login active.`;
       this.el.accountContent.innerHTML = `
         <div class="sf-card">
-          <div class="sf-section-label" style="margin-top:0">Signed In &amp; Auto-Saving</div>
-          <div class="sf-card-title" style="margin-top:4px">${this._escapeHtml(user.email || 'SwishFish Pilot')}</div>
-          <div class="sf-card-sub">Auto-login is active on this device. Last synced: ${this._escapeHtml(syncedLabel)}</div>
-          <div class="sf-go-stats" style="margin-top:10px">
+          <div class="sf-section-label" style="margin-top:0">☁️ Cloud Save Active</div>
+          <div class="sf-card-title" style="margin-top:4px;font-size:18px">${this._escapeHtml(displayName)}</div>
+          <div class="sf-card-sub">${badgeNote} Last synced: ${this._escapeHtml(syncedLabel)}</div>
+          <div class="sf-go-stats" style="margin-top:10px;grid-template-columns:repeat(2,1fr)">
             <div class="sf-go-stat"><span>Cloud Wallet</span><strong>★ ${d.tokens.toLocaleString()}</strong></div>
             <div class="sf-go-stat"><span>Best Score</span><strong>${d.bestScore.toLocaleString()}</strong></div>
           </div>
           ${msgHtml ? `<div style="margin-top:10px">${msgHtml}</div>` : ''}
           <div class="sf-menu-row" style="margin-top:12px">
             <button class="sf-btn secondary sm" data-action="accountSync">☁️ Sync Now</button>
-            <button class="sf-btn danger sm" data-action="accountSignOut">Sign Out</button>
+            <button class="sf-btn primary sm" data-action="copySyncLink">🔗 Copy Sync Link</button>
           </div>
+          <button class="sf-btn ghost sm" style="width:100%;margin-top:8px" data-action="accountSignOut">Switch Account</button>
         </div>
+
         <div class="sf-info-banner">
-          Your token wallet, all 25 upgrades, unlocked aircraft, 40 trophies, and high scores sync automatically across iPhone and desktop.
+          <b>Moving to Home Screen or another phone?</b> Just open SwishFish there and enter your Username + 4-digit PIN once (or paste your Sync Link) — your entire wallet, upgrades, fleet, and high scores appear instantly.
         </div>
       `;
       return;
     }
 
-    const isSignUp = this.accountMode !== 'signin';
-    this.el.accountContent.innerHTML = `
-      <div class="sf-info-banner">
-        Currently playing as a <b>Guest</b> (★ ${d.tokens.toLocaleString()} in wallet • Best ${d.bestScore.toLocaleString()}).
-        Create a free account to keep your wallet forever and auto-login whenever you return!
-      </div>
+    const showLegacy = this.accountMode === 'legacyEmail';
 
-      <div class="sf-tabs">
-        <button class="sf-tab-pill ${isSignUp ? 'active' : ''}" data-action="accountMode" data-param="signup">Create Account</button>
-        <button class="sf-tab-pill ${!isSignUp ? 'active' : ''}" data-action="accountMode" data-param="signin">Sign In</button>
-      </div>
-
-      <div class="sf-card">
-        ${msgHtml}
-        <div class="sf-form-stack">
-          ${
-            isSignUp
-              ? `<div>
-                  <label class="sf-field-label" for="authCallsign">Pilot Username (for Leaderboard)</label>
-                  <input id="authCallsign" class="sf-input" style="width:100%" type="text" maxlength="16" value="${this._escapeHtml(d.callsign || '')}" placeholder="e.g. Swishfish" autocomplete="username" />
-                </div>`
-              : ''
-          }
-          <div>
-            <label class="sf-field-label" for="authEmail">Email</label>
-            <input id="authEmail" class="sf-input" style="width:100%" type="email" placeholder="you@example.com" autocomplete="email" />
-          </div>
-          <div>
-            <label class="sf-field-label" for="authPassword">Password (6+ characters)</label>
-            <input id="authPassword" class="sf-input" style="width:100%" type="password" placeholder="••••••••" autocomplete="${isSignUp ? 'new-password' : 'current-password'}" />
-          </div>
-          <button class="sf-btn play-big" style="margin-top:4px;font-size:15px;padding:12px" data-action="accountSubmit" ${this.authBusy ? 'disabled' : ''}>
-            ${this.authBusy ? 'Connecting...' : isSignUp ? '☁️ Create Account & Save Wallet' : '☁️ Sign In & Restore Wallet'}
-          </button>
+    if (showLegacy) {
+      this.el.accountContent.innerHTML = `
+        <div class="sf-info-banner">
+          Sign in with your existing Email &amp; Password account to restore your wallet.
         </div>
-      </div>
-    `;
+        <div class="sf-card">
+          ${msgHtml}
+          <form id="sfCloudForm" class="sf-form-stack" autocomplete="on">
+            <div>
+              <label class="sf-field-label" for="authEmail">Email</label>
+              <input id="authEmail" name="username" class="sf-input" style="width:100%" type="email" placeholder="you@example.com" autocomplete="username" required />
+            </div>
+            <div>
+              <label class="sf-field-label" for="authPassword">Password</label>
+              <input id="authPassword" name="password" class="sf-input" style="width:100%" type="password" placeholder="••••••••" autocomplete="current-password" required />
+            </div>
+            <button type="submit" class="sf-btn play-big" style="margin-top:4px;font-size:15px;padding:12px" ${this.authBusy ? 'disabled' : ''}>
+              ${this.authBusy ? 'Signing In...' : '☁️ Sign In with Email'}
+            </button>
+          </form>
+          <button class="sf-btn ghost sm" style="width:100%;margin-top:10px" data-action="accountMode" data-param="pin">← Back to Username &amp; 4-Digit PIN</button>
+        </div>
+      `;
+    } else {
+      this.el.accountContent.innerHTML = `
+        <div class="sf-info-banner">
+          <b>☁️ Silent Auto-Save is ON!</b> Your wallet (<b>★ ${d.tokens.toLocaleString()}</b>) and progress already save automatically on this device.<br/>
+          Pick a <b>Username + 4-Digit PIN</b> once to lock your name and carry your wallet to your Home Screen app or any other device.
+        </div>
+
+        <div class="sf-card">
+          ${msgHtml}
+          <form id="sfCloudForm" class="sf-form-stack" autocomplete="on">
+            <div>
+              <label class="sf-field-label" for="pinUsername">Pilot Username (2–16 chars)</label>
+              <input id="pinUsername" name="username" class="sf-input" style="width:100%" type="text" maxlength="16" value="${this._escapeHtml(d.callsign || '')}" placeholder="e.g. Swishfish" autocomplete="username" autocapitalize="none" autocorrect="off" required />
+            </div>
+            <div>
+              <label class="sf-field-label" for="pinCode">4-Digit PIN (numbers only)</label>
+              <input id="pinCode" name="password" class="sf-input" style="width:100%" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="e.g. 1234" autocomplete="current-password" required />
+            </div>
+            <button type="submit" class="sf-btn play-big" style="margin-top:4px;font-size:15px;padding:12px" ${this.authBusy ? 'disabled' : ''}>
+              ${this.authBusy ? 'Saving...' : '☁️ Save / Sign In with PIN'}
+            </button>
+          </form>
+          <div class="sf-card-sub" style="margin-top:8px;text-align:center">
+            New username? Locks it instantly. Already have one? Restores your cloud wallet! Face ID / iCloud Passwords remembers it automatically.
+          </div>
+        </div>
+
+        <div class="sf-card">
+          <div class="sf-card-top" style="align-items:center">
+            <div>
+              <div class="sf-card-title" style="font-size:13px">Instant Transfer Link</div>
+              <div class="sf-card-sub">Copy a 1-tap link to move this wallet to Home Screen or desktop</div>
+            </div>
+            <button class="sf-btn secondary sm" data-action="copySyncLink">🔗 Copy</button>
+          </div>
+        </div>
+
+        <button class="sf-btn ghost sm" style="width:100%" data-action="accountMode" data-param="legacyEmail">Have an older Email/Password login?</button>
+      `;
+    }
+
+    const form = this.el.accountContent.querySelector('#sfCloudForm');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this._submitAuthForm();
+      });
+    }
   }
 
   async _submitAuthForm() {
     if (this.authBusy || !this.cloud) return;
-    const email = (this.root.querySelector('#authEmail')?.value || '').trim();
-    const password = this.root.querySelector('#authPassword')?.value || '';
-    const rawCallsign = this.root.querySelector('#authCallsign')?.value || this.storage.data.callsign || '';
-    const callsign = this.leaderboard ? this.leaderboard.sanitizeCallsign(rawCallsign) : rawCallsign.trim();
 
-    if (!email || !email.includes('@')) {
-      this.authMessage = { type: 'err', text: 'Please enter a valid email address.' };
+    if (this.accountMode === 'legacyEmail') {
+      const email = (this.root.querySelector('#authEmail')?.value || '').trim();
+      const password = this.root.querySelector('#authPassword')?.value || '';
+      if (!email || !email.includes('@')) {
+        this.authMessage = { type: 'err', text: 'Please enter a valid email address.' };
+        this._renderAccount();
+        return;
+      }
+      if (password.length < 6) {
+        this.authMessage = { type: 'err', text: 'Password must be at least 6 characters.' };
+        this._renderAccount();
+        return;
+      }
+      this.authBusy = true;
+      this.authMessage = null;
+      this._renderAccount();
+      const res = await this.cloud.signIn(email, password);
+      this.authBusy = false;
+      if (!res.ok) {
+        this.authMessage = { type: 'err', text: res.error || 'Could not sign in.' };
+        this._renderAccount();
+        return;
+      }
+      this.audio.playSfx('buy');
+      this.engine.syncCharacterFromStorage();
+      this._updateMenuStats();
+      this.showToast('☁️ Welcome Back!', `Wallet (★ ${this.storage.data.tokens.toLocaleString()}) restored!`);
+      this.authMessage = { type: 'ok', text: 'Wallet and progress restored!' };
       this._renderAccount();
       return;
     }
-    if (password.length < 6) {
-      this.authMessage = { type: 'err', text: 'Password must be at least 6 characters.' };
+
+    // Unified 1-Step Username + 4-Digit PIN flow
+    const rawUser = this.root.querySelector('#pinUsername')?.value || '';
+    const username = this.leaderboard ? this.leaderboard.sanitizeCallsign(rawUser) : rawUser.trim();
+    const pin = (this.root.querySelector('#pinCode')?.value || '').trim();
+
+    if (username.length < 2) {
+      this.authMessage = { type: 'err', text: 'Username must be 2–16 characters.' };
       this._renderAccount();
       return;
     }
-    if (this.accountMode !== 'signin' && callsign.length > 0 && callsign.length < 2) {
-      this.authMessage = { type: 'err', text: 'Username must be at least 2 characters.' };
+    if (!/^[0-9]{4,6}$/.test(pin)) {
+      this.authMessage = { type: 'err', text: 'PIN must be 4–6 digits (numbers only).' };
       this._renderAccount();
       return;
     }
@@ -1403,22 +1483,11 @@ export class UIController {
     this.authMessage = null;
     this._renderAccount();
 
-    const res =
-      this.accountMode === 'signin'
-        ? await this.cloud.signIn(email, password)
-        : await this.cloud.signUp(email, password, callsign);
-
+    const res = await this.cloud.claimOrLoginWithPin(username, pin);
     this.authBusy = false;
 
     if (!res.ok) {
-      this.authMessage = { type: 'err', text: res.error || 'Could not sign in.' };
-      this._renderAccount();
-      return;
-    }
-
-    if (res.needsConfirm) {
-      this.accountMode = 'signin';
-      this.authMessage = { type: 'ok', text: res.message };
+      this.authMessage = { type: 'err', text: res.error || 'Could not link username.' };
       this._renderAccount();
       return;
     }
@@ -1426,25 +1495,59 @@ export class UIController {
     this.audio.playSfx('buy');
     this.engine.syncCharacterFromStorage();
     this._updateMenuStats();
-    this.showToast('☁️ Cloud Save Active!', `Wallet (★ ${this.storage.data.tokens.toLocaleString()}) synced!`);
-    this.authMessage = { type: 'ok', text: 'Wallet and progress synced to your account!' };
+
+    // Also sync best score to Global Leaderboard automatically!
+    if (this.leaderboard?.isConfigured() && this.storage.data.bestScore > 0) {
+      this.leaderboard.syncBestScore().catch(() => {});
+    }
+
+    const isRestore = res.mode === 'login';
+    this.showToast(
+      isRestore ? `☁️ Welcome back, ${res.username}!` : `☁️ Locked in as ${res.username}!`,
+      `Wallet (★ ${this.storage.data.tokens.toLocaleString()}) synced & remembered!`
+    );
+    this.authMessage = {
+      type: 'ok',
+      text: isRestore
+        ? `Restored ${res.username}'s cloud wallet & progress! This device will auto-login from now on.`
+        : `Saved as ${res.username}! Auto-saving is now locked to your Username + PIN.`,
+    };
     this._renderAccount();
   }
 
   async _manualCloudSync() {
-    if (!this.cloud?.isSignedIn()) return;
+    if (!this.cloud) return;
     this.audio.playSfx('click');
+    await this.cloud.pullAutoSave();
     const ok = await this.cloud.pushProfileNow();
+    this.engine.syncCharacterFromStorage();
+    this._updateMenuStats();
     this.authMessage = ok
-      ? { type: 'ok', text: 'Cloud wallet & upgrades synced!' }
-      : { type: 'err', text: 'Sync failed — make sure profiles.sql has been run in Supabase.' };
+      ? { type: 'ok', text: 'Cloud wallet, upgrades & high scores synced!' }
+      : { type: 'err', text: 'Offline — progress is still safely saved on this device.' };
+    this._renderAccount();
+  }
+
+  async _copySyncLink() {
+    if (!this.cloud) return;
+    this.audio.playSfx('click');
+    await this.cloud.pushProfileNow();
+    const link = this.cloud.getSyncLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.showToast('🔗 Sync Link Copied!', 'Open it in Safari or on another device to load your wallet instantly.');
+      this.authMessage = { type: 'ok', text: 'Sync Link copied! Open it on any browser/device to transfer your wallet in 1 tap.' };
+    } catch {
+      window.prompt('Copy your personal SwishFish Sync Link:', link);
+    }
     this._renderAccount();
   }
 
   async _signOutAccount() {
-    await this.cloud?.signOut();
+    await this.cloud?.switchDeviceAccount();
     this.audio.playSfx('click');
-    this.authMessage = { type: 'ok', text: 'Signed out. Your local guest progress remains on this device.' };
+    this.authMessage = { type: 'ok', text: 'Unlinked from this device. Enter any Username + PIN to sign into another pilot.' };
     this._renderAccount();
   }
 

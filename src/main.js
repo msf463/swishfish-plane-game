@@ -53,7 +53,7 @@ function boot() {
 
   // Flush any pending cloud save if player closes the tab or switches apps on iPhone
   const flushCloud = () => {
-    if (cloud.isSignedIn()) cloud.pushProfileNow(true);
+    if (cloud.isAutoSaveActive() || cloud.isSignedIn()) cloud.pushProfileNow(true);
   };
   window.addEventListener('pagehide', flushCloud);
   document.addEventListener('visibilitychange', () => {

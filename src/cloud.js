@@ -1,11 +1,30 @@
-// SwishFish: The Plane Game — Zero-Dependency Supabase Auth & Cloud Save Client
-// Supports guest-first play, optional account creation/login, automatic silent re-login
-// on return visits (localStorage + persistent cookie backup), and safe cloud progress merge.
+// SwishFish: The Plane Game — Frictionless Cloud Save Client
+// Features:
+//  - Silent Automatic Cloud Save from Flight #1 (no signup required!)
+//  - Triple-layer persistence: localStorage + IndexedDB + 365-day Secure Cookie
+//  - 1-Step Unified Username + 4-Digit PIN (auto-creates or signs in & links device permanently)
+//  - 1-Tap "Copy Sync Link" (?sync=...) for instant Safari -> Home Screen / cross-device transfer
+//  - Full backward compatibility with legacy Email/Password accounts
 
 import { SUPABASE_CONFIG, isLeaderboardConfigured } from './config.js';
 
-const SESSION_KEY = 'swishfish_auth_session_v1';
-const COOKIE_NAME = 'sf_session_rt';
+const DEVICE_SECRET_KEY = 'swishfish_device_secret_v1';
+const DEVICE_COOKIE_NAME = 'sf_dev_sec';
+const ACCOUNT_META_KEY = 'swishfish_account_meta_v1';
+const LEGACY_SESSION_KEY = 'swishfish_auth_session_v1';
+const LEGACY_COOKIE_NAME = 'sf_session_rt';
+const IDB_NAME = 'swishfish_vault_v1';
+const IDB_STORE = 'kv';
+
+function generateDeviceSecret() {
+  const bytes = new Uint8Array(24);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return 'sf_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 function setCookie(name, val, days = 365) {
   try {
@@ -13,15 +32,14 @@ function setCookie(name, val, days = 365) {
     const secure = location.protocol === 'https:' ? '; Secure' : '';
     document.cookie = `${name}=${encodeURIComponent(val)}; expires=${exp}; path=/; SameSite=Lax${secure}`;
   } catch {
-    // ignore cookie errors in sandboxed iframes
+    // ignore
   }
 }
 
 function getCookie(name) {
   try {
     const prefix = `${name}=`;
-    const parts = document.cookie.split(';');
-    for (const raw of parts) {
+    for (const raw of document.cookie.split(';')) {
       const s = raw.trim();
       if (s.startsWith(prefix)) return decodeURIComponent(s.slice(prefix.length));
     }
@@ -39,10 +57,65 @@ function deleteCookie(name) {
   }
 }
 
+function openVaultDb() {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(null);
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGet(key) {
+  const db = await openVaultDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbSet(key, val) {
+  const db = await openVaultDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      if (val === null || val === undefined) {
+        tx.objectStore(IDB_STORE).delete(key);
+      } else {
+        tx.objectStore(IDB_STORE).put(val, key);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
 export class CloudAccountClient {
   constructor(storage) {
     this.storage = storage;
-    this.session = this._loadSession();
+    this.deviceSecret = this._loadDeviceSecretSync();
+    this.pinAccount = this._loadAccountMetaSync(); // { username, hasPin }
+    this.session = this._loadLegacySessionSync(); // legacy email/password session (optional)
     this.syncTimer = null;
     this.lastSyncedAt = null;
     this.syncState = 'idle'; // 'idle' | 'syncing' | 'saved' | 'error'
@@ -53,12 +126,43 @@ export class CloudAccountClient {
     return isLeaderboardConfigured();
   }
 
+  // True when user has locked a Username + PIN OR signed in with legacy Email/Password
   isSignedIn() {
+    return this.hasPinAccount() || this.isLegacyEmailSignedIn();
+  }
+
+  hasPinAccount() {
+    return Boolean(this.pinAccount && this.pinAccount.hasPin && this.pinAccount.username);
+  }
+
+  isLegacyEmailSignedIn() {
     return Boolean(this.session && this.session.access_token && this.session.user?.id);
   }
 
+  // True whenever silent cloud auto-save is active (always true when Supabase is configured!)
+  isAutoSaveActive() {
+    return this.isConfigured() && Boolean(this.deviceSecret);
+  }
+
+  getDisplayName() {
+    if (this.hasPinAccount()) return this.pinAccount.username;
+    if (this.isLegacyEmailSignedIn()) {
+      return this.storage.data.callsign || (this.session.user?.email || '').split('@')[0] || 'Synced';
+    }
+    return this.storage.data.callsign || '';
+  }
+
   getUser() {
+    if (this.hasPinAccount()) {
+      return { id: this.deviceSecret, username: this.pinAccount.username, email: '' };
+    }
     return this.session?.user || null;
+  }
+
+  getSyncLink() {
+    if (!this.deviceSecret) return '';
+    const base = `${location.origin}${location.pathname}`;
+    return `${base}?sync=${encodeURIComponent(this.deviceSecret)}`;
   }
 
   _baseUrl() {
@@ -73,9 +177,62 @@ export class CloudAccountClient {
     };
   }
 
-  _loadSession() {
+  _loadDeviceSecretSync() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
+      const fromLs = localStorage.getItem(DEVICE_SECRET_KEY);
+      if (fromLs && fromLs.length >= 16) return fromLs;
+    } catch {
+      // ignore
+    }
+    const fromCookie = getCookie(DEVICE_COOKIE_NAME);
+    if (fromCookie && fromCookie.length >= 16) return fromCookie;
+    return '';
+  }
+
+  async _persistDeviceSecret(secret) {
+    this.deviceSecret = secret || '';
+    if (!secret) {
+      try {
+        localStorage.removeItem(DEVICE_SECRET_KEY);
+      } catch {
+        // ignore
+      }
+      deleteCookie(DEVICE_COOKIE_NAME);
+      await idbSet(DEVICE_SECRET_KEY, null);
+      return;
+    }
+    try {
+      localStorage.setItem(DEVICE_SECRET_KEY, secret);
+    } catch {
+      // ignore
+    }
+    setCookie(DEVICE_COOKIE_NAME, secret, 365);
+    await idbSet(DEVICE_SECRET_KEY, secret);
+  }
+
+  _loadAccountMetaSync() {
+    try {
+      const raw = localStorage.getItem(ACCOUNT_META_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    return { username: '', hasPin: false };
+  }
+
+  async _persistAccountMeta(meta) {
+    this.pinAccount = meta || { username: '', hasPin: false };
+    try {
+      localStorage.setItem(ACCOUNT_META_KEY, JSON.stringify(this.pinAccount));
+    } catch {
+      // ignore
+    }
+    await idbSet(ACCOUNT_META_KEY, this.pinAccount);
+  }
+
+  _loadLegacySessionSync() {
+    try {
+      const raw = localStorage.getItem(LEGACY_SESSION_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.refresh_token) return parsed;
@@ -83,23 +240,23 @@ export class CloudAccountClient {
     } catch {
       // ignore
     }
-    // Fallback: recover refresh token from persistent cookie if Safari cleared localStorage!
-    const rt = getCookie(COOKIE_NAME);
+    const rt = getCookie(LEGACY_COOKIE_NAME);
     if (rt) {
       return { refresh_token: rt, access_token: '', expires_at: 0, user: null };
     }
     return null;
   }
 
-  _saveSession(sess) {
+  async _saveLegacySession(sess) {
     this.session = sess;
     if (!sess) {
       try {
-        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(LEGACY_SESSION_KEY);
       } catch {
         // ignore
       }
-      deleteCookie(COOKIE_NAME);
+      deleteCookie(LEGACY_COOKIE_NAME);
+      await idbSet(LEGACY_SESSION_KEY, null);
       return;
     }
     const clean = {
@@ -110,32 +267,259 @@ export class CloudAccountClient {
     };
     this.session = clean;
     try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(clean));
+      localStorage.setItem(LEGACY_SESSION_KEY, JSON.stringify(clean));
     } catch {
       // ignore
     }
     if (clean.refresh_token) {
-      setCookie(COOKIE_NAME, clean.refresh_token, 365);
+      setCookie(LEGACY_COOKIE_NAME, clean.refresh_token, 365);
     }
+    await idbSet(LEGACY_SESSION_KEY, clean);
   }
 
-  // Silently restore & refresh login when player returns to swishfish.com
+  // Silently restore device secret & cloud progress on launch (ZERO login required!)
   async initAutoLogin() {
-    if (!this.isConfigured() || !this.session?.refresh_token) return false;
-    const nowSec = Math.floor(Date.now() / 1000);
-    const needsRefresh = !this.session.access_token || !this.session.user?.id || (this.session.expires_at || 0) < nowSec + 180;
+    if (!this.isConfigured()) return false;
 
-    if (needsRefresh) {
-      const ok = await this.refreshSession();
-      if (!ok) return false;
+    // 1. Check for 1-tap Sync Link (?sync=<device_secret>) — e.g. Safari -> Home Screen transfer!
+    let importedViaLink = false;
+    try {
+      const url = new URL(location.href);
+      const syncParam = (url.searchParams.get('sync') || '').trim();
+      if (syncParam.length >= 16 && syncParam.length <= 128) {
+        await this._persistDeviceSecret(syncParam);
+        importedViaLink = true;
+        url.searchParams.delete('sync');
+        history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+      }
+    } catch {
+      // ignore
     }
 
-    await this.pullAndMergeProfile();
+    // 2. Recover device_secret from IndexedDB if iOS cleared localStorage/cookie
+    if (!this.deviceSecret) {
+      const fromIdb = await idbGet(DEVICE_SECRET_KEY);
+      if (typeof fromIdb === 'string' && fromIdb.length >= 16) {
+        await this._persistDeviceSecret(fromIdb);
+      }
+    }
+
+    // 3. Still brand new? Generate a silent persistent device_secret right now!
+    if (!this.deviceSecret) {
+      await this._persistDeviceSecret(generateDeviceSecret());
+    } else {
+      // Refresh all 3 persistence layers (localStorage + IndexedDB + 365-day cookie)
+      await this._persistDeviceSecret(this.deviceSecret);
+    }
+
+    // Also recover cached account meta from IndexedDB if needed
+    if (!this.pinAccount?.hasPin) {
+      const metaIdb = await idbGet(ACCOUNT_META_KEY);
+      if (metaIdb && metaIdb.hasPin && metaIdb.username) {
+        this.pinAccount = metaIdb;
+      }
+    }
+
+    // 4. Silently pull cloud auto-save for this device_secret
+    await this.pullAutoSave(importedViaLink);
+
+    // 5. Legacy Email/Password session recovery (preserves existing email accounts!)
+    if (!this.session?.refresh_token) {
+      const legIdb = await idbGet(LEGACY_SESSION_KEY);
+      if (legIdb && legIdb.refresh_token) {
+        this.session = legIdb;
+      }
+    }
+    if (this.session?.refresh_token) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const needsRefresh =
+        !this.session.access_token || !this.session.user?.id || (this.session.expires_at || 0) < nowSec + 180;
+      if (needsRefresh) {
+        await this.refreshLegacySession();
+      }
+      if (this.isLegacyEmailSignedIn()) {
+        await this.pullAndMergeLegacyProfile();
+      }
+    }
+
     this.onChange?.();
     return true;
   }
 
-  async refreshSession() {
+  async pullAutoSave(preferCloud = false) {
+    if (!this.isConfigured() || !this.deviceSecret) return false;
+    try {
+      const res = await fetch(`${this._baseUrl()}/rest/v1/rpc/sf_auto_load`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({ p_device_secret: this.deviceSecret }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!data || !data.found) {
+        // Brand-new device with local progress -> back it up silently right away!
+        const d = this.storage.data;
+        if (d.tokens > 0 || d.bestScore > 0 || d.gamesPlayed > 0 || d.callsign) {
+          await this.pushAutoSaveNow();
+        }
+        return true;
+      }
+
+      if (data.has_pin && data.username) {
+        await this._persistAccountMeta({ username: data.username, hasPin: true });
+      }
+      if (data.save_data && typeof data.save_data === 'object') {
+        if (preferCloud) {
+          this.storage.mergeFromCloud({ ...data.save_data, updatedAt: Date.now() });
+        } else {
+          this.storage.mergeFromCloud(data.save_data);
+        }
+      }
+      if (data.username && !this.storage.data.callsign) {
+        this.storage.data.callsign = data.username;
+        this.storage.save(false);
+      }
+
+      this.lastSyncedAt = data.updated_at || new Date().toISOString();
+      this.syncState = 'saved';
+      this.onChange?.();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Unified 1-Step Username + 4-Digit PIN (claims new username OR logs into existing username!)
+  async claimOrLoginWithPin(rawUsername, rawPin) {
+    if (!this.isConfigured()) return { ok: false, error: 'Cloud save not configured.' };
+    const username = String(rawUsername || '').trim().slice(0, 16);
+    const pin = String(rawPin || '').trim();
+
+    if (username.length < 2) {
+      return { ok: false, error: 'Username must be 2–16 characters.' };
+    }
+    if (!/^[0-9]{4,6}$/.test(pin)) {
+      return { ok: false, error: 'PIN must be 4–6 digits (numbers only).' };
+    }
+
+    if (!this.deviceSecret) {
+      await this._persistDeviceSecret(generateDeviceSecret());
+    }
+
+    try {
+      const saveSnapshot = { ...this.storage.data, callsign: username };
+      const res = await fetch(`${this._baseUrl()}/rest/v1/rpc/sf_claim_or_login`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({
+          p_username: username,
+          p_pin: pin,
+          p_device_secret: this.deviceSecret,
+          p_save_data: saveSnapshot,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        return {
+          ok: false,
+          error: data?.error || data?.message || `Could not link account (${res.status})`,
+        };
+      }
+
+      // Adopt the canonical device_secret returned by Supabase so this device stays linked forever!
+      if (data.device_secret) {
+        await this._persistDeviceSecret(data.device_secret);
+      }
+      await this._persistAccountMeta({ username: data.username || username, hasPin: true });
+
+      if (data.mode === 'login' && data.save_data && typeof data.save_data === 'object') {
+        this.storage.mergeFromCloud(data.save_data);
+      }
+      this.storage.data.callsign = data.username || username;
+      this.storage.save(false);
+
+      // Push merged progress right back up so both devices stay in sync
+      await this.pushAutoSaveNow();
+      this.lastSyncedAt = data.updated_at || new Date().toISOString();
+      this.syncState = 'saved';
+      this.onChange?.();
+
+      return { ok: true, mode: data.mode || 'created', username: data.username || username };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Network error — please try again.' };
+    }
+  }
+
+  // Switch account / unlink this device (creates fresh silent device_secret without deleting cloud data!)
+  async switchDeviceAccount() {
+    if (this.isLegacyEmailSignedIn()) {
+      await this.signOutLegacy();
+    }
+    await this._persistAccountMeta({ username: '', hasPin: false });
+    await this._persistDeviceSecret(generateDeviceSecret());
+    this.lastSyncedAt = null;
+    this.syncState = 'idle';
+    this.onChange?.();
+  }
+
+  // --- Silent Background Auto-Sync (runs on EVERY save!) ---
+  scheduleSync() {
+    if (!this.isConfigured()) return;
+    if (this.syncTimer) clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => {
+      this.syncTimer = null;
+      this.pushProfileNow(false);
+    }, 600);
+  }
+
+  async pushProfileNow(keepalive = false) {
+    if (!this.isConfigured()) return false;
+    let ok = false;
+    if (this.deviceSecret) {
+      ok = await this.pushAutoSaveNow(keepalive);
+    }
+    if (this.isLegacyEmailSignedIn()) {
+      const legOk = await this.pushLegacyProfileNow(keepalive);
+      ok = ok || legOk;
+    }
+    return ok;
+  }
+
+  async pushAutoSaveNow(keepalive = false) {
+    if (!this.isConfigured() || !this.deviceSecret) return false;
+    this.syncState = 'syncing';
+    const d = this.storage.data;
+    const payload = {
+      p_device_secret: this.deviceSecret,
+      p_username: this.pinAccount?.username || d.callsign || '',
+      p_tokens: Math.max(0, Math.floor(d.tokens || 0)),
+      p_best_score: Math.max(0, Math.floor(d.bestScore || 0)),
+      p_best_clouds: Math.max(0, Math.floor(d.bestClouds || 0)),
+      p_save_data: d,
+    };
+
+    try {
+      const res = await fetch(`${this._baseUrl()}/rest/v1/rpc/sf_auto_save`, {
+        method: 'POST',
+        keepalive,
+        headers: this._authHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        this.lastSyncedAt = new Date().toISOString();
+        this.syncState = 'saved';
+        return true;
+      }
+      this.syncState = 'error';
+      return false;
+    } catch {
+      this.syncState = 'error';
+      return false;
+    }
+  }
+
+  // --- Legacy Email / Password Support (for anyone who already created an email account) ---
+  async refreshLegacySession() {
     if (!this.isConfigured() || !this.session?.refresh_token) return false;
     try {
       const res = await fetch(`${this._baseUrl()}/auth/v1/token?grant_type=refresh_token`, {
@@ -145,67 +529,26 @@ export class CloudAccountClient {
       });
       if (!res.ok) {
         if (res.status === 400 || res.status === 401) {
-          this._saveSession(null);
+          await this._saveLegacySession(null);
         }
         return false;
       }
       const data = await res.json();
       if (!data.access_token) return false;
-      this._saveSession(data);
+      await this._saveLegacySession(data);
       return true;
     } catch {
       return false;
     }
   }
 
-  async _ensureFreshToken() {
+  async _ensureFreshLegacyToken() {
     if (!this.session?.refresh_token) return false;
     const nowSec = Math.floor(Date.now() / 1000);
     if (!this.session.access_token || (this.session.expires_at || 0) < nowSec + 60) {
-      return this.refreshSession();
+      return this.refreshLegacySession();
     }
     return true;
-  }
-
-  async signUp(email, password, callsign) {
-    if (!this.isConfigured()) return { ok: false, error: 'Cloud save not configured.' };
-    try {
-      const res = await fetch(`${this._baseUrl()}/auth/v1/signup`, {
-        method: 'POST',
-        headers: this._authHeaders(),
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-          data: { callsign: callsign || '' },
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        return { ok: false, error: data.msg || data.error_description || data.message || `Sign up failed (${res.status})` };
-      }
-
-      if (callsign && callsign.length >= 2) {
-        this.storage.data.callsign = callsign;
-        this.storage.save();
-      }
-
-      // If email confirmation is disabled, Supabase returns an active session right away
-      if (data.access_token && data.refresh_token) {
-        this._saveSession(data);
-        await this.pushProfileNow();
-        this.onChange?.();
-        return { ok: true, needsConfirm: false };
-      }
-
-      // If email confirmation is enabled in Supabase project settings
-      return {
-        ok: true,
-        needsConfirm: true,
-        message: 'Check your email to confirm your account, then sign in! (Your guest wallet is saved locally until you sign in.)',
-      };
-    } catch (err) {
-      return { ok: false, error: err?.message || 'Network error' };
-    }
   }
 
   async signIn(email, password) {
@@ -220,8 +563,8 @@ export class CloudAccountClient {
       if (!res.ok || !data.access_token) {
         return { ok: false, error: data.error_description || data.msg || data.message || 'Invalid email or password.' };
       }
-      this._saveSession(data);
-      await this.pullAndMergeProfile();
+      await this._saveLegacySession(data);
+      await this.pullAndMergeLegacyProfile();
       await this.pushProfileNow();
       this.onChange?.();
       return { ok: true };
@@ -230,7 +573,7 @@ export class CloudAccountClient {
     }
   }
 
-  async signOut() {
+  async signOutLegacy() {
     if (this.session?.access_token && this.isConfigured()) {
       try {
         await fetch(`${this._baseUrl()}/auth/v1/logout`, {
@@ -241,15 +584,11 @@ export class CloudAccountClient {
         // ignore
       }
     }
-    this._saveSession(null);
-    this.lastSyncedAt = null;
-    this.syncState = 'idle';
-    this.onChange?.();
+    await this._saveLegacySession(null);
   }
 
-  // Pull cloud profile & safely merge with any guest progress earned before sign-in
-  async pullAndMergeProfile() {
-    if (!(await this._ensureFreshToken()) || !this.session?.user?.id) return false;
+  async pullAndMergeLegacyProfile() {
+    if (!(await this._ensureFreshLegacyToken()) || !this.session?.user?.id) return false;
     try {
       const uid = encodeURIComponent(this.session.user.id);
       const res = await fetch(`${this._baseUrl()}/rest/v1/swishfish_profiles?user_id=eq.${uid}&select=*`, {
@@ -259,11 +598,9 @@ export class CloudAccountClient {
       if (!res.ok) return false;
       const rows = await res.json();
       if (!Array.isArray(rows) || rows.length === 0) {
-        // Brand-new cloud account: upload current local guest progress immediately!
-        await this.pushProfileNow();
+        await this.pushLegacyProfileNow();
         return true;
       }
-
       const cloud = rows[0].save_data || {};
       this.storage.mergeFromCloud(cloud);
       this.lastSyncedAt = rows[0].updated_at || new Date().toISOString();
@@ -275,21 +612,11 @@ export class CloudAccountClient {
     }
   }
 
-  scheduleSync() {
-    if (!this.isSignedIn() || !this.isConfigured()) return;
-    if (this.syncTimer) clearTimeout(this.syncTimer);
-    this.syncTimer = setTimeout(() => {
-      this.syncTimer = null;
-      this.pushProfileNow();
-    }, 650);
-  }
-
-  async pushProfileNow(keepalive = false) {
+  async pushLegacyProfileNow(keepalive = false) {
     if (!this.isConfigured() || !this.session?.user?.id) return false;
-    if (!keepalive && !(await this._ensureFreshToken())) return false;
+    if (!keepalive && !(await this._ensureFreshLegacyToken())) return false;
     if (!this.session?.access_token) return false;
 
-    this.syncState = 'syncing';
     const d = this.storage.data;
     const payload = {
       user_id: this.session.user.id,
@@ -311,15 +638,8 @@ export class CloudAccountClient {
         },
         body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        this.lastSyncedAt = payload.updated_at;
-        this.syncState = 'saved';
-        return true;
-      }
-      this.syncState = 'error';
-      return false;
+      return res.ok;
     } catch {
-      this.syncState = 'error';
       return false;
     }
   }
