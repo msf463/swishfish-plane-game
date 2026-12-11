@@ -1530,17 +1530,38 @@ export class GameEngine {
         }
       }
 
+      // Storm Cloud 3-phase synchronized lightning cycle (idle -> charge telegraph -> 360° strike!)
+      if (ent.kind === 'storm') {
+        const cycle = (this.state.time + ent.seed * 0.37) % 2.2;
+        if (cycle < 1.05) {
+          ent.zapState = 'idle';
+          ent.zapProgress = cycle / 1.05;
+        } else if (cycle < 1.48) {
+          ent.zapState = 'charge';
+          ent.zapProgress = (cycle - 1.05) / 0.43;
+        } else {
+          ent.zapState = 'strike';
+          ent.zapProgress = (cycle - 1.48) / 0.72;
+        }
+      }
+
       // Despawn off bottom
       if (ent.y > WORLD_H + 90) {
         this.state.entities.splice(i, 1);
         continue;
       }
 
-      // Collision Check (only while entity center is at or above plane center, matching PlayScene.m!)
-      if (ent.y <= p.y + 18) {
-        const entRadius = ent.w * (ent.kind === 'reserve' ? 0.45 : 0.4);
+      // Collision Check:
+      // - During an active 360° storm lightning strike, lightning bolts deal damage on ALL 360° sides!
+      // - Otherwise check while entity center is at or above plane center (matching PlayScene.m).
+      const isStorm360Strike = ent.kind === 'storm' && ent.zapState === 'strike';
+      if (isStorm360Strike || ent.y <= p.y + 18) {
+        const entRadius = isStorm360Strike
+          ? ent.w * 0.72
+          : ent.w * (ent.kind === 'reserve' ? 0.45 : 0.4);
+        const effPlaneR = isStorm360Strike ? planeRadius * 0.72 : planeRadius;
         const dist = Math.hypot(p.x - ent.x, p.y - ent.y);
-        if (dist < planeRadius + entRadius) {
+        if (dist < effPlaneR + entRadius) {
           const remove = this._handleCollision(ent);
           if (remove) {
             this.state.entities.splice(i, 1);
@@ -1634,8 +1655,9 @@ export class GameEngine {
         this.state.flashAlpha = 0.9;
         this.state.screenShake = 0.85;
         this.audio.playSfx('thunder');
-        this._spawnShockwave(p.x, p.y, '#fde047', 16, 86);
-        this._spawnParticles(p.x, p.y, '#fde047', 18, 170);
+        this._spawnShockwave(p.x, p.y, '#fde047', 86);
+        this._spawnParticles(p.x, p.y, '#fde047', 18, 175);
+        this._spawnParticles((p.x + ent.x) * 0.5, (p.y + ent.y) * 0.5, '#7dd3fc', 12, 140);
         this._addPopup(p.x, p.y - 40, 'ZAPPED! x0', '#fde047', 20);
         this.roundStats.lightningHits++;
         if (this.roundStats.lightningHits >= 5) this._checkAchievement('lightning5');

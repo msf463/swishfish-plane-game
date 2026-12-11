@@ -24,6 +24,19 @@ const ISLAND_TEMPLATES = [
 ];
 const ISLAND_LOOP_H = 2280;
 
+// Official SwishFish emblem silhouette (normalized [-1, 1], traced from IMG_3694.jpeg) for coin back indentation
+const SWISHFISH_COIN_EMBLEM = [
+  [0.243, -1.0], [0.382, -0.824], [0.559, -0.5], [0.669, -0.213], [0.676, 0.037],
+  [0.772, 0.007], [0.809, 0.213], [0.647, 0.257], [0.581, 0.485], [0.456, 0.713],
+  [0.324, 0.853], [0.132, 0.956], [-0.14, 1.0], [-0.294, 0.971], [-0.426, 0.897],
+  [-0.596, 0.728], [-0.625, 0.61], [-0.603, 0.456], [-0.596, 0.434], [-0.338, 0.632],
+  [-0.235, 0.684], [-0.103, 0.699], [-0.029, 0.676], [0.037, 0.618], [0.088, 0.434],
+  [-0.11, 0.412], [-0.132, 0.39], [-0.132, 0.25], [-0.088, 0.206], [0.037, 0.191],
+  [0.103, 0.103], [0.103, 0.029], [0.022, -0.103], [-0.081, -0.162], [-0.551, 0.029],
+  [-0.699, 0.0], [-0.772, -0.199], [-0.809, -0.434], [-0.493, -0.493], [-0.213, -0.603],
+  [0.022, -0.779],
+];
+
 const SEA_LIFE = [
   { kind: 'boat', x: 165, y: 310, dir: 1, speed: 9, sail: '#ffffff' },
   { kind: 'dolphins', x: 215, y: 690, dir: -1, speed: 14 },
@@ -1038,268 +1051,493 @@ export class GameRenderer {
   drawCloud(ctx, ent, time, biome) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
-    const bob = Math.sin(time * 3 + ent.seed) * 0.025;
-    const scale = (ent.zoomScale || 1) * (1 + bob);
-    ctx.scale(scale * (ent.flipX ? -1 : 1), scale);
+
+    // Organic cartoon squash-and-stretch breathing + subtle wind-drift lean
+    const phase = time * 2.8 + ent.seed;
+    const stretch = Math.sin(phase) * 0.026;
+    const zoom = ent.zoomScale || 1;
+    const jumpPop = ent.jumpedOver ? 1 + Math.abs(Math.sin(time * 12 + ent.seed)) * 0.045 : 1;
+    const lean = (ent.moveDir || 0) * 0.065 + Math.sin(time * 1.9 + ent.seed) * 0.028;
+    ctx.rotate(lean);
+    ctx.scale(zoom * jumpPop * (1 + stretch) * (ent.flipX ? -1 : 1), zoom * jumpPop * (1 - stretch * 0.85));
 
     const w = ent.w;
     const h = ent.h;
     const r = Math.min(w, h) * 0.34;
+    const b0 = Math.sin(time * 3.1 + ent.seed) * 1.1;
+    const b1 = Math.sin(time * 3.1 + ent.seed + 1.4) * 1.3;
+    const b2 = Math.sin(time * 3.1 + ent.seed + 2.8) * 1.1;
     const puffs = [
-      { x: -w * 0.28, y: h * 0.04, r: r * 0.85 },
-      { x: -w * 0.12, y: -h * 0.16, r: r * 1.0 },
-      { x: w * 0.14, y: -h * 0.13, r: r * 0.96 },
-      { x: w * 0.3, y: h * 0.05, r: r * 0.82 },
-      { x: w * 0.08, y: h * 0.16, r: r * 0.86 },
-      { x: -w * 0.14, y: h * 0.16, r: r * 0.84 },
+      { x: -w * 0.29, y: h * 0.05 + b0 * 0.5, r: r * 0.86 + b0 * 0.4 },
+      { x: -w * 0.13, y: -h * 0.17 + b1 * 0.4, r: r * 1.04 + b1 * 0.4 },
+      { x: w * 0.15, y: -h * 0.14 + b2 * 0.4, r: r * 0.98 + b2 * 0.4 },
+      { x: w * 0.31, y: h * 0.06 + b0 * 0.5, r: r * 0.84 + b0 * 0.35 },
+      { x: w * 0.11, y: h * 0.17 - b1 * 0.3, r: r * 0.88 },
+      { x: -w * 0.13, y: h * 0.17 - b2 * 0.3, r: r * 0.86 },
     ];
 
     // Golden victory halo if player just vaulted over this cloud!
     if (ent.jumpedOver) {
-      const hg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, w * 0.72);
-      hg.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+      const hg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, w * 0.78);
+      hg.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
+      hg.addColorStop(0.65, 'rgba(250, 204, 21, 0.2)');
       hg.addColorStop(1, 'rgba(254, 240, 138, 0)');
       ctx.fillStyle = hg;
       ctx.beginPath();
-      ctx.arc(0, 0, w * 0.72, 0, Math.PI * 2);
+      ctx.arc(0, 0, w * 0.78, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Crisp cartoon ink outline
-    ctx.fillStyle = '#0f172a';
+    const warm = biome && biome.warmth > 0.5;
+
+    // 1. Thick studio comic-book ink outline (matching the Plane Game logo ink!)
+    ctx.fillStyle = '#0d253f';
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r + 2.6, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.r + 3.0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Cool sky-blue / sunset underside cel-shading
-    ctx.fillStyle = biome && biome.warmth > 0.5 ? '#fed7aa' : '#cbd5e1';
+    // 2. Rich cel-shaded underside cushion band
+    ctx.fillStyle = warm ? '#fdba74' : '#b7d8ee';
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y + 1, p.r, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y + 1.2, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Plush soft mid-tone body
-    ctx.fillStyle = biome && biome.warmth > 0.5 ? '#fff7ed' : '#f1f5f9';
+    // 3. Soft pastel sky-tinted mid-volume
+    ctx.fillStyle = warm ? '#ffedd5' : '#e2f2fc';
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x - 0.8, p.y - 1.2, p.r * 0.93, 0, Math.PI * 2);
+      ctx.arc(p.x - 0.8, p.y - 1.4, p.r * 0.92, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Bright top-lit specular cloud crown
+    // 4. Pure bright fluffy upper cloud body
     ctx.fillStyle = '#ffffff';
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x - 2.2, p.y - 3.2, p.r * 0.76, 0, Math.PI * 2);
+      ctx.arc(p.x - 1.8, p.y - 3.6, p.r * 0.78, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + live reactions!)
+    // 5. Hand-inked inner puff crease dimples & glossy top-left cartoon sheen arcs
+    ctx.strokeStyle = warm ? 'rgba(251, 146, 60, 0.42)' : 'rgba(147, 197, 228, 0.65)';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-w * 0.14, h * 0.16, r * 0.54, 0.4, 1.35);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w * 0.13, h * 0.16, r * 0.52, 1.75, 2.7);
+    ctx.stroke();
+
+    // Glossy white top highlight crescents (matching studio logo cloud sheen!)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = Math.max(2.2, r * 0.15);
+    ctx.beginPath();
+    ctx.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.72, Math.PI * 1.12, Math.PI * 1.56);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1.8, r * 0.11);
+    ctx.beginPath();
+    ctx.arc(puffs[2].x, puffs[2].y, puffs[2].r * 0.68, Math.PI * 1.18, Math.PI * 1.52);
+    ctx.stroke();
+
+    // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + richer live animations!)
     ctx.scale(ent.flipX ? -1 : 1, 1);
-    const fs = Math.max(0.55, w / 86);
+    const fs = Math.max(0.56, w / 84);
     ctx.scale(fs, fs);
-    ctx.strokeStyle = '#0f172a';
-    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#0d253f';
+    ctx.fillStyle = '#0d253f';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Cute rosy cheeks on happy/jumped clouds
-    if (ent.jumpedOver || ent.variant === 3 || ent.variant === 6 || ent.variant === 7) {
-      ctx.fillStyle = 'rgba(251, 113, 133, 0.35)';
+    // Pulsing cute rosy cheeks on happy/cute/jumped clouds
+    if (ent.jumpedOver || ent.variant === 3 || ent.variant === 5 || ent.variant === 6 || ent.variant === 7) {
+      const cheekPulse = 1 + Math.sin(time * 5 + ent.seed) * 0.1;
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.4)';
       ctx.beginPath();
-      ctx.ellipse(-16, 4, 4.5, 2.8, 0, 0, Math.PI * 2);
-      ctx.ellipse(16, 4, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(-16.5, 4.5, 4.8 * cheekPulse, 3.0 * cheekPulse, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(16.5, 4.5, 4.8 * cheekPulse, 3.0 * cheekPulse, 0.1, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#0d253f';
     }
 
-    // Live surprised reaction when jumped over!
+    // Live surprised reaction when jumped over! (wide sparkling eyes + "O" gasp + cartoon sweat drop!)
     if (ent.jumpedOver) {
-      ctx.beginPath();
-      ctx.arc(-9, -6, 4.2, 0, Math.PI * 2);
-      ctx.arc(9, -6, 4.2, 0, Math.PI * 2);
-      ctx.fill();
+      // Wide shocked eyes with glossy white sclera ring
       ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(-9.5, -5.5, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(9.5, -5.5, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.arc(-9.5, -6.5, 2.8, 0, Math.PI * 2); ctx.arc(9.5, -6.5, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-10.5, -7.8, 1.2, 0, Math.PI * 2); ctx.arc(8.5, -7.8, 1.2, 0, Math.PI * 2); ctx.fill();
+      // Shocked "O" mouth with pink inner tongue
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.ellipse(0, 7.5, 5.4, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.ellipse(0, 10.2, 3.2, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+      // Animated cartoon sweat drop popping off upper-right temple
+      const dropY = -14 + Math.sin(time * 10 + ent.seed) * 2.2;
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(-10, -7.5, 1.5, 0, Math.PI * 2);
-      ctx.arc(8, -7.5, 1.5, 0, Math.PI * 2);
+      ctx.moveTo(21, dropY - 5.5);
+      ctx.quadraticCurveTo(25, dropY + 1, 21, dropY + 4.5);
+      ctx.quadraticCurveTo(17, dropY + 1, 21, dropY - 5.5);
       ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 7, 5, 6.2, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
       return;
     }
 
-    // Periodic cute blink
-    const blinking = Math.sin(time * 1.4 + ent.seed * 3.1) > 0.96;
+    // Periodic cute blink + subtle eye glance
+    const blinkWave = Math.sin(time * 1.45 + ent.seed * 3.1);
+    const blinking = blinkWave > 0.955;
+    const glanceX = Math.sin(time * 1.1 + ent.seed * 2.3) * 1.2;
 
     switch (ent.variant) {
-      case 1: // Deadpan -_-
+      case 1: { // Deadpan -_- with slow bored eyebrow twitch
+        const browShift = Math.sin(time * 2.2 + ent.seed) > 0.85 ? -1.4 : 0;
         ctx.lineWidth = 3.2;
         ctx.beginPath();
-        ctx.moveTo(-14, -5); ctx.lineTo(-5, -5);
-        ctx.moveTo(5, -5); ctx.lineTo(14, -5);
-        ctx.moveTo(-13, 8); ctx.lineTo(13, 8);
+        ctx.moveTo(-14.5, -5 + browShift); ctx.lineTo(-4.5, -5 + browShift);
+        ctx.moveTo(4.5, -5); ctx.lineTo(14.5, -5);
+        ctx.moveTo(-12.5, 8); ctx.lineTo(12.5, 8);
         ctx.stroke();
         break;
-      case 2: // Mischievous smirk >:]
+      }
+      case 2: { // Mischievous smirk >:] with shifty pupils & animated brows
+        const browDip = Math.sin(time * 3.6 + ent.seed) * 1.1;
         if (blinking) {
           ctx.lineWidth = 2.8;
-          ctx.beginPath(); ctx.moveTo(-12, -1); ctx.lineTo(-4, -1); ctx.moveTo(4, -1); ctx.lineTo(12, -1); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-12.5, -1); ctx.lineTo(-4, -1); ctx.moveTo(4, -1); ctx.lineTo(12.5, -1); ctx.stroke();
         } else {
-          ctx.beginPath(); ctx.arc(-8, -1, 4.2, 0, Math.PI * 2); ctx.arc(8, -1, 4.2, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-9.2, -2.4, 1.4, 0, Math.PI * 2); ctx.arc(6.8, -2.4, 1.4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(-8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.arc(8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(-9.7 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.arc(7.3 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-14.5, -10.5 - browDip); ctx.lineTo(-3.5, -6.5 + browDip);
+        ctx.moveTo(14.5, -10.5 - browDip); ctx.lineTo(3.5, -6.5 + browDip);
+        ctx.stroke();
+        ctx.lineWidth = 3.1;
+        ctx.beginPath(); ctx.arc(0.5, 6.5, 9.5, 0.14, Math.PI * 0.76); ctx.stroke();
+        break;
+      }
+      case 3: { // Happy beaming :) with sparkly eyes & cheerful open grin
+        if (blinking) {
+          ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.arc(-9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(-9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.arc(9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(-10.3 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.arc(7.7 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(-7.6 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.arc(10.4 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.fill();
+        }
+        // Happy D-shaped comic smile with pink tongue
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath();
+        ctx.arc(0, 2.5, 10.5, 0.12, Math.PI - 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.ellipse(0, 9.2, 5.2, 3.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 4: { // Sleepy whistling u_u o with pulsing breath & drifting translucent snooze bubble!
+        const puff = Math.sin(time * 2.5 + ent.seed);
+        const mouthR = 4.6 + puff * 1.1;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.arc(-10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.beginPath(); ctx.arc(10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath(); ctx.arc(-1.5, 7, mouthR, 0, Math.PI * 2); ctx.fill();
+        // Cute expanding sleepy bubble right off the whistling mouth
+        const bubR = 4.0 + (puff + 1) * 2.6;
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(3.5 + bubR * 0.6, 6 - bubR * 0.3, bubR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        break;
+      }
+      case 5: { // Laughing >▽< with happy giggle bounce & open laughing mouth
+        const gigY = Math.abs(Math.sin(time * 8 + ent.seed)) * -1.4;
+        ctx.translate(0, gigY);
+        ctx.lineWidth = 3.1;
+        ctx.beginPath();
+        ctx.moveTo(-14.5, -10); ctx.lineTo(-6, -5); ctx.lineTo(-14.5, 0);
+        ctx.moveTo(14.5, -10); ctx.lineTo(6, -5); ctx.lineTo(14.5, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath();
+        ctx.arc(0, 3.2, 9.8, 0.14, Math.PI - 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.ellipse(0, 9.5, 4.8, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 6: { // Cute fluttering eyelashes ^^
+        const flutter = Math.sin(time * 4.2 + ent.seed) * 0.7;
         ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.moveTo(-14, -10); ctx.lineTo(-4, -7); ctx.moveTo(14, -10); ctx.lineTo(4, -7); ctx.stroke();
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(0, 7, 9, 0.15, Math.PI * 0.72); ctx.stroke();
-        break;
-      case 3: // Happy beaming :)
-        if (blinking) {
-          ctx.lineWidth = 2.8;
-          ctx.beginPath(); ctx.moveTo(-13, -6); ctx.lineTo(-5, -6); ctx.moveTo(5, -6); ctx.lineTo(13, -6); ctx.stroke();
-        } else {
-          ctx.beginPath(); ctx.arc(-9, -6, 4.2, 0, Math.PI * 2); ctx.arc(9, -6, 4.2, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-10.2, -7.4, 1.4, 0, Math.PI * 2); ctx.arc(7.8, -7.4, 1.4, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.arc(0, 2, 11, 0.2, Math.PI - 0.2); ctx.stroke();
-        break;
-      case 4: // Sleepy whistling u_u o
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(-10, -7, 5, 0.15, Math.PI - 0.15); ctx.stroke();
-        ctx.beginPath(); ctx.arc(10, -7, 5, 0.15, Math.PI - 0.15); ctx.stroke();
-        ctx.beginPath(); ctx.arc(-2, 7, 5.2, 0, Math.PI * 2); ctx.fill();
-        break;
-      case 5: // Laughing >▽<
-        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(-9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(-14, -10); ctx.lineTo(-6, -5); ctx.lineTo(-14, 0);
-        ctx.moveTo(14, -10); ctx.lineTo(6, -5); ctx.lineTo(14, 0);
-        ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 4, 10, 0.18, Math.PI - 0.18); ctx.stroke();
-        break;
-      case 6: // Cute eyelashes ^^
-        ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(-9, -4, 5, Math.PI + 0.2, -0.2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(9, -4, 5, Math.PI + 0.2, -0.2); ctx.stroke();
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(-13, -7); ctx.lineTo(-15, -10);
-        ctx.moveTo(-9, -9); ctx.lineTo(-9, -12);
-        ctx.moveTo(9, -9); ctx.lineTo(9, -12);
-        ctx.moveTo(13, -7); ctx.lineTo(15, -10);
+        ctx.moveTo(-13.5, -6.5); ctx.lineTo(-16, -9.8 + flutter);
+        ctx.moveTo(-9.2, -8.5); ctx.lineTo(-9.2, -12.2 + flutter);
+        ctx.moveTo(9.2, -8.5); ctx.lineTo(9.2, -12.2 + flutter);
+        ctx.moveTo(13.5, -6.5); ctx.lineTo(16, -9.8 + flutter);
         ctx.stroke();
         ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.arc(0, 3, 10, 0.2, Math.PI - 0.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 3.2, 10, 0.2, Math.PI - 0.2); ctx.stroke();
         break;
+      }
       case 7:
-      default: // Joyful ^◡^
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(-9, -4, 4.8, Math.PI + 0.2, -0.2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(9, -4, 4.8, Math.PI + 0.2, -0.2); ctx.stroke();
+      default: { // Joyful ^◡^ with happy bounce
+        const hopY = Math.sin(time * 4.5 + ent.seed) * 1.1;
+        ctx.translate(0, hopY);
+        ctx.lineWidth = 3.1;
+        ctx.beginPath(); ctx.arc(-9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
+        ctx.beginPath(); ctx.arc(9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 3, 11, 0.15, Math.PI - 0.15); ctx.stroke();
         break;
+      }
     }
 
     ctx.restore();
   }
 
+  _drawRadialLightningBolt(ctx, angle, startR, endR, seed, flickFrame) {
+    // Deterministic high-energy jagged comic bolt radiating outward at `angle`
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const px = -sin;
+    const py = cos;
+    const len = endR - startR;
+    const j1 = Math.sin(seed * 13.7 + flickFrame * 4.3 + angle * 5.1) * 9.5;
+    const j2 = Math.cos(seed * 19.3 + flickFrame * 5.7 + angle * 7.3) * 10.5;
+    const j3 = Math.sin(seed * 7.9 + flickFrame * 3.1 + angle * 9.7) * 6.5;
+
+    const p0x = cos * startR, p0y = sin * startR;
+    const p1x = cos * (startR + len * 0.34) + px * j1;
+    const p1y = sin * (startR + len * 0.34) + py * j1;
+    const p2x = cos * (startR + len * 0.68) + px * j2;
+    const p2y = sin * (startR + len * 0.68) + py * j2;
+    const p3x = cos * endR + px * j3;
+    const p3y = sin * endR + py * j3;
+
+    // Optional short forked branch halfway out
+    const branchSide = (j1 >= 0 ? 1 : -1);
+    const bEndX = cos * (startR + len * 0.82) + px * (j1 + branchSide * 13);
+    const bEndY = sin * (startR + len * 0.82) + py * (j1 + branchSide * 13);
+
+    // 1. Thick comic dark-navy silhouette glow behind bolt for contrast over blue sky
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.lineTo(p3x, p3y);
+    ctx.stroke();
+
+    // 2. Electric golden-amber outer bolt
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.lineTo(p3x, p3y);
+    ctx.moveTo(p1x, p1y); ctx.lineTo(bEndX, bEndY);
+    ctx.stroke();
+
+    // 3. White-hot crackling inner core
+    ctx.strokeStyle = '#fefce8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.lineTo(p3x, p3y);
+    ctx.stroke();
+  }
+
   drawStormCloud(ctx, ent, time) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
-    const pulse = 1 + Math.sin(time * 9 + ent.seed) * 0.035;
+
+    // Use synchronized zapState from engine (with clean time fallback for standalone rendering)
+    let zapState = ent.zapState;
+    let zapProgress = ent.zapProgress || 0;
+    if (!zapState) {
+      const cycle = (time + (ent.seed || 0) * 0.37) % 2.2;
+      if (cycle < 1.05) { zapState = 'idle'; zapProgress = cycle / 1.05; }
+      else if (cycle < 1.48) { zapState = 'charge'; zapProgress = (cycle - 1.05) / 0.43; }
+      else { zapState = 'strike'; zapProgress = (cycle - 1.48) / 0.72; }
+    }
+    const charging = zapState === 'charge';
+    const striking = zapState === 'strike';
+
+    // Electric rumble vibration during charge & 360° strike
+    if (charging || striking) {
+      const vib = striking ? 2.2 : 1.1 * zapProgress;
+      ctx.translate(Math.sin(time * 58 + ent.seed) * vib, Math.cos(time * 52 + ent.seed) * vib);
+    }
+    const pulse = 1 + Math.sin(time * (striking ? 18 : 7) + ent.seed) * (striking ? 0.045 : 0.028);
     ctx.scale(pulse, pulse);
 
     const w = ent.w;
     const h = ent.h;
     const r = Math.min(w, h) * 0.34;
-    const zapping = Math.floor(time * 2.8 + ent.seed) % 2 === 0;
+    const strikeReach = w * 0.75; // Matches exact 360° damage hitbox radius!
 
-    // Subtle rain streaks falling under storm cloud
+    // 1. Subtle diagonal storm rain streaks falling underneath
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
     ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
     for (let i = -2; i <= 2; i++) {
-      const rx = i * 14;
-      const ry = ((time * 95 + i * 19) % 28) + h * 0.22;
+      const rx = i * 15;
+      const ry = ((time * 105 + i * 19) % 28) + h * 0.24;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - 3, ry + 11);
+      ctx.lineTo(rx - 3.5, ry + 11);
       ctx.stroke();
     }
 
-    // Electric amber-indigo danger aura
-    const glow = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, w * 0.78);
-    glow.addColorStop(0, zapping ? 'rgba(250, 204, 21, 0.45)' : 'rgba(99, 102, 241, 0.22)');
-    glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    // 2. Electric 360° danger field aura (charge telegraph -> full blazing 360° strike ring!)
+    const auraR = striking ? strikeReach * 1.12 : charging ? w * (0.62 + zapProgress * 0.16) : w * 0.68;
+    const glow = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, auraR);
+    if (striking) {
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.62)');
+      glow.addColorStop(0.55, 'rgba(250, 204, 21, 0.34)');
+      glow.addColorStop(0.85, 'rgba(56, 189, 248, 0.18)');
+      glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    } else if (charging) {
+      glow.addColorStop(0, `rgba(250, 204, 21, ${0.22 + zapProgress * 0.32})`);
+      glow.addColorStop(0.7, `rgba(99, 102, 241, ${0.18 + zapProgress * 0.14})`);
+      glow.addColorStop(1, 'rgba(99, 102, 241, 0)');
+    } else {
+      glow.addColorStop(0, 'rgba(71, 85, 105, 0.28)');
+      glow.addColorStop(1, 'rgba(71, 85, 105, 0)');
+    }
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, w * 0.78, 0, Math.PI * 2);
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing forked lightning bolts during active arc phase
-    if (zapping) {
+    // Charge-up telegraph dashed electric warning ring so players see the 360° blast coming!
+    if (charging) {
       ctx.save();
-      ctx.shadowColor = '#fde047';
-      ctx.shadowBlur = 10;
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.35 + zapProgress * 0.55})`;
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      const ringR = w * (0.52 + zapProgress * 0.22);
+      ctx.arc(0, 0, ringR, time * 5, time * 5 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 3. 360° RADIAL FORKED LIGHTNING BOLTS ON ALL SIDES DURING STRIKE!
+    if (striking) {
+      ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      for (const bx of [-18, 14]) {
-        ctx.beginPath();
-        ctx.moveTo(bx, h * 0.2);
-        ctx.lineTo(bx - 8, h * 0.48);
-        ctx.lineTo(bx + 5, h * 0.52);
-        ctx.lineTo(bx - 5, h * 0.86);
-        ctx.stroke();
+      const flickFrame = Math.floor(time * 18);
+
+      // Pulsing 360° electric shock perimeter ring marking the exact all-sides danger zone
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let s = 0; s <= 24; s++) {
+        const a = (s / 24) * Math.PI * 2;
+        const jitter = Math.sin(a * 9 + flickFrame * 2.7 + ent.seed) * 4.5;
+        const rr = strikeReach * 0.94 + jitter;
+        const sx = Math.cos(a) * rr;
+        const sy = Math.sin(a) * rr;
+        if (s === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      // 8 dramatic jagged lightning bolts blasting out 360° around EVERY side of the cloud!
+      const boltCount = 8;
+      const rotShift = Math.sin(flickFrame * 1.9 + ent.seed) * 0.14;
+      for (let i = 0; i < boltCount; i++) {
+        const angle = (i / boltCount) * Math.PI * 2 + rotShift;
+        const startR = r * 0.72;
+        const endR = strikeReach * (0.94 + (i % 2 === 0 ? 0.12 : 0.02));
+        this._drawRadialLightningBolt(ctx, angle, startR, endR, ent.seed + i * 1.7, flickFrame);
       }
       ctx.restore();
     }
 
+    // 4. Sculpted Comic-Book Storm Cloud Body (matching upgraded cloud puff artistry!)
     const puffs = [
-      { x: -w * 0.28, y: h * 0.05, r: r * 0.86 },
-      { x: -w * 0.11, y: -h * 0.16, r: r * 1.0 },
-      { x: w * 0.15, y: -h * 0.13, r: r * 0.96 },
-      { x: w * 0.3, y: h * 0.06, r: r * 0.84 },
-      { x: w * 0.08, y: h * 0.16, r: r * 0.88 },
-      { x: -w * 0.14, y: h * 0.16, r: r * 0.86 },
+      { x: -w * 0.29, y: h * 0.05, r: r * 0.88 },
+      { x: -w * 0.12, y: -h * 0.17, r: r * 1.04 },
+      { x: w * 0.15, y: -h * 0.14, r: r * 0.98 },
+      { x: w * 0.31, y: h * 0.06, r: r * 0.86 },
+      { x: w * 0.1, y: h * 0.17, r: r * 0.88 },
+      { x: -w * 0.14, y: h * 0.17, r: r * 0.87 },
     ];
 
-    ctx.fillStyle = '#090d16';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 2.8, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#1e293b';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y + 1, p.r, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#475569';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 1.5, p.y - 1.5, p.r * 0.86, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = zapping ? '#94a3b8' : '#64748b';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 2.5, p.y - 3, p.r * 0.65, 0, Math.PI * 2); ctx.fill(); }
+    // Thick comic outline (glows subtle electric tint during strike)
+    ctx.fillStyle = '#070b14';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3.2, 0, Math.PI * 2); ctx.fill(); }
+    // Deep indigo storm base
+    ctx.fillStyle = striking ? '#312e81' : '#1e293b';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y + 1.2, p.r, 0, Math.PI * 2); ctx.fill(); }
+    // Slate mid-body
+    ctx.fillStyle = striking ? '#475569' : '#334155';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 1.4, p.y - 1.4, p.r * 0.88, 0, Math.PI * 2); ctx.fill(); }
+    // Electric-lit cloud crown
+    ctx.fillStyle = striking ? '#cbd5e1' : charging ? '#94a3b8' : '#64748b';
+    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 2.4, p.y - 3.4, p.r * 0.68, 0, Math.PI * 2); ctx.fill(); }
 
-    // Iconic glowing lightning-bolt eyes + cheeky smirk!
+    // Crisp comic specular highlight arc on top-left puff
+    ctx.strokeStyle = striking ? 'rgba(254, 240, 138, 0.78)' : 'rgba(203, 213, 225, 0.45)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.68, Math.PI * 1.12, Math.PI * 1.54);
+    ctx.stroke();
+
+    // 5. Iconic glowing lightning-bolt eyes + wicked electric grin!
     ctx.save();
-    if (zapping) {
+    if (striking || charging) {
       ctx.shadowColor = '#facc15';
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = striking ? 12 : 6;
     }
-    ctx.strokeStyle = zapping ? '#fef08a' : '#0f172a';
-    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = striking ? '#fefce8' : charging ? '#fde047' : '#0b1120';
+    ctx.lineWidth = 3.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(-16, -12); ctx.lineTo(-9, -4); ctx.lineTo(-14, -3); ctx.lineTo(-8, 4); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(16, -12); ctx.lineTo(9, -4); ctx.lineTo(14, -3); ctx.lineTo(8, 4); ctx.stroke();
     ctx.restore();
 
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 7, 13, 0.25, Math.PI * 0.78); ctx.stroke();
+    // Mischievous storm grin (lights up electric yellow during 360° strike!)
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    if (striking) {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 6.5, 11.5, 0.15, Math.PI - 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 7, 13, 0.25, Math.PI * 0.78); ctx.stroke();
+    }
 
     ctx.restore();
   }
@@ -1326,53 +1564,231 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _traceSwishFishEmblem(ctx, radius) {
+    ctx.beginPath();
+    for (let i = 0; i < SWISHFISH_COIN_EMBLEM.length; i++) {
+      const [nx, ny] = SWISHFISH_COIN_EMBLEM[i];
+      const x = nx * radius;
+      const y = ny * radius;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  _drawSparkleTwinkle(ctx, x, y, r, color = '#ffffff') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(r * 0.16, -r * 0.16, r, 0);
+    ctx.quadraticCurveTo(r * 0.16, r * 0.16, 0, r);
+    ctx.quadraticCurveTo(-r * 0.16, r * 0.16, -r, 0);
+    ctx.quadraticCurveTo(-r * 0.16, -r * 0.16, 0, -r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   drawPickup(ctx, ent, time) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
     if (ent.kind === 'token' || ent.kind === 'bigToken') {
-      const r = ent.kind === 'bigToken' ? 18 : 13.5;
-      const spin = Math.cos(time * 4.4 + ent.seed);
-      const scaleX = Math.max(0.22, Math.abs(spin));
-      const edgeOff = (1 - scaleX) * 3.5 * (spin >= 0 ? 1 : -1);
+      const isBig = ent.kind === 'bigToken';
+      const r = isBig ? 19.5 : 14.8;
+      const angle = time * 4.2 + ent.seed;
+      const spin = Math.cos(angle);
+      const isFrontStar = spin >= 0;
+      const scaleX = Math.max(0.16, Math.abs(spin));
+      const thickness = (isBig ? 5.2 : 4.2) * (1 - scaleX * 0.72);
+      const edgeOff = thickness * (isFrontStar ? 1 : -1);
 
-      // Soft golden halo
-      const haloR = ent.kind === 'bigToken' ? r * 1.85 : r * 1.45;
-      const g = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, haloR);
-      g.addColorStop(0, ent.kind === 'bigToken' ? 'rgba(250, 204, 21, 0.55)' : 'rgba(254, 240, 138, 0.3)');
+      // Gentle joyful vertical float bob
+      ctx.translate(0, Math.sin(time * 4.6 + ent.seed) * 1.8);
+
+      // 1. Radiant warm cartoon golden aura
+      const haloR = isBig ? r * 1.95 : r * 1.55;
+      const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, haloR);
+      g.addColorStop(0, isBig ? 'rgba(250, 204, 21, 0.62)' : 'rgba(254, 240, 138, 0.36)');
+      g.addColorStop(0.65, isBig ? 'rgba(245, 158, 11, 0.2)' : 'rgba(250, 204, 21, 0.1)');
       g.addColorStop(1, 'rgba(250, 204, 21, 0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.fill();
 
-      // 3D metallic coin thickness rim
+      // 2. Unified thick comic-book black outline around the entire 3D extruded coin!
+      ctx.fillStyle = '#0d253f';
       ctx.save();
       ctx.translate(edgeOff, 0);
       ctx.scale(scaleX, 1);
-      ctx.fillStyle = '#a16207';
-      ctx.beginPath(); ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillRect(Math.min(0, edgeOff), -(r + 2.2), Math.abs(edgeOff), (r + 2.2) * 2);
+      ctx.save();
+      ctx.scale(scaleX, 1);
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.2, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
+      // 3. Chunky 3D Milled Gold Edge (metallic bronze-gold rim + bright reeded coin ridges!)
+      const edgeGrad = ctx.createLinearGradient(0, -r, 0, r);
+      edgeGrad.addColorStop(0, '#fde047');
+      edgeGrad.addColorStop(0.28, '#d97706');
+      edgeGrad.addColorStop(0.68, '#92400e');
+      edgeGrad.addColorStop(1, '#78350f');
+      ctx.fillStyle = edgeGrad;
+      ctx.save();
+      ctx.translate(edgeOff, 0);
       ctx.scale(scaleX, 1);
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(0, 0, r + 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillRect(Math.min(0, edgeOff), -r, Math.abs(edgeOff), r * 2);
 
-      const cg = ctx.createLinearGradient(-r, -r, r, r);
-      cg.addColorStop(0, '#fef08a');
-      cg.addColorStop(0.5, '#facc15');
-      cg.addColorStop(1, '#ca8a04');
-      ctx.fillStyle = cg;
+      // Horizontal milled coin edge ridges visible as coin rotates edge-on!
+      if (Math.abs(edgeOff) > 1.4) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+        ctx.lineWidth = 1.1;
+        const x0 = Math.min(0, edgeOff) + 0.5;
+        const x1 = Math.max(0, edgeOff) - 0.5;
+        for (let k = -3; k <= 3; k++) {
+          const ry = k * (r * 0.25);
+          ctx.beginPath();
+          ctx.moveTo(x0, ry);
+          ctx.lineTo(x1, ry);
+          ctx.stroke();
+        }
+      }
+
+      // 4. Main Spinning Coin Face (Front = Raised Cartoon Star | Back = Indented SwishFish Emblem!)
+      ctx.save();
+      ctx.scale(scaleX, 1);
+
+      // Outer beveled gold rim
+      const rimG = ctx.createLinearGradient(-r, -r, r, r);
+      rimG.addColorStop(0, '#fef9c3');
+      rimG.addColorStop(0.32, '#facc15');
+      rimG.addColorStop(0.75, '#eab308');
+      rimG.addColorStop(1, '#b45309');
+      ctx.fillStyle = rimG;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill();
+      // Recessed inner coin face bevel (cast top-left rim shadow + bottom-right bright rim catchlight)
+      const innerR = r * 0.79;
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, Math.PI * 0.72, Math.PI * 1.78); ctx.stroke();
+      ctx.strokeStyle = '#fef9c3';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, -Math.PI * 0.22, Math.PI * 0.72); ctx.stroke();
 
-      this.drawStar(ctx, 0, 0, 5, r * 0.62, r * 0.28, '#fefce8', '#a16207');
+      // Inner coin field fill
+      const faceG = ctx.createLinearGradient(-innerR, -innerR, innerR, innerR);
+      faceG.addColorStop(0, '#fde047');
+      faceG.addColorStop(0.5, '#facc15');
+      faceG.addColorStop(1, '#d97706');
+      ctx.fillStyle = faceG;
+      ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.fill();
 
-      // Diagonal specular shine glint
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      // Tiny cartoon mint dots around the outer bevel ring (classic arcade doubloon detail!)
+      if (scaleX > 0.35) {
+        const dotRing = r * 0.895;
+        ctx.fillStyle = 'rgba(146, 64, 14, 0.55)';
+        for (let i = 0; i < 8; i++) {
+          const da = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          ctx.beginPath();
+          ctx.arc(Math.cos(da) * dotRing, Math.sin(da) * dotRing, isBig ? 1.15 : 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (isFrontStar) {
+        // --- SIDE A: Raised Sculpted Cartoon Star ---
+        // Soft drop shadow beneath raised star
+        ctx.save();
+        ctx.translate(1.2, 1.5);
+        this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, 'rgba(120, 53, 15, 0.45)', null);
+        ctx.restore();
+
+        // Raised bright cartoon star
+        const starG = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
+        starG.addColorStop(0, '#ffffff');
+        starG.addColorStop(0.45, '#fef08a');
+        starG.addColorStop(1, '#eab308');
+        this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, starG, '#92400e');
+
+        // Crisp inner top highlight dot on star center
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.1, -r * 0.14, r * 0.14, r * 0.08, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // --- SIDE B: Indented / Debossed Official SwishFish Emblem (IMG_3694.jpeg) ---
+        const embR = r * 0.58;
+
+        // 1. Bright gold bottom-right rim catchlight (creates crisp pressed-in indentation illusion!)
+        ctx.save();
+        ctx.translate(1.15, 1.35);
+        this._traceSwishFishEmblem(ctx, embR);
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Deep recessed carved-gold interior fill
+        ctx.save();
+        this._traceSwishFishEmblem(ctx, embR);
+        const debossG = ctx.createLinearGradient(-embR, -embR, embR, embR);
+        debossG.addColorStop(0, '#92400e');
+        debossG.addColorStop(0.55, '#b45309');
+        debossG.addColorStop(1, '#d97706');
+        ctx.fillStyle = debossG;
+        ctx.fill();
+
+        // 3. Carved top-left inner cast shadow clipped cleanly inside the indentation
+        ctx.clip();
+        ctx.translate(1.5, 1.7);
+        this._traceSwishFishEmblem(ctx, embR);
+        ctx.fillStyle = '#ca8a04';
+        ctx.fill();
+        ctx.restore();
+
+        // 4. Crisp subtle stamped outline edge around indentation
+        ctx.save();
+        this._traceSwishFishEmblem(ctx, embR);
+        ctx.strokeStyle = 'rgba(120, 53, 15, 0.8)';
+        ctx.lineWidth = 1.05;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Sweeping glossy comic reflection band moving smoothly with coin rotation!
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2); ctx.clip();
+      const sweep = Math.sin(angle) * r * 1.15;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(-r * 0.28, -r * 0.32, r * 0.22, r * 0.1, -0.6, 0, Math.PI * 2);
+      ctx.moveTo(sweep - r * 0.32, -r);
+      ctx.lineTo(sweep + r * 0.06, -r);
+      ctx.lineTo(sweep - r * 0.28, r);
+      ctx.lineTo(sweep - r * 0.66, r);
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
+
+      ctx.restore(); // end scaleX coin face
+
+      // 6. Crisp 4-point cartoon twinkle sparkle glinting off the coin rim!
+      const tw = Math.sin(time * 5.2 + ent.seed * 2.1);
+      if (tw > 0.35 || isBig) {
+        const twScale = isBig ? (0.55 + (tw + 1) * 0.3) : (tw - 0.35) / 0.65;
+        this._drawSparkleTwinkle(ctx, -r * 0.62 * scaleX - 2, -r * 0.68, (isBig ? 6.2 : 4.6) * twScale, '#ffffff');
+      }
+      if (isBig) {
+        const tw2 = Math.cos(time * 4.7 + ent.seed);
+        if (tw2 > 0.1) {
+          this._drawSparkleTwinkle(ctx, r * 0.68 * scaleX + 2, r * 0.56, 4.8 * tw2, '#fef08a');
+        }
+      }
     } else if (ent.kind === 'reserve') {
       const r = 15;
       const pulse = 1 + Math.sin(time * 6) * 0.08;
