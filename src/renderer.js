@@ -9,24 +9,35 @@
 import { WORLD_W, WORLD_H } from './constants.js';
 
 const ISLAND_TEMPLATES = [
-  { type: 'pyramid', x: 256, y: 120, r: 68, rot: 0.08 },
-  { type: 'palm', x: 72, y: 265, r: 27, rot: -0.15 },
-  { type: 'atoll', x: 292, y: 410, r: 42, rot: 0.25 },
-  { type: 'village', x: 96, y: 545, r: 74, rot: -0.06 },
-  { type: 'volcano', x: 252, y: 775, r: 58, rot: 0.14 },
-  { type: 'palm', x: 64, y: 925, r: 29, rot: 0.1 },
-  { type: 'pyramid', x: 108, y: 1120, r: 64, rot: -0.12 },
-  { type: 'atoll', x: 290, y: 1250, r: 38, rot: -0.2 },
-  { type: 'village', x: 264, y: 1455, r: 70, rot: 0.09 },
-  { type: 'volcano', x: 88, y: 1645, r: 52, rot: -0.1 },
+  { type: 'pyramid', x: 254, y: 120, r: 72, rot: 0.08, seed: 1.1, lobes: 5 },
+  { type: 'palm', x: 70, y: 275, r: 30, rot: -0.15, seed: 2.4, lobes: 4 },
+  { type: 'lighthouse', x: 276, y: 440, r: 60, rot: 0.12, seed: 3.7, lobes: 6 },
+  { type: 'village', x: 96, y: 625, r: 78, rot: -0.06, seed: 4.9, lobes: 5 },
+  { type: 'atoll', x: 282, y: 830, r: 48, rot: 0.22, seed: 6.2, lobes: 6 },
+  { type: 'volcano', x: 102, y: 1025, r: 66, rot: -0.1, seed: 7.5, lobes: 5 },
+  { type: 'palm', x: 292, y: 1185, r: 31, rot: 0.14, seed: 8.8, lobes: 4 },
+  { type: 'cove', x: 112, y: 1365, r: 68, rot: -0.08, seed: 10.1, lobes: 6 },
+  { type: 'pyramid', x: 256, y: 1575, r: 68, rot: -0.12, seed: 11.4, lobes: 5 },
+  { type: 'atoll', x: 76, y: 1755, r: 44, rot: -0.2, seed: 12.7, lobes: 5 },
+  { type: 'village', x: 262, y: 1945, r: 74, rot: 0.09, seed: 14.0, lobes: 6 },
+  { type: 'lighthouse', x: 88, y: 2140, r: 56, rot: -0.14, seed: 15.3, lobes: 5 },
 ];
-const ISLAND_LOOP_H = 1820;
+const ISLAND_LOOP_H = 2280;
 
 const SEA_LIFE = [
-  { kind: 'boat', x: 165, y: 310, dir: 1, speed: 9 },
+  { kind: 'boat', x: 165, y: 310, dir: 1, speed: 9, sail: '#ffffff' },
   { kind: 'dolphins', x: 215, y: 690, dir: -1, speed: 14 },
-  { kind: 'boat', x: 140, y: 1040, dir: -1, speed: 8 },
-  { kind: 'dolphins', x: 180, y: 1420, dir: 1, speed: 13 },
+  { kind: 'manta', x: 125, y: 920, dir: 1, speed: 7 },
+  { kind: 'boat', x: 145, y: 1220, dir: -1, speed: 8, sail: '#fde047' },
+  { kind: 'dolphins', x: 205, y: 1500, dir: 1, speed: 13 },
+  { kind: 'manta', x: 240, y: 1840, dir: -1, speed: 6.5 },
+  { kind: 'boat', x: 175, y: 2060, dir: 1, speed: 8.5, sail: '#f87171' },
+];
+
+const SEAGULL_FLOCKS = [
+  { x: 110, y: 220, vx: 14, count: 3, seed: 0.4 },
+  { x: 245, y: 890, vx: -13, count: 4, seed: 2.1 },
+  { x: 160, y: 1590, vx: 12, count: 3, seed: 4.5 },
 ];
 
 const MIST_CLOUDS = [
@@ -47,8 +58,8 @@ function lerpRgb(c1, c2, t) {
   return `rgb(${r},${g},${b})`;
 }
 
-// Smooth biome progression as score climbs:
-// 0..5k: Tropical Lagoon | 5k..12k: Golden Hour Sunset | 12k..22k: Deep Twilight | 22k+: Aurora Dawn
+// Base Tropical Archipelago stays vibrant & sunny up to 20,000 pts!
+// At 20,000+ pts, smoothly transitions to higher-tier worlds (ready for Space & Store backgrounds).
 function getBiomePalette(score, jetActive) {
   if (jetActive) {
     return {
@@ -61,23 +72,22 @@ function getBiomePalette(score, jetActive) {
     };
   }
   const s = Math.max(0, score || 0);
-  const tropical = { top: [6, 148, 178], mid: [10, 185, 212], bot: [3, 122, 176], warmth: 0, twilight: 0 };
+  const tropical = { top: [6, 152, 184], mid: [12, 190, 218], bot: [3, 126, 180], warmth: 0, twilight: 0 };
   const sunset = { top: [194, 88, 92], mid: [16, 136, 168], bot: [234, 142, 92], warmth: 1, twilight: 0.15 };
   const twilight = { top: [24, 46, 102], mid: [15, 78, 132], bot: [34, 62, 124], warmth: 0.1, twilight: 1 };
   const dawn = { top: [20, 118, 152], mid: [52, 168, 182], bot: [242, 164, 118], warmth: 0.65, twilight: 0.25 };
 
   let a = tropical, b = tropical, t = 0;
-  if (s < 4500) {
+  if (s < 20000) {
     a = tropical; b = tropical; t = 0;
-  } else if (s < 10500) {
-    a = tropical; b = sunset; t = (s - 4500) / 6000;
-  } else if (s < 18000) {
-    a = sunset; b = twilight; t = (s - 10500) / 7500;
-  } else if (s < 26000) {
-    a = twilight; b = dawn; t = (s - 18000) / 8000;
+  } else if (s < 28000) {
+    a = tropical; b = sunset; t = (s - 20000) / 8000;
+  } else if (s < 38000) {
+    a = sunset; b = twilight; t = (s - 28000) / 10000;
+  } else if (s < 48000) {
+    a = twilight; b = dawn; t = (s - 38000) / 10000;
   } else {
-    // Cycle smoothly through scenic skies at ultra-high scores!
-    const cyc = ((s - 26000) / 10000) % 4;
+    const cyc = ((s - 48000) / 12000) % 4;
     const arr = [dawn, tropical, sunset, twilight, dawn];
     const idx = Math.floor(cyc);
     a = arr[idx]; b = arr[idx + 1]; t = cyc - idx;
@@ -118,10 +128,11 @@ export class GameRenderer {
 
     const biome = getBiomePalette(state.score, state.jetActive);
 
-    // 1. Dynamic Ocean + Caustic Shimmer + Sailboats & Dolphins + Archipelago Islands
+    // 1. Dynamic Ocean + Caustic Shimmer + Sailboats, Dolphins & Manta Rays + Lush Tropical Islands
     this.drawOcean(ctx, state.waterOffset, state.time, biome);
     this.drawSeaLife(ctx, state.islandOffset, state.time);
     this.drawIslands(ctx, state.islandOffset, state.time, biome);
+    this.drawSeagulls(ctx, state.islandOffset, state.time);
 
     // 2. Soft low-altitude atmospheric mist clouds (adds real 3D height feel!)
     this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
@@ -248,48 +259,120 @@ export class GameRenderer {
     const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
     ctx.save();
     for (const s of SEA_LIFE) {
-      const y = ((s.y + scroll) % ISLAND_LOOP_H) - 100;
-      if (y < -50 || y > WORLD_H + 50) continue;
-      const x = ((s.x + time * s.speed * s.dir) % (WORLD_W + 40) + WORLD_W + 40) % (WORLD_W + 40) - 20;
+      const y = ((s.y + scroll) % ISLAND_LOOP_H) - 120;
+      if (y < -60 || y > WORLD_H + 60) continue;
+      const x = ((s.x + time * s.speed * s.dir) % (WORLD_W + 48) + WORLD_W + 48) % (WORLD_W + 48) - 24;
       ctx.save();
       ctx.translate(x, y);
       if (s.kind === 'boat') {
-        // Tiny peaceful wooden sailboat with white V-wake!
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-        ctx.lineWidth = 1.5;
+        // Peaceful cartoon sailboat with crisp hull, colored sail & animated V-wake
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-s.dir * 2, 0);
-        ctx.lineTo(-s.dir * 18, -6);
-        ctx.moveTo(-s.dir * 2, 0);
-        ctx.lineTo(-s.dir * 18, 6);
+        ctx.moveTo(-s.dir * 3, 0);
+        ctx.lineTo(-s.dir * 20, -6.5);
+        ctx.moveTo(-s.dir * 3, 0);
+        ctx.lineTo(-s.dir * 20, 6.5);
         ctx.stroke();
-        ctx.fillStyle = '#92400e';
+
+        // Hull shadow + wooden boat hull
+        ctx.fillStyle = 'rgba(2, 44, 72, 0.25)';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 7, 3.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(2, 2.5, 8, 3.6, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ffffff';
+
+        ctx.fillStyle = '#92400e';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7.6, 3.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp triangular sail + mini jib
+        ctx.fillStyle = s.sail || '#ffffff';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, -1);
-        ctx.lineTo(s.dir * 5, -9);
-        ctx.lineTo(-s.dir * 4, -7);
+        ctx.lineTo(s.dir * 6.5, -10.5);
+        ctx.lineTo(-s.dir * 4.5, -7.5);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+      } else if (s.kind === 'manta') {
+        // Graceful cartoon manta ray gliding slowly through deep turquoise water
+        const wingFlap = Math.sin(time * 2.6 + s.y) * 2.2;
+        ctx.rotate(s.dir > 0 ? 0.12 : Math.PI - 0.12);
+        ctx.fillStyle = 'rgba(7, 52, 82, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.quadraticCurveTo(3, -11 - wingFlap, -6, -13 - wingFlap);
+        ctx.quadraticCurveTo(-4, -3, -9, 0);
+        ctx.quadraticCurveTo(-4, 3, -6, 13 + wingFlap);
+        ctx.quadraticCurveTo(3, 11 + wingFlap, 12, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Slender tail
+        ctx.strokeStyle = 'rgba(7, 52, 82, 0.25)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.quadraticCurveTo(-15, Math.sin(time * 3) * 2.5, -20, 0);
+        ctx.stroke();
       } else {
-        // Pair of playful turquoise-shadow dolphin silhouettes gliding in sync
-        for (const off of [0, 12]) {
-          const hop = Math.sin(time * 4.2 + off) * 3;
-          ctx.fillStyle = 'rgba(2, 44, 72, 0.26)';
+        // Pair of playful dolphins gliding & hopping with splash ripples
+        for (const off of [0, 13]) {
+          const hop = Math.sin(time * 4.2 + off) * 3.2;
+          ctx.fillStyle = 'rgba(2, 44, 72, 0.28)';
           ctx.beginPath();
-          ctx.ellipse(off * 0.7, off * 0.6 + hop, 7, 2.6, 0.25 * s.dir, 0, Math.PI * 2);
+          ctx.ellipse(off * 0.75, off * 0.55 + hop, 7.5, 2.7, 0.24 * s.dir, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.arc(off * 0.7, off * 0.6 + hop, 6 + Math.abs(hop), 0, Math.PI * 2);
+          ctx.arc(off * 0.75, off * 0.55 + hop, 6 + Math.abs(hop), 0, Math.PI * 2);
           ctx.stroke();
         }
       }
       ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  drawSeagulls(ctx, islandOffset, time) {
+    const scroll = ((islandOffset * 1.18 % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const f of SEAGULL_FLOCKS) {
+      const baseY = ((f.y + scroll) % ISLAND_LOOP_H) - 100;
+      if (baseY < -60 || baseY > WORLD_H + 60) continue;
+      const baseX = ((f.x + time * f.vx) % (WORLD_W + 80) + WORLD_W + 80) % (WORLD_W + 80) - 40;
+      for (let i = 0; i < f.count; i++) {
+        const gx = baseX + (i === 0 ? 0 : (i % 2 === 1 ? -1 : 1) * (10 + i * 5));
+        const gy = baseY + i * 9;
+        const flap = Math.sin(time * 7.5 + f.seed + i * 1.3) * 3.2;
+
+        // Soft shadow far below on the ocean
+        ctx.strokeStyle = 'rgba(2, 44, 72, 0.14)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(gx + 10 - 5, gy + 18 - flap * 0.6);
+        ctx.quadraticCurveTo(gx + 10 - 2, gy + 15, gx + 10, gy + 18);
+        ctx.quadraticCurveTo(gx + 10 + 2, gy + 15, gx + 10 + 5, gy + 18 - flap * 0.6);
+        ctx.stroke();
+
+        // Crisp white cartoon gull wings
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(gx - 6, gy - flap);
+        ctx.quadraticCurveTo(gx - 2.5, gy - 3, gx, gy);
+        ctx.quadraticCurveTo(gx + 2.5, gy - 3, gx + 6, gy - flap);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -311,189 +394,571 @@ export class GameRenderer {
   drawIslands(ctx, islandOffset, time, biome) {
     const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
     for (const isl of ISLAND_TEMPLATES) {
-      const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 140;
-      if (y < -140 || y > WORLD_H + 140) continue;
-      this.drawSingleIsland(ctx, isl.x, y, isl.r, isl.type, isl.rot || 0, time, biome);
+      const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 150;
+      if (y < -160 || y > WORLD_H + 160) continue;
+      this.drawSingleIsland(
+        ctx,
+        isl.x,
+        y,
+        isl.r,
+        isl.type,
+        isl.rot || 0,
+        time,
+        biome,
+        isl.seed || 1,
+        isl.lobes || 5
+      );
     }
   }
 
-  _organicCoastPath(ctx, r, lobes = 5) {
+  _organicCoastPath(ctx, r, lobes = 5, seed = 1, aspectY = 0.84) {
     ctx.beginPath();
-    const steps = 32;
+    const steps = 40;
     for (let i = 0; i <= steps; i++) {
       const a = (i / steps) * Math.PI * 2;
-      const wobble = 1 + 0.08 * Math.sin(a * lobes + 0.7) + 0.05 * Math.cos(a * 3 - 0.4);
+      const wobble =
+        1 +
+        0.095 * Math.sin(a * lobes + seed) +
+        0.055 * Math.cos(a * 3 - seed * 1.3) +
+        0.03 * Math.sin(a * 2 + seed * 2.1);
       const px = Math.cos(a) * r * wobble;
-      const py = Math.sin(a) * r * 0.82 * wobble;
+      const py = Math.sin(a) * r * aspectY * wobble;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
   }
 
-  drawSingleIsland(ctx, x, y, r, type, rot, time, biome) {
+  _drawCanopyClusters(ctx, r, seed, count = 8) {
+    // Rich cartoon foliage puffs around the island interior + colorful tropical flower accents
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + seed * 0.6;
+      const dist = r * (0.34 + (i % 3) * 0.11);
+      const bx = Math.cos(a) * dist;
+      const by = Math.sin(a) * dist * 0.8;
+      const br = r * (0.17 + (i % 2) * 0.05);
+      // Leafy drop shadow
+      ctx.fillStyle = 'rgba(20, 45, 10, 0.25)';
+      ctx.beginPath();
+      ctx.arc(bx + 2, by + 2.5, br, 0, Math.PI * 2);
+      ctx.fill();
+      // Main emerald bush puff
+      ctx.fillStyle = i % 2 === 0 ? '#4d7c0f' : '#65a30d';
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      // Sunlit lime top highlight
+      ctx.fillStyle = '#a3e635';
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.arc(bx - br * 0.26, by - br * 0.26, br * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // Tiny hibiscus tropical blossoms
+    const flowers = ['#f472b6', '#facc15', '#fb7185'];
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.65 + seed;
+      const fx = Math.cos(a) * r * 0.48;
+      const fy = Math.sin(a) * r * 0.36;
+      ctx.fillStyle = flowers[i % flowers.length];
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawBeachUmbrella(ctx, x, y, colorA = '#ef4444', colorB = '#ffffff', scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(2.5, 2.5, 7, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const a0 = (i / 6) * Math.PI * 2;
+      const a1 = ((i + 1) / 6) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0 ? colorA : colorB;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 6.8, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawRockCluster(ctx, x, y, s = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(2, 2.5, 8.5, 5.5, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#78716c';
+    ctx.strokeStyle = '#292524';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 6.5, 4.8, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#a8a29e';
+    ctx.beginPath();
+    ctx.ellipse(3.5, 1.5, 4.8, 3.6, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
 
-    // Outer shallow turquoise coral shelf
-    ctx.fillStyle = 'rgba(103, 232, 249, 0.3)';
-    this._organicCoastPath(ctx, r * 1.3, 5);
+    // 1. Deep sapphire shelf shadow + crystal turquoise coral shelf
+    ctx.fillStyle = 'rgba(2, 52, 84, 0.22)';
+    this._organicCoastPath(ctx, r * 1.4, lobes, seed);
     ctx.fill();
 
-    // Inner emerald-aqua reef
-    ctx.fillStyle = 'rgba(45, 212, 191, 0.34)';
-    this._organicCoastPath(ctx, r * 1.15, 5);
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.34)';
+    this._organicCoastPath(ctx, r * 1.3, lobes, seed);
     ctx.fill();
 
-    // Animated rolling white surf foam
-    const pulse = 1 + Math.sin(time * 2.4 + x * 0.05) * 0.032;
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.38)';
+    this._organicCoastPath(ctx, r * 1.15, lobes, seed);
+    ctx.fill();
+
+    // Subtle submerged colorful coral patches in the shallow reef
+    const coralColors = ['rgba(244, 114, 182, 0.32)', 'rgba(251, 146, 60, 0.3)', 'rgba(167, 139, 250, 0.28)'];
+    for (let i = 0; i < 4; i++) {
+      const ca = seed * 1.4 + i * 1.55;
+      const cx = Math.cos(ca) * r * 1.18;
+      const cy = Math.sin(ca) * r * 0.96;
+      ctx.fillStyle = coralColors[i % coralColors.length];
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.5 + (i % 2) * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Smooth animated double-ripple rolling white shoreline surf!
+    const wavePhase = (time * 0.65 + seed * 0.4) % 1;
+    const outerScale = 1.04 + wavePhase * 0.14;
     ctx.save();
-    ctx.scale(pulse, pulse);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash([10, 6]);
-    this._organicCoastPath(ctx, r * 1.07, 5);
+    ctx.scale(outerScale, outerScale);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - wavePhase) * 0.52})`;
+    ctx.lineWidth = 2.2;
+    this._organicCoastPath(ctx, r * 1.01, lobes, seed);
+    ctx.stroke();
+    ctx.restore();
+
+    const innerPulse = 1 + Math.sin(time * 2.5 + seed) * 0.025;
+    ctx.save();
+    ctx.scale(innerPulse, innerPulse);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([12, 7]);
+    this._organicCoastPath(ctx, r * 1.04, lobes, seed);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
 
+    // --- Type A: Crystal Coral Atoll ---
     if (type === 'atoll') {
-      // Ring-shaped tropical Coral Atoll with glowing crystal inner lagoon!
-      ctx.fillStyle = '#f6d580';
-      ctx.strokeStyle = '#b47b34';
-      ctx.lineWidth = 1.6;
-      this._organicCoastPath(ctx, r * 0.96, 5);
+      const sandGrad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.15, 0, 0, r);
+      sandGrad.addColorStop(0, '#fef3c7');
+      sandGrad.addColorStop(0.7, '#f6d580');
+      sandGrad.addColorStop(1, '#d99e3e');
+      ctx.fillStyle = sandGrad;
+      ctx.strokeStyle = '#9a6523';
+      ctx.lineWidth = 1.8;
+      this._organicCoastPath(ctx, r * 0.96, lobes, seed);
       ctx.fill();
       ctx.stroke();
 
-      // Inner emerald-cyan lagoon
-      ctx.fillStyle = '#22d3ee';
-      this._organicCoastPath(ctx, r * 0.56, 4);
+      // Crystal emerald-turquoise inner lagoon with shimmering ripple
+      const lagGrad = ctx.createRadialGradient(-4, -4, 3, 0, 0, r * 0.62);
+      lagGrad.addColorStop(0, '#67e8f9');
+      lagGrad.addColorStop(0.55, '#06b6d4');
+      lagGrad.addColorStop(1, '#0284c7');
+      ctx.fillStyle = lagGrad;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.6;
+      this._organicCoastPath(ctx, r * 0.58, 4, seed + 1);
       ctx.fill();
-      ctx.fillStyle = '#06b6d4';
-      this._organicCoastPath(ctx, r * 0.34, 4);
-      ctx.fill();
+      ctx.stroke();
 
-      this.drawPalmTree(ctx, -r * 0.65, -4, 0.72, time);
-      this.drawPalmTree(ctx, r * 0.6, 8, 0.68, time);
+      // Tiny wooden sandbar jetty + colorful striped umbrella + palms
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(r * 0.26, -3, 16, 6);
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(r * 0.26, -3, 16, 6);
+
+      this._drawBeachUmbrella(ctx, -r * 0.62, 14, '#f43f5e', '#ffffff', 0.92);
+      this.drawPalmTree(ctx, -r * 0.64, -10, 0.78, time);
+      this.drawPalmTree(ctx, r * 0.6, 12, 0.72, time + 0.8);
       ctx.restore();
       return;
     }
 
-    // Warm sunlit sandy beach
+    // 3. Sunlit Golden Sandy Beach (with warm wet-sand rim & cartoon outline)
     const sandGrad = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
-    sandGrad.addColorStop(0, '#fef08a');
-    sandGrad.addColorStop(0.7, '#f5cc6c');
-    sandGrad.addColorStop(1, '#d9a441');
+    sandGrad.addColorStop(0, '#fef3c7');
+    sandGrad.addColorStop(0.62, '#f6d071');
+    sandGrad.addColorStop(0.88, '#e3ad4b');
+    sandGrad.addColorStop(1, '#c98e32');
     ctx.fillStyle = sandGrad;
-    ctx.strokeStyle = '#9a6523';
-    ctx.lineWidth = 1.6;
-    this._organicCoastPath(ctx, r * 0.96, 5);
+    ctx.strokeStyle = '#854d0e';
+    ctx.lineWidth = 1.8;
+    this._organicCoastPath(ctx, r * 0.97, lobes, seed);
     ctx.fill();
     ctx.stroke();
 
-    // Lush layered jungle canopy center
-    const grassGrad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r * 0.8);
-    grassGrad.addColorStop(0, '#84cc16');
-    grassGrad.addColorStop(0.7, '#4d7c0f');
-    grassGrad.addColorStop(1, '#365314');
-    ctx.fillStyle = grassGrad;
-    this._organicCoastPath(ctx, r * 0.76, 5);
+    // Cute tiny starfish / beach pebble dots on sand
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.arc(r * 0.76, -r * 0.14, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.arc(-r * 0.72, r * 0.22, 1.8, 0, Math.PI * 2);
+    ctx.arc(-r * 0.65, r * 0.28, 1.4, 0, Math.PI * 2);
     ctx.fill();
 
+    // 4. Lush Layered Jungle Interior
+    const grassGrad = ctx.createRadialGradient(-r * 0.22, -r * 0.22, r * 0.08, 0, 0, r * 0.82);
+    grassGrad.addColorStop(0, '#a3e635');
+    grassGrad.addColorStop(0.52, '#65a30d');
+    grassGrad.addColorStop(1, '#365314');
+    ctx.fillStyle = grassGrad;
+    ctx.strokeStyle = '#365314';
+    ctx.lineWidth = 1.4;
+    this._organicCoastPath(ctx, r * 0.77, lobes, seed + 0.5);
+    ctx.fill();
+    ctx.stroke();
+
+    if (type !== 'palm') {
+      this._drawCanopyClusters(ctx, r * 0.74, seed, 8);
+    }
+
+    // --- Type B: Golden Aztec Step-Pyramid ---
     if (type === 'pyramid') {
-      // Iconic Golden Aztec Step-Pyramid with cast shadow & gleaming capstone
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-      ctx.fillRect(-r * 0.44 + 8, -r * 0.32 + 8, r * 0.9, r * 0.66);
+      // Diagonal drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      ctx.fillRect(-r * 0.44 + 8, -r * 0.34 + 8, r * 0.9, r * 0.7);
 
       for (let i = 0; i < 5; i++) {
-        const s = r * 0.94 * (1 - i * 0.17);
+        const s = r * 0.92 * (1 - i * 0.17);
         const h = s * 0.72;
-        const yOff = -i * 5.2;
+        const yOff = -i * 5.0;
         const g = ctx.createLinearGradient(-s / 2, yOff - h / 2, s / 2, yOff + h / 2);
-        g.addColorStop(0, i % 2 === 0 ? '#facc15' : '#fde047');
-        g.addColorStop(1, i % 2 === 0 ? '#b45309' : '#ca8a04');
+        g.addColorStop(0, i % 2 === 0 ? '#fde047' : '#fef08a');
+        g.addColorStop(0.6, i % 2 === 0 ? '#eab308' : '#ca8a04');
+        g.addColorStop(1, '#92400e');
         ctx.fillStyle = g;
         ctx.strokeStyle = '#713f12';
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1.2;
         ctx.fillRect(-s / 2, yOff - h / 2, s, h);
         ctx.strokeRect(-s / 2, yOff - h / 2, s, h);
       }
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-5, -24, 10, 32);
-      ctx.strokeStyle = '#854d0e';
-      ctx.lineWidth = 1;
-      for (let st = -20; st <= 6; st += 4) {
-        ctx.beginPath(); ctx.moveTo(-5, st); ctx.lineTo(5, st); ctx.stroke();
-      }
-      this.drawPalmTree(ctx, -r * 0.54, -4, 0.82, time);
-      this.drawPalmTree(ctx, r * 0.54, 6, 0.78, time);
-      this.drawPalmTree(ctx, -r * 0.24, r * 0.42, 0.72, time);
-    } else if (type === 'village') {
-      // Wooden Pier Dock + Moored Boat
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(r * 0.62, 12, 24, 7);
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(r * 0.62, 18, 24, 2);
 
-      // Terracotta-roofed Tiki Huts (with warm glowing lanterns during Sunset/Twilight!)
-      const huts = [[-24, -12], [14, -18], [-6, 12], [26, 8]];
-      for (const [hx, hy] of huts) {
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.fillRect(hx - 6, hy - 2, 16, 12);
-        ctx.fillStyle = '#a16207';
-        ctx.fillRect(hx - 8, hy - 5, 16, 12);
-        if (biome.twilight > 0.25 || biome.warmth > 0.4) {
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(hx - 3, hy, 4, 4);
-        }
-        ctx.fillStyle = '#dc2626';
-        ctx.beginPath();
-        ctx.moveTo(hx - 11.5, hy - 3);
-        ctx.lineTo(hx, hy - 14.5);
-        ctx.lineTo(hx + 11.5, hy - 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#7f1d1d';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
+      // Grand central limestone staircase
+      ctx.fillStyle = '#fef9c3';
+      ctx.strokeStyle = '#854d0e';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(-5.5, -26, 11, 35);
+      ctx.strokeRect(-5.5, -26, 11, 35);
+      for (let st = -22; st <= 6; st += 3.8) {
+        ctx.beginPath(); ctx.moveTo(-5.5, st); ctx.lineTo(5.5, st); ctx.stroke();
       }
-      this.drawPalmTree(ctx, -40, 8, 0.85, time);
-      this.drawPalmTree(ctx, 40, -14, 0.85, time);
-      this.drawPalmTree(ctx, -8, -32, 0.8, time);
-      this.drawPalmTree(ctx, 12, 30, 0.75, time);
+
+      // Twin flickering temple braziers on top altar!
+      const flicker = 2.4 + Math.sin(time * 16 + seed) * 0.7;
+      for (const tx of [-7, 7]) {
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.45)';
+        ctx.beginPath(); ctx.arc(tx, -25, flicker * 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(tx, -25, flicker * 0.8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Mossy vine accents at base corners
+      ctx.fillStyle = '#4d7c0f';
+      ctx.beginPath();
+      ctx.arc(-r * 0.36, r * 0.2, 5.5, 0, Math.PI * 2);
+      ctx.arc(r * 0.36, -r * 0.16, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      this.drawPalmTree(ctx, -r * 0.56, -4, 0.85, time);
+      this.drawPalmTree(ctx, r * 0.56, 8, 0.8, time + 0.7);
+      this.drawPalmTree(ctx, -r * 0.22, r * 0.44, 0.74, time + 1.4);
+    } else if (type === 'village') {
+      // --- Type C: Tiki Harbor Village with Plank Pier, Moored Boat & Plaza Campfire ---
+      // Wooden plank pier extending into the turquoise cove
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.fillRect(r * 0.62, 15, 28, 8);
+      ctx.fillStyle = '#a16207';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(r * 0.6, 11, 28, 8);
+      ctx.strokeRect(r * 0.6, 11, 28, 8);
+      for (let px = r * 0.64; px < r * 0.6 + 26; px += 4.5) {
+        ctx.beginPath(); ctx.moveTo(px, 11); ctx.lineTo(px, 19); ctx.stroke();
+      }
+      // Tiny moored rowboat bobbing beside the pier
+      const boatBob = Math.sin(time * 3 + seed) * 1.5;
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.82, 26 + boatBob, 7, 3.2, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sandy village plaza & footpaths
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(2, 1, 22, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flickering beach campfire in the village center!
+      const cf = 3.2 + Math.sin(time * 14 + seed) * 0.9;
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.42)';
+      ctx.beginPath(); ctx.arc(2, 1, cf * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.arc(2, 1, cf, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(2, 0.5, cf * 0.52, 0, Math.PI * 2); ctx.fill();
+
+      // Tiki Huts (conical thatched & terracotta roofs!)
+      const huts = [
+        { x: -24, y: -14, roof: '#dc2626', stroke: '#7f1d1d' },
+        { x: 16, y: -20, roof: '#ea580c', stroke: '#7c2d12' },
+        { x: -16, y: 16, roof: '#d97706', stroke: '#78350f' },
+        { x: 25, y: 8, roof: '#dc2626', stroke: '#7f1d1d' },
+      ];
+      for (const h of huts) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        ctx.beginPath(); ctx.ellipse(h.x + 3, h.y + 4, 11.5, 9.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath(); ctx.arc(h.x, h.y + 1, 8.2, 0, Math.PI * 2); ctx.fill();
+        if (biome.twilight > 0.2 || biome.warmth > 0.35) {
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(h.x - 2, h.y + 4, 4, 3);
+        }
+        // Conical cartoon thatched roof
+        const rg = ctx.createRadialGradient(h.x - 3, h.y - 4, 1.5, h.x, h.y, 12);
+        rg.addColorStop(0, '#fde047');
+        rg.addColorStop(0.25, h.roof);
+        rg.addColorStop(1, h.stroke);
+        ctx.fillStyle = rg;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Top thatch peak
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(h.x, h.y, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      this._drawBeachUmbrella(ctx, 42, 24, '#0ea5e9', '#ffffff', 0.85);
+      this.drawPalmTree(ctx, -44, 6, 0.86, time);
+      this.drawPalmTree(ctx, 42, -16, 0.86, time + 0.6);
+      this.drawPalmTree(ctx, -6, -36, 0.8, time + 1.1);
+      this.drawPalmTree(ctx, 10, 34, 0.76, time + 1.7);
     } else if (type === 'volcano') {
-      // Lush emerald crater hill with crystal turquoise crater lake!
-      const hill = ctx.createRadialGradient(-8, -8, 4, 0, 0, r * 0.62);
-      hill.addColorStop(0, '#65a30d');
-      hill.addColorStop(0.7, '#3f6212');
+      // --- Type D: Emerald Crater Lagoon with Cascading Waterfall! ---
+      const hill = ctx.createRadialGradient(-9, -9, 5, 0, 0, r * 0.66);
+      hill.addColorStop(0, '#84cc16');
+      hill.addColorStop(0.55, '#4d7c0f');
       hill.addColorStop(1, '#365314');
       ctx.fillStyle = hill;
+      ctx.strokeStyle = '#1a2e05';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, -2, r * 0.56, 0, Math.PI * 2);
+      ctx.arc(0, -3, r * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rocky crater ridge
+      ctx.fillStyle = '#78716c';
+      ctx.strokeStyle = '#292524';
+      ctx.lineWidth = 1.3;
+      this._organicCoastPath(ctx, r * 0.36, 7, seed + 2, 0.94);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing turquoise crater lake with animated concentric ripple!
+      const lakeG = ctx.createRadialGradient(-3, -5, 2, 0, -2, r * 0.25);
+      lakeG.addColorStop(0, '#a5f3fc');
+      lakeG.addColorStop(0.65, '#06b6d4');
+      lakeG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = lakeG;
+      ctx.beginPath();
+      ctx.arc(0, -2, r * 0.24, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crater rim & glowing aqua lake
-      ctx.fillStyle = '#57534e';
+      const ripR = ((time * 10 + seed * 4) % (r * 0.2));
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - ripR / (r * 0.2))})`;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(0, -4, r * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#22d3ee';
+      ctx.arc(0, -2, ripR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Animated cascading white waterfall spilling down to a foaming cove pool!
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, -4, r * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.moveTo(4, r * 0.16);
+      ctx.quadraticCurveTo(10, r * 0.44, 14, r * 0.72);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 5]);
+      ctx.lineDashOffset = -time * 24;
       ctx.beginPath();
-      ctx.arc(-4, -7, r * 0.08, 0, Math.PI * 2);
+      ctx.moveTo(4, r * 0.16);
+      ctx.quadraticCurveTo(10, r * 0.44, 14, r * 0.72);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Foam splash at bottom of waterfall
+      const splash = 4.5 + Math.sin(time * 9 + seed) * 1.4;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.beginPath();
+      ctx.arc(14, r * 0.74, splash, 0, Math.PI * 2);
       ctx.fill();
 
-      this.drawPalmTree(ctx, -r * 0.55, 8, 0.78, time);
-      this.drawPalmTree(ctx, r * 0.52, -10, 0.74, time);
+      this._drawRockCluster(ctx, -r * 0.42, -r * 0.28, 0.85);
+      this.drawPalmTree(ctx, -r * 0.56, 12, 0.82, time);
+      this.drawPalmTree(ctx, r * 0.54, -12, 0.78, time + 0.9);
+      this.drawPalmTree(ctx, -r * 0.2, r * 0.46, 0.7, time + 1.5);
+    } else if (type === 'lighthouse') {
+      // --- Type E (NEW!): Coastal Lighthouse Bluff with Rotating Golden Beacon! ---
+      this._drawRockCluster(ctx, -r * 0.44, -r * 0.22, 1.0);
+      this._drawRockCluster(ctx, r * 0.42, r * 0.26, 0.85);
+
+      // Cute white-walled keeper's cottage with red roof
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(-28, 4, 19, 14);
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-30, 1, 18, 13);
+      ctx.strokeRect(-30, 1, 18, 13);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-31, 0, 20, 7);
+      ctx.strokeRect(-31, 0, 20, 7);
+
+      // Rotating golden lighthouse light beam sweeping over the ocean!
+      const beamAngle = time * 1.15 + seed;
+      ctx.save();
+      ctx.translate(10, -8);
+      ctx.rotate(beamAngle);
+      const beamG = ctx.createRadialGradient(0, 0, 4, 0, 0, r * 1.55);
+      beamG.addColorStop(0, 'rgba(254, 240, 138, 0.62)');
+      beamG.addColorStop(0.5, 'rgba(254, 240, 138, 0.22)');
+      beamG.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r * 1.55, -0.26, 0.26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Red & white striped cartoon lighthouse tower (top-down 3D perspective)
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath(); ctx.ellipse(16, -2, 13, 10, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(10, -8, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(10, -8, 8.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(10, -8, 5.2, 0, Math.PI * 2); ctx.fill();
+      // Glowing lantern cupola dome
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(10, -8, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      this.drawPalmTree(ctx, -r * 0.5, 22, 0.78, time);
+      this.drawPalmTree(ctx, r * 0.48, -22, 0.75, time + 0.8);
+    } else if (type === 'cove') {
+      // --- Type F (NEW!): Treasure Cove / Shipwreck Bay! ---
+      this._drawRockCluster(ctx, -r * 0.48, -r * 0.22, 1.0);
+      this._drawRockCluster(ctx, r * 0.36, -r * 0.32, 0.8);
+
+      // Sandy treasure clearing
+      ctx.fillStyle = '#f6d071';
+      ctx.beginPath();
+      ctx.ellipse(4, 6, r * 0.44, r * 0.3, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Iconic Red "X" Marks the Spot on the beach!
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-12, 0); ctx.lineTo(0, 12);
+      ctx.moveTo(0, 0); ctx.lineTo(-12, 12);
+      ctx.stroke();
+
+      // Half-buried gleaming wooden treasure chest next to the X!
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(8, -2, 14, 10);
+      ctx.strokeRect(8, -2, 14, 10);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(8, 2, 14, 2.5);
+      // Glinting sparkle on the treasure chest
+      const glint = 0.5 + 0.5 * Math.sin(time * 6 + seed);
+      ctx.fillStyle = `rgba(254, 249, 195, ${0.4 + glint * 0.6})`;
+      ctx.beginPath();
+      ctx.arc(15, 3, 2.2 + glint * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Weathered wooden rowboat pulled up on the southern shore
+      ctx.save();
+      ctx.translate(-16, r * 0.52);
+      ctx.rotate(-0.45);
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#292524';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-5, -3.5, 2.5, 7);
+      ctx.fillRect(2, -3.5, 2.5, 7);
+      ctx.restore();
+
+      this.drawPalmTree(ctx, -r * 0.45, 16, 0.84, time);
+      this.drawPalmTree(ctx, r * 0.48, 8, 0.82, time + 0.9);
+      this.drawPalmTree(ctx, -6, -r * 0.44, 0.76, time + 1.4);
     } else {
-      // Swaying Palm Islet
-      this.drawPalmTree(ctx, -3, -2, 0.92, time);
-      this.drawPalmTree(ctx, 9, 4, 0.68, time + 1.2);
+      // --- Type G: Charming Twin-Palm Sandbar Islet w/ Beach Umbrella ---
+      this._drawBeachUmbrella(ctx, -10, 8, '#f59e0b', '#ffffff', 0.82);
+      this.drawPalmTree(ctx, -2, -5, 0.92, time);
+      this.drawPalmTree(ctx, 11, 5, 0.7, time + 1.2);
     }
 
     ctx.restore();
@@ -505,14 +970,22 @@ export class GameRenderer {
     ctx.scale(s, s);
     const sway = Math.sin(time * 2.2 + x * 0.1) * 0.08;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(6, 5, 12.5, 7, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(6, 5, 13, 7.5, 0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 3.6;
+    // Segmented curved palm trunk
+    ctx.strokeStyle = '#5c2d0c';
+    ctx.lineWidth = 4.4;
     ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.quadraticCurveTo(3, -6, 1 + sway * 10, -14);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(0, 4);
     ctx.quadraticCurveTo(3, -6, 1 + sway * 10, -14);
@@ -520,30 +993,34 @@ export class GameRenderer {
 
     const cx = 1 + sway * 10;
     const cy = -14;
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3 + sway;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.3 + sway;
       ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#22c55e';
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 0.75;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.quadraticCurveTo(
-        cx + Math.cos(a - 0.32) * 11,
-        cy + Math.sin(a - 0.32) * 11,
-        cx + Math.cos(a) * 17.5,
-        cy + Math.sin(a) * 17.5
+        cx + Math.cos(a - 0.3) * 11.5,
+        cy + Math.sin(a - 0.3) * 11.5,
+        cx + Math.cos(a) * 18,
+        cy + Math.sin(a) * 18
       );
       ctx.quadraticCurveTo(
-        cx + Math.cos(a + 0.32) * 11,
-        cy + Math.sin(a + 0.32) * 11,
+        cx + Math.cos(a + 0.3) * 11.5,
+        cy + Math.sin(a + 0.3) * 11.5,
         cx,
         cy
       );
       ctx.fill();
+      ctx.stroke();
     }
     // Tiny coconuts cluster
     ctx.fillStyle = '#713f12';
     ctx.beginPath();
-    ctx.arc(cx - 1.5, cy + 1.5, 2, 0, Math.PI * 2);
-    ctx.arc(cx + 2, cy + 1, 1.8, 0, Math.PI * 2);
+    ctx.arc(cx - 1.8, cy + 1.5, 2.1, 0, Math.PI * 2);
+    ctx.arc(cx + 2.1, cy + 1, 1.9, 0, Math.PI * 2);
+    ctx.arc(cx, cy - 1.6, 1.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
