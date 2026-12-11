@@ -1022,20 +1022,36 @@ export class UIController {
         GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
       }
     } else if (this.storeTab === 'bonuses') {
+      const readyCount = BONUS_OFFERS.filter((o) => !d.claimedOffers[o.id] && this._isOfferUnlocked(o)).length;
       this.el.storeContent.innerHTML = `
-        <div class="sf-info-banner">No ads or paywalls in HTML5! Claim these classic SwishFish bonus grants to kickstart your upgrades.</div>
+        <div class="sf-info-banner">
+          Complete easy pilot tasks to earn free tokens! Your Welcome Flight Pack is free right away.${readyCount > 0 ? ` <b>(${readyCount} ready to claim!)</b>` : ''}
+        </div>
         ${BONUS_OFFERS.map((o) => {
           const claimed = !!d.claimedOffers[o.id];
+          const unlocked = this._isOfferUnlocked(o);
+          let rightControl = '';
+          if (claimed) {
+            rightControl = `<span class="sf-max-badge">Claimed ✓</span>`;
+          } else if (unlocked) {
+            rightControl = `<button class="sf-btn sm primary" data-action="claimOffer" data-param="${o.id}">Claim +${o.tokens} ★</button>`;
+          } else {
+            const paramAttr = o.actionParam ? ` data-param="${o.actionParam}"` : '';
+            rightControl = `<button class="sf-btn sm secondary" data-action="${o.action || 'menu'}"${paramAttr}>${o.actionLabel || 'Go →'}</button>`;
+          }
+          const statusTag = claimed
+            ? ''
+            : unlocked
+            ? `<span class="sf-lvl-tag" style="background:rgba(74,222,128,0.22);color:#86efac">Ready!</span>`
+            : `<span class="sf-stat-pill" style="font-size:10px;padding:2px 7px">+${o.tokens} ★</span>`;
           return `
             <div class="sf-card">
-              <div class="sf-card-top">
-                <div>
-                  <div class="sf-card-title">${o.name}</div>
+              <div class="sf-card-top" style="align-items:center">
+                <div style="min-width:0;flex:1">
+                  <div class="sf-card-title">${o.icon || '★'} ${o.name} ${statusTag}</div>
                   <div class="sf-card-sub">${o.desc}</div>
                 </div>
-                <button class="sf-btn sm ${claimed ? 'disabled' : 'primary'}" data-action="claimOffer" data-param="${o.id}" ${claimed ? 'disabled' : ''}>
-                  ${claimed ? 'Claimed ✓' : `+${o.tokens} ★`}
-                </button>
+                <div style="flex-shrink:0">${rightControl}</div>
               </div>
             </div>
           `;
@@ -1111,16 +1127,38 @@ export class UIController {
     this._renderStore();
   }
 
+  _isOfferUnlocked(offer) {
+    const d = this.storage.data;
+    switch (offer.id) {
+      case 'welcomeBonus':
+        return true;
+      case 'tutorialBonus':
+        return Boolean(d.tutorialCompleted || d.achievements?.finishTutorial);
+      case 'hangarAutoBonus':
+        return Boolean(d.autoUnlocked || d.controlMode === CONTROL_MODES.AUTO || d.playedAuto);
+      case 'firstUpgradeBonus':
+        return Object.values(d.upgrades || {}).some((lvl) => lvl >= 1);
+      case 'cloudPinBonus':
+        return Boolean(this.cloud?.isSignedIn());
+      case 'skyRegularBonus':
+        return (d.bestScore || 0) >= 2500 || (d.gamesPlayed || 0) >= 5;
+      default:
+        return true;
+    }
+  }
+
   _claimOffer(id) {
     const o = BONUS_OFFERS.find((x) => x.id === id);
     if (!o) return;
     const d = this.storage.data;
-    if (d.claimedOffers[id]) return;
+    if (d.claimedOffers[id] || !this._isOfferUnlocked(o)) return;
     d.claimedOffers[id] = true;
     d.tokens += o.tokens;
-    if (id === 'hangarAutoBonus') d.autoUnlocked = true;
+    d.lifetimeTokens = (d.lifetimeTokens || 0) + o.tokens;
     this.storage.save();
     this.audio.playSfx('buy');
+    this._updateMenuStats();
+    this.showToast(`${o.icon || '★'} ${o.name} Claimed!`, `+${o.tokens} ★ added to your wallet!`);
 
     if (BONUS_OFFERS.every((x) => d.claimedOffers[x.id])) {
       this._unlockStoreAchievement('allOffers');
@@ -1145,10 +1183,7 @@ export class UIController {
       if (!d.autoUnlocked) {
         d.autoUnlocked = true;
         if (!d.claimedOffers.hangarAutoBonus) {
-          d.claimedOffers.hangarAutoBonus = true;
-          d.tokens += 500;
-          this.audio.playSfx('buy');
-          this.showToast('🎉 Auto Mode Unlocked!', '+500 free tokens added to your wallet!');
+          this.showToast('📱 Tilt Pilot License Ready!', 'Claim +300 ★ in Store → Free ★!');
         }
       }
     }
