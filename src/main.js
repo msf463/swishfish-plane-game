@@ -51,13 +51,31 @@ function boot() {
   };
   cloud.initAutoLogin();
 
-  // Flush any pending cloud save if player closes the tab or switches apps on iPhone
+  // Flush cloud save, silence all audio, and auto-pause flight when minimized / switching apps
   const flushCloud = () => {
     if (cloud.isAutoSaveActive() || cloud.isSignedIn()) cloud.pushProfileNow(true);
   };
-  window.addEventListener('pagehide', flushCloud);
+  const onEnterBackground = () => {
+    audio.suspendForBackground();
+    if (engine.mode === 'playing') engine.pauseGame();
+    flushCloud();
+  };
+  const onReturnForeground = () => {
+    if (!document.hidden) {
+      audio.resumeFromBackground();
+    }
+  };
+
+  window.addEventListener('pagehide', onEnterBackground);
+  window.addEventListener('blur', onEnterBackground);
+  window.addEventListener('focus', onReturnForeground);
+  window.addEventListener('pageshow', onReturnForeground);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushCloud();
+    if (document.hidden || document.visibilityState !== 'visible') {
+      onEnterBackground();
+    } else {
+      onReturnForeground();
+    }
   });
 
   window.addEventListener('resize', () => renderer.resize());

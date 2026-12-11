@@ -67,11 +67,15 @@ export class AudioManager {
     this.synthTimer = null;
     this.synthStep = 0;
     this.classicBgmEl = null;
+    this.activeSfxEls = new Set();
     this.classicCache = new Map();
     this.unlocked = false;
+    this.isSuspended = false;
   }
 
   unlock() {
+    if (document.hidden) return;
+    this.isSuspended = false;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
@@ -82,9 +86,63 @@ export class AudioManager {
       this.ctx.resume().catch(() => {});
     }
     this.unlocked = true;
+    if (this.classicBgmEl) this.classicBgmEl.muted = false;
     if (this.currentTrack && this.storage.data.musicEnabled) {
-      this.playMusic(this.currentTrack, true);
+      const classicPlaying = this.classicBgmEl && !this.classicBgmEl.paused;
+      if (!classicPlaying && !this.synthTimer) {
+        this.playMusic(this.currentTrack, true);
+      }
     }
+  }
+
+  suspendForBackground() {
+    this.isSuspended = true;
+    if (this.synthTimer) {
+      clearInterval(this.synthTimer);
+      this.synthTimer = null;
+    }
+    if (this.classicBgmEl) {
+      try {
+        this.classicBgmEl.muted = true;
+        this.classicBgmEl.pause();
+      } catch {
+        // ignore
+      }
+    }
+    for (const el of this.activeSfxEls) {
+      try {
+        el.muted = true;
+        el.pause();
+      } catch {
+        // ignore
+      }
+    }
+    this.activeSfxEls.clear();
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeFromBackground() {
+    if (document.hidden) return;
+    if (!this.isSuspended) return;
+    this.isSuspended = false;
+
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    if (this.classicBgmEl) this.classicBgmEl.muted = false;
+    if (!this.storage.data.musicEnabled || !this.unlocked || !this.currentTrack) return;
+
+    if (this.useClassic() && CLASSIC_BGM[this.currentTrack] && this.classicBgmEl) {
+      this.classicBgmEl.play().catch(() => {
+        // iOS may require next touch via unlock() to resume HTMLAudio
+      });
+      return;
+    }
+
+    this.playMusic(this.currentTrack, true);
   }
 
   useClassic() {
@@ -92,7 +150,7 @@ export class AudioManager {
   }
 
   syncMusicState() {
-    if (!this.storage.data.musicEnabled) {
+    if (!this.storage.data.musicEnabled || this.isSuspended || document.hidden) {
       this.stopMusic(false);
     } else if (this.currentTrack) {
       this.playMusic(this.currentTrack, true);
@@ -121,7 +179,7 @@ export class AudioManager {
     }
     this.stopMusic(false);
     this.currentTrack = trackName;
-    if (!this.storage.data.musicEnabled || !this.unlocked) return;
+    if (!this.storage.data.musicEnabled || !this.unlocked || this.isSuspended || document.hidden) return;
 
     if (this.useClassic() && CLASSIC_BGM[trackName]) {
       const src = CLASSIC_BGM[trackName];
@@ -131,7 +189,9 @@ export class AudioManager {
         this.classicBgmEl.volume = 0.35;
       }
       this.classicBgmEl.play().catch(() => {
-        this.startSynthLoop(trackName);
+        if (!this.isSuspended && !document.hidden) {
+          this.startSynthLoop(trackName);
+        }
       });
       return;
     }
@@ -141,11 +201,11 @@ export class AudioManager {
 
   startSynthLoop(trackName) {
     const track = SYNTH_TRACKS[trackName] || SYNTH_TRACKS.gameplay;
-    if (!this.ctx) return;
+    if (!this.ctx || this.isSuspended || document.hidden) return;
     this.synthStep = 0;
     const stepMs = (60 / track.tempo / 2) * 1000;
     this.synthTimer = setInterval(() => {
-      if (!this.storage.data.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (this.isSuspended || document.hidden || !this.storage.data.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
       const note = track.notes[this.synthStep % track.notes.length];
       const bass = track.bass[Math.floor(this.synthStep / 2) % track.bass.length];
@@ -161,14 +221,21 @@ export class AudioManager {
   }
 
   playSfx(name) {
-    if (!this.storage.data.sfxEnabled) return;
+    if (!this.storage.data.sfxEnabled || this.isSuspended || document.hidden) return;
     if (!this.unlocked) this.unlock();
 
     if (this.useClassic() && CLASSIC_SFX[name]) {
       try {
         const audio = new Audio(CLASSIC_SFX[name]);
         audio.volume = name === 'crash' || name === 'thunder' ? 0.5 : 0.4;
-        audio.play().catch(() => this._playSynthSfx(name));
+        this.activeSfxEls.add(audio);
+        const cleanup = () => this.activeSfxEls.delete(audio);
+        audio.addEventListener('ended', cleanup, { once: true });
+        audio.addEventListener('error', cleanup, { once: true });
+        audio.play().catch(() => {
+          cleanup();
+          if (!this.isSuspended && !document.hidden) this._playSynthSfx(name);
+        });
         return;
       } catch {
         // fall through to synth
