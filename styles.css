@@ -73,7 +73,7 @@ html, body {
 
 /* Modernized Welcome / Splash Screen */
 .sf-splash {
-  background: #38bdf8 url('assets/art/splash-welcome.jpg?v=2') center center / cover no-repeat;
+  background: #38bdf8 url('assets/art/splash-welcome.jpg?v=3') center center / cover no-repeat;
   align-items: center;
   justify-content: flex-end;
   text-align: center;
@@ -94,7 +94,7 @@ html, body {
 
 .sf-splash-stamp-wrap {
   position: absolute;
-  top: 44.5%;
+  top: 50%;
   left: 0;
   right: 0;
   display: flex;
