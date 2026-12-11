@@ -73,7 +73,7 @@ html, body {
 
 /* Modernized Welcome / Splash Screen */
 .sf-splash {
-  background: #38bdf8 url('assets/art/splash-welcome.jpg') center center / cover no-repeat;
+  background: #38bdf8 url('assets/art/splash-welcome.jpg?v=2') center center / cover no-repeat;
   align-items: center;
   justify-content: flex-end;
   text-align: center;
