@@ -18,7 +18,8 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="preload" as="image" href="assets/art/splash-welcome.jpg?v=4" />
   <link rel="preload" as="image" href="assets/art/swishfish-brand-logo.webp" />
-  <link rel="preload" as="image" href="assets/art/title-logo.webp" />
+  <link rel="preload" as="image" href="assets/art/title-logo-plane.webp" />
+  <link rel="preload" as="image" href="assets/art/title-logo-game.webp" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -58,12 +59,18 @@
             <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick" aria-label="Toggle Sound">🔊</button>
           </div>
 
-          <!-- Modernized Studio-Grade "The Plane Game" Two-Cloud Logo -->
-          <div id="menuTitleClouds" class="sf-title-clouds" data-action="tapTitleLogo" role="button" tabindex="0" aria-label="The Plane Game — tap for a surprise!">
-            <picture>
-              <source srcset="assets/art/title-logo.webp" type="image/webp" />
-              <img class="sf-title-logo-img" src="assets/art/title-logo.png" alt="The Plane Game" width="780" height="452" decoding="async" draggable="false" />
-            </picture>
+          <!-- Modernized Studio-Grade "The Plane Game" Dual-Cloud Interactive Logo -->
+          <div id="menuTitleClouds" class="sf-title-clouds" data-action="tapTitleLogo" role="button" tabindex="0" aria-label="The Plane Game — tap to split and flip the clouds!">
+            <div class="sf-title-stage">
+              <picture class="sf-cloud-layer sf-cloud-layer-plane">
+                <source srcset="assets/art/title-logo-plane.webp" type="image/webp" />
+                <img class="sf-title-logo-img" src="assets/art/title-logo-plane.png" alt="The Plane" width="780" height="452" decoding="async" draggable="false" />
+              </picture>
+              <picture class="sf-cloud-layer sf-cloud-layer-game">
+                <source srcset="assets/art/title-logo-game.webp" type="image/webp" />
+                <img class="sf-title-logo-img" src="assets/art/title-logo-game.png" alt="Game" width="780" height="452" decoding="async" draggable="false" />
+              </picture>
+            </div>
           </div>
         </div>
 

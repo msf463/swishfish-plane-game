@@ -636,19 +636,26 @@ export class GameEngine {
     this.audio.unlock();
     const mp = this.menuPlay;
     mp.logoTaps = (mp.logoTaps || 0) + 1;
-    const effect = ((mp.logoTaps - 1) % 3) + 1;
+    const effect = ((mp.logoTaps - 1) % 4) + 1;
 
     if (effect === 1) {
-      // Effect 1: Golden Cloud Sparkle & Puff Burst around the logo
+      // Effect 1: Split & Bumper Clap — golden cloud puffs on split + bright spark burst when they clap back together!
       this._spawnShockwave(logoWorldX, logoWorldY, '#fef08a', 82);
-      this._spawnParticles(logoWorldX - 44, logoWorldY + 6, '#fde047', 12, 145);
-      this._spawnParticles(logoWorldX + 46, logoWorldY - 4, '#ffffff', 12, 130);
+      this._spawnParticles(logoWorldX - 48, logoWorldY - 12, '#fde047', 10, 140);
+      this._spawnParticles(logoWorldX + 48, logoWorldY + 14, '#ffffff', 10, 130);
       this.audio.playSfx('token');
+      setTimeout(() => {
+        if (this.mode === 'menu') {
+          this._spawnShockwave(logoWorldX, logoWorldY + 4, '#ffffff', 62);
+          this._spawnParticles(logoWorldX, logoWorldY + 4, '#fde047', 10, 120);
+        }
+      }, 610);
     } else if (effect === 2) {
-      // Effect 2: Playful Sky Breeze scattering background clouds
+      // Effect 2: Split & Twin 3D Coin Flip — breezy cloud scatter + sky shimmer
       this.state.windEffectTimer = 0.6;
       this._spawnShockwave(logoWorldX, logoWorldY, '#bae6fd', 96);
-      this._spawnParticles(logoWorldX, logoWorldY + 12, '#e0f2fe', 16, 165);
+      this._spawnParticles(logoWorldX - 44, logoWorldY - 8, '#e0f2fe', 12, 160);
+      this._spawnParticles(logoWorldX + 44, logoWorldY + 12, '#bae6fd', 12, 160);
       for (const c of this.state.entities) {
         const dir = c.x < WORLD_W / 2 ? -1 : 1;
         c.boopVx = dir * (160 + Math.random() * 80);
@@ -656,20 +663,34 @@ export class GameEngine {
         this._spawnParticles(c.x, c.y, '#ffffff', 6, 95);
       }
       this.audio.playSfx('windGust');
-    } else {
-      // Effect 3: Rainbow Comic Star Shower from the logo clouds
+    } else if (effect === 3) {
+      // Effect 3: Split & Opposite 360° Cartwheel — rainbow comic star shower from both clouds
       const colors = ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#c084fc'];
       for (let i = 0; i < colors.length; i++) {
         this._spawnParticles(
           logoWorldX - 72 + i * 36,
-          logoWorldY + 14 + (i % 2) * 10,
+          logoWorldY + 10 + (i % 2) * 14,
           colors[i],
           7,
-          145
+          150
         );
       }
-      this._spawnShockwave(logoWorldX, logoWorldY, '#fde047', 88);
+      this._spawnShockwave(logoWorldX - 40, logoWorldY - 10, '#fde047', 74);
+      this._spawnShockwave(logoWorldX + 44, logoWorldY + 18, '#38bdf8', 74);
       this.audio.playSfx('bigToken');
+    } else {
+      // Effect 4: Split & 3D Backflip Tumble — twin starburst rings + confetti pop on rejoin
+      this._spawnShockwave(logoWorldX - 42, logoWorldY - 12, '#fef08a', 76);
+      this._spawnShockwave(logoWorldX + 44, logoWorldY + 16, '#fb7185', 76);
+      this._spawnParticles(logoWorldX - 42, logoWorldY - 12, '#fde047', 11, 145);
+      this._spawnParticles(logoWorldX + 44, logoWorldY + 16, '#fb7185', 11, 145);
+      this.audio.playSfx('powerPack');
+      setTimeout(() => {
+        if (this.mode === 'menu') {
+          this._spawnShockwave(logoWorldX, logoWorldY + 4, '#fef08a', 70);
+          this._spawnParticles(logoWorldX, logoWorldY + 4, '#ffffff', 12, 130);
+        }
+      }, 720);
     }
     return effect;
   }

@@ -249,10 +249,10 @@ export class UIController {
             worldY = ((lr.top + lr.height * 0.5 - cr.top) / cr.height) * WORLD_H;
           }
         }
-        const trick = this.engine.triggerMenuLogoFun(worldX, worldY);
-        if (logoEl && trick) {
-          const animClass = `sf-logo-boing-${((trick - 1) % 3) + 1}`;
-          logoEl.classList.remove('sf-clouds-in', 'sf-logo-boing-1', 'sf-logo-boing-2', 'sf-logo-boing-3');
+        const effect = this.engine.triggerMenuLogoFun(worldX, worldY);
+        if (logoEl && effect) {
+          const animClass = `sf-logo-anim-${((effect - 1) % 4) + 1}`;
+          logoEl.classList.remove('sf-clouds-in', 'sf-logo-anim-1', 'sf-logo-anim-2', 'sf-logo-anim-3', 'sf-logo-anim-4');
           void logoEl.offsetWidth;
           logoEl.classList.add(animClass);
         }
@@ -559,7 +559,7 @@ export class UIController {
     this.el.menu.classList.remove('sf-hidden');
     const clouds = this.root.querySelector('#menuTitleClouds');
     if (clouds) {
-      clouds.classList.remove('sf-clouds-in', 'sf-logo-boing-1', 'sf-logo-boing-2', 'sf-logo-boing-3');
+      clouds.classList.remove('sf-clouds-in', 'sf-logo-anim-1', 'sf-logo-anim-2', 'sf-logo-anim-3', 'sf-logo-anim-4');
       void clouds.offsetWidth;
       clouds.classList.add('sf-clouds-in');
     }
