@@ -16,7 +16,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="preload" as="image" href="assets/art/splash-welcome.jpg?v=3" />
+  <link rel="preload" as="image" href="assets/art/splash-welcome.jpg?v=4" />
+  <link rel="preload" as="image" href="assets/art/swishfish-brand-logo.webp" />
   <link rel="preload" as="image" href="assets/art/title-logo.webp" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -31,9 +32,13 @@
         <div id="toastDesc" class="sf-toast-desc"></div>
       </div>
 
-      <!-- Modernized Welcome / Splash Screen -->
+      <!-- Modernized Comic-Book Welcome / Splash Screen -->
       <section id="screenSplash" class="sf-screen sf-splash" data-action="skipSplash">
-        <div class="sf-splash-stamp-wrap">
+        <div class="sf-splash-brand-stage">
+          <picture class="sf-splash-brand-pic">
+            <source srcset="assets/art/swishfish-brand-logo.webp" type="image/webp" />
+            <img class="sf-splash-brand-img" src="assets/art/swishfish-brand-logo.png" alt="SwishFish" width="820" height="463" />
+          </picture>
           <div id="splashStamp" class="sf-splash-stamp">ADVENTURES</div>
         </div>
         <div class="sf-splash-footer">

@@ -503,23 +503,33 @@ export class UIController {
 
   showSplash() {
     this._hideAllScreens();
+    if (this._splashTimers) {
+      for (const tid of this._splashTimers) clearTimeout(tid);
+    }
+    this._splashTimers = [];
     this.currentScreen = 'splash';
     this.el.splash.classList.remove('sf-hidden', 'sf-splash-shake');
     const stamp = this.root.querySelector('#splashStamp');
     if (stamp) stamp.classList.remove('sf-stamped');
     this.engine.enterMenu();
-    setTimeout(() => {
-      if (this.currentScreen === 'splash') {
-        if (stamp) stamp.classList.add('sf-stamped');
-        this.el.splash.classList.add('sf-splash-shake');
-        this.audio.playSfx('stamp');
-      }
-    }, 520);
-    setTimeout(() => {
-      if (this.currentScreen === 'splash') {
-        this.showMenu();
-      }
-    }, 2200);
+    // Show the clean SwishFish logo for 1 full second, then slam the red ADVENTURES stamp!
+    this._splashTimers.push(
+      setTimeout(() => {
+        if (this.currentScreen === 'splash') {
+          if (stamp) stamp.classList.add('sf-stamped');
+          this.el.splash.classList.add('sf-splash-shake');
+          this.audio.playSfx('stamp');
+        }
+      }, 1000)
+    );
+    // Hold briefly so players see the stamped logo, then enter the Main Menu!
+    this._splashTimers.push(
+      setTimeout(() => {
+        if (this.currentScreen === 'splash') {
+          this.showMenu();
+        }
+      }, 2400)
+    );
   }
 
   showMenu() {

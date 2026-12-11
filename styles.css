@@ -71,13 +71,13 @@ html, body {
   display: none !important;
 }
 
-/* Modernized Welcome / Splash Screen */
+/* Modernized Comic-Book Welcome / Splash Screen */
 .sf-splash {
-  background: #38bdf8 url('assets/art/splash-welcome.jpg?v=3') center center / cover no-repeat;
+  background: #38bdf8 url('assets/art/splash-welcome.jpg?v=4') center center / cover no-repeat;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   text-align: center;
-  padding: 28px 20px 30px;
+  padding: 28px 18px 30px;
   cursor: pointer;
 }
 
@@ -92,34 +92,53 @@ html, body {
   100% { transform: scale(1); }
 }
 
-.sf-splash-stamp-wrap {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
+.sf-splash-brand-stage {
+  margin-top: 22vh;
+  width: 100%;
+  max-width: 348px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   pointer-events: none;
 }
 
+.sf-splash-brand-pic {
+  width: 100%;
+  display: block;
+}
+
+.sf-splash-brand-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 8px 16px rgba(8, 47, 73, 0.34));
+  animation: sfBrandLogoIn 0.45s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes sfBrandLogoIn {
+  from { transform: scale(0.88); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
 .sf-splash-stamp {
+  margin-top: -10px;
   display: inline-block;
-  padding: 6px 20px;
-  border: 3.5px solid rgba(220, 38, 38, 0.94);
-  outline: 1.5px dashed rgba(254, 202, 202, 0.65);
-  outline-offset: -6px;
-  border-radius: 8px;
+  padding: 5px 22px;
+  border: 4px solid #dc2626;
+  outline: 2px dashed rgba(220, 38, 38, 0.55);
+  outline-offset: -7px;
+  border-radius: 7px;
   color: #dc2626;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.9);
   font-family: 'Courier New', ui-monospace, 'SF Mono', monospace;
   font-weight: 900;
   letter-spacing: 0.22em;
-  font-size: 20px;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
-  box-shadow: 0 6px 18px rgba(127, 29, 29, 0.28);
-  transform: rotate(-7deg) scale(2.1);
+  font-size: 21px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 18px rgba(127, 29, 29, 0.32);
+  transform: rotate(-7deg) scale(2.35);
   opacity: 0;
-  transition: transform 0.26s cubic-bezier(0.2, 1.45, 0.35, 1), opacity 0.16s ease;
+  transition: transform 0.24s cubic-bezier(0.2, 1.48, 0.35, 1), opacity 0.14s ease;
 }
 
 .sf-splash-stamp.sf-stamped {
