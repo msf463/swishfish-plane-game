@@ -238,6 +238,7 @@ export class UIController {
         this.showMenu();
         break;
       case 'tapTitleLogo': {
+        if (this._logoAnimBusy) break;
         const logoEl = this.root.querySelector('#menuTitleClouds');
         let worldX = WORLD_W / 2;
         let worldY = WORLD_H * 0.23;
@@ -250,11 +251,8 @@ export class UIController {
           }
         }
         const effect = this.engine.triggerMenuLogoFun(worldX, worldY);
-        if (logoEl && effect) {
-          const animClass = `sf-logo-anim-${((effect - 1) % 4) + 1}`;
-          logoEl.classList.remove('sf-clouds-in', 'sf-logo-anim-1', 'sf-logo-anim-2', 'sf-logo-anim-3', 'sf-logo-anim-4');
-          void logoEl.offsetWidth;
-          logoEl.classList.add(animClass);
+        if (effect) {
+          this._playLogoCloudAnim(effect);
         }
         break;
       }
@@ -557,14 +555,138 @@ export class UIController {
     this._hideAllScreens();
     this.currentScreen = 'menu';
     this.el.menu.classList.remove('sf-hidden');
-    const clouds = this.root.querySelector('#menuTitleClouds');
-    if (clouds) {
-      clouds.classList.remove('sf-clouds-in', 'sf-logo-anim-1', 'sf-logo-anim-2', 'sf-logo-anim-3', 'sf-logo-anim-4');
-      void clouds.offsetWidth;
-      clouds.classList.add('sf-clouds-in');
-    }
+    this._playLogoCloudEntrance();
     this.engine.enterMenu();
     this._updateMenuStats();
+  }
+
+  _cancelLogoAnims() {
+    if (this._logoAnims) {
+      for (const anim of this._logoAnims) {
+        try { anim.cancel(); } catch (_) {}
+      }
+    }
+    this._logoAnims = [];
+    this._logoAnimBusy = false;
+  }
+
+  _playLogoCloudEntrance() {
+    this._cancelLogoAnims();
+    const planeEl = this.root.querySelector('#logoCloudPlane');
+    const gameEl = this.root.querySelector('#logoCloudGame');
+    if (!planeEl?.animate || !gameEl?.animate) return;
+
+    const a1 = planeEl.animate(
+      [
+        { transform: 'translate3d(-18px, -12px, 0) scale(0.88) rotate(-5deg)', opacity: 0 },
+        { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 },
+      ],
+      { duration: 560, easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)' }
+    );
+    const a2 = gameEl.animate(
+      [
+        { transform: 'translate3d(18px, 12px, 0) scale(0.88) rotate(5deg)', opacity: 0 },
+        { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 },
+      ],
+      { duration: 600, easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)' }
+    );
+    this._logoAnims = [a1, a2];
+  }
+
+  _playLogoCloudAnim(effect) {
+    const planeEl = this.root.querySelector('#logoCloudPlane');
+    const gameEl = this.root.querySelector('#logoCloudGame');
+    if (!planeEl?.animate || !gameEl?.animate) return;
+
+    this._cancelLogoAnims();
+    this._logoAnimBusy = true;
+
+    const kind = ((effect - 1) % 4) + 1;
+    let planeFrames;
+    let gameFrames;
+    let duration = 820;
+
+    if (kind === 1) {
+      // 1. Clean Split Apart & Bouncy Bumper Clap Back Together (viewport-safe bounds)
+      duration = 800;
+      planeFrames = [
+        { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1, 1)', offset: 0 },
+        { transform: 'translate3d(-15px, -10px, 0) rotate(-7deg) scale(1.03, 0.97)', offset: 0.30 },
+        { transform: 'translate3d(-17px, -11px, 0) rotate(-8deg) scale(1.01, 0.99)', offset: 0.50 },
+        { transform: 'translate3d(3px, 2px, 0) rotate(2deg) scale(0.95, 1.05)', offset: 0.74 },
+        { transform: 'translate3d(-2px, -1px, 0) rotate(-1deg) scale(1.02, 0.98)', offset: 0.88 },
+        { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1, 1)', offset: 1 },
+      ];
+      gameFrames = [
+        { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1, 1)', offset: 0 },
+        { transform: 'translate3d(15px, 10px, 0) rotate(7deg) scale(1.03, 0.97)', offset: 0.30 },
+        { transform: 'translate3d(17px, 11px, 0) rotate(8deg) scale(1.01, 0.99)', offset: 0.50 },
+        { transform: 'translate3d(-3px, -2px, 0) rotate(-2deg) scale(0.95, 1.05)', offset: 0.74 },
+        { transform: 'translate3d(2px, 1px, 0) rotate(1deg) scale(1.02, 0.98)', offset: 0.88 },
+        { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1, 1)', offset: 1 },
+      ];
+    } else if (kind === 2) {
+      // 2. Split Apart + Twin 3D Horizontal Coin Flip (isolated stacking, zero z-fighting!)
+      duration = 860;
+      planeFrames = [
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateY(0deg) scale(1)', offset: 0 },
+        { transform: 'perspective(850px) translate3d(-13px, -8px, 0) rotateY(90deg) scale(0.94)', offset: 0.28 },
+        { transform: 'perspective(850px) translate3d(-14px, -9px, 0) rotateY(220deg) scale(0.96)', offset: 0.56 },
+        { transform: 'perspective(850px) translate3d(2px, 1px, 0) rotateY(360deg) scale(1.03, 0.97)', offset: 0.84 },
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateY(360deg) scale(1)', offset: 1 },
+      ];
+      gameFrames = [
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateY(0deg) scale(1)', offset: 0 },
+        { transform: 'perspective(850px) translate3d(13px, 8px, 0) rotateY(-90deg) scale(0.94)', offset: 0.28 },
+        { transform: 'perspective(850px) translate3d(14px, 9px, 0) rotateY(-220deg) scale(0.96)', offset: 0.56 },
+        { transform: 'perspective(850px) translate3d(-2px, -1px, 0) rotateY(-360deg) scale(1.03, 0.97)', offset: 0.84 },
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateY(-360deg) scale(1)', offset: 1 },
+      ];
+    } else if (kind === 3) {
+      // 3. Split Apart + Smooth Opposite 360° Cartwheel Spin (tucked scale so corners stay in-bounds)
+      duration = 880;
+      planeFrames = [
+        { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1)', offset: 0 },
+        { transform: 'translate3d(-12px, -8px, 0) rotate(-110deg) scale(0.88)', offset: 0.28 },
+        { transform: 'translate3d(-11px, -9px, 0) rotate(-250deg) scale(0.88)', offset: 0.58 },
+        { transform: 'translate3d(2px, 1px, 0) rotate(-366deg) scale(0.97, 1.03)', offset: 0.85 },
+        { transform: 'translate3d(0, 0, 0) rotate(-360deg) scale(1)', offset: 1 },
+      ];
+      gameFrames = [
+        { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1)', offset: 0 },
+        { transform: 'translate3d(12px, 8px, 0) rotate(110deg) scale(0.88)', offset: 0.28 },
+        { transform: 'translate3d(11px, 9px, 0) rotate(250deg) scale(0.88)', offset: 0.58 },
+        { transform: 'translate3d(-2px, -1px, 0) rotate(366deg) scale(0.97, 1.03)', offset: 0.85 },
+        { transform: 'translate3d(0, 0, 0) rotate(360deg) scale(1)', offset: 1 },
+      ];
+    } else {
+      // 4. Split Apart + Crisp 3D Backflip Tumble & Rejoin Clap
+      duration = 840;
+      planeFrames = [
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateX(0deg) scale(1)', offset: 0 },
+        { transform: 'perspective(850px) translate3d(-12px, -9px, 0) rotateX(120deg) scale(0.94)', offset: 0.30 },
+        { transform: 'perspective(850px) translate3d(-13px, -10px, 0) rotateX(265deg) scale(0.96)', offset: 0.60 },
+        { transform: 'perspective(850px) translate3d(2px, 2px, 0) rotateX(368deg) scale(1.04, 0.96)', offset: 0.84 },
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateX(360deg) scale(1)', offset: 1 },
+      ];
+      gameFrames = [
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateX(0deg) scale(1)', offset: 0 },
+        { transform: 'perspective(850px) translate3d(12px, 9px, 0) rotateX(-120deg) scale(0.94)', offset: 0.30 },
+        { transform: 'perspective(850px) translate3d(13px, 10px, 0) rotateX(-265deg) scale(0.96)', offset: 0.60 },
+        { transform: 'perspective(850px) translate3d(-2px, -2px, 0) rotateX(-368deg) scale(1.04, 0.96)', offset: 0.84 },
+        { transform: 'perspective(850px) translate3d(0, 0, 0) rotateX(-360deg) scale(1)', offset: 1 },
+      ];
+    }
+
+    const opts = { duration, easing: 'ease-in-out' };
+    const a1 = planeEl.animate(planeFrames, opts);
+    const a2 = gameEl.animate(gameFrames, opts);
+    this._logoAnims = [a1, a2];
+    const done = () => {
+      this._logoAnimBusy = false;
+    };
+    a1.onfinish = done;
+    a1.oncancel = done;
   }
 
   _updateMenuStats() {
