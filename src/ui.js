@@ -1032,6 +1032,7 @@ export class UIController {
 
     if (typeof document !== 'undefined') {
       document.documentElement.classList.toggle('sf-in-space', inSpace);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', inSpace ? '#05081d' : '#119dbb');
     }
 
     this.el.gameover.classList.remove(

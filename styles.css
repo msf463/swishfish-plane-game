@@ -41,6 +41,17 @@ html, body {
 }
 
 @media (max-width: 520px) {
+  html,
+  body {
+    background-color: #037eb4;
+    background-image: none;
+  }
+
+  html.sf-in-space,
+  html.sf-in-space body {
+    background-color: #05081d;
+  }
+
   .sf-stage {
     width: 100vw;
     height: 100dvh;
@@ -1943,7 +1954,7 @@ html, body {
     height: max(env(safe-area-inset-top, 0px), 12px);
     z-index: 2147483647;
     pointer-events: none;
-    background-color: #0698b8;
+    background-color: #119dbb;
     -webkit-background-clip: text;
     background-clip: text;
   }
@@ -1960,7 +1971,7 @@ html, body {
     height: min(100vh, calc(100% + env(safe-area-inset-top, 0px)));
     min-height: 100%;
     overflow: hidden;
-    background: #0698b8;
+    background: #119dbb;
   }
 
   body {
@@ -1968,7 +1979,7 @@ html, body {
     height: 100%;
     min-height: 100%;
     overflow: hidden;
-    background: #0698b8;
+    background: #119dbb;
   }
 
   html.sf-in-space,
@@ -2035,7 +2046,7 @@ html.sf-standalone {
   height: min(100vh, calc(100% + env(safe-area-inset-top, 0px)));
   min-height: 100%;
   overflow: hidden;
-  background: #0698b8;
+  background: #119dbb;
 }
 
 html.sf-standalone body {
@@ -2043,7 +2054,7 @@ html.sf-standalone body {
   height: 100%;
   min-height: 100%;
   overflow: hidden;
-  background: #0698b8;
+  background: #119dbb;
 }
 
 html.sf-standalone.sf-in-space,

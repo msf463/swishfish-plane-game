@@ -113,6 +113,7 @@ export class GameEngine {
     this.state.spaceEntered = false;
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('sf-in-space');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#119dbb');
     }
 
     this.state.player = {
@@ -1168,6 +1169,7 @@ export class GameEngine {
       this.state.spaceEntered = true;
       if (typeof document !== 'undefined') {
         document.documentElement.classList.add('sf-in-space');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#05081d');
       }
       if (!this._spaceLoseArtPreloaded && typeof Image !== 'undefined') {
         this._spaceLoseArtPreloaded = true;
