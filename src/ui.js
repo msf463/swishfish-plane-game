@@ -1066,7 +1066,7 @@ export class UIController {
         spaceBg = "url('assets/art/lose-space-clouds.jpg?v=2')";
         this.el.goBadge.innerHTML = `${svgIco('planet', 'xs')}<span>SPACE CRASH</span>`;
         this.el.goBadge.className = 'sf-go-badge space-cloud';
-        this.el.goTitle.textContent = "Don't hit the space clouds!";
+        this.el.goTitle.textContent = "Don't hit the clouds!";
       } else {
         this.el.gameover.classList.add('space-fuel');
         spaceBg = "url('assets/art/lose-space-fuel.jpg?v=2')";
