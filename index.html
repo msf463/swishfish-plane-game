@@ -23,6 +23,220 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Custom Studio Comic-Book Vector SVG Icon Sprite Sheet (zero OS emojis!) -->
+  <svg class="sf-svg-sprite" aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <linearGradient id="sfIcoGold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fef9c3"/>
+        <stop offset="48%" stop-color="#facc15"/>
+        <stop offset="100%" stop-color="#d97706"/>
+      </linearGradient>
+      <linearGradient id="sfIcoRed" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ff8577"/>
+        <stop offset="50%" stop-color="#ef4444"/>
+        <stop offset="100%" stop-color="#b91c1c"/>
+      </linearGradient>
+      <linearGradient id="sfIcoSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#e0f2fe"/>
+        <stop offset="50%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#0284c7"/>
+      </linearGradient>
+      <linearGradient id="sfIcoSilver" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="55%" stop-color="#cbd5e1"/>
+        <stop offset="100%" stop-color="#64748b"/>
+      </linearGradient>
+      <linearGradient id="sfIcoGreen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#bbf7d0"/>
+        <stop offset="55%" stop-color="#22c55e"/>
+        <stop offset="100%" stop-color="#15803d"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Biplane / Flight -->
+    <symbol id="ico-plane" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M21 3.2L14.4 9.8L6.2 7.2L4.2 9.2L10.8 13.4L7.7 16.5L5.0 16.0L3.6 17.4L6.8 19.2L8.6 22.4L10.0 21.0L9.5 18.3L12.6 15.2L16.8 21.8L18.8 19.8L16.2 11.6L21.5 6.3C22.4 5.4 22.2 3.8 21 3.2Z" fill="url(#sfIcoRed)"/>
+        <path d="M13.6 10.6L18.8 5.4" stroke="#fef08a" stroke-width="1.4"/>
+        <circle cx="13.8" cy="11.2" r="1.4" fill="#fef9c3" stroke="none"/>
+      </g>
+    </symbol>
+
+    <!-- Store / Shop Awning -->
+    <symbol id="ico-store" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="4" y="10.5" width="16" height="10.5" rx="2.2" fill="url(#sfIcoSky)"/>
+        <rect x="9.5" y="14" width="5" height="7" rx="1" fill="#fef08a"/>
+        <path d="M2.5 10.2L4.6 4H19.4L21.5 10.2C21.5 11.9 20.1 13 18.5 13C17 13 15.8 12 15.4 10.8C15 12 13.7 13 12 13C10.3 13 9 12 8.6 10.8C8.2 12 7 13 5.5 13C3.9 13 2.5 11.9 2.5 10.2Z" fill="url(#sfIcoRed)"/>
+        <path d="M8.5 4L8.2 10.8M15.5 4L15.8 10.8" stroke="#ffffff" stroke-width="1.6"/>
+      </g>
+    </symbol>
+
+    <!-- The Hangar / Wrench & Gear -->
+    <symbol id="ico-hangar" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M19.8 7.6A5.2 5.2 0 0 1 13.1 13.7L7.3 19.5A2.2 2.2 0 1 1 4.2 16.4L10.0 10.6A5.2 5.2 0 0 1 16.3 4.1L13.7 6.7L15.4 8.6L17.3 10.3L19.8 7.6Z" fill="url(#sfIcoSilver)"/>
+        <circle cx="5.9" cy="18.1" r="1.0" fill="#0d253f" stroke="none"/>
+        <path d="M11.6 13.8L16.8 19.0A1.8 1.8 0 0 0 19.4 16.4L14.2 11.2" fill="url(#sfIcoGold)"/>
+      </g>
+    </symbol>
+
+    <!-- Ranks / Leaderboard Podium -->
+    <symbol id="ico-ranks" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="2.5" y="13" width="6" height="8" rx="1.6" fill="url(#sfIcoSky)"/>
+        <rect x="15.5" y="15" width="6" height="6" rx="1.6" fill="url(#sfIcoRed)"/>
+        <rect x="8.5" y="9" width="7" height="12" rx="1.8" fill="url(#sfIcoGold)"/>
+        <polygon points="12,2.2 13.1,4.8 15.8,5.1 13.7,6.9 14.3,9.5 12,8.1 9.7,9.5 10.3,6.9 8.2,5.1 10.9,4.8" fill="#fef08a"/>
+      </g>
+    </symbol>
+
+    <!-- Guide / Flight Manual Book -->
+    <symbol id="ico-guide" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M3 5.5C3 4.7 3.8 4 5 4C7.8 4 10.4 4.8 12 6.2C13.6 4.8 16.2 4 19 4C20.2 4 21 4.7 21 5.5V18.5C21 19.3 20.2 20 19 20C16.2 20 13.6 19.2 12 17.8C10.4 19.2 7.8 20 5 20C3.8 20 3 19.3 3 18.5V5.5Z" fill="url(#sfIcoSky)"/>
+        <path d="M4.8 6C7.3 6 9.9 6.6 12 8C14.1 6.6 16.7 6 19.2 6V18C16.7 18 14.1 17.4 12 16C9.9 17.4 7.3 18 4.8 18V6Z" fill="#ffffff" stroke-width="1.3"/>
+        <line x1="12" y1="6.4" x2="12" y2="17.6"/>
+        <path d="M15.2 6.5H18V12.2L16.6 11L15.2 12.2V6.5Z" fill="url(#sfIcoRed)" stroke-width="1.3"/>
+      </g>
+    </symbol>
+
+    <!-- Trophy Cup -->
+    <symbol id="ico-trophy" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M6.5 6H3.8C3.8 9.6 5.4 11.4 7.8 11.6" fill="none"/>
+        <path d="M17.5 6H20.2C20.2 9.6 18.6 11.4 16.2 11.6" fill="none"/>
+        <path d="M6.5 4H17.5V9.8C17.5 13 15.1 15.4 12 15.4C8.9 15.4 6.5 13 6.5 9.8V4Z" fill="url(#sfIcoGold)"/>
+        <rect x="10.2" y="15.2" width="3.6" height="3.2" fill="#d97706"/>
+        <rect x="7.4" y="18.2" width="9.2" height="2.8" rx="1.2" fill="url(#sfIcoGold)"/>
+        <path d="M8.8 6.4V9.4" stroke="#ffffff" stroke-width="1.6"/>
+      </g>
+    </symbol>
+
+    <!-- Gold Star Coin -->
+    <symbol id="ico-coin" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10.4" fill="#0d253f"/>
+      <circle cx="12" cy="12" r="8.8" fill="url(#sfIcoGold)"/>
+      <circle cx="12" cy="12" r="6.8" fill="#fde047" stroke="#b45309" stroke-width="0.9"/>
+      <polygon points="12,6.2 13.6,9.7 17.5,10.1 14.5,12.7 15.4,16.5 12,14.5 8.6,16.5 9.5,12.7 6.5,10.1 10.4,9.7" fill="#fffbeb" stroke="#92400e" stroke-width="0.9" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- Cloud Save / Sync -->
+    <symbol id="ico-cloud" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M7.2 18.5H17.5C19.8 18.5 21.5 16.8 21.5 14.7C21.5 12.7 20.0 11.1 18.1 10.9C17.5 7.7 14.7 5.4 11.4 5.4C7.9 5.4 5.1 8.0 4.8 11.4C3.3 11.9 2.3 13.3 2.3 14.9C2.3 16.9 4.2 18.5 7.2 18.5Z" fill="url(#sfIcoSky)"/>
+        <path d="M12 15.5V10.5M9.8 12.6L12 10.2L14.2 12.6" fill="none" stroke="#ffffff" stroke-width="2.1"/>
+      </g>
+    </symbol>
+
+    <!-- Sound On -->
+    <symbol id="ico-sound-on" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M3.5 9.2H7.6L13.2 4.8V19.2L7.6 14.8H3.5V9.2Z" fill="url(#sfIcoGold)"/>
+        <path d="M16.2 9.2C17.5 10.5 17.5 13.5 16.2 14.8" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
+        <path d="M18.8 6.8C21.2 9.4 21.2 14.6 18.8 17.2" fill="none" stroke="#7dd3fc" stroke-width="2.2"/>
+      </g>
+    </symbol>
+
+    <!-- Sound Off -->
+    <symbol id="ico-sound-off" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M3.5 9.2H7.6L13.2 4.8V19.2L7.6 14.8H3.5V9.2Z" fill="url(#sfIcoSilver)"/>
+        <path d="M16.2 9.4L21 14.2M21 9.4L16.2 14.2" fill="none" stroke="#fb7185" stroke-width="2.4"/>
+      </g>
+    </symbol>
+
+    <!-- Play / Resume -->
+    <symbol id="ico-play" viewBox="0 0 24 24">
+      <path d="M6.5 4.6C6.5 3.6 7.6 3.0 8.5 3.5L20.0 10.9C20.8 11.4 20.8 12.6 20.0 13.1L8.5 20.5C7.6 21.0 6.5 20.4 6.5 19.4V4.6Z" fill="#ffffff" stroke="#0d253f" stroke-width="2.0" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- Pause -->
+    <symbol id="ico-pause" viewBox="0 0 24 24">
+      <g fill="#0d253f" stroke="#0d253f" stroke-width="1.4" stroke-linejoin="round">
+        <rect x="5.5" y="4.5" width="4.8" height="15" rx="1.8"/>
+        <rect x="13.7" y="4.5" width="4.8" height="15" rx="1.8"/>
+      </g>
+    </symbol>
+
+    <!-- Restart / Refresh -->
+    <symbol id="ico-restart" viewBox="0 0 24 24">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19.2 12A7.2 7.2 0 1 1 16.8 6.6" stroke="#0d253f" stroke-width="4.4"/>
+        <path d="M19.2 12A7.2 7.2 0 1 1 16.8 6.6" stroke="#ffffff" stroke-width="2.2"/>
+        <polygon points="18.6,3.2 20.4,8.6 14.6,8.2" fill="#ffffff" stroke="#0d253f" stroke-width="1.6"/>
+      </g>
+    </symbol>
+
+    <!-- Home / Menu -->
+    <symbol id="ico-home" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M4.8 11.2V19.6C4.8 20.2 5.3 20.6 5.9 20.6H18.1C18.7 20.6 19.2 20.2 19.2 19.6V11.2" fill="url(#sfIcoSky)"/>
+        <rect x="9.6" y="14.2" width="4.8" height="6.4" rx="1" fill="#fef08a"/>
+        <path d="M2.5 11.8L12 3.8L21.5 11.8H18.5L12 6.4L5.5 11.8H2.5Z" fill="url(#sfIcoRed)"/>
+      </g>
+    </symbol>
+
+    <!-- Target / Re-Center -->
+    <symbol id="ico-target" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="7.5" fill="url(#sfIcoSky)"/>
+        <circle cx="12" cy="12" r="3.4" fill="url(#sfIcoRed)"/>
+        <line x1="12" y1="2.2" x2="12" y2="6.2"/>
+        <line x1="12" y1="17.8" x2="12" y2="21.8"/>
+        <line x1="2.2" y1="12" x2="6.2" y2="12"/>
+        <line x1="17.8" y1="12" x2="21.8" y2="12"/>
+      </g>
+    </symbol>
+
+    <!-- Sync Link -->
+    <symbol id="ico-link" viewBox="0 0 24 24">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.2 13.8L13.8 10.2" stroke="#0d253f" stroke-width="4.2"/>
+        <path d="M10.2 13.8L13.8 10.2" stroke="#ffffff" stroke-width="2.0"/>
+        <path d="M8.5 18.2L5.8 15.5A3.8 3.8 0 0 1 11.2 10.1" stroke="#0d253f" stroke-width="4.4"/>
+        <path d="M8.5 18.2L5.8 15.5A3.8 3.8 0 0 1 11.2 10.1" stroke="#7dd3fc" stroke-width="2.2"/>
+        <path d="M15.5 5.8L18.2 8.5A3.8 3.8 0 0 1 12.8 13.9" stroke="#0d253f" stroke-width="4.4"/>
+        <path d="M15.5 5.8L18.2 8.5A3.8 3.8 0 0 1 12.8 13.9" stroke="#fef08a" stroke-width="2.2"/>
+      </g>
+    </symbol>
+
+    <!-- Flight School / Tutorial Wings -->
+    <symbol id="ico-cap" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M2.2 9.5L12 4.5L21.8 9.5L12 14.5L2.2 9.5Z" fill="url(#sfIcoSky)"/>
+        <path d="M6.4 11.8V16.6C6.4 18.2 9 19.5 12 19.5C15 19.5 17.6 18.2 17.6 16.6V11.8" fill="url(#sfIcoGold)"/>
+        <line x1="20.4" y1="10.2" x2="20.4" y2="16.2" stroke="#fde047" stroke-width="2.0"/>
+      </g>
+    </symbol>
+
+    <!-- Padlock -->
+    <symbol id="ico-lock" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M7.5 10.5V7.5A4.5 4.5 0 0 1 16.5 7.5V10.5" fill="none" stroke-width="2.6"/>
+        <rect x="4.8" y="10.2" width="14.4" height="10.8" rx="2.6" fill="url(#sfIcoGold)"/>
+        <circle cx="12" cy="15.2" r="1.6" fill="#0d253f" stroke="none"/>
+      </g>
+    </symbol>
+
+    <!-- Wind Swirl (HUD Wind Gust) -->
+    <symbol id="ico-wind" viewBox="0 0 24 24">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 8.5H15.5A2.6 2.6 0 1 0 13.5 4.2" stroke="#0d253f" stroke-width="4.2"/>
+        <path d="M3 8.5H15.5A2.6 2.6 0 1 0 13.5 4.2" stroke="#ffffff" stroke-width="2.2"/>
+        <path d="M2.5 13.5H18.2A2.7 2.7 0 1 1 16.2 18.2" stroke="#0d253f" stroke-width="4.2"/>
+        <path d="M2.5 13.5H18.2A2.7 2.7 0 1 1 16.2 18.2" stroke="#fef9c3" stroke-width="2.2"/>
+        <path d="M5 18.2H11.5" stroke="#0d253f" stroke-width="4.0"/>
+        <path d="M5 18.2H11.5" stroke="#ffffff" stroke-width="2.0"/>
+      </g>
+    </symbol>
+
+    <!-- Lightning Bolt (HUD Power Pack) -->
+    <symbol id="ico-bolt" viewBox="0 0 24 24">
+      <polygon points="13.8,2.2 4.8,13.4 11.4,13.4 9.6,21.8 19.2,10.2 12.6,10.2" fill="url(#sfIcoGold)" stroke="#0d253f" stroke-width="1.9" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
   <div id="app" class="sf-shell">
     <main id="arcadeStage" class="sf-stage" aria-label="SwishFish: The Plane Game">
       <canvas id="gameCanvas"></canvas>
@@ -53,10 +267,10 @@
       <section id="screenMenu" class="sf-screen sf-menu sf-hidden">
         <div class="sf-menu-top">
           <div class="sf-menu-topbar">
-            <div class="sf-stat-chip">🏆 <span id="menuBestScore">0</span></div>
-            <div class="sf-stat-chip">★ <span id="menuTokens">0</span></div>
-            <button id="btnMenuAccount" class="sf-stat-chip sf-cloud-chip" style="cursor:pointer" data-action="account">☁️ Save</button>
-            <button id="btnMenuAudio" class="sf-stat-chip" style="cursor:pointer" data-action="toggleAudioQuick" aria-label="Toggle Sound">🔊</button>
+            <div class="sf-stat-chip"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-trophy"/></svg><span id="menuBestScore">0</span></div>
+            <div class="sf-stat-chip"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg><span id="menuTokens">0</span></div>
+            <button id="btnMenuAccount" class="sf-stat-chip sf-chip-btn sf-cloud-chip" data-action="account"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-cloud"/></svg><span>Save</span></button>
+            <button id="btnMenuAudio" class="sf-stat-chip sf-chip-btn sf-chip-icon" data-action="toggleAudioQuick" aria-label="Toggle Sound"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-sound-on"/></svg></button>
           </div>
 
           <!-- Modernized Studio-Grade "The Plane Game" Dual-Cloud Interactive Logo -->
@@ -79,15 +293,33 @@
         </div>
 
         <div class="sf-menu-actions">
-          <button id="btnPlay" class="sf-btn play-big" data-action="play">✈️ PLAY FLIGHT</button>
+          <button id="btnPlay" class="sf-btn play-big" data-action="play">
+            <svg class="sf-ico lg" aria-hidden="true"><use href="#ico-plane"/></svg>
+            <span>PLAY FLIGHT</span>
+          </button>
           <div class="sf-menu-row">
-            <button id="btnStore" class="sf-btn primary" data-action="store">🛒 Store</button>
-            <button id="btnHangar" class="sf-btn secondary" data-action="hangar">🛠️ The Hangar</button>
+            <button id="btnStore" class="sf-btn primary" data-action="store">
+              <svg class="sf-ico" aria-hidden="true"><use href="#ico-store"/></svg>
+              <span>Store</span>
+            </button>
+            <button id="btnHangar" class="sf-btn secondary" data-action="hangar">
+              <svg class="sf-ico" aria-hidden="true"><use href="#ico-hangar"/></svg>
+              <span>The Hangar</span>
+            </button>
           </div>
           <div class="sf-menu-row sf-menu-row-3">
-            <button id="btnLeaderboard" class="sf-btn ghost" style="white-space:nowrap;font-size:12px;padding:10px 6px" data-action="leaderboard">🌎 Ranks</button>
-            <button id="btnInstructions" class="sf-btn ghost" style="white-space:nowrap;font-size:12px;padding:10px 6px" data-action="instructions">📖 Guide</button>
-            <button id="btnTrophies" class="sf-btn ghost" style="white-space:nowrap;font-size:12px;padding:10px 6px" data-action="trophies">🏆 <span id="menuTrophyCount">0/40</span></button>
+            <button id="btnLeaderboard" class="sf-btn ghost compact" data-action="leaderboard">
+              <svg class="sf-ico sm" aria-hidden="true"><use href="#ico-ranks"/></svg>
+              <span>Ranks</span>
+            </button>
+            <button id="btnInstructions" class="sf-btn ghost compact" data-action="instructions">
+              <svg class="sf-ico sm" aria-hidden="true"><use href="#ico-guide"/></svg>
+              <span>Guide</span>
+            </button>
+            <button id="btnTrophies" class="sf-btn ghost compact" data-action="trophies">
+              <svg class="sf-ico sm" aria-hidden="true"><use href="#ico-trophy"/></svg>
+              <span id="menuTrophyCount">0/40</span>
+            </button>
           </div>
         </div>
       </section>
@@ -96,13 +328,13 @@
       <section id="screenPreflight" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
           <h2 class="sf-sheet-title">Pre-Flight Check</h2>
-          <button class="sf-btn ghost sm" data-action="hangar">🛠️ Hangar</button>
+          <button class="sf-btn ghost sm" data-action="hangar"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-hangar"/></svg><span>Hangar</span></button>
         </div>
         <div id="preflightBody" class="sf-scroll-body"></div>
         <div class="sf-progress-outer"><div id="preflightBar" class="sf-progress-inner"></div></div>
         <div class="sf-menu-row">
           <button class="sf-btn ghost sm" data-action="menu">Back</button>
-          <button id="btnLaunchNow" class="sf-btn play-big sm" data-action="launchNow">Launch Now ✈️</button>
+          <button id="btnLaunchNow" class="sf-btn play-big sm" data-action="launchNow"><span>Launch Now</span><svg class="sf-ico" aria-hidden="true"><use href="#ico-plane"/></svg></button>
         </div>
       </section>
 
@@ -135,22 +367,10 @@
             </div>
             <div class="sf-hud-right-row">
               <div class="sf-stat-chip">
-                <svg class="sf-coin-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="display:block;flex-shrink:0">
-                  <defs>
-                    <linearGradient id="sfHudCoinG" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#fef08a" />
-                      <stop offset="50%" stop-color="#facc15" />
-                      <stop offset="100%" stop-color="#ca8a04" />
-                    </linearGradient>
-                  </defs>
-                  <circle cx="12" cy="12" r="11" fill="#0f172a" />
-                  <circle cx="12" cy="12" r="9.6" fill="url(#sfHudCoinG)" />
-                  <circle cx="12" cy="12" r="7.5" fill="#fde047" />
-                  <polygon points="12,5.6 13.7,9.6 18,10 14.7,12.8 15.7,17.1 12,14.8 8.3,17.1 9.3,12.8 6,10 10.3,9.6" fill="#fefce8" stroke="#a16207" stroke-width="0.9" stroke-linejoin="round" />
-                </svg>
+                <svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg>
                 <span id="hudRunTokens">0</span>
               </div>
-              <button id="btnPause" class="sf-icon-btn" data-action="pause" aria-label="Pause">⏸</button>
+              <button id="btnPause" class="sf-icon-btn" data-action="pause" aria-label="Pause"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-pause"/></svg></button>
             </div>
           </div>
         </div>
@@ -164,11 +384,11 @@
 
         <div class="sf-hud-sides">
           <button id="hudWindBtn" class="sf-side-btn wind sf-hidden" data-action="hudWind" title="Trigger Wind Gust (Q)">
-            <span>🌪️</span>
+            <svg class="sf-ico" aria-hidden="true"><use href="#ico-wind"/></svg>
             <span id="hudWindCount">0</span>
           </button>
           <button id="hudPowerBtn" class="sf-side-btn power cooling" data-action="hudPower" title="Activate Power Pack (Swipe Up or E)">
-            <span>⚡</span>
+            <svg class="sf-ico" aria-hidden="true"><use href="#ico-bolt"/></svg>
             <span id="hudPowerLabel">45s</span>
           </button>
         </div>
@@ -190,14 +410,14 @@
       <!-- Pause Overlay -->
       <section id="screenPause" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-pause-box">
-          <h2 class="sf-sheet-title" style="text-align:center;font-size:28px">Paused</h2>
-          <button class="sf-btn play-big" data-action="resume">▶️ Resume Flight</button>
+          <h2 class="sf-sheet-title" style="justify-content:center;font-size:28px">Paused</h2>
+          <button class="sf-btn play-big" data-action="resume"><svg class="sf-ico" aria-hidden="true"><use href="#ico-play"/></svg><span>Resume Flight</span></button>
           <div class="sf-card">
             <div class="sf-setting-row">
               <span class="sf-card-title">Controls</span>
               <div style="display:flex;gap:6px">
                 <button id="pauseCtrlBtn" class="sf-btn secondary sm" data-action="pauseControlToggle">Manual (Drag)</button>
-                <button id="pauseCalibrateBtn" class="sf-btn ghost sm sf-hidden" data-action="calibrateTilt" title="Re-center neutral tilt angle">🎯</button>
+                <button id="pauseCalibrateBtn" class="sf-btn ghost sm sf-hidden" data-action="calibrateTilt" title="Re-center neutral tilt angle" aria-label="Re-center tilt"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-target"/></svg></button>
               </div>
             </div>
             <div class="sf-setting-row">
@@ -209,8 +429,8 @@
             </div>
           </div>
           <div class="sf-menu-row">
-            <button class="sf-btn primary" data-action="restart">🔄 Restart</button>
-            <button class="sf-btn danger" data-action="quitToMenu">🏠 Main Menu</button>
+            <button class="sf-btn primary" data-action="restart"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-restart"/></svg><span>Restart</span></button>
+            <button class="sf-btn danger" data-action="quitToMenu"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-home"/></svg><span>Main Menu</span></button>
           </div>
         </div>
       </section>
@@ -247,16 +467,16 @@
           </div>
 
           <div class="sf-go-wallet-row">
-            <div class="sf-stat-chip">Wallet: ★ <span id="goWallet">0</span></div>
+            <div class="sf-stat-chip"><span>Wallet</span><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg><span id="goWallet">0</span></div>
           </div>
-          <button id="goCloudCta" class="sf-cloud-cta sf-hidden" data-action="account">☁️ Auto-saved locally • Set Username &amp; 4-digit PIN to sync anywhere</button>
+          <button id="goCloudCta" class="sf-cloud-cta sf-hidden" data-action="account"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-cloud"/></svg><span>Auto-saved locally &bull; Set Username &amp; 4-digit PIN to sync anywhere</span></button>
 
           <div class="sf-go-actions">
-            <button class="sf-btn play-big" data-action="restart">✈️ Fly Again</button>
+            <button class="sf-btn play-big" data-action="restart"><svg class="sf-ico lg" aria-hidden="true"><use href="#ico-plane"/></svg><span>Fly Again</span></button>
             <div class="sf-menu-row sf-menu-row-3">
-              <button class="sf-btn primary sm" data-action="store">🛒 Store</button>
-              <button class="sf-btn secondary sm" data-action="leaderboard">🌎 Ranks</button>
-              <button class="sf-btn ghost sm" data-action="menu">🏠 Menu</button>
+              <button class="sf-btn primary sm" data-action="store"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-store"/></svg><span>Store</span></button>
+              <button class="sf-btn secondary sm" data-action="leaderboard"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-ranks"/></svg><span>Ranks</span></button>
+              <button class="sf-btn ghost sm" data-action="menu"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-home"/></svg><span>Menu</span></button>
             </div>
           </div>
         </div>
@@ -265,15 +485,15 @@
       <!-- Store Screen -->
       <section id="screenStore" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
-          <h2 class="sf-sheet-title">🛒 Store</h2>
-          <div class="sf-stat-chip">★ <span id="storeTokens">0</span></div>
+          <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-store"/></svg><span>Store</span></h2>
+          <div class="sf-stat-chip"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg><span id="storeTokens">0</span></div>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div class="sf-tabs">
           <button class="sf-tab-pill active" data-action="storeTab" data-param="powerups">Power-Ups</button>
           <button class="sf-tab-pill" data-action="storeTab" data-param="utilities">Utilities</button>
           <button class="sf-tab-pill" data-action="storeTab" data-param="characters">Fleet</button>
-          <button class="sf-tab-pill" data-action="storeTab" data-param="bonuses">Free ★</button>
+          <button class="sf-tab-pill" data-action="storeTab" data-param="bonuses"><span>Free</span><svg class="sf-ico xs" aria-hidden="true"><use href="#ico-coin"/></svg></button>
         </div>
         <div id="storeContent" class="sf-scroll-body"></div>
       </section>
@@ -281,7 +501,7 @@
       <!-- The Hangar -->
       <section id="screenHangar" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
-          <h2 class="sf-sheet-title">🛠️ The Hangar</h2>
+          <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-hangar"/></svg><span>The Hangar</span></h2>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div id="hangarContent" class="sf-scroll-body"></div>
@@ -290,7 +510,7 @@
       <!-- Cloud Account & Wallet Backup -->
       <section id="screenAccount" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
-          <h2 class="sf-sheet-title">☁️ Cloud Save</h2>
+          <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-cloud"/></svg><span>Cloud Save</span></h2>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div id="accountContent" class="sf-scroll-body"></div>
@@ -299,9 +519,9 @@
       <!-- Global Leaderboard -->
       <section id="screenLeaderboard" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
-          <h2 class="sf-sheet-title">🌎 Global Ranks</h2>
+          <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-ranks"/></svg><span>Global Ranks</span></h2>
           <div style="display:flex;gap:6px">
-            <button class="sf-btn ghost sm" data-action="refreshLeaderboard" title="Refresh">🔄</button>
+            <button class="sf-btn ghost sm sf-btn-icon" data-action="refreshLeaderboard" title="Refresh" aria-label="Refresh"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-restart"/></svg></button>
             <button class="sf-btn ghost sm" data-action="menu">Menu</button>
           </div>
         </div>
@@ -320,7 +540,7 @@
       <!-- Instructions -->
       <section id="screenInstructions" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
-          <h2 class="sf-sheet-title">📖 How to Play</h2>
+          <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-guide"/></svg><span>How to Play</span></h2>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div id="instDots" class="sf-tabs"></div>
@@ -330,7 +550,7 @@
       <!-- Trophies -->
       <section id="screenTrophies" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
-          <h2 class="sf-sheet-title">🏆 Trophies</h2>
+          <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-trophy"/></svg><span>Trophies</span></h2>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div id="trophiesSummary" class="sf-info-banner"></div>

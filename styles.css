@@ -207,18 +207,66 @@ html, body {
   pointer-events: auto;
 }
 
+/* Custom Comic-Book Vector SVG Icons */
+.sf-ico {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1.5px 0 rgba(13, 37, 63, 0.38));
+}
+
+.sf-ico.xs {
+  width: 14px;
+  height: 14px;
+}
+
+.sf-ico.sm {
+  width: 16px;
+  height: 16px;
+}
+
+.sf-ico.lg {
+  width: 23px;
+  height: 23px;
+}
+
 .sf-stat-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 6px 11px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.68);
+  background: linear-gradient(180deg, rgba(24, 49, 96, 0.88) 0%, rgba(13, 27, 62, 0.92) 100%);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid #0d253f;
+  box-shadow: 0 3px 0 #0d253f, inset 0 1.5px 0 rgba(186, 230, 253, 0.35);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   color: #ffffff;
+  text-shadow: 0 1.5px 0 rgba(13, 37, 63, 0.65);
+  white-space: nowrap;
+}
+
+.sf-chip-btn {
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(180deg, #2b59a3 0%, #17346c 100%);
+  transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.1s ease;
+}
+
+.sf-chip-btn:hover {
+  filter: brightness(1.08);
+}
+
+.sf-chip-btn:active {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 #0d253f, inset 0 1px 0 rgba(186, 230, 253, 0.25);
+}
+
+.sf-chip-icon {
+  padding: 6px 9px;
 }
 
 /* Modernized Studio-Grade "The Plane Game" Dual-Cloud Interactive Logo */
@@ -304,7 +352,7 @@ html, body {
 .sf-menu-actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .sf-menu-row {
@@ -313,76 +361,192 @@ html, body {
   gap: 10px;
 }
 
-/* Tactile Arcade Buttons */
+/* Studio Comic-Book Tactile Arcade Buttons */
 .sf-btn {
+  position: relative;
+  overflow: hidden;
   appearance: none;
-  border: 2.5px solid #0f172a;
-  border-radius: 15px;
+  border: 2.6px solid #0d253f;
+  border-radius: 16px;
   padding: 12px 16px;
+  font-family: inherit;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  transition: transform 0.1s ease, filter 0.15s ease;
-  box-shadow: 0 4px 0 #0f172a;
-  color: #0f172a;
-  background: #ffffff;
+  gap: 8px;
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease, box-shadow 0.1s ease;
+  box-shadow:
+    0 5px 0 #0d253f,
+    0 9px 18px rgba(4, 18, 38, 0.36),
+    inset 0 -3px 0 rgba(13, 37, 63, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.48);
+  color: #0d253f;
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.sf-btn:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #0f172a;
+/* Glossy curved comic top specular pill */
+.sf-btn::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 44%;
+  border-radius: 12px 12px 24px 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.04) 100%);
+  pointer-events: none;
+}
+
+.sf-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .sf-btn:hover:not(:disabled):not(.disabled) {
+    transform: translateY(-1.5px);
+    filter: brightness(1.05);
+    box-shadow:
+      0 6.5px 0 #0d253f,
+      0 12px 22px rgba(4, 18, 38, 0.42),
+      inset 0 -3px 0 rgba(13, 37, 63, 0.22),
+      inset 0 2px 0 rgba(255, 255, 255, 0.56);
+  }
+}
+
+.sf-btn:active:not(:disabled):not(.disabled) {
+  transform: translateY(4px) scale(0.985);
+  box-shadow:
+    0 1px 0 #0d253f,
+    0 2px 6px rgba(4, 18, 38, 0.28),
+    inset 0 -1px 0 rgba(13, 37, 63, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .sf-btn.primary {
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
-  color: #0f172a;
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 52%, #d97706 100%);
+  color: #0d253f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .sf-btn.play-big {
-  padding: 15px 20px;
+  padding: 15px 22px;
   font-size: 19px;
-  letter-spacing: 0.04em;
-  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #7bf159 0%, #22c55e 48%, #15803d 100%);
   color: #ffffff;
-  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.4);
+  text-shadow: 0 2.5px 0 #0d253f, 0 0 10px rgba(13, 37, 63, 0.3);
+  box-shadow:
+    0 6px 0 #0d253f,
+    0 12px 24px rgba(16, 185, 129, 0.36),
+    inset 0 -4px 0 rgba(5, 46, 22, 0.32),
+    inset 0 2px 0 rgba(220, 252, 231, 0.65);
+}
+
+/* Periodic arcade gloss shimmer sweeping across Play / Fly Again buttons */
+.sf-btn.play-big::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -45%;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.42) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-24deg);
+  animation: sfBtnShimmer 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes sfBtnShimmer {
+  0%, 66% { left: -45%; opacity: 0; }
+  72%     { opacity: 1; }
+  94%     { left: 125%; opacity: 0.9; }
+  100%    { left: 125%; opacity: 0; }
 }
 
 .sf-btn.secondary {
-  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
-  color: #0c4a6e;
+  background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 48%, #0284c7 100%);
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(13, 37, 63, 0.58);
 }
 
 .sf-btn.success {
-  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
-  color: #052e16;
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 52%, #15803d 100%);
+  color: #ffffff;
+  text-shadow: 0 1.5px 0 rgba(13, 37, 63, 0.55);
 }
 
 .sf-btn.danger {
-  background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%);
+  background: linear-gradient(180deg, #fb7185 0%, #ef4444 50%, #b91c1c 100%);
   color: #ffffff;
+  text-shadow: 0 2px 0 rgba(13, 37, 63, 0.6);
 }
 
 .sf-btn.ghost {
-  background: rgba(15, 23, 42, 0.62);
-  color: #f8fafc;
-  border-color: rgba(255, 255, 255, 0.25);
-  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.7);
+  background: linear-gradient(180deg, #2a5298 0%, #19356b 55%, #11244d 100%);
+  color: #ffffff;
+  border-color: #0d253f;
+  text-shadow: 0 1.5px 0 rgba(6, 18, 42, 0.72);
+  box-shadow:
+    0 4px 0 #0d253f,
+    0 7px 14px rgba(4, 18, 38, 0.34),
+    inset 0 -3px 0 rgba(6, 18, 42, 0.35),
+    inset 0 2px 0 rgba(147, 197, 253, 0.38);
+}
+
+.sf-btn.ghost::before {
+  background: linear-gradient(180deg, rgba(186, 230, 253, 0.26) 0%, rgba(186, 230, 253, 0.02) 100%);
+}
+
+.sf-btn.compact {
+  white-space: nowrap;
+  font-size: 12.5px;
+  padding: 10px 7px;
+  gap: 5px;
+  border-radius: 14px;
 }
 
 .sf-btn.sm {
   padding: 8px 12px;
   font-size: 13px;
-  border-radius: 11px;
-  box-shadow: 0 3px 0 #0f172a;
+  border-radius: 12px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow:
+    0 3.5px 0 #0d253f,
+    0 5px 10px rgba(4, 18, 38, 0.28),
+    inset 0 -2px 0 rgba(13, 37, 63, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.44);
+}
+
+.sf-btn.sm:active:not(:disabled):not(.disabled) {
+  transform: translateY(2.5px) scale(0.98);
+  box-shadow: 0 1px 0 #0d253f;
+}
+
+.sf-btn.play-big.sm {
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 13px;
+}
+
+.sf-btn-icon {
+  padding: 8px 9px;
 }
 
 .sf-btn.disabled,
 .sf-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.56;
+  filter: grayscale(0.28);
   cursor: not-allowed;
   transform: none;
 }
@@ -510,17 +674,21 @@ html, body {
   pointer-events: auto;
   width: 36px;
   height: 36px;
-  border-radius: 11px;
-  border: 2px solid #0f172a;
-  background: rgba(255, 255, 255, 0.92);
-  color: #0f172a;
-  font-size: 15px;
-  font-weight: 900;
+  border-radius: 12px;
+  border: 2.2px solid #0d253f;
+  background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+  color: #0d253f;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 0 #0f172a;
+  box-shadow: 0 3.5px 0 #0d253f, inset 0 1.5px 0 #ffffff;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.sf-icon-btn:active {
+  transform: translateY(2.5px);
+  box-shadow: 0 1px 0 #0d253f;
 }
 
 .sf-active-pill {
@@ -530,12 +698,12 @@ html, body {
   border-radius: 999px;
   font-size: 13px;
   font-weight: 900;
-  border: 2px solid #0f172a;
-  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.55);
+  border: 2px solid #0d253f;
+  box-shadow: 0 3px 0 rgba(13, 37, 63, 0.55);
 }
 
-.sf-active-pill.jet { background: #fde047; color: #0f172a; }
-.sf-active-pill.magnet { background: #f59e0b; color: #0f172a; }
+.sf-active-pill.jet { background: #fde047; color: #0d253f; }
+.sf-active-pill.magnet { background: #f59e0b; color: #0d253f; }
 .sf-active-pill.shrink { background: #38bdf8; color: #082f49; }
 .sf-active-pill.shield { background: #e0f2fe; color: #0369a1; }
 
@@ -553,16 +721,22 @@ html, body {
   pointer-events: auto;
   min-width: 58px;
   padding: 8px 9px;
-  border-radius: 14px;
-  border: 2.5px solid #0f172a;
+  border-radius: 15px;
+  border: 2.5px solid #0d253f;
   font-weight: 900;
   font-size: 12px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  box-shadow: 0 4px 0 #0f172a;
+  gap: 3px;
+  box-shadow: 0 4px 0 #0d253f, inset 0 2px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.sf-side-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0d253f;
 }
 
 .sf-side-btn.wind {
@@ -685,10 +859,14 @@ html, body {
 
 .sf-sheet-title {
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 21px;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: #ffffff;
+  text-shadow: 0 2px 0 rgba(13, 37, 63, 0.65);
 }
 
 .sf-scroll-body {
@@ -717,28 +895,41 @@ html, body {
 
 .sf-tabs {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 2px 1px 5px;
 }
 
 .sf-tab-pill {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   white-space: nowrap;
   padding: 8px 10px;
-  border-radius: 11px;
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
+  border-radius: 12px;
+  border: 2px solid #0d253f;
+  background: linear-gradient(180deg, #254680 0%, #152b57 100%);
+  box-shadow: 0 3px 0 #0d253f, inset 0 1.5px 0 rgba(186, 230, 253, 0.28);
+  color: #dbeafe;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
+  transition: transform 0.1s ease, filter 0.14s ease, box-shadow 0.1s ease;
+}
+
+.sf-tab-pill:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0d253f;
 }
 
 .sf-tab-pill.active {
-  background: #fde047;
-  color: #0f172a;
-  border-color: #0f172a;
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #d97706 100%);
+  color: #0d253f;
+  border-color: #0d253f;
+  box-shadow: 0 3px 0 #0d253f, inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .sf-card {
@@ -924,6 +1115,10 @@ html, body {
 }
 
 .sf-hc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   font-size: 11px;
   font-weight: 800;
   color: #fde047;
@@ -946,27 +1141,36 @@ html, body {
 .sf-seg {
   display: inline-flex;
   flex-shrink: 0;
-  background: rgba(15, 23, 42, 0.65);
-  border-radius: 10px;
+  background: rgba(9, 20, 46, 0.85);
+  border: 2px solid #0d253f;
+  border-radius: 12px;
   padding: 3px;
   gap: 3px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
 .sf-seg button {
-  border: none;
-  border-radius: 8px;
+  border: 1.5px solid transparent;
+  border-radius: 9px;
   padding: 6px 9px;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 900;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   background: transparent;
   color: #cbd5e1;
   cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
 }
 
 .sf-seg button.on {
-  background: #fde047;
-  color: #0f172a;
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #d97706 100%);
+  color: #0d253f;
+  border-color: #0d253f;
+  box-shadow: 0 2px 0 #0d253f, inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 .sf-hangar-footer {
@@ -1538,25 +1742,33 @@ html, body {
 
 /* Cloud Account Chip, Guest Save CTA & Auth Form */
 .sf-cloud-chip.signed-in {
-  border-color: rgba(74, 222, 128, 0.65);
-  color: #86efac;
+  border-color: #0d253f;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  color: #ffffff;
 }
 
 .sf-cloud-cta {
   width: 100%;
-  padding: 8px 11px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(56, 189, 248, 0.55);
-  background: rgba(14, 165, 233, 0.18);
-  color: #e0f2fe;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  border: 2px solid #0d253f;
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.85) 0%, rgba(23, 52, 108, 0.92) 100%);
+  box-shadow: 0 3px 0 #0d253f, inset 0 1.5px 0 rgba(186, 230, 253, 0.42);
+  color: #ffffff;
+  font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
   text-align: center;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 
 .sf-cloud-cta:active {
-  transform: translateY(1px);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0d253f;
 }
 
 .sf-form-stack {

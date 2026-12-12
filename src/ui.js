@@ -14,6 +14,9 @@ import {
 } from './constants.js';
 import { GameRenderer } from './renderer.js';
 
+const svgIco = (name, cls = 'sm') =>
+  `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
+
 export class UIController {
   constructor(root, storage, audio, engine, leaderboard, cloud, { showClassicAudioOption = true } = {}) {
     this.root = root;
@@ -697,20 +700,19 @@ export class UIController {
     this.el.menuTrophyCount.textContent = `${unlockedCount}/${ACHIEVEMENTS.length}`;
     if (this.el.menuAudioBtn) {
       const on = d.musicEnabled || d.sfxEnabled;
-      this.el.menuAudioBtn.textContent = on ? '🔊' : '🔇';
+      this.el.menuAudioBtn.innerHTML = svgIco(on ? 'sound-on' : 'sound-off', 'sm');
     }
     if (this.el.menuAccountBtn) {
       const signedIn = this.cloud?.isSignedIn();
       const autoActive = this.cloud?.isAutoSaveActive();
       this.el.menuAccountBtn.classList.toggle('signed-in', !!(signedIn || autoActive));
+      let labelText = 'Save';
       if (signedIn) {
-        const label = this.cloud.getDisplayName() || 'Synced';
-        this.el.menuAccountBtn.textContent = `☁️ ${label.slice(0, 10)}`;
+        labelText = (this.cloud.getDisplayName() || 'Synced').slice(0, 10);
       } else if (autoActive) {
-        this.el.menuAccountBtn.textContent = d.callsign ? `☁️ ${d.callsign.slice(0, 10)}` : '☁️ Auto';
-      } else {
-        this.el.menuAccountBtn.textContent = '☁️ Save';
+        labelText = d.callsign ? d.callsign.slice(0, 10) : 'Auto';
       }
+      this.el.menuAccountBtn.innerHTML = `${svgIco('cloud', 'sm')}<span>${this._escapeHtml(labelText)}</span>`;
     }
   }
 
@@ -1117,7 +1119,7 @@ export class UIController {
               <div class="sf-pips">${pips}</div>
               ${
                 nextTier
-                  ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUpgrade" data-param="${u.id}">★ ${nextTier.cost.toLocaleString()}</button>`
+                  ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUpgrade" data-param="${u.id}">${svgIco('coin', 'xs')}<span>${nextTier.cost.toLocaleString()}</span></button>`
                   : `<span class="sf-max-badge">MAXED</span>`
               }
             </div>
@@ -1143,7 +1145,7 @@ export class UIController {
             <p class="sf-card-desc">${u.description}</p>
             <div class="sf-card-bot">
               <span class="sf-card-sub">Auto-activates on next flight</span>
-              <button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}">Buy ★ ${u.price}</button>
+              <button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}"><span>Buy</span>${svgIco('coin', 'xs')}<span>${u.price}</span></button>
             </div>
           </div>
         `;
@@ -1157,7 +1159,7 @@ export class UIController {
           ? 'Equipped'
           : owned
           ? 'Equip'
-          : `Unlock ★ ${c.price.toLocaleString()}`;
+          : `<span>Unlock</span>${svgIco('coin', 'xs')}<span>${c.price.toLocaleString()}</span>`;
         const btnCls = equipped ? 'success' : owned || canAfford ? 'primary' : 'disabled';
         return `
           <div class="sf-card sf-char-card ${equipped ? 'equipped' : ''}">
@@ -1187,10 +1189,10 @@ export class UIController {
           if (claimed) {
             rightControl = `<span class="sf-max-badge">Claimed ✓</span>`;
           } else if (unlocked) {
-            rightControl = `<button class="sf-btn sm primary" data-action="claimOffer" data-param="${o.id}">Claim +${o.tokens} ★</button>`;
+            rightControl = `<button class="sf-btn sm primary" data-action="claimOffer" data-param="${o.id}"><span>Claim +${o.tokens}</span>${svgIco('coin', 'xs')}</button>`;
           } else {
             const paramAttr = o.actionParam ? ` data-param="${o.actionParam}"` : '';
-            rightControl = `<button class="sf-btn sm secondary" data-action="${o.action || 'menu'}"${paramAttr}>${o.actionLabel || 'Go →'}</button>`;
+            rightControl = `<button class="sf-btn sm secondary" data-action="${o.action || 'menu'}"${paramAttr}>${o.actionLabel || 'Go'}</button>`;
           }
           const statusTag = claimed
             ? ''
@@ -1378,7 +1380,7 @@ export class UIController {
         <button class="sf-hangar-char ${active ? 'selected' : ''} ${owned ? '' : 'locked'}" data-action="selectChar" data-param="${c.id}">
           <canvas class="sf-char-preview" data-char="${c.id}" width="64" height="64"></canvas>
           <span class="sf-hc-name">${c.name}</span>
-          <span class="sf-hc-badge">${active ? 'ACTIVE' : owned ? 'READY' : '🔒 5k'}</span>
+          <span class="sf-hc-badge">${active ? 'ACTIVE' : owned ? 'READY' : `${svgIco('lock', 'xs')}<span>5k</span>`}</span>
         </button>
       `;
     }).join('');
@@ -1386,8 +1388,8 @@ export class UIController {
     const cloudSignedIn = this.cloud?.isSignedIn();
     const cloudName = this.cloud?.getDisplayName() || '';
     const cloudSub = cloudSignedIn
-      ? `☁️ Synced everywhere as ${this._escapeHtml(cloudName || 'Pilot')}`
-      : '☁️ Auto-saving on this device — set a 4-digit PIN to sync anywhere';
+      ? `Synced everywhere as ${this._escapeHtml(cloudName || 'Pilot')}`
+      : 'Auto-saving on this device — set a 4-digit PIN to sync anywhere';
 
     this.el.hangarContent.innerHTML = `
       <div class="sf-card">
@@ -1428,7 +1430,7 @@ export class UIController {
           </div>
           <div class="sf-seg">
             <button class="${!isAuto ? 'on' : ''}" data-action="setControl" data-param="1">Manual</button>
-            <button class="${isAuto ? 'on' : ''}" data-action="setControl" data-param="0">${d.autoUnlocked ? 'Auto' : '🔓 Auto'}</button>
+            <button class="${isAuto ? 'on' : ''}" data-action="setControl" data-param="0">${d.autoUnlocked ? 'Auto' : `${svgIco('lock', 'xs')}<span>Auto</span>`}</button>
           </div>
         </div>
 
@@ -1448,8 +1450,8 @@ export class UIController {
         </div>
         <div class="sf-gyro-box">
           <div class="sf-gyro-head">
-            <span>📱 ${gyroHint}</span>
-            <button class="sf-btn secondary sm" style="padding:4px 8px;font-size:11px" data-action="calibrateTilt">🎯 Re-Center</button>
+            <span>${gyroHint}</span>
+            <button class="sf-btn secondary sm" style="padding:5px 9px;font-size:11px" data-action="calibrateTilt">${svgIco('target', 'xs')}<span>Re-Center</span></button>
           </div>
           <div class="sf-gyro-track">
             <div class="sf-gyro-center"></div>
@@ -1536,8 +1538,8 @@ export class UIController {
           </div>
           ${msgHtml ? `<div style="margin-top:10px">${msgHtml}</div>` : ''}
           <div class="sf-menu-row" style="margin-top:12px">
-            <button class="sf-btn secondary sm" data-action="accountSync">☁️ Sync Now</button>
-            <button class="sf-btn primary sm" data-action="copySyncLink">🔗 Copy Sync Link</button>
+            <button class="sf-btn secondary sm" data-action="accountSync">${svgIco('cloud', 'sm')}<span>Sync Now</span></button>
+            <button class="sf-btn primary sm" data-action="copySyncLink">${svgIco('link', 'sm')}<span>Copy Sync Link</span></button>
           </div>
           <button class="sf-btn ghost sm" style="width:100%;margin-top:8px" data-action="accountSignOut">Switch Account</button>
         </div>
@@ -1568,16 +1570,16 @@ export class UIController {
               <input id="authPassword" name="password" class="sf-input" style="width:100%" type="password" placeholder="••••••••" autocomplete="current-password" required />
             </div>
             <button type="submit" class="sf-btn play-big" style="margin-top:4px;font-size:15px;padding:12px" ${this.authBusy ? 'disabled' : ''}>
-              ${this.authBusy ? 'Signing In...' : '☁️ Sign In with Email'}
+              ${this.authBusy ? 'Signing In...' : `${svgIco('cloud', 'sm')}<span>Sign In with Email</span>`}
             </button>
           </form>
-          <button class="sf-btn ghost sm" style="width:100%;margin-top:10px" data-action="accountMode" data-param="pin">← Back to Username &amp; 4-Digit PIN</button>
+          <button class="sf-btn ghost sm" style="width:100%;margin-top:10px" data-action="accountMode" data-param="pin">Back to Username &amp; 4-Digit PIN</button>
         </div>
       `;
     } else {
       this.el.accountContent.innerHTML = `
         <div class="sf-info-banner">
-          <b>☁️ Silent Auto-Save is ON!</b> Your wallet (<b>★ ${d.tokens.toLocaleString()}</b>) and progress already save automatically on this device.<br/>
+          <b>Silent Auto-Save is ON!</b> Your wallet (<b>${d.tokens.toLocaleString()} coins</b>) and progress already save automatically on this device.<br/>
           Pick a <b>Username + 4-Digit PIN</b> once to lock your name and carry your wallet to your Home Screen app or any other device.
         </div>
 
@@ -1593,7 +1595,7 @@ export class UIController {
               <input id="pinCode" name="password" class="sf-input" style="width:100%" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="e.g. 1234" autocomplete="current-password" required />
             </div>
             <button type="submit" class="sf-btn play-big" style="margin-top:4px;font-size:15px;padding:12px" ${this.authBusy ? 'disabled' : ''}>
-              ${this.authBusy ? 'Saving...' : '☁️ Save / Sign In with PIN'}
+              ${this.authBusy ? 'Saving...' : `${svgIco('cloud', 'sm')}<span>Save / Sign In with PIN</span>`}
             </button>
           </form>
           <div class="sf-card-sub" style="margin-top:8px;text-align:center">
@@ -1607,7 +1609,7 @@ export class UIController {
               <div class="sf-card-title" style="font-size:13px">Instant Transfer Link</div>
               <div class="sf-card-sub">Copy a 1-tap link to move this wallet to Home Screen or desktop</div>
             </div>
-            <button class="sf-btn secondary sm" data-action="copySyncLink">🔗 Copy</button>
+            <button class="sf-btn secondary sm" data-action="copySyncLink">${svgIco('link', 'sm')}<span>Copy</span></button>
           </div>
         </div>
 
@@ -1893,8 +1895,8 @@ export class UIController {
               <li><b>Wind Gust:</b> Shake phone (or press <code>Q</code>/<code>F</code> or tap the orange HUD button) to blow all clouds away!</li>
             </ul>
             <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-              <button class="sf-btn primary sm" data-action="replayTutorial">🎓 Replay Interactive Tutorial</button>
-              <button class="sf-btn secondary sm" data-action="trophies">🏆 View Trophies</button>
+              <button class="sf-btn primary sm" data-action="replayTutorial">${svgIco('cap', 'sm')}<span>Replay Interactive Tutorial</span></button>
+              <button class="sf-btn secondary sm" data-action="trophies">${svgIco('trophy', 'sm')}<span>View Trophies</span></button>
             </div>
           </div>
         `,
