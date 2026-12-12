@@ -437,9 +437,8 @@ html, body {
 
 .sf-btn.play-big {
   padding: 15px 22px;
-  font-size: 19px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 20px;
+  letter-spacing: 0.02em;
   border-radius: 18px;
   background: linear-gradient(180deg, #7bf159 0%, #22c55e 48%, #15803d 100%);
   color: #ffffff;
@@ -709,17 +708,18 @@ html, body {
 
 .sf-hud-sides {
   position: absolute;
-  left: 10px;
   right: 10px;
   top: 122px;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: none;
 }
 
 .sf-side-btn {
   pointer-events: auto;
-  min-width: 58px;
+  min-width: 62px;
   padding: 8px 9px;
   border-radius: 15px;
   border: 2.5px solid #0d253f;
@@ -742,10 +742,6 @@ html, body {
 .sf-side-btn.wind {
   background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
   color: #ffffff;
-}
-
-.sf-side-btn.power {
-  margin-left: auto;
 }
 
 .sf-side-btn.power.cooling {
@@ -1806,7 +1802,31 @@ html, body {
   color: #bbf7d0;
 }
 
-/* Home Screen Standalone Web App (iOS & Android PWA) — leaves normal mobile browser unchanged */
+.sf-ios-status-strip {
+  display: none;
+}
+
+/* Home Screen Standalone Web App (iOS & Android PWA) — eliminates iOS 26/27 top progressive blur */
+@supports (-webkit-touch-callout: none) {
+  html.sf-standalone .sf-ios-status-strip {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 11px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: #0698b8;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  html.sf-standalone.sf-in-space .sf-ios-status-strip {
+    background-color: #05081d;
+  }
+}
+
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html,
   body {
@@ -1814,7 +1834,12 @@ html, body {
     height: 100vh;
     min-height: 100vh;
     overflow: hidden;
-    background: #0891b2;
+    background: #0698b8;
+  }
+
+  html.sf-in-space,
+  html.sf-in-space body {
+    background: #05081d;
   }
 
   .sf-shell {
@@ -1874,7 +1899,12 @@ html.sf-standalone body {
   height: 100vh;
   min-height: 100vh;
   overflow: hidden;
-  background: #0891b2;
+  background: #0698b8;
+}
+
+html.sf-standalone.sf-in-space,
+html.sf-standalone.sf-in-space body {
+  background: #05081d;
 }
 
 html.sf-standalone .sf-shell {

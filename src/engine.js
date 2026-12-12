@@ -111,6 +111,9 @@ export class GameEngine {
     this.state.spaceFactor = 0;
     this.state.spaceWarpTimer = 0;
     this.state.spaceEntered = false;
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('sf-in-space');
+    }
 
     this.state.player = {
       x: WORLD_W / 2,
@@ -1163,6 +1166,9 @@ export class GameEngine {
     // 7b. Outer Space Blast-Off Transition at 15,000 pts!
     if (!this.state.spaceEntered && this.score >= SPACE_WORLD_SCORE) {
       this.state.spaceEntered = true;
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.add('sf-in-space');
+      }
       this.state.spaceWarpTimer = 2.8;
       this.state.flashAlpha = 0.65;
       this.state.screenShake = 0.52;

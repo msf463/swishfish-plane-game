@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="SwishFish" />
-  <meta name="theme-color" content="#0891b2" />
+  <meta name="theme-color" content="#0698b8" />
   <meta name="description" content="SwishFish: The Plane Game — Modernized HTML5 edition of the classic iPhone sky-arcade game." />
   <title>SwishFish: The Plane Game</title>
   <meta property="og:title" content="SwishFish: The Plane Game" />
@@ -21,8 +21,10 @@
   <link rel="preload" as="image" href="assets/art/title-logo-plane.webp?v=2" />
   <link rel="preload" as="image" href="assets/art/title-logo-game.webp?v=2" />
   <link rel="stylesheet" href="styles.css" />
+  <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('sf-standalone');</script>
 </head>
 <body>
+  <div class="sf-ios-status-strip" aria-hidden="true"></div>
   <!-- Custom Studio Comic-Book Vector SVG Icon Sprite Sheet (zero OS emojis!) -->
   <svg class="sf-svg-sprite" aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden">
     <defs>
@@ -295,7 +297,7 @@
         <div class="sf-menu-actions">
           <button id="btnPlay" class="sf-btn play-big" data-action="play">
             <svg class="sf-ico lg" aria-hidden="true"><use href="#ico-plane"/></svg>
-            <span>PLAY FLIGHT</span>
+            <span>Play Now</span>
           </button>
           <div class="sf-menu-row">
             <button id="btnStore" class="sf-btn primary" data-action="store">
@@ -383,13 +385,13 @@
         </div>
 
         <div class="sf-hud-sides">
-          <button id="hudWindBtn" class="sf-side-btn wind sf-hidden" data-action="hudWind" title="Trigger Wind Gust (Q)">
-            <svg class="sf-ico" aria-hidden="true"><use href="#ico-wind"/></svg>
-            <span id="hudWindCount">0</span>
-          </button>
           <button id="hudPowerBtn" class="sf-side-btn power cooling" data-action="hudPower" title="Activate Power Pack (Swipe Up or E)">
             <svg class="sf-ico" aria-hidden="true"><use href="#ico-bolt"/></svg>
             <span id="hudPowerLabel">45s</span>
+          </button>
+          <button id="hudWindBtn" class="sf-side-btn wind sf-hidden" data-action="hudWind" title="Trigger Wind Gust (Q)">
+            <svg class="sf-ico" aria-hidden="true"><use href="#ico-wind"/></svg>
+            <span id="hudWindCount">0</span>
           </button>
         </div>
 
