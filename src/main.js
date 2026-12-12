@@ -16,6 +16,13 @@ function boot() {
   if (isStandalone) {
     document.documentElement.classList.add('sf-standalone');
   }
+  const iosStrip = document.querySelector('.sf-ios-status-strip');
+  if (iosStrip) {
+    iosStrip.style.top = '4px';
+    requestAnimationFrame(() => {
+      iosStrip.style.top = '0px';
+    });
+  }
 
   const root = document.getElementById('app');
   const canvas = document.getElementById('gameCanvas');

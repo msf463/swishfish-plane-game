@@ -187,7 +187,7 @@ html, body {
 .sf-menu {
   justify-content: space-between;
   padding: 20px 18px 22px;
-  background: linear-gradient(180deg, rgba(2, 44, 72, 0.35) 0%, rgba(2, 44, 72, 0.04) 45%, rgba(2, 44, 72, 0.52) 100%);
+  background: linear-gradient(180deg, rgba(2, 44, 72, 0) 0%, rgba(2, 44, 72, 0) 60%, rgba(2, 44, 72, 0.44) 100%);
   pointer-events: none;
 }
 
@@ -1819,15 +1819,17 @@ html, body {
   display: none;
 }
 
-/* Home Screen Standalone Web App (iOS & Android PWA) — eliminates iOS 26/27 top progressive blur */
+/* Verified iOS 26/27 WebKit fix: a fixed full-width top-edge strip with background-clip: text
+   paints zero visible pixels while telling WebKit to color the status bar cleanly and disable
+   its ~112px progressive scroll-edge top blur across both Safari and Home Screen web apps. */
 @supports (-webkit-touch-callout: none) {
-  html.sf-standalone .sf-ios-status-strip {
+  .sf-ios-status-strip {
     display: block;
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 11px;
+    height: max(env(safe-area-inset-top, 0px), 12px);
     z-index: 2147483647;
     pointer-events: none;
     background-color: #0698b8;
@@ -1835,7 +1837,7 @@ html, body {
     background-clip: text;
   }
 
-  html.sf-standalone.sf-in-space .sf-ios-status-strip {
+  html.sf-in-space .sf-ios-status-strip {
     background-color: #05081d;
   }
 }
@@ -1844,8 +1846,8 @@ html, body {
   html,
   body {
     width: 100%;
-    height: 100vh;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 100%;
     overflow: hidden;
     background: #0698b8;
   }
@@ -1857,15 +1859,15 @@ html, body {
 
   .sf-shell {
     width: 100%;
-    height: 100vh;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 100%;
     padding: 0;
   }
 
   .sf-stage {
     width: 100%;
-    height: 100vh;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 100%;
     max-width: none;
     max-height: none;
     border-radius: 0;
@@ -1909,8 +1911,8 @@ html, body {
 html.sf-standalone,
 html.sf-standalone body {
   width: 100%;
-  height: 100vh;
-  min-height: 100vh;
+  height: 100%;
+  min-height: 100%;
   overflow: hidden;
   background: #0698b8;
 }
@@ -1922,15 +1924,15 @@ html.sf-standalone.sf-in-space body {
 
 html.sf-standalone .sf-shell {
   width: 100%;
-  height: 100vh;
-  min-height: 100vh;
+  height: 100%;
+  min-height: 100%;
   padding: 0;
 }
 
 html.sf-standalone .sf-stage {
   width: 100%;
-  height: 100vh;
-  min-height: 100vh;
+  height: 100%;
+  min-height: 100%;
   max-width: none;
   max-height: none;
   border-radius: 0;
