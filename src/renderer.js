@@ -3133,145 +3133,588 @@ export class GameRenderer {
         }
       }
     } else if (ent.kind === 'reserve') {
-      const r = 15;
-      const pulse = 1 + Math.sin(time * 6) * 0.08;
-      ctx.scale(pulse, pulse);
-      const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-      rg.addColorStop(0, 'rgba(239, 68, 68, 0.5)');
-      rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
-
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(0, 0, r + 2, 0, Math.PI * 2); ctx.fill();
-      const fg = ctx.createLinearGradient(-r, -r, r, r);
-      fg.addColorStop(0, '#f87171');
-      fg.addColorStop(1, '#b91c1c');
-      ctx.fillStyle = fg;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      this.drawStar(ctx, 0, 0, 5, r * 0.64, r * 0.28, '#ffffff', '#7f1d1d');
+      // 3D Spinning Ruby-Red Reserve Fuel Medallion (slow readable spin!)
+      this._drawSpinningMedallion(ctx, 16.5, time, ent.seed || 0, {
+        haloInner: 'rgba(248, 113, 113, 0.56)',
+        haloMid: 'rgba(220, 38, 38, 0.20)',
+        edgeStops: ['#fecaca', '#ef4444', '#b91c1c', '#7f1d1d'],
+        rimStops: ['#fee2e2', '#f87171', '#dc2626', '#991b1b'],
+        faceStops: ['#ef4444', '#dc2626', '#991b1b'],
+        bevelDark: '#7f1d1d',
+        bevelLight: '#fecaca',
+        ridgeColor: '254, 226, 226',
+        sparkleColor: '#fef08a',
+      }, (r) => {
+        // Raised sculpted comic white-and-gold fuel star with crisp drop shadow!
+        ctx.save();
+        ctx.translate(1.2, 1.5);
+        this.drawStar(ctx, 0, 0, 5, r * 0.62, r * 0.29, 'rgba(69, 10, 10, 0.52)', null);
+        ctx.restore();
+        const sg = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
+        sg.addColorStop(0, '#ffffff');
+        sg.addColorStop(0.55, '#fef9c3');
+        sg.addColorStop(1, '#fde047');
+        this.drawStar(ctx, 0, 0, 5, r * 0.62, r * 0.29, sg, '#7f1d1d');
+        // Glossy specular dot on upper star arm
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath(); ctx.ellipse(-1.4, -3.2, 2.2, 1.3, -0.4, 0, Math.PI * 2); ctx.fill();
+      });
     } else if (ent.kind === 'shield') {
-      const pulse = 1 + Math.sin(time * 5) * 0.06;
-      ctx.scale(pulse, pulse);
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-      g.addColorStop(0, 'rgba(56, 189, 248, 0.58)');
-      g.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(0, -18); ctx.lineTo(15, -11); ctx.lineTo(13, 5);
-      ctx.quadraticCurveTo(0, 19, 0, 19); ctx.quadraticCurveTo(0, 19, -13, 5);
-      ctx.lineTo(-15, -11); ctx.closePath();
-      const sg = ctx.createLinearGradient(-14, -16, 14, 16);
-      sg.addColorStop(0, '#0284c7');
-      sg.addColorStop(1, '#0f172a');
-      ctx.fillStyle = sg;
-      ctx.fill();
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(-2.5, -9, 5, 18);
-      ctx.fillRect(-10, -4, 20, 4);
-      ctx.fillRect(-5, 6, 10, 3);
-    } else if (ent.kind === 'jet') {
-      ctx.translate(0, Math.sin(time * 7) * 2.8);
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 27);
-      g.addColorStop(0, 'rgba(250, 204, 21, 0.6)');
-      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill();
-
-      for (const yo of [-5, 6]) {
-        ctx.beginPath();
-        ctx.moveTo(-14, yo + 6); ctx.lineTo(0, yo - 8); ctx.lineTo(14, yo + 6);
-        ctx.lineTo(14, yo + 13); ctx.lineTo(0, yo - 1); ctx.lineTo(-14, yo + 13);
-        ctx.closePath();
-        ctx.fillStyle = '#fde047';
+      // 3D Spinning Heraldic Comic Armor Shield Badge (slow readable spin!)
+      const traceShield = (c, sx) => {
+        c.beginPath();
+        c.moveTo(0, -19.5);
+        c.lineTo(16.2 * sx, -12.5);
+        c.lineTo(14.6 * sx, 3.8);
+        c.quadraticCurveTo(10.5 * sx, 14.5, 0, 20.5);
+        c.quadraticCurveTo(-10.5 * sx, 14.5, -14.6 * sx, 3.8);
+        c.lineTo(-16.2 * sx, -12.5);
+        c.closePath();
+      };
+      this._drawSpinningExtrudedBadge(ctx, time, ent.seed || 0, 3.1, {
+        haloInner: 'rgba(56, 189, 248, 0.58)',
+        haloMid: 'rgba(14, 165, 233, 0.22)',
+        haloR: 31,
+        edgeStops: ['#e0f2fe', '#7dd3fc', '#0284c7', '#0c4a6e'],
+        sparkleColor: '#e0f2fe',
+      }, traceShield, () => {
+        // Metallic silver-ice outer shield border
+        const rimG = ctx.createLinearGradient(-16, -20, 16, 20);
+        rimG.addColorStop(0, '#f0f9ff');
+        rimG.addColorStop(0.4, '#bae6fd');
+        rimG.addColorStop(0.75, '#38bdf8');
+        rimG.addColorStop(1, '#0369a1');
+        traceShield(ctx, 1);
+        ctx.fillStyle = rimG;
         ctx.fill();
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.4;
+
+        // Recessed royal-sapphire inner shield field
+        ctx.save();
+        ctx.scale(0.81, 0.83);
+        traceShield(ctx, 1);
+        const fg = ctx.createLinearGradient(-14, -18, 14, 18);
+        fg.addColorStop(0, '#38bdf8');
+        fg.addColorStop(0.45, '#0284c7');
+        fg.addColorStop(1, '#1e3a8a');
+        ctx.fillStyle = fg;
+        ctx.fill();
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Subtle left/right comic armor facet shading
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fillRect(-18, -22, 18, 44);
+        ctx.restore();
+
+        // Bold sculpted comic shield emblem cross + rivets
+        ctx.save();
+        ctx.fillStyle = 'rgba(13, 37, 63, 0.45)';
+        ctx.beginPath();
+        ctx.roundRect(-2.0, -9.8, 6.2, 20.5, 2.2);
+        ctx.roundRect(-9.2, -3.6, 20.5, 5.4, 2.2);
+        ctx.fill();
+
+        const cg = ctx.createLinearGradient(-8, -10, 8, 12);
+        cg.addColorStop(0, '#ffffff');
+        cg.addColorStop(0.6, '#e0f2fe');
+        cg.addColorStop(1, '#7dd3fc');
+        ctx.fillStyle = cg;
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-2.6, -11); ctx.lineTo(2.6, -11); ctx.lineTo(2.6, -4.5);
+        ctx.lineTo(9.5, -4.5); ctx.lineTo(9.5, 0.5); ctx.lineTo(2.6, 0.5);
+        ctx.lineTo(2.6, 9.8); ctx.lineTo(0, 12.2); ctx.lineTo(-2.6, 9.8);
+        ctx.lineTo(-2.6, 0.5); ctx.lineTo(-9.5, 0.5); ctx.lineTo(-9.5, -4.5);
+        ctx.lineTo(-2.6, -4.5); ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    } else if (ent.kind === 'jet') {
+      // FLAT (non-spinning!) Studio Comic-Book Double Turbo Jet Jump Chevrons!
+      const bob = Math.sin(time * 6.5 + (ent.seed || 0)) * 2.6;
+      const pulse = 1 + Math.sin(time * 8 + (ent.seed || 0)) * 0.045;
+      ctx.translate(0, bob);
+      ctx.scale(pulse, pulse);
+
+      // 1. Radiant warm golden-amber thruster aura
+      const g = ctx.createRadialGradient(0, 2, 3, 0, 2, 32);
+      g.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+      g.addColorStop(0.52, 'rgba(249, 115, 22, 0.30)');
+      g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 2, 32, 0, Math.PI * 2); ctx.fill();
+
+      // 2. Subtle comic motion speed-streaks beneath the booster arrows
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.78)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      for (const [sx, sy, len] of [[-11, 17, 6], [0, 14, 9], [11, 17, 6]]) {
+        const flicker = Math.sin(time * 22 + sx) * 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx, sy + len + flicker);
         ctx.stroke();
       }
-    } else if (ent.kind === 'shrink') {
-      const pulse = 0.92 + Math.sin(time * 6) * 0.08;
-      ctx.scale(pulse, pulse);
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
-      const sg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
-      sg.addColorStop(0, '#7dd3fc');
-      sg.addColorStop(1, '#0284c7');
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
-      // Crisp miniature airplane silhouette (nose, wings, tail)
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(0, -10.5);
-      ctx.lineTo(2.4, -3.5);
-      ctx.lineTo(10.5, 0.5);
-      ctx.lineTo(10.5, 3);
-      ctx.lineTo(2.2, 1.5);
-      ctx.lineTo(1.8, 6.5);
-      ctx.lineTo(5.2, 8.8);
-      ctx.lineTo(5.2, 10.5);
-      ctx.lineTo(0, 9.2);
-      ctx.lineTo(-5.2, 10.5);
-      ctx.lineTo(-5.2, 8.8);
-      ctx.lineTo(-1.8, 6.5);
-      ctx.lineTo(-2.2, 1.5);
-      ctx.lineTo(-10.5, 3);
-      ctx.lineTo(-10.5, 0.5);
-      ctx.lineTo(-2.4, -3.5);
-      ctx.closePath();
-      ctx.fill();
-    } else if (ent.kind === 'wind') {
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
-      const grad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
-      grad.addColorStop(0, '#fdba74');
-      grad.addColorStop(0.5, '#f97316');
-      grad.addColorStop(1, '#9a3412');
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 4; i++) {
-        const y = -7 + i * 4.5;
-        const w = 10 - i * 2.1;
-        const shift = Math.sin(time * 9 + i) * 1.8;
-        ctx.beginPath(); ctx.moveTo(-w + shift, y); ctx.lineTo(w + shift, y); ctx.stroke();
-      }
-    } else if (ent.kind === 'powerpack') {
-      const flash = Math.floor(time * 6) % 2 === 0;
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-      g.addColorStop(0, 'rgba(74, 222, 128, 0.55)');
-      g.addColorStop(1, 'rgba(74, 222, 128, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
 
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-        if (i === 0) ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
-        else ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
+      // 3. Sculpted Double Turbo Chevrons (flat front-facing w/ chunky beveled comic lip & glossy highlight!)
+      const drawChevronPath = (yo) => {
+        ctx.beginPath();
+        ctx.moveTo(0, yo - 11.5);
+        ctx.lineTo(16.5, yo + 3.2);
+        ctx.lineTo(13.8, yo + 10.2);
+        ctx.lineTo(0, yo - 2.0);
+        ctx.lineTo(-13.8, yo + 10.2);
+        ctx.lineTo(-16.5, yo + 3.2);
+        ctx.closePath();
+      };
+
+      const chevrons = [
+        { yo: 7.5,  hi: '#fef08a', mid: '#f59e0b', shade: '#ea580c', lip: '#9a3412', phase: 0 },
+        { yo: -5.5, hi: '#ffffff', mid: '#fde047', shade: '#f59e0b', lip: '#b45309', phase: 1.5 },
+      ];
+
+      for (const ch of chevrons) {
+        // Chunky comic dark-navy drop shadow / bottom lip extrusion (stays flat, adds crisp studio depth!)
+        ctx.save();
+        ctx.translate(0, 2.8);
+        drawChevronPath(ch.yo);
+        ctx.fillStyle = '#0d253f';
+        ctx.fill();
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 4.4;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.restore();
+
+        // Colored lower bevel rim
+        ctx.save();
+        ctx.translate(0, 2.0);
+        drawChevronPath(ch.yo);
+        ctx.fillStyle = ch.lip;
+        ctx.fill();
+        ctx.restore();
+
+        // Main thick dark-navy comic contour
+        drawChevronPath(ch.yo);
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 4.6;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // Vibrant cel-shaded golden-orange gradient body
+        const cg = ctx.createLinearGradient(0, ch.yo - 12, 0, ch.yo + 11);
+        cg.addColorStop(0, ch.hi);
+        cg.addColorStop(0.45, ch.mid);
+        cg.addColorStop(1, ch.shade);
+        ctx.fillStyle = cg;
+        ctx.fill();
+
+        // Crisp left-wing cel highlight & glowing energy wave pulse!
+        ctx.save();
+        drawChevronPath(ch.yo);
+        ctx.clip();
+        const waveA = 0.25 + 0.35 * Math.max(0, Math.sin(time * 9 - ch.phase));
+        ctx.fillStyle = `rgba(255, 255, 255, ${waveA.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, ch.yo - 12);
+        ctx.lineTo(-16.5, ch.yo + 3.2);
+        ctx.lineTo(-15.0, ch.yo + 7.2);
+        ctx.lineTo(0, ch.yo - 5.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Thin bright cream inner highlight crest along upper chevron tip
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-11.5, ch.yo + 1.5);
+        ctx.lineTo(0, ch.yo - 8.6);
+        ctx.lineTo(11.5, ch.yo + 1.5);
+        ctx.stroke();
       }
-      ctx.closePath();
-      ctx.fillStyle = flash ? '#22c55e' : '#0f172a';
-      ctx.fill();
-      ctx.strokeStyle = flash ? '#dcfce7' : '#4ade80';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-      ctx.strokeStyle = flash ? '#052e16' : '#4ade80';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-1, 5); ctx.lineTo(7, -6); ctx.stroke();
+
+      // 4. Crisp 4-point comic sparkle glint off the upper chevron apex
+      const tw = 0.65 + 0.35 * Math.sin(time * 7 + (ent.seed || 0));
+      this._drawSparkleTwinkle(ctx, 0, -17.5, 4.8 * tw, '#ffffff');
+    } else if (ent.kind === 'shrink') {
+      // 3D Spinning Sky-Blue Small Plane Medallion (slow readable spin!)
+      this._drawSpinningMedallion(ctx, 16.8, time, ent.seed || 0, {
+        haloInner: 'rgba(56, 189, 248, 0.56)',
+        haloMid: 'rgba(2, 132, 199, 0.20)',
+        edgeStops: ['#e0f2fe', '#38bdf8', '#0284c7', '#0c4a6e'],
+        rimStops: ['#f0f9ff', '#7dd3fc', '#0ea5e9', '#0369a1'],
+        faceStops: ['#38bdf8', '#0284c7', '#1e40af'],
+        bevelDark: '#0c4a6e',
+        bevelLight: '#bae6fd',
+        ridgeColor: '224, 242, 254',
+        sparkleColor: '#bae6fd',
+      }, (r) => {
+        // 4 tiny inward-pointing yellow comic shrink arrows around the rim!
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          ctx.beginPath();
+          ctx.moveTo(sx * 9.8, sy * 9.8);
+          ctx.lineTo(sx * 6.4, sy * 6.4);
+          ctx.stroke();
+        }
+        // Crisp sculpted mini-airplane silhouette with comic drop shadow!
+        const traceMiniPlane = () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -10.2);
+          ctx.lineTo(2.4, -3.2);
+          ctx.lineTo(10.2, 0.6);
+          ctx.lineTo(10.2, 3.2);
+          ctx.lineTo(2.2, 1.6);
+          ctx.lineTo(1.8, 6.4);
+          ctx.lineTo(5.0, 8.6);
+          ctx.lineTo(5.0, 10.3);
+          ctx.lineTo(0, 9.0);
+          ctx.lineTo(-5.0, 10.3);
+          ctx.lineTo(-5.0, 8.6);
+          ctx.lineTo(-1.8, 6.4);
+          ctx.lineTo(-2.2, 1.6);
+          ctx.lineTo(-10.2, 3.2);
+          ctx.lineTo(-10.2, 0.6);
+          ctx.lineTo(-2.4, -3.2);
+          ctx.closePath();
+        };
+        ctx.save();
+        ctx.translate(1.2, 1.5);
+        traceMiniPlane();
+        ctx.fillStyle = 'rgba(13, 37, 63, 0.52)';
+        ctx.fill();
+        ctx.restore();
+        traceMiniPlane();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.3;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      });
+    } else if (ent.kind === 'wind') {
+      // 3D Spinning Fiery-Orange Wind Control Medallion (slow readable spin!)
+      this._drawSpinningMedallion(ctx, 16.8, time, ent.seed || 0, {
+        haloInner: 'rgba(251, 146, 60, 0.58)',
+        haloMid: 'rgba(234, 88, 12, 0.22)',
+        edgeStops: ['#ffedd5', '#fb923c', '#c2410c', '#7c2d12'],
+        rimStops: ['#fff7ed', '#fdba74', '#f97316', '#9a3412'],
+        faceStops: ['#fb923c', '#ea580c', '#9a3412'],
+        bevelDark: '#7c2d12',
+        bevelLight: '#fed7aa',
+        ridgeColor: '255, 237, 213',
+        sparkleColor: '#fef08a',
+      }, () => {
+        // Classic bold curled comic wind-gust swirls with crisp dark shadow!
+        const drawSwirls = (offX, offY, color, lw) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          // Top big gust curling upward at tip
+          ctx.beginPath();
+          ctx.moveTo(-9.5 + offX, -4.5 + offY);
+          ctx.lineTo(4.2 + offX, -4.5 + offY);
+          ctx.arc(4.2 + offX, -7.2 + offY, 2.7, Math.PI * 0.5, -Math.PI * 0.9, true);
+          ctx.stroke();
+          // Middle bold sweeping gust curling downward
+          ctx.beginPath();
+          ctx.moveTo(-10.5 + offX, 1.2 + offY);
+          ctx.lineTo(6.5 + offX, 1.2 + offY);
+          ctx.arc(6.5 + offX, 3.8 + offY, 2.6, -Math.PI * 0.5, Math.PI * 0.95, false);
+          ctx.stroke();
+          // Lower compact gust streak
+          ctx.beginPath();
+          ctx.moveTo(-7.5 + offX, 6.8 + offY);
+          ctx.lineTo(1.2 + offX, 6.8 + offY);
+          ctx.stroke();
+        };
+        const sway = Math.sin(time * 5.5 + (ent.seed || 0)) * 0.9;
+        drawSwirls(1.1 + sway, 1.3, 'rgba(67, 20, 7, 0.52)', 3.1);
+        drawSwirls(sway, 0, '#ffffff', 2.6);
+      });
+    } else if (ent.kind === 'powerpack') {
+      // 3D Spinning Emerald Hexagonal Power Pack Core Badge (slow readable spin!)
+      const traceHex = (c, sx, rad = 18.2) => {
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+          const hx = Math.cos(a) * rad * sx;
+          const hy = Math.sin(a) * rad;
+          if (i === 0) c.moveTo(hx, hy);
+          else c.lineTo(hx, hy);
+        }
+        c.closePath();
+      };
+      this._drawSpinningExtrudedBadge(ctx, time, ent.seed || 0, 3.3, {
+        haloInner: 'rgba(74, 222, 128, 0.62)',
+        haloMid: 'rgba(22, 163, 74, 0.22)',
+        haloR: 32,
+        edgeStops: ['#dcfce7', '#4ade80', '#16a34a', '#14532d'],
+        sparkleColor: '#dcfce7',
+      }, (c, sx) => traceHex(c, sx, 18.2), () => {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 7 + (ent.seed || 0));
+        // Outer metallic emerald-lime hexagonal bezel
+        const rimG = ctx.createLinearGradient(-18, -18, 18, 18);
+        rimG.addColorStop(0, '#dcfce7');
+        rimG.addColorStop(0.35, '#4ade80');
+        rimG.addColorStop(0.75, '#16a34a');
+        rimG.addColorStop(1, '#14532d');
+        traceHex(ctx, 1, 18.2);
+        ctx.fillStyle = rimG;
+        ctx.fill();
+
+        // Recessed glowing power reactor interior hexagon
+        traceHex(ctx, 1, 14.2);
+        const coreG = ctx.createRadialGradient(-3, -3, 1.5, 0, 0, 15);
+        coreG.addColorStop(0, pulse > 0.5 ? '#bbf7d0' : '#86efac');
+        coreG.addColorStop(0.52, '#22c55e');
+        coreG.addColorStop(1, '#052e16');
+        ctx.fillStyle = coreG;
+        ctx.fill();
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+
+        // Bold sculpted white-and-lime comic Power Pack checkmark + drop shadow
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(5, 46, 22, 0.65)';
+        ctx.lineWidth = 5.4;
+        ctx.beginPath(); ctx.moveTo(-6.2, 1.6); ctx.lineTo(-1.0, 6.8); ctx.lineTo(7.4, -5.2); ctx.stroke();
+
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 5.6;
+        ctx.beginPath(); ctx.moveTo(-6.8, 0.4); ctx.lineTo(-1.6, 5.6); ctx.lineTo(6.8, -6.4); ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(-6.8, 0.4); ctx.lineTo(-1.6, 5.6); ctx.lineTo(6.8, -6.4); ctx.stroke();
+      });
     }
 
     ctx.restore();
+  }
+
+  // Reusable smooth C-infinity 3D spinning circular comic-book power-up medallion (half coin speed for easy reading!)
+  _drawSpinningMedallion(ctx, r, time, seed, pal, drawEmblem) {
+    const angle = time * 1.9 + seed;
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const faceScale = Math.abs(c);
+    const halfT = 3.0;
+    const visibleFaceX = c >= 0 ? -halfT * s : halfT * s;
+    const farFaceX = -visibleFaceX;
+    const minX = Math.min(visibleFaceX, farFaceX);
+    const spanW = Math.abs(farFaceX - visibleFaceX);
+    const outR = r + 2.3;
+
+    // Gentle floating vertical bob
+    ctx.translate(0, Math.sin(time * 3.8 + seed) * 1.8);
+
+    // 1. Radiant color-matched cartoon power aura
+    const haloR = r * 1.82;
+    const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, haloR);
+    g.addColorStop(0, pal.haloInner);
+    g.addColorStop(0.58, pal.haloMid);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Continuous thick comic-book dark-navy outer silhouette
+    ctx.fillStyle = '#0d253f';
+    const outRx = r * faceScale + 2.3;
+    ctx.beginPath();
+    ctx.ellipse(farFaceX, 0, outRx, outR, 0, 0, Math.PI * 2);
+    ctx.ellipse(visibleFaceX, 0, outRx, outR, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (spanW > 0.01) {
+      ctx.fillRect(minX, -outR, spanW, outR * 2);
+    }
+
+    // 3. Continuous 3D extruded metallic edge cylinder + fine milled ridges
+    const edgeG = ctx.createLinearGradient(0, -r, 0, r);
+    edgeG.addColorStop(0, pal.edgeStops[0]);
+    edgeG.addColorStop(0.28, pal.edgeStops[1]);
+    edgeG.addColorStop(0.68, pal.edgeStops[2]);
+    edgeG.addColorStop(1, pal.edgeStops[3]);
+    ctx.fillStyle = edgeG;
+    if (faceScale > 0.005) {
+      ctx.beginPath();
+      ctx.ellipse(farFaceX, 0, r * faceScale, r, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (spanW > 0.01) {
+      ctx.fillRect(minX, -r, spanW, r * 2);
+    }
+    const edgeAlpha = Math.min(1, Math.max(0, (spanW - 1.1) / 3.0)) * 0.58;
+    if (edgeAlpha > 0.04) {
+      ctx.strokeStyle = `rgba(${pal.ridgeColor}, ${edgeAlpha.toFixed(2)})`;
+      ctx.lineWidth = 1.1;
+      for (let k = -3; k <= 3; k++) {
+        const ry = k * (r * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(minX + 0.5, ry);
+        ctx.lineTo(minX + spanW - 0.5, ry);
+        ctx.stroke();
+      }
+    }
+
+    // 4. Visible Front/Back Medallion Face (same unmistakable icon on both sides so always readable!)
+    if (faceScale > 0.025) {
+      ctx.save();
+      ctx.translate(visibleFaceX, 0);
+      ctx.scale(faceScale, 1);
+
+      // Outer metallic beveled rim
+      const rimG = ctx.createLinearGradient(-r, -r, r, r);
+      rimG.addColorStop(0, pal.rimStops[0]);
+      rimG.addColorStop(0.32, pal.rimStops[1]);
+      rimG.addColorStop(0.75, pal.rimStops[2]);
+      rimG.addColorStop(1, pal.rimStops[3]);
+      ctx.fillStyle = rimG;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+      // Recessed inner comic bevel ring
+      const innerR = r * 0.79;
+      ctx.strokeStyle = pal.bevelDark;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, Math.PI * 0.72, Math.PI * 1.78); ctx.stroke();
+      ctx.strokeStyle = pal.bevelLight;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, -Math.PI * 0.22, Math.PI * 0.72); ctx.stroke();
+
+      // Rich cel-shaded inner face fill
+      const faceG = ctx.createLinearGradient(-innerR, -innerR, innerR, innerR);
+      faceG.addColorStop(0, pal.faceStops[0]);
+      faceG.addColorStop(0.55, pal.faceStops[1]);
+      faceG.addColorStop(1, pal.faceStops[2]);
+      ctx.fillStyle = faceG;
+      ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.fill();
+
+      // Custom sculpted power-up icon centered inside
+      drawEmblem(r);
+
+      // Smooth glossy comic sheen sweeping across the face with spin tilt
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2); ctx.clip();
+      const sweep = s * r * 1.15;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.32 * faceScale).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(sweep - r * 0.34, -r);
+      ctx.lineTo(sweep + r * 0.08, -r);
+      ctx.lineTo(sweep - r * 0.28, r);
+      ctx.lineTo(sweep - r * 0.70, r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 5. Crisp 4-point comic sparkle glint off the upper-left rim
+    const tw = Math.sin(time * 4.2 + seed * 2.1);
+    if (tw > 0.2) {
+      const twScale = (tw - 0.2) / 0.8;
+      this._drawSparkleTwinkle(ctx, -(r * 0.58 * faceScale + halfT + 1.5), -r * 0.68, 4.8 * twScale, pal.sparkleColor || '#ffffff');
+    }
+  }
+
+  // Reusable smooth C-infinity 3D extruded spinning shaped comic badge (Shield crest, Power Pack hex!)
+  _drawSpinningExtrudedBadge(ctx, time, seed, halfT, pal, tracePath, drawFace) {
+    const angle = time * 1.9 + seed;
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const faceScale = Math.abs(c);
+    const visibleFaceX = c >= 0 ? -halfT * s : halfT * s;
+    const farFaceX = -visibleFaceX;
+
+    // Gentle floating vertical bob
+    ctx.translate(0, Math.sin(time * 3.8 + seed) * 1.8);
+
+    // 1. Radiant glow aura
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, pal.haloR || 30);
+    g.addColorStop(0, pal.haloInner);
+    g.addColorStop(0.55, pal.haloMid);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, pal.haloR || 30, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Continuous thick dark-navy comic outer contour extruded across slices (0% pop at edge-on!)
+    const slices = 6;
+    ctx.fillStyle = '#0d253f';
+    ctx.strokeStyle = '#0d253f';
+    ctx.lineWidth = 4.8;
+    ctx.lineJoin = 'round';
+    for (let i = 0; i <= slices; i++) {
+      const t = i / slices;
+      const sxPos = farFaceX + (visibleFaceX - farFaceX) * t;
+      ctx.save();
+      ctx.translate(sxPos, 0);
+      tracePath(ctx, Math.max(0.01, faceScale));
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Gleaming 3D metallic extruded side wall
+    const edgeG = ctx.createLinearGradient(0, -20, 0, 20);
+    edgeG.addColorStop(0, pal.edgeStops[0]);
+    edgeG.addColorStop(0.28, pal.edgeStops[1]);
+    edgeG.addColorStop(0.68, pal.edgeStops[2]);
+    edgeG.addColorStop(1, pal.edgeStops[3]);
+    ctx.fillStyle = edgeG;
+    for (let i = 0; i < slices; i++) {
+      const t = i / slices;
+      const sxPos = farFaceX + (visibleFaceX - farFaceX) * t;
+      ctx.save();
+      ctx.translate(sxPos, 0);
+      tracePath(ctx, Math.max(0.01, faceScale));
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 4. Visible sculpted face (both sides display the full iconic comic emblem!)
+    if (faceScale > 0.03) {
+      ctx.save();
+      ctx.translate(visibleFaceX, 0);
+      ctx.scale(faceScale, 1);
+      drawFace();
+
+      // Diagonal glossy comic sheen clipped cleanly to the badge silhouette
+      ctx.save();
+      tracePath(ctx, 1);
+      ctx.clip();
+      const sweep = s * 22;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.30 * faceScale).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(sweep - 7, -24);
+      ctx.lineTo(sweep + 1.5, -24);
+      ctx.lineTo(sweep - 6, 24);
+      ctx.lineTo(sweep - 14.5, 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 5. Crisp 4-point comic sparkle glint
+    const tw = Math.sin(time * 4.2 + seed * 2.1);
+    if (tw > 0.2) {
+      const twScale = (tw - 0.2) / 0.8;
+      this._drawSparkleTwinkle(ctx, -(12 * faceScale + halfT + 1.5), -14, 4.8 * twScale, pal.sparkleColor || '#ffffff');
+    }
   }
 
   drawStar(ctx, cx, cy, spikes, outerR, innerR, fill, stroke) {
@@ -4135,65 +4578,112 @@ export class GameRenderer {
 
     const pickupKind = kindMap[powerupId];
     if (pickupKind) {
-      const yOffset = pickupKind === 'jet' ? -3 : 0;
+      const yOffset = pickupKind === 'jet' ? -1 : 0;
+      const previewTime = pickupKind === 'jet' ? 0 : 0.26;
       ctx.translate(w / 2, h / 2 + yOffset * scale);
       ctx.scale(scale, scale);
-      dummy.drawPickup.call(dummy, ctx, { kind: pickupKind, x: 0, y: 0, seed: 0 }, 0);
+      dummy.drawPickup.call(dummy, ctx, { kind: pickupKind, x: 0, y: 0, seed: 0 }, previewTime);
     } else if (powerupId === 'coolDown') {
-      // Stopwatch + lightning recharge icon matching the Power Pack HUD timer
-      ctx.translate(w / 2, h / 2 + 1.5 * scale);
+      // Studio Comic-Book Chronograph Stopwatch + Golden Lightning Recharge Icon
+      ctx.translate(w / 2, h / 2 + 2.2 * scale);
       ctx.scale(scale, scale);
 
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-      g.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+      g.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
+      g.addColorStop(0.6, 'rgba(74, 222, 128, 0.16)');
       g.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
       ctx.fill();
 
-      // Top stopwatch crown button
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-5, -21, 10, 5);
-      ctx.fillStyle = '#7dd3fc';
-      ctx.fillRect(-3.5, -19.5, 7, 2.5);
+      // Side angled chrono pusher button
+      ctx.save();
+      ctx.rotate(0.68);
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.roundRect(-3.6, -21.8, 7.2, 6, 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.roundRect(-2.0, -20.2, 4.0, 3.2, 1.2); ctx.fill();
+      ctx.restore();
 
-      // Outer watch body
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, 0, 17, 0, Math.PI * 2);
-      ctx.fill();
+      // Top metallic crown stem & button
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.roundRect(-5.8, -22.5, 11.6, 7.2, 2.6); ctx.fill();
+      const crownG = ctx.createLinearGradient(-4, -21, 4, -17);
+      crownG.addColorStop(0, '#f0f9ff');
+      crownG.addColorStop(0.5, '#7dd3fc');
+      crownG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = crownG;
+      ctx.beginPath(); ctx.roundRect(-4.0, -20.8, 8.0, 3.8, 1.6); ctx.fill();
 
-      const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
-      bg.addColorStop(0, '#1e3a5f');
-      bg.addColorStop(1, '#0f172a');
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 14.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Outer thick dark-navy comic contour
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.arc(0, 0, 18.2, 0, Math.PI * 2); ctx.fill();
 
-      // Glowing emerald-cyan recharge arc
-      ctx.strokeStyle = '#4ade80';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, 12.2, -Math.PI / 2, Math.PI * 0.85);
+      // Metallic silver-cyan beveled bezel
+      const rimG = ctx.createLinearGradient(-16, -16, 16, 16);
+      rimG.addColorStop(0, '#f0f9ff');
+      rimG.addColorStop(0.35, '#bae6fd');
+      rimG.addColorStop(0.75, '#38bdf8');
+      rimG.addColorStop(1, '#0369a1');
+      ctx.fillStyle = rimG;
+      ctx.beginPath(); ctx.arc(0, 0, 16.0, 0, Math.PI * 2); ctx.fill();
+
+      // Recessed dark sapphire watch dial
+      const dialG = ctx.createRadialGradient(-4, -4, 1.5, 0, 0, 13.5);
+      dialG.addColorStop(0, '#1e3a8a');
+      dialG.addColorStop(0.65, '#0f172a');
+      dialG.addColorStop(1, '#020617');
+      ctx.fillStyle = dialG;
+      ctx.beginPath(); ctx.arc(0, 0, 13.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      // Golden lightning bolt inside
-      ctx.fillStyle = '#fde047';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
-      ctx.lineJoin = 'round';
+      // Glowing emerald-lime recharge arc
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(2, -8.5);
-      ctx.lineTo(-5.5, 1);
-      ctx.lineTo(0, 1);
-      ctx.lineTo(-2, 8.5);
-      ctx.lineTo(5.5, -1);
-      ctx.lineTo(0, -1);
-      ctx.closePath();
+      ctx.arc(0, 0, 10.6, -Math.PI / 2, Math.PI * 0.85);
+      ctx.stroke();
+
+      // Sculpted golden comic lightning bolt inside with dark drop shadow
+      const traceBolt = () => {
+        ctx.beginPath();
+        ctx.moveTo(2.2, -8.5);
+        ctx.lineTo(-5.6, 1.2);
+        ctx.lineTo(-0.2, 1.2);
+        ctx.lineTo(-2.2, 8.5);
+        ctx.lineTo(5.6, -1.2);
+        ctx.lineTo(0.2, -1.2);
+        ctx.closePath();
+      };
+      ctx.save();
+      ctx.translate(1.1, 1.3);
+      traceBolt();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
       ctx.fill();
+      ctx.restore();
+
+      const boltG = ctx.createLinearGradient(-4, -8, 4, 8);
+      boltG.addColorStop(0, '#ffffff');
+      boltG.addColorStop(0.45, '#fde047');
+      boltG.addColorStop(1, '#f59e0b');
+      traceBolt();
+      ctx.fillStyle = boltG;
+      ctx.fill();
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Crisp glossy glass crystal reflection crescent
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 11.4, Math.PI * 1.08, Math.PI * 1.42);
       ctx.stroke();
     }
 
