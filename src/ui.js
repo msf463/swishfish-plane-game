@@ -1119,7 +1119,7 @@ export class UIController {
               <div class="sf-pips">${pips}</div>
               ${
                 nextTier
-                  ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUpgrade" data-param="${u.id}">${svgIco('coin', 'xs')}<span>${nextTier.cost.toLocaleString()}</span></button>`
+                  ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUpgrade" data-param="${u.id}">${svgIco('coin', 'coin-btn')}<span>${nextTier.cost.toLocaleString()}</span></button>`
                   : `<span class="sf-max-badge">MAXED</span>`
               }
             </div>
@@ -1145,7 +1145,7 @@ export class UIController {
             <p class="sf-card-desc">${u.description}</p>
             <div class="sf-card-bot">
               <span class="sf-card-sub">Auto-activates on next flight</span>
-              <button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}"><span>Buy</span>${svgIco('coin', 'xs')}<span>${u.price}</span></button>
+              <button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}"><span>Buy</span>${svgIco('coin', 'coin-btn')}<span>${u.price}</span></button>
             </div>
           </div>
         `;
@@ -1159,7 +1159,7 @@ export class UIController {
           ? 'Equipped'
           : owned
           ? 'Equip'
-          : `<span>Unlock</span>${svgIco('coin', 'xs')}<span>${c.price.toLocaleString()}</span>`;
+          : `<span>Unlock</span>${svgIco('coin', 'coin-btn')}<span>${c.price.toLocaleString()}</span>`;
         const btnCls = equipped ? 'success' : owned || canAfford ? 'primary' : 'disabled';
         return `
           <div class="sf-card sf-char-card ${equipped ? 'equipped' : ''}">
@@ -1189,7 +1189,7 @@ export class UIController {
           if (claimed) {
             rightControl = `<span class="sf-max-badge">Claimed ✓</span>`;
           } else if (unlocked) {
-            rightControl = `<button class="sf-btn sm primary" data-action="claimOffer" data-param="${o.id}"><span>Claim +${o.tokens}</span>${svgIco('coin', 'xs')}</button>`;
+            rightControl = `<button class="sf-btn sm primary" data-action="claimOffer" data-param="${o.id}"><span>Claim +${o.tokens}</span>${svgIco('coin', 'coin-btn')}</button>`;
           } else {
             const paramAttr = o.actionParam ? ` data-param="${o.actionParam}"` : '';
             rightControl = `<button class="sf-btn sm secondary" data-action="${o.action || 'menu'}"${paramAttr}>${o.actionLabel || 'Go'}</button>`;

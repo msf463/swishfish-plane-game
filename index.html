@@ -74,12 +74,17 @@
       </g>
     </symbol>
 
-    <!-- The Hangar / Wrench & Gear -->
+    <!-- The Hangar / Crossed Comic Wrench & Screwdriver -->
     <symbol id="ico-hangar" viewBox="0 0 24 24">
-      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M19.8 7.6A5.2 5.2 0 0 1 13.1 13.7L7.3 19.5A2.2 2.2 0 1 1 4.2 16.4L10.0 10.6A5.2 5.2 0 0 1 16.3 4.1L13.7 6.7L15.4 8.6L17.3 10.3L19.8 7.6Z" fill="url(#sfIcoSilver)"/>
-        <circle cx="5.9" cy="18.1" r="1.0" fill="#0d253f" stroke="none"/>
-        <path d="M11.6 13.8L16.8 19.0A1.8 1.8 0 0 0 19.4 16.4L14.2 11.2" fill="url(#sfIcoGold)"/>
+      <g stroke="#0d253f" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">
+        <!-- Screwdriver (top-left flat tip to bottom-right red comic handle) -->
+        <path d="M4.2 3.2L7.4 4.2L6.6 6.6L4.2 7.4L3.2 4.2Z" fill="url(#sfIcoSilver)"/>
+        <line x1="6.4" y1="6.4" x2="14.2" y2="14.2" stroke="#0d253f" stroke-width="4.2"/>
+        <line x1="6.4" y1="6.4" x2="14.2" y2="14.2" stroke="#e2e8f0" stroke-width="1.8"/>
+        <path d="M13.2 15.6L15.6 13.2L20.4 17.6C21.2 18.4 21.2 19.6 20.4 20.4C19.6 21.2 18.4 21.2 17.6 20.4L13.2 15.6Z" fill="url(#sfIcoRed)"/>
+        <!-- Classic Open-End Steel Wrench (bottom-left handle to top-right open jaw) -->
+        <path d="M19.8 7.5A4.8 4.8 0 0 1 13.4 12.1L7.2 18.3A2.3 2.3 0 1 1 3.9 15.0L10.1 8.8A4.8 4.8 0 0 1 16.5 4.2L14.2 6.5L15.8 8.2L17.5 9.8L19.8 7.5Z" fill="url(#sfIcoSilver)"/>
+        <circle cx="5.6" cy="16.7" r="1.0" fill="#0d253f" stroke="none"/>
       </g>
     </symbol>
 
@@ -103,6 +108,20 @@
       </g>
     </symbol>
 
+    <!-- High Score / Best Score Golden Crown -->
+    <symbol id="ico-crown" viewBox="0 0 24 24">
+      <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M3.2 17.2L2.4 7.8L7.6 11.4L12 4.8L16.4 11.4L21.6 7.8L20.8 17.2Z" fill="url(#sfIcoGold)"/>
+        <rect x="3.2" y="16.8" width="17.6" height="3.4" rx="1.4" fill="#d97706"/>
+        <circle cx="12" cy="14.0" r="1.7" fill="url(#sfIcoRed)" stroke-width="1.2"/>
+        <circle cx="7.2" cy="14.4" r="1.3" fill="url(#sfIcoSky)" stroke-width="1.1"/>
+        <circle cx="16.8" cy="14.4" r="1.3" fill="url(#sfIcoSky)" stroke-width="1.1"/>
+        <circle cx="12" cy="4.4" r="1.5" fill="#fef9c3" stroke-width="1.2"/>
+        <circle cx="2.5" cy="7.4" r="1.3" fill="#fef9c3" stroke-width="1.2"/>
+        <circle cx="21.5" cy="7.4" r="1.3" fill="#fef9c3" stroke-width="1.2"/>
+      </g>
+    </symbol>
+
     <!-- Trophy Cup -->
     <symbol id="ico-trophy" viewBox="0 0 24 24">
       <g stroke="#0d253f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
@@ -117,10 +136,10 @@
 
     <!-- Gold Star Coin -->
     <symbol id="ico-coin" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="10.4" fill="#0d253f"/>
-      <circle cx="12" cy="12" r="8.8" fill="url(#sfIcoGold)"/>
-      <circle cx="12" cy="12" r="6.8" fill="#fde047" stroke="#b45309" stroke-width="0.9"/>
-      <polygon points="12,6.2 13.6,9.7 17.5,10.1 14.5,12.7 15.4,16.5 12,14.5 8.6,16.5 9.5,12.7 6.5,10.1 10.4,9.7" fill="#fffbeb" stroke="#92400e" stroke-width="0.9" stroke-linejoin="round"/>
+      <circle cx="12" cy="12" r="11.1" fill="#0d253f"/>
+      <circle cx="12" cy="12" r="9.4" fill="url(#sfIcoGold)"/>
+      <circle cx="12" cy="12" r="7.4" fill="#fde047" stroke="#b45309" stroke-width="0.95"/>
+      <polygon points="12,5.6 13.8,9.5 18.0,9.9 14.8,12.8 15.8,16.9 12,14.8 8.2,16.9 9.2,12.8 6.0,9.9 10.2,9.5" fill="#fffbeb" stroke="#92400e" stroke-width="0.95" stroke-linejoin="round"/>
     </symbol>
 
     <!-- Cloud Save / Sync -->
@@ -269,8 +288,8 @@
       <section id="screenMenu" class="sf-screen sf-menu sf-hidden">
         <div class="sf-menu-top">
           <div class="sf-menu-topbar">
-            <div class="sf-stat-chip"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-trophy"/></svg><span id="menuBestScore">0</span></div>
-            <div class="sf-stat-chip"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg><span id="menuTokens">0</span></div>
+            <div class="sf-stat-chip" title="High Score"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-crown"/></svg><span id="menuBestScore">0</span></div>
+            <div class="sf-stat-chip" title="Wallet"><svg class="sf-ico coin-chip" aria-hidden="true"><use href="#ico-coin"/></svg><span id="menuTokens">0</span></div>
             <button id="btnMenuAccount" class="sf-stat-chip sf-chip-btn sf-cloud-chip" data-action="account"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-cloud"/></svg><span>Save</span></button>
             <button id="btnMenuAudio" class="sf-stat-chip sf-chip-btn sf-chip-icon" data-action="toggleAudioQuick" aria-label="Toggle Sound"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-sound-on"/></svg></button>
           </div>
@@ -469,7 +488,7 @@
           </div>
 
           <div class="sf-go-wallet-row">
-            <div class="sf-stat-chip"><span>Wallet</span><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg><span id="goWallet">0</span></div>
+            <div class="sf-stat-chip"><span>Wallet</span><svg class="sf-ico coin-chip" aria-hidden="true"><use href="#ico-coin"/></svg><span id="goWallet">0</span></div>
           </div>
           <button id="goCloudCta" class="sf-cloud-cta sf-hidden" data-action="account"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-cloud"/></svg><span>Auto-saved locally &bull; Set Username &amp; 4-digit PIN to sync anywhere</span></button>
 
@@ -488,14 +507,14 @@
       <section id="screenStore" class="sf-screen sf-modal-screen sf-hidden">
         <div class="sf-sheet-header">
           <h2 class="sf-sheet-title"><svg class="sf-ico" aria-hidden="true"><use href="#ico-store"/></svg><span>Store</span></h2>
-          <div class="sf-stat-chip"><svg class="sf-ico sm" aria-hidden="true"><use href="#ico-coin"/></svg><span id="storeTokens">0</span></div>
+          <div class="sf-stat-chip"><svg class="sf-ico coin-chip" aria-hidden="true"><use href="#ico-coin"/></svg><span id="storeTokens">0</span></div>
           <button class="sf-btn ghost sm" data-action="menu">Menu</button>
         </div>
         <div class="sf-tabs">
           <button class="sf-tab-pill active" data-action="storeTab" data-param="powerups">Power-Ups</button>
           <button class="sf-tab-pill" data-action="storeTab" data-param="utilities">Utilities</button>
           <button class="sf-tab-pill" data-action="storeTab" data-param="characters">Fleet</button>
-          <button class="sf-tab-pill" data-action="storeTab" data-param="bonuses"><span>Free</span><svg class="sf-ico xs" aria-hidden="true"><use href="#ico-coin"/></svg></button>
+          <button class="sf-tab-pill" data-action="storeTab" data-param="bonuses"><span>Free</span><svg class="sf-ico coin-btn" aria-hidden="true"><use href="#ico-coin"/></svg></button>
         </div>
         <div id="storeContent" class="sf-scroll-body"></div>
       </section>

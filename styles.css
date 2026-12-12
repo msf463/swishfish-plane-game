@@ -231,6 +231,19 @@ html, body {
   height: 23px;
 }
 
+/* 50% larger crisp coin icons for menu buttons & wallet chips (leaves in-game HUD unchanged) */
+.sf-ico.coin-btn {
+  width: 21px;
+  height: 21px;
+  margin: -3px 0;
+}
+
+.sf-ico.coin-chip {
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+}
+
 .sf-stat-chip {
   display: inline-flex;
   align-items: center;
