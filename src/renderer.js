@@ -305,7 +305,7 @@ export class GameRenderer {
     const playerAboveClouds = state.player.isJumping || state.jetActive;
     if (playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player);
         else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor);
         else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
       }
@@ -323,7 +323,7 @@ export class GameRenderer {
     // 9. Clouds / Storm Clouds / Falling Alien Clouds above normal-altitude player
     if (!playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player);
         else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor);
         else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
       }
@@ -1910,25 +1910,25 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawCloud(ctx, ent, time, biome, spaceFactor = 0) {
+  drawCloud(ctx, ent, time, biome, spaceFactor = 0, player = null) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
     // Organic cartoon squash-and-stretch breathing + subtle wind-drift lean
-    const phase = time * 2.8 + ent.seed;
-    const stretch = Math.sin(phase) * 0.026;
+    const phase = time * 3.4 + ent.seed;
+    const stretch = Math.sin(phase) * 0.032;
     const zoom = ent.zoomScale || 1;
     const jumpPop = ent.jumpedOver ? 1 + Math.abs(Math.sin(time * 12 + ent.seed)) * 0.045 : 1;
-    const lean = (ent.moveDir || 0) * 0.065 + Math.sin(time * 1.9 + ent.seed) * 0.028;
+    const lean = (ent.moveDir || 0) * 0.065 + Math.sin(time * 2.2 + ent.seed) * 0.035;
     ctx.rotate(lean);
     ctx.scale(zoom * jumpPop * (1 + stretch) * (ent.flipX ? -1 : 1), zoom * jumpPop * (1 - stretch * 0.85));
 
     const w = ent.w;
     const h = ent.h;
     const r = Math.min(w, h) * 0.34;
-    const b0 = Math.sin(time * 3.1 + ent.seed) * 1.1;
-    const b1 = Math.sin(time * 3.1 + ent.seed + 1.4) * 1.3;
-    const b2 = Math.sin(time * 3.1 + ent.seed + 2.8) * 1.1;
+    const b0 = Math.sin(time * 3.4 + ent.seed) * 1.25;
+    const b1 = Math.sin(time * 3.4 + ent.seed + 1.4) * 1.45;
+    const b2 = Math.sin(time * 3.4 + ent.seed + 2.8) * 1.25;
     const puffs = [
       { x: -w * 0.29, y: h * 0.05 + b0 * 0.5, r: r * 0.86 + b0 * 0.4 },
       { x: -w * 0.13, y: -h * 0.17 + b1 * 0.4, r: r * 1.04 + b1 * 0.4 },
@@ -1996,11 +1996,19 @@ export class GameRenderer {
     ctx.arc(puffs[2].x, puffs[2].y, puffs[2].r * 0.68, Math.PI * 1.18, Math.PI * 1.52);
     ctx.stroke();
 
-    // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + richer live animations!)
+    // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + lively gameplay animations!)
     ctx.save();
     ctx.scale(ent.flipX ? -1 : 1, 1);
     const fs = Math.max(0.56, w / 84);
     ctx.scale(fs, fs);
+
+    // Subtle cartoon follow-through float on the whole face so every descending cloud feels alive!
+    if (!ent.jumpedOver) {
+      const faceFloatX = Math.sin(time * 2.4 + (ent.seed || 0) * 1.7) * 1.3;
+      const faceFloatY = Math.cos(time * 3.6 + (ent.seed || 0) * 1.3) * 1.4;
+      ctx.translate(faceFloatX, faceFloatY);
+    }
+
     ctx.strokeStyle = '#0d253f';
     ctx.fillStyle = '#0d253f';
     ctx.lineCap = 'round';
@@ -2014,8 +2022,8 @@ export class GameRenderer {
       ? (jumpReact === 0 || jumpReact === 1 || jumpReact === 5)
       : (ent.variant === 3 || ent.variant === 5 || ent.variant === 6 || ent.variant === 7);
     if (showCheeks) {
-      const cheekPulse = 1 + Math.sin(time * 5 + ent.seed) * 0.1;
-      ctx.fillStyle = jumpReact === 5 ? 'rgba(244, 63, 94, 0.48)' : 'rgba(251, 113, 133, 0.4)';
+      const cheekPulse = 1 + Math.sin(time * 5.8 + (ent.seed || 0)) * 0.14;
+      ctx.fillStyle = jumpReact === 5 ? 'rgba(244, 63, 94, 0.48)' : 'rgba(251, 113, 133, 0.42)';
       ctx.beginPath();
       ctx.ellipse(-16.5, 4.5, 4.8 * cheekPulse, 3.0 * cheekPulse, -0.1, 0, Math.PI * 2);
       ctx.ellipse(16.5, 4.5, 4.8 * cheekPulse, 3.0 * cheekPulse, 0.1, 0, Math.PI * 2);
@@ -2027,121 +2035,210 @@ export class GameRenderer {
     if (ent.jumpedOver) {
       this._drawCloudJumpReaction(ctx, jumpReact, time, ent.seed || 0, ent.jumpedTime || 0);
     } else {
-      // Periodic cute blink + subtle eye glance
-      const blinkWave = Math.sin(time * 1.45 + ent.seed * 3.1);
-      const blinking = blinkWave > 0.955;
-      const glanceX = Math.sin(time * 1.1 + ent.seed * 2.3) * 1.2;
+      const seed = ent.seed || 0;
+      // Crisp, frequent natural blink cycle (~1.6s) so descending gameplay clouds clearly blink on screen!
+      const blinkCycle = (time * 0.64 + seed * 0.37) % 1;
+      const blinking = blinkCycle > 0.885;
+      const winking = !blinking && blinkCycle > 0.42 && blinkCycle < 0.56;
+
+      // Subtle live eye tracking toward the approaching player plane below + natural side glance!
+      let lookX = Math.sin(time * 2.5 + seed * 2.1) * 1.8;
+      let lookY = Math.sin(time * 1.9 + seed) * 0.65;
+      if (player && typeof player.x === 'number' && typeof player.y === 'number') {
+        const dx = player.x - ent.x;
+        const dy = player.y - ent.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const proximity = Math.max(0, Math.min(1, 1 - dist / 460));
+        lookX = lookX * (1 - proximity * 0.65) + Math.max(-2.4, Math.min(2.4, (dx / dist) * 2.5)) * proximity;
+        lookY = lookY * (1 - proximity * 0.65) + Math.max(-1.2, Math.min(2.1, (dy / dist) * 2.2)) * proximity;
+      }
 
       switch (ent.variant) {
-        case 1: { // Deadpan -_- with slow bored eyebrow twitch
-          const browShift = Math.sin(time * 2.2 + ent.seed) > 0.85 ? -1.4 : 0;
+        case 1: { // Deadpan -_- with animated side-eye peek, raised brow & subtle sigh
+          const peek = Math.sin(time * 2.9 + seed);
+          const raiseLeft = peek > 0.35 ? -2.2 * ((peek - 0.35) / 0.65) : 0;
+          const mouthWiggle = Math.sin(time * 3.8 + seed) * 1.3;
           ctx.lineWidth = 3.2;
           ctx.beginPath();
-          ctx.moveTo(-14.5, -5 + browShift); ctx.lineTo(-4.5, -5 + browShift);
-          ctx.moveTo(4.5, -5); ctx.lineTo(14.5, -5);
-          ctx.moveTo(-12.5, 8); ctx.lineTo(12.5, 8);
+          ctx.moveTo(-14.5, -5.2 + raiseLeft); ctx.lineTo(-4.5, -4.8 + raiseLeft * 0.5);
+          ctx.moveTo(4.5, -5.0); ctx.lineTo(14.5, -5.0);
+          ctx.stroke();
+          // Tiny cheeky pupil peeking under the raised deadpan lid!
+          if (raiseLeft < -0.7) {
+            ctx.fillStyle = '#0d253f';
+            ctx.beginPath();
+            ctx.arc(-9.2 + lookX * 0.5, -3.2, 2.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.moveTo(-11.5, 8.2);
+          ctx.quadraticCurveTo(0, 8.2 + mouthWiggle, 11.5, 7.6);
           ctx.stroke();
           break;
         }
-        case 2: { // Mischievous smirk >:] with shifty pupils & animated brows
-          const browDip = Math.sin(time * 3.6 + ent.seed) * 1.1;
+        case 2: { // Mischievous smirk >:] with plane-tracking pupils, bobbing brows & pulsing grin
+          const browDip = Math.sin(time * 5.2 + seed) * 1.8;
+          const grinPulse = Math.sin(time * 4.4 + seed) * 0.1;
           if (blinking) {
-            ctx.lineWidth = 2.8;
+            ctx.lineWidth = 3.0;
             ctx.beginPath(); ctx.moveTo(-12.5, -1); ctx.lineTo(-4, -1); ctx.moveTo(4, -1); ctx.lineTo(12.5, -1); ctx.stroke();
           } else {
-            ctx.beginPath(); ctx.arc(-8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.arc(8.5 + glanceX, -1, 4.4, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-8.5 + lookX, -1 + lookY, 4.5, 0, Math.PI * 2);
+            ctx.arc(8.5 + lookX, -1 + lookY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(-9.7 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.arc(7.3 + glanceX, -2.5, 1.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-9.8 + lookX, -2.5 + lookY, 1.55, 0, Math.PI * 2);
+            ctx.arc(7.2 + lookX, -2.5 + lookY, 1.55, 0, Math.PI * 2);
+            ctx.fill();
           }
-          ctx.lineWidth = 2.8;
+          ctx.lineWidth = 2.9;
           ctx.beginPath();
-          ctx.moveTo(-14.5, -10.5 - browDip); ctx.lineTo(-3.5, -6.5 + browDip);
-          ctx.moveTo(14.5, -10.5 - browDip); ctx.lineTo(3.5, -6.5 + browDip);
+          ctx.moveTo(-15.0, -10.5 - browDip); ctx.lineTo(-3.5, -6.2 + browDip);
+          ctx.moveTo(15.0, -10.5 - browDip); ctx.lineTo(3.5, -6.2 + browDip);
           ctx.stroke();
           ctx.lineWidth = 3.1;
-          ctx.beginPath(); ctx.arc(0.5, 6.5, 9.5, 0.14, Math.PI * 0.76); ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0.5, 6.2, 9.8, 0.12 - grinPulse, Math.PI * 0.78 + grinPulse);
+          ctx.stroke();
           break;
         }
-        case 3: { // Happy beaming :) with sparkly eyes & cheerful open grin
+        case 3: { // Happy beaming :D with plane-tracking sparkly eyes, lively blink & breathing cheer grin
+          const cheerOpen = 1 + Math.sin(time * 5.5 + seed) * 0.14;
           if (blinking) {
-            ctx.lineWidth = 2.8;
-            ctx.beginPath(); ctx.arc(-9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
-            ctx.beginPath(); ctx.arc(9, -4.5, 4.2, Math.PI + 0.2, -0.2); ctx.stroke();
+            ctx.lineWidth = 2.9;
+            ctx.beginPath(); ctx.arc(-9, -4.5, 4.4, Math.PI + 0.2, -0.2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(9, -4.5, 4.4, Math.PI + 0.2, -0.2); ctx.stroke();
           } else {
-            ctx.beginPath(); ctx.arc(-9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.arc(9 + glanceX * 0.6, -5.5, 4.4, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-9 + lookX * 0.85, -5.5 + lookY * 0.8, 4.5, 0, Math.PI * 2);
+            ctx.arc(9 + lookX * 0.85, -5.5 + lookY * 0.8, 4.5, 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(-10.3 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.arc(7.7 + glanceX * 0.6, -7.0, 1.6, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(-7.6 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.arc(10.4 + glanceX * 0.6, -4.2, 0.8, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-10.3 + lookX * 0.85, -7.0 + lookY * 0.8, 1.65, 0, Math.PI * 2);
+            ctx.arc(7.7 + lookX * 0.85, -7.0 + lookY * 0.8, 1.65, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-7.6 + lookX * 0.85, -4.2 + lookY * 0.8, 0.85, 0, Math.PI * 2);
+            ctx.arc(10.4 + lookX * 0.85, -4.2 + lookY * 0.8, 0.85, 0, Math.PI * 2);
+            ctx.fill();
           }
+          ctx.save();
+          ctx.translate(0, 2.5);
+          ctx.scale(1, cheerOpen);
           ctx.fillStyle = '#0d253f';
           ctx.beginPath();
-          ctx.arc(0, 2.5, 10.5, 0.12, Math.PI - 0.12);
+          ctx.arc(0, 0, 10.6, 0.12, Math.PI - 0.12);
           ctx.closePath();
           ctx.fill();
           ctx.fillStyle = '#fb7185';
           ctx.beginPath();
-          ctx.ellipse(0, 9.2, 5.2, 3.0, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 6.7, 5.2, 3.0, 0, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
           break;
         }
-        case 4: { // Sleepy whistling u_u o with pulsing breath & drifting translucent snooze bubble!
-          const puff = Math.sin(time * 2.5 + ent.seed);
-          const mouthR = 4.6 + puff * 1.1;
+        case 4: { // Sleepy whistling u_u o with pulsing snooze bubble & gently rising tiny "z"
+          const puff = Math.sin(time * 3.8 + seed);
+          const mouthR = 4.2 + puff * 1.4;
+          const lidBob = puff * 0.7;
           ctx.lineWidth = 3.0;
-          ctx.beginPath(); ctx.arc(-10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
-          ctx.beginPath(); ctx.arc(10, -6.5, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
+          ctx.beginPath(); ctx.arc(-10, -6.5 + lidBob, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
+          ctx.beginPath(); ctx.arc(10, -6.5 + lidBob, 5.2, 0.15, Math.PI - 0.15); ctx.stroke();
           ctx.fillStyle = '#0d253f';
           ctx.beginPath(); ctx.arc(-1.5, 7, mouthR, 0, Math.PI * 2); ctx.fill();
-          const bubR = 4.0 + (puff + 1) * 2.6;
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.arc(3.5 + bubR * 0.6, 6 - bubR * 0.3, bubR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Big noticeable translucent cartoon snooze bubble inflating & wobbling!
+          const bubR = 3.8 + (puff + 1) * 3.1;
+          const bubX = 3.5 + bubR * 0.65;
+          const bubY = 6.2 - bubR * 0.38;
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.62)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(bubX, bubY, bubR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.beginPath(); ctx.arc(bubX - bubR * 0.3, bubY - bubR * 0.3, Math.max(1.0, bubR * 0.22), 0, Math.PI * 2); ctx.fill();
+          // Tiny floating sleepy "z" drifting softly up on the right
+          const zProg = (time * 0.75 + seed) % 1;
+          ctx.save();
+          ctx.globalAlpha = Math.sin(zProg * Math.PI) * 0.85;
+          ctx.strokeStyle = '#0d253f';
+          ctx.lineWidth = 1.9;
+          const zx = 16 + Math.sin(zProg * Math.PI * 2) * 2.5;
+          const zy = -8 - zProg * 14;
+          const zs = 3.0 + zProg * 2.0;
+          ctx.beginPath();
+          ctx.moveTo(zx - zs, zy - zs); ctx.lineTo(zx + zs, zy - zs);
+          ctx.lineTo(zx - zs, zy + zs); ctx.lineTo(zx + zs, zy + zs);
+          ctx.stroke();
+          ctx.restore();
           break;
         }
-        case 5: { // Laughing >▽< with happy giggle bounce & open laughing mouth
-          const gigY = Math.abs(Math.sin(time * 8 + ent.seed)) * -1.4;
+        case 5: { // Laughing >▽< with rhythmic cartoon giggle bounce, head rock & chuckling mouth!
+          const gigWave = Math.abs(Math.sin(time * 9.5 + seed));
+          const gigY = -gigWave * 2.4;
+          const gigRot = Math.sin(time * 4.8 + seed) * 0.065;
           ctx.translate(0, gigY);
+          ctx.rotate(gigRot);
           ctx.lineWidth = 3.1;
           ctx.beginPath();
           ctx.moveTo(-14.5, -10); ctx.lineTo(-6, -5); ctx.lineTo(-14.5, 0);
           ctx.moveTo(14.5, -10); ctx.lineTo(6, -5); ctx.lineTo(14.5, 0);
           ctx.stroke();
+          ctx.save();
+          ctx.translate(0, 3.2);
+          ctx.scale(1, 0.86 + gigWave * 0.28);
           ctx.fillStyle = '#0d253f';
           ctx.beginPath();
-          ctx.arc(0, 3.2, 9.8, 0.14, Math.PI - 0.14);
+          ctx.arc(0, 0, 10.0, 0.14, Math.PI - 0.14);
           ctx.closePath();
           ctx.fill();
           ctx.fillStyle = '#fb7185';
           ctx.beginPath();
-          ctx.ellipse(0, 9.5, 4.8, 2.8, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 6.4, 4.8, 2.8, 0, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
           break;
         }
-        case 6: { // Cute fluttering eyelashes ^^
-          const flutter = Math.sin(time * 4.2 + ent.seed) * 0.7;
-          ctx.lineWidth = 2.6;
+        case 6: { // Cute fluttering eyelashes ^^ with expressive lash flutter & playful occasional wink!
+          const flutter = Math.sin(time * 6.5 + seed) * 1.9;
+          const smileRock = Math.sin(time * 3.8 + seed) * 0.06;
+          ctx.rotate(smileRock);
+          ctx.lineWidth = 2.7;
           ctx.beginPath(); ctx.arc(-9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
-          ctx.beginPath(); ctx.arc(9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
-          ctx.lineWidth = 1.8;
+          if (winking) {
+            // Cheeky flat cute wink on right eye!
+            ctx.beginPath(); ctx.moveTo(5.2, -5.2); ctx.lineTo(13.4, -3.8); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(9.2, -3.5, 5.2, Math.PI + 0.2, -0.2); ctx.stroke();
+          }
+          ctx.lineWidth = 1.9;
           ctx.beginPath();
-          ctx.moveTo(-13.5, -6.5); ctx.lineTo(-16, -9.8 + flutter);
-          ctx.moveTo(-9.2, -8.5); ctx.lineTo(-9.2, -12.2 + flutter);
-          ctx.moveTo(9.2, -8.5); ctx.lineTo(9.2, -12.2 + flutter);
-          ctx.moveTo(13.5, -6.5); ctx.lineTo(16, -9.8 + flutter);
+          ctx.moveTo(-13.5, -6.5); ctx.lineTo(-16.5, -10.2 + flutter);
+          ctx.moveTo(-9.2, -8.5); ctx.lineTo(-9.2, -12.6 + flutter * 0.8);
+          if (!winking) {
+            ctx.moveTo(9.2, -8.5); ctx.lineTo(9.2, -12.6 + flutter * 0.8);
+            ctx.moveTo(13.5, -6.5); ctx.lineTo(16.5, -10.2 + flutter);
+          }
           ctx.stroke();
           ctx.lineWidth = 3.2;
-          ctx.beginPath(); ctx.arc(0, 3.2, 10, 0.2, Math.PI - 0.2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 3.2, 10.2, 0.18, Math.PI - 0.18); ctx.stroke();
           break;
         }
         case 7:
-        default: { // Joyful ^◡^ with happy bounce
-          const hopY = Math.sin(time * 4.5 + ent.seed) * 1.1;
+        default: { // Joyful ^◡^ with happy bouncy head sway & pulsing joyful eye arches!
+          const hop = Math.sin(time * 5.8 + seed);
+          const hopY = hop * 2.2;
+          const sway = Math.cos(time * 3.4 + seed) * 0.065;
           ctx.translate(0, hopY);
+          ctx.rotate(sway);
           ctx.lineWidth = 3.1;
-          ctx.beginPath(); ctx.arc(-9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
-          ctx.beginPath(); ctx.arc(9.2, -4, 5.0, Math.PI + 0.18, -0.18); ctx.stroke();
-          ctx.beginPath(); ctx.arc(0, 3, 11, 0.15, Math.PI - 0.15); ctx.stroke();
+          const eyeLift = hop * 0.7;
+          ctx.beginPath(); ctx.arc(-9.2, -4 - eyeLift, 5.2, Math.PI + 0.18, -0.18); ctx.stroke();
+          ctx.beginPath(); ctx.arc(9.2, -4 - eyeLift, 5.2, Math.PI + 0.18, -0.18); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 3, 11.2, 0.14 - hop * 0.05, Math.PI - 0.14 + hop * 0.05); ctx.stroke();
           break;
         }
       }
