@@ -1169,6 +1169,13 @@ export class GameEngine {
       if (typeof document !== 'undefined') {
         document.documentElement.classList.add('sf-in-space');
       }
+      if (!this._spaceLoseArtPreloaded && typeof Image !== 'undefined') {
+        this._spaceLoseArtPreloaded = true;
+        ['assets/art/lose-space-clouds.jpg?v=2', 'assets/art/lose-space-fuel.jpg?v=2', 'assets/art/lose-space-alien.jpg?v=2'].forEach((src) => {
+          const img = new Image();
+          img.src = src;
+        });
+      }
       this.state.spaceWarpTimer = 2.8;
       this.state.flashAlpha = 0.65;
       this.state.screenShake = 0.52;
@@ -1899,13 +1906,13 @@ export class GameEngine {
       if (this.fuel > 0) {
         this.fuel = Math.max(0, this.fuel - 1.5);
         if (this.fuel <= 0 && !this.reserveActive) {
-          this._triggerOutOfFuel();
+          this._triggerOutOfFuel('laser');
         }
       } else if (this.reserveActive) {
         this.reservePercent = Math.max(0, this.reservePercent - 28);
         if (this.reservePercent <= 0) {
           this.reserveActive = false;
-          this._triggerOutOfFuel();
+          this._triggerOutOfFuel('laser');
         }
       }
       this._emitHud();
@@ -2022,22 +2029,30 @@ export class GameEngine {
   _triggerCloudCrash(cloudEnt) {
     this.mode = 'dying';
     this.deathReason = 'cloud';
+    this.deathCause = cloudEnt?.kind === 'alien' ? 'alien' : 'cloud';
     this.deathTimer = 1.35;
     this.state.crashingCloud = { ...cloudEnt, zoomScale: 1 };
     this.state.screenShake = 1.0;
     this.audio.stopMusic(true);
     this.audio.playSfx('crash');
-    this._spawnParticles(this.state.player.x, this.state.player.y, '#ffffff', 24, 200);
+    this._spawnParticles(this.state.player.x, this.state.player.y, cloudEnt?.kind === 'alien' ? '#a3e635' : '#ffffff', 24, 200);
   }
 
-  _triggerOutOfFuel() {
+  _triggerOutOfFuel(cause = 'fuel') {
     if (this.mode === 'dying' || this.mode === 'gameover') return;
     this.mode = 'dying';
     this.deathReason = 'fuel';
+    this.deathCause = cause;
     this.deathTimer = 1.85;
     this.audio.stopMusic(true);
     this.audio.playSfx('outOfFuel');
-    this._addPopup(this.state.player.x, this.state.player.y - 40, 'OUT OF FUEL!', '#f87171', 22);
+    this._addPopup(
+      this.state.player.x,
+      this.state.player.y - 40,
+      cause === 'laser' ? 'ZAPPED OUT!' : 'OUT OF FUEL!',
+      cause === 'laser' ? '#a3e635' : '#f87171',
+      22
+    );
   }
 
   _updateDying(dt) {
@@ -2056,7 +2071,7 @@ export class GameEngine {
       this.state.player.tiltAngle += dt * 6.5;
       this.state.waterOffset += 18 * dt;
       if (this.deathTimer < 0.35 && this.deathTimer + dt >= 0.35) {
-        this._spawnParticles(this.state.player.x, this.state.player.y, '#e0f2fe', 24, 140);
+        this._spawnParticles(this.state.player.x, this.state.player.y, this.state.spaceEntered ? '#38bdf8' : '#e0f2fe', 24, 140);
       }
     }
 
@@ -2084,6 +2099,8 @@ export class GameEngine {
 
     this.cb.onGameOver?.({
       reason: this.deathReason,
+      cause: this.deathCause || this.deathReason,
+      inSpace: Boolean(this.state.spaceEntered || this.state.spaceFactor >= 0.45),
       score: this.score,
       clouds: this.highestCloudsJumped,
       tokens: this.runTokens,

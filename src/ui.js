@@ -1027,12 +1027,55 @@ export class UIController {
     this.currentScreen = 'gameover';
     this.lastGameOver = res;
     const isCloud = res.reason === 'cloud';
-    this.el.gameover.classList.remove('sf-hidden', 'cloud', 'fuel');
-    this.el.gameover.classList.add(isCloud ? 'cloud' : 'fuel');
+    const inSpace = Boolean(res.inSpace);
+    const cause = res.cause || res.reason;
 
-    this.el.goBadge.textContent = isCloud ? '☁️ CLOUD CRASH' : '⛽ OUT OF FUEL';
-    this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
-    this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('sf-in-space', inSpace);
+    }
+
+    this.el.gameover.classList.remove(
+      'sf-hidden',
+      'cloud',
+      'fuel',
+      'in-space',
+      'space-cloud',
+      'space-fuel',
+      'space-alien'
+    );
+
+    if (inSpace) {
+      this.el.gameover.classList.add('in-space');
+      if (cause === 'alien') {
+        this.el.gameover.classList.add('space-alien');
+        this.el.goBadge.innerHTML = `${svgIco('alien', 'xs')}<span>ALIEN AMBUSH</span>`;
+        this.el.goBadge.className = 'sf-go-badge space-alien';
+        this.el.goTitle.textContent = 'Watch out for Alien Clouds!';
+      } else if (cause === 'laser') {
+        this.el.gameover.classList.add('space-alien');
+        this.el.goBadge.innerHTML = `${svgIco('bolt', 'xs')}<span>LASER ZAPPED</span>`;
+        this.el.goBadge.className = 'sf-go-badge space-alien';
+        this.el.goTitle.textContent = 'Dodge those alien lasers!';
+      } else if (isCloud) {
+        this.el.gameover.classList.add('space-cloud');
+        this.el.goBadge.innerHTML = `${svgIco('planet', 'xs')}<span>SPACE CRASH</span>`;
+        this.el.goBadge.className = 'sf-go-badge space-cloud';
+        this.el.goTitle.textContent = "Don't hit the space clouds!";
+      } else {
+        this.el.gameover.classList.add('space-fuel');
+        this.el.goBadge.innerHTML = `${svgIco('planet', 'xs')}<span>LOST IN SPACE</span>`;
+        this.el.goBadge.className = 'sf-go-badge space-fuel';
+        this.el.goTitle.textContent = 'Collect tokens for space fuel!';
+      }
+    } else {
+      this.el.gameover.classList.add(isCloud ? 'cloud' : 'fuel');
+      this.el.goBadge.innerHTML = isCloud
+        ? `${svgIco('cloud', 'xs')}<span>CLOUD CRASH</span>`
+        : `${svgIco('bolt', 'xs')}<span>OUT OF FUEL</span>`;
+      this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
+      this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
+    }
+
     this.el.goScore.textContent = res.score.toLocaleString();
     this.el.goNewBest.classList.toggle('sf-hidden', !res.isNewBestScore);
     this.el.goClouds.textContent = res.clouds;

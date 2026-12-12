@@ -3,10 +3,10 @@
 import { GameStorage } from './storage.js';
 import { AudioManager } from './audio.js';
 import { GameRenderer } from './renderer.js';
-import { GameEngine } from './engine.js';
+import { GameEngine } from './engine.js?v=2';
 import { LeaderboardClient } from './leaderboard.js';
 import { CloudAccountClient } from './cloud.js';
-import { UIController } from './ui.js?v=2';
+import { UIController } from './ui.js?v=3';
 
 function boot() {
   const isStandalone =
