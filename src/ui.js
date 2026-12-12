@@ -11,6 +11,7 @@ import {
   BONUS_OFFERS,
   ACHIEVEMENTS,
   TROPHY_REWARD_TOKENS,
+  SPACE_WORLD_SCORE,
 } from './constants.js';
 import { GameRenderer } from './renderer.js';
 
@@ -1027,7 +1028,7 @@ export class UIController {
     this.currentScreen = 'gameover';
     this.lastGameOver = res;
     const isCloud = res.reason === 'cloud';
-    const inSpace = Boolean(res.inSpace);
+    const inSpace = Boolean(res.inSpace || (res.score || 0) >= SPACE_WORLD_SCORE);
     const cause = res.cause || res.reason;
 
     if (typeof document !== 'undefined') {
@@ -1047,28 +1048,39 @@ export class UIController {
 
     if (inSpace) {
       this.el.gameover.classList.add('in-space');
+      let spaceBg = "url('assets/art/lose-space-clouds.jpg?v=2')";
       if (cause === 'alien') {
         this.el.gameover.classList.add('space-alien');
+        spaceBg = "url('assets/art/lose-space-alien.jpg?v=2')";
         this.el.goBadge.innerHTML = `${svgIco('alien', 'xs')}<span>ALIEN AMBUSH</span>`;
         this.el.goBadge.className = 'sf-go-badge space-alien';
         this.el.goTitle.textContent = 'Watch out for Alien Clouds!';
       } else if (cause === 'laser') {
         this.el.gameover.classList.add('space-alien');
+        spaceBg = "url('assets/art/lose-space-alien.jpg?v=2')";
         this.el.goBadge.innerHTML = `${svgIco('bolt', 'xs')}<span>LASER ZAPPED</span>`;
         this.el.goBadge.className = 'sf-go-badge space-alien';
         this.el.goTitle.textContent = 'Dodge those alien lasers!';
       } else if (isCloud) {
         this.el.gameover.classList.add('space-cloud');
+        spaceBg = "url('assets/art/lose-space-clouds.jpg?v=2')";
         this.el.goBadge.innerHTML = `${svgIco('planet', 'xs')}<span>SPACE CRASH</span>`;
         this.el.goBadge.className = 'sf-go-badge space-cloud';
         this.el.goTitle.textContent = "Don't hit the space clouds!";
       } else {
         this.el.gameover.classList.add('space-fuel');
+        spaceBg = "url('assets/art/lose-space-fuel.jpg?v=2')";
         this.el.goBadge.innerHTML = `${svgIco('planet', 'xs')}<span>LOST IN SPACE</span>`;
         this.el.goBadge.className = 'sf-go-badge space-fuel';
         this.el.goTitle.textContent = 'Collect tokens for space fuel!';
       }
+      this.el.gameover.style.backgroundColor = '#05081d';
+      this.el.gameover.style.backgroundPosition = 'center bottom';
+      this.el.gameover.style.backgroundImage = spaceBg;
     } else {
+      this.el.gameover.style.backgroundColor = '';
+      this.el.gameover.style.backgroundPosition = '';
+      this.el.gameover.style.backgroundImage = '';
       this.el.gameover.classList.add(isCloud ? 'cloud' : 'fuel');
       this.el.goBadge.innerHTML = isCloud
         ? `${svgIco('cloud', 'xs')}<span>CLOUD CRASH</span>`
