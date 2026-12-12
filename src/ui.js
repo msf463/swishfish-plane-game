@@ -48,6 +48,21 @@ export class UIController {
     this.showSplash();
   }
 
+  _isMobileDevice() {
+    if (typeof window === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+    const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    const isStandalone = Boolean(
+      window.navigator.standalone === true ||
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.matchMedia?.('(display-mode: fullscreen)')?.matches
+    );
+    const isCoarsePointer = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const hasTouchSmallScreen = (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && window.innerWidth <= 900;
+    return isMobileUA || isIPadOS || isStandalone || isCoarsePointer || hasTouchSmallScreen;
+  }
+
   _bindDomRefs() {
     const q = (id) => this.root.querySelector(`#${id}`);
     this.el = {
@@ -796,9 +811,16 @@ export class UIController {
 
   _updateControlHint() {
     const isAuto = this.storage.data.controlMode === CONTROL_MODES.AUTO;
-    this.el.hudControlHint.textContent = isAuto
-      ? 'Tilt / Move to Steer • Tap / Space: Jump • Swipe Up / E: Power Pack • Q: Wind'
-      : 'Drag or A/D: Steer • Tap / Space: Jump • Swipe Up / E: Power Pack • Q: Wind';
+    const isMobile = this._isMobileDevice();
+    if (isMobile) {
+      this.el.hudControlHint.textContent = isAuto
+        ? 'Tilt to Steer • Tap: Jump • Swipe Up: Power Pack • Shake: Wind'
+        : 'Slide to Steer • Lift Finger: Jump • Swipe Up: Power Pack • Shake: Wind';
+    } else {
+      this.el.hudControlHint.textContent = isAuto
+        ? 'Move Cursor to Steer • Click / Space: Jump • E: Power Pack • Q: Wind'
+        : 'Drag or A/D: Steer • Release / Space: Jump • E: Power Pack • Q: Wind';
+    }
     this.el.hudControlHint.style.opacity = '1';
     setTimeout(() => {
       if (this.currentScreen === 'playing') {
@@ -900,6 +922,7 @@ export class UIController {
     ov.classList.remove('sf-hidden');
     ov.classList.remove('compact');
 
+    const isMobile = this._isMobileDevice();
     const map = {
       intro: {
         title: 'Flight School (4 Quick Tasks)',
@@ -912,18 +935,24 @@ export class UIController {
       steer: {
         compact: true,
         title: 'Task 1: Steer Your Craft',
-        body: 'Drag left & right (or use Arrow / A-D keys) to weave between clouds and collect yellow tokens.',
+        body: isMobile
+          ? 'Touch and slide your finger left & right to weave between clouds and collect yellow tokens.'
+          : 'Drag left & right (or use Arrow / A-D keys) to weave between clouds and collect yellow tokens.',
         actions: '',
       },
       jumpIntro: {
         title: 'Task 2: Jump Over Clouds',
-        body: 'Tap / release (or press Space) to climb above clouds safely! Careful: jumping costs 1 fuel unit, and regular jumps fly over tokens.',
+        body: isMobile
+          ? 'Lift your finger (or tap the screen) to climb above clouds safely! Careful: jumping costs 1 fuel unit, and regular jumps fly over tokens.'
+          : 'Click / release (or press Space) to climb above clouds safely! Careful: jumping costs 1 fuel unit, and regular jumps fly over tokens.',
         actions: `<button class="sf-btn primary" data-action="tutToJump">Try Jumping</button>`,
       },
       jumpPractice: {
         compact: true,
         title: 'Jump This Cloud!',
-        body: 'Tap the screen or press Space right before you reach the cloud to soar over it!',
+        body: isMobile
+          ? 'Lift your finger or tap the screen right before you reach the cloud to soar over it!'
+          : 'Click the screen or press Space right before you reach the cloud to soar over it!',
         actions: '',
       },
       scoringIntro: {
@@ -934,7 +963,9 @@ export class UIController {
       powerPackPractice: {
         compact: true,
         title: 'Task 4: Power Pack Smash!',
-        body: 'Swipe UP (or press E / tap the glowing green READY button on the right) to activate Power Pack, then smash right through a cloud for +300!',
+        body: isMobile
+          ? 'Swipe UP (or tap the glowing green READY button on the right) to activate Power Pack, then smash right through a cloud for +300!'
+          : 'Swipe UP (or press E / click the glowing green READY button on the right) to activate Power Pack, then smash right through a cloud for +300!',
         actions: '',
       },
       wrapUp: {
@@ -1371,7 +1402,9 @@ export class UIController {
         ? 'Safari blocked motion — allow in iOS Settings'
         : this.engine.hasGyroData
         ? 'Live Gyroscope Active'
-        : 'Tilt your phone (or move cursor on desktop)';
+        : this._isMobileDevice()
+        ? 'Tilt your phone left & right to steer'
+        : 'Move your cursor across the screen to steer';
 
     const charSlots = CHARACTERS.map((c) => {
       const owned = !!d.ownedCharacters[c.id];
@@ -1882,17 +1915,30 @@ export class UIController {
   }
 
   _renderInstructions() {
+    const isMobile = this._isMobileDevice();
+    const controlsListHtml = isMobile
+      ? `
+              <li><b>Steer (Manual):</b> Touch &amp; slide your finger left or right across the screen to weave between clouds.</li>
+              <li><b>Steer (Auto Tilt):</b> Switch to <b>Auto</b> in Hangar or Pause to steer hands-free by tilting your phone!</li>
+              <li><b>Jump Over Clouds:</b> <b>Lift your finger</b> (Manual) or <b>tap the screen</b> (Auto) to soar above clouds. Jumping costs <b>1 fuel</b> and flies over tokens.</li>
+              <li><b>Power Pack:</b> <b>Swipe UP</b> anywhere on screen — or tap the green <b>READY</b> button on the right — when charged!</li>
+              <li><b>Wind Gust:</b> <b>Shake your phone</b> — or tap the orange <b>Wind</b> button on the right — to blow every cloud away!</li>
+        `
+      : `
+              <li><b>Steer:</b> Drag left/right on screen, or press <code>A</code>/<code>D</code> or <code>←</code>/<code>→</code>. In <b>Auto</b> mode, move your cursor across the screen.</li>
+              <li><b>Jump Over Clouds:</b> Release/click or press <code>Space</code> (or <code>W</code>/<code>↑</code>) to soar above clouds. Jumping costs <b>1 fuel</b> and flies over tokens.</li>
+              <li><b>Power Pack:</b> Swipe <b>UP</b>, press <code>E</code>/<code>Shift</code>, or click the green <b>READY</b> button on the right when charged!</li>
+              <li><b>Wind Gust:</b> Press <code>Q</code>/<code>F</code> or click the orange <b>Wind</b> button on the right to blow all clouds away!</li>
+        `;
+
     const pages = [
       {
-        title: '1. Flying & Controls',
+        title: isMobile ? '1. Flying & Touch Controls' : '1. Flying & Controls',
         html: `
           <div class="sf-card">
             <p class="sf-card-desc"><b>Goal:</b> Achieve the highest score by jumping clouds and collecting fuel tokens across the tropical archipelago!</p>
             <ul class="sf-guide-list">
-              <li><b>Steer:</b> Drag left/right on screen (or press <code>A</code>/<code>D</code> / <code>←</code>/<code>→</code>). In Auto mode, tilt your phone or move your cursor.</li>
-              <li><b>Jump Over Clouds:</b> Tap/release (or press <code>Space</code>) to soar above clouds. Jumping costs <b>1 fuel</b> and flies over tokens.</li>
-              <li><b>Power Pack:</b> Swipe <b>UP</b> (or press <code>E</code>/<code>Shift</code> or tap the green HUD button) when ready!</li>
-              <li><b>Wind Gust:</b> Shake phone (or press <code>Q</code>/<code>F</code> or tap the orange HUD button) to blow all clouds away!</li>
+              ${controlsListHtml}
             </ul>
             <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
               <button class="sf-btn primary sm" data-action="replayTutorial">${svgIco('cap', 'sm')}<span>Replay Interactive Tutorial</span></button>
@@ -1908,7 +1954,7 @@ export class UIController {
             <ul class="sf-guide-list">
               <li><b>⚡ Jet Jump:</b> Blasts you at <b>3.5× speed</b> in invulnerable altitude mode — scoring clouds and collecting tokens!</li>
               <li><b>🔹 Super Shrink:</b> Shrinks your craft to half-size for effortless weaving (+100 pts).</li>
-              <li><b>🛡 Shield:</b> Absorbs 1 normal cloud crash (does not block lightning).</li>
+              <li><b>🛡 Shield:</b> Absorbs 1 normal cloud crash (does not block lightning or lasers).</li>
               <li><b>🔴 Reserve Token:</b> Adds a red emergency backup fuel tank (+50 pts).</li>
               <li><b>🌪 Wind Control:</b> Unlock in Store to blast every cloud offscreen for <b>+500 pts each</b>!</li>
               <li><b>✅ Power Pack + ⛈ Storm Cloud Secret:</b> Smash a Storm Cloud while Power Pack is active to gain <b>+2.0s</b> AND activate <b>🧲 Coin Magnet</b>!</li>
@@ -1928,6 +1974,7 @@ export class UIController {
               <li><b>Wind Gust Clear:</b> <b>+500</b> per cloud blown away.</li>
               <li><b>Yellow Tokens:</b> Small <b>+10 pts / +2 fuel</b> • Big <b>+20 pts / +4 fuel</b> (doubled with Double Tokens!).</li>
               <li><b>Fuel Drain:</b> 1 unit every <b>20 seconds</b> + 1 unit per jump. Don't run dry!</li>
+              <li><b>Outer Space (15,000+ pts):</b> Reach <b>15,000 points</b> to blast off into space — watch out for laser-firing Alien Clouds!</li>
             </ul>
           </div>
         `,
