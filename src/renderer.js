@@ -4786,4 +4786,242 @@ export class GameRenderer {
 
     ctx.restore();
   }
+
+  static drawUtilityPreview(canvas, utilityId) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+
+    const scale = Math.min(w, h) / 56;
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(scale, scale);
+
+    if (utilityId === 'fastForward') {
+      // Studio Comic-Book Small Ringed Planet (Fast Forward -> Outer Space)
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 27);
+      aura.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
+      aura.addColorStop(0.55, 'rgba(139, 92, 246, 0.24)');
+      aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 27, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny comic stars around the planet
+      const stars = [
+        [-19, -15, 2.2, '#fef08a'],
+        [18, -14, 1.7, '#bae6fd'],
+        [17, 15, 2.0, '#fef08a'],
+        [-17, 14, 1.5, '#e9d5ff'],
+      ];
+      for (const [sx, sy, sr, col] of stars) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr * 1.6);
+        ctx.lineTo(sx + sr * 0.55, sy - sr * 0.55);
+        ctx.lineTo(sx + sr * 1.6, sy);
+        ctx.lineTo(sx + sr * 0.55, sy + sr * 0.55);
+        ctx.lineTo(sx, sy + sr * 1.6);
+        ctx.lineTo(sx - sr * 0.55, sy + sr * 0.55);
+        ctx.lineTo(sx - sr * 1.6, sy);
+        ctx.lineTo(sx - sr * 0.55, sy - sr * 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Back half of the tilted planetary ring (behind the planet sphere)
+      ctx.save();
+      ctx.rotate(-0.42);
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 7.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22.2, 6.8, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      const backRingG = ctx.createLinearGradient(-22, 0, 22, 0);
+      backRingG.addColorStop(0, '#f59e0b');
+      backRingG.addColorStop(0.5, '#fef08a');
+      backRingG.addColorStop(1, '#fb923c');
+      ctx.strokeStyle = backRingG;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22.2, 6.8, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Planet outer thick dark-navy comic contour
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath();
+      ctx.arc(0, 0, 14.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Planet cel-shaded sphere body (vibrant cyan-to-cosmic-violet)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, 12.1, 0, Math.PI * 2);
+      ctx.clip();
+
+      const pGrad = ctx.createRadialGradient(-4.5, -5, 1.5, 1, 2, 16);
+      pGrad.addColorStop(0, '#a5f3fc');
+      pGrad.addColorStop(0.35, '#38bdf8');
+      pGrad.addColorStop(0.72, '#3b82f6');
+      pGrad.addColorStop(1, '#4c1d95');
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(-14, -14, 28, 28);
+
+      // Stylized comic atmospheric cloud bands across the planet
+      ctx.save();
+      ctx.rotate(-0.22);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+      ctx.beginPath(); ctx.roundRect(-14, -7.2, 28, 3.2, 2); ctx.fill();
+      ctx.fillStyle = 'rgba(196, 181, 253, 0.42)';
+      ctx.beginPath(); ctx.roundRect(-14, 1.2, 28, 3.6, 2); ctx.fill();
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+      ctx.beginPath(); ctx.roundRect(-14, 6.4, 28, 2.8, 2); ctx.fill();
+      ctx.restore();
+
+      // Subtle shaded terminator crescent on lower-right
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath();
+      ctx.arc(4.8, 4.4, 12.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glossy top-left comic highlight dot & crescent
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(-4.8, -5.4, 3.4, 2.0, -0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Front half of the tilted planetary ring (sweeping cleanly across the front!)
+      ctx.save();
+      ctx.rotate(-0.42);
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 7.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22.2, 6.8, 0, 0.04, Math.PI - 0.04);
+      ctx.stroke();
+
+      const frontRingG = ctx.createLinearGradient(-22, 0, 22, 0);
+      frontRingG.addColorStop(0, '#fb923c');
+      frontRingG.addColorStop(0.35, '#fde047');
+      frontRingG.addColorStop(0.65, '#fef9c3');
+      frontRingG.addColorStop(1, '#f97316');
+      ctx.strokeStyle = frontRingG;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22.2, 6.8, 0, 0.02, Math.PI - 0.02);
+      ctx.stroke();
+
+      // Thin white gleam line on front ring
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.2, 20.5, 5.5, 0, 0.35, Math.PI - 0.75);
+      ctx.stroke();
+      ctx.restore();
+    } else if (utilityId === 'largerTank') {
+      // Comic Red Fuel Canister (+2)
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      aura.addColorStop(0, 'rgba(248, 113, 113, 0.45)');
+      aura.addColorStop(1, 'rgba(248, 113, 113, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+
+      // Spout & handle
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.roundRect(-9, -19, 14, 7, 3); ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.roundRect(-7, -17.2, 9, 3.6, 1.5); ctx.fill();
+
+      // Main canister body
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.roundRect(-14.5, -13.5, 29, 31, 6.5); ctx.fill();
+      const fg = ctx.createLinearGradient(-12, -11, 12, 15);
+      fg.addColorStop(0, '#ff8577');
+      fg.addColorStop(0.5, '#ef4444');
+      fg.addColorStop(1, '#991b1b');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.roundRect(-12, -11, 24, 26, 4.5); ctx.fill();
+
+      // Inner X emboss + bright gold +2
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.beginPath(); ctx.roundRect(-9, -8.5, 5, 19, 2.5); ctx.fill();
+      ctx.font = '900 13px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#0d253f';
+      ctx.strokeText('+2', 0.5, 2.5);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText('+2', 0.5, 2.5);
+    } else if (utilityId === 'longerJump') {
+      // Comic Double Sky-Gold Hangtime Chevrons
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      aura.addColorStop(0, 'rgba(56, 189, 248, 0.48)');
+      aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+
+      const drawChevron = (yOff, c1, c2) => {
+        ctx.beginPath();
+        ctx.moveTo(0, yOff - 11);
+        ctx.lineTo(15, yOff + 2);
+        ctx.lineTo(10.5, yOff + 6.5);
+        ctx.lineTo(0, yOff - 2.6);
+        ctx.lineTo(-10.5, yOff + 6.5);
+        ctx.lineTo(-15, yOff + 2);
+        ctx.closePath();
+        ctx.fillStyle = '#0d253f';
+        ctx.lineWidth = 4.4;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0d253f';
+        ctx.stroke();
+        const cg = ctx.createLinearGradient(0, yOff - 10, 0, yOff + 6);
+        cg.addColorStop(0, c1);
+        cg.addColorStop(1, c2);
+        ctx.fillStyle = cg;
+        ctx.fill();
+      };
+      drawChevron(9, '#7dd3fc', '#0284c7');
+      drawChevron(-5, '#fef08a', '#f59e0b');
+    } else if (utilityId === 'doubleTokens') {
+      // Comic Twin Gold Star Coins (2x)
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      aura.addColorStop(0, 'rgba(250, 204, 21, 0.5)');
+      aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+
+      const drawMiniCoin = (cx, cy, r) => {
+        ctx.fillStyle = '#0d253f';
+        ctx.beginPath(); ctx.arc(cx, cy, r + 2.2, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+        g.addColorStop(0, '#fef9c3');
+        g.addColorStop(0.5, '#facc15');
+        g.addColorStop(1, '#d97706');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 0.76, 0, Math.PI * 2); ctx.stroke();
+      };
+      drawMiniCoin(-6.5, -4, 11.5);
+      drawMiniCoin(6.5, 4.5, 11.5);
+
+      ctx.font = '900 12px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#0d253f';
+      ctx.strokeText('2×', 6.5, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('2×', 6.5, 5);
+    }
+
+    ctx.restore();
+  }
 }

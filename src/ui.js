@@ -12,8 +12,8 @@ import {
   ACHIEVEMENTS,
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
-} from './constants.js';
-import { GameRenderer } from './renderer.js';
+} from './constants.js?v=2';
+import { GameRenderer } from './renderer.js?v=2';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -738,13 +738,17 @@ export class UIController {
     this.el.preflight.classList.remove('sf-hidden');
 
     const d = this.storage.data;
-    const utilHtml = UTILITIES.map((u) => {
-      const cnt = d.utilities[u.id] || 0;
-      return `<div class="sf-pill-row ${cnt > 0 ? 'sf-active-row' : ''}">
-        <span>${u.name}</span>
+    const spaceUnlocked = this.storage.isSpaceUnlocked();
+    const utilHtml = UTILITIES.filter((u) => !u.requiresSpace || spaceUnlocked || (d.utilities[u.id] || 0) > 0)
+      .map((u) => {
+        const cnt = d.utilities[u.id] || 0;
+        const iconPrefix = u.id === 'fastForward' ? `${svgIco('planet', 'xs')} ` : '';
+        return `<div class="sf-pill-row ${cnt > 0 ? 'sf-active-row' : ''}">
+        <span style="display:inline-flex;align-items:center;gap:4px">${iconPrefix}${u.name}</span>
         <strong>${cnt > 0 ? `×${cnt} READY` : '0'}</strong>
       </div>`;
-    }).join('');
+      })
+      .join('');
 
     const upgHtml = POWERUP_UPGRADES.map((u) => {
       const lvl = d.upgrades[u.id] || 0;
@@ -1217,26 +1221,45 @@ export class UIController {
         GameRenderer.drawPowerUpPreview(cv, cv.dataset.powerup);
       }
     } else if (this.storeTab === 'utilities') {
+      const spaceUnlocked = this.storage.isSpaceUnlocked();
       this.el.storeContent.innerHTML = UTILITIES.map((u) => {
         const owned = d.utilities[u.id] || 0;
-        const canAfford = d.tokens >= u.price;
+        const locked = Boolean(u.requiresSpace && !spaceUnlocked);
+        const canAfford = !locked && d.tokens >= u.price;
+        const rightPill = locked
+          ? `<div class="sf-stat-pill sf-locked-pill">${svgIco('lock', 'xs')}<span>Locked</span></div>`
+          : `<div class="sf-stat-pill">Owned: <b>${owned}</b></div>`;
+        const footerLeft = locked
+          ? `<span class="sf-card-sub sf-lock-hint">Reach Outer Space (${SPACE_WORLD_SCORE.toLocaleString()} pts) to unlock</span>`
+          : `<span class="sf-card-sub">Auto-activates on next flight</span>`;
+        const buyBtn = locked
+          ? `<button class="sf-btn sm disabled" disabled>${svgIco('lock', 'xs')}<span>Locked</span></button>`
+          : `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}"><span>Buy</span>${svgIco('coin', 'coin-btn')}<span>${u.price}</span></button>`;
         return `
-          <div class="sf-card">
+          <div class="sf-card ${locked ? 'locked' : ''}">
             <div class="sf-card-top">
-              <div>
-                <div class="sf-card-title">${u.name}</div>
-                <div class="sf-card-sub">${u.tagline}</div>
+              <div class="sf-card-head">
+                <div class="sf-powerup-icon">
+                  <canvas class="sf-utility-preview" data-utility="${u.id}" width="88" height="88"></canvas>
+                </div>
+                <div class="sf-card-head-text">
+                  <div class="sf-card-title">${u.name}</div>
+                  <div class="sf-card-sub">${u.tagline}</div>
+                </div>
               </div>
-              <div class="sf-stat-pill">Owned: <b>${owned}</b></div>
+              ${rightPill}
             </div>
             <p class="sf-card-desc">${u.description}</p>
             <div class="sf-card-bot">
-              <span class="sf-card-sub">Auto-activates on next flight</span>
-              <button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}"><span>Buy</span>${svgIco('coin', 'coin-btn')}<span>${u.price}</span></button>
+              ${footerLeft}
+              ${buyBtn}
             </div>
           </div>
         `;
       }).join('');
+      for (const cv of this.el.storeContent.querySelectorAll('.sf-utility-preview')) {
+        GameRenderer.drawUtilityPreview(cv, cv.dataset.utility);
+      }
     } else if (this.storeTab === 'characters') {
       this.el.storeContent.innerHTML = CHARACTERS.map((c) => {
         const owned = !!d.ownedCharacters[c.id];
@@ -1338,6 +1361,7 @@ export class UIController {
   _buyUtility(id) {
     const u = UTILITIES.find((p) => p.id === id);
     if (!u) return;
+    if (u.requiresSpace && !this.storage.isSpaceUnlocked()) return;
     const d = this.storage.data;
     if (d.tokens < u.price) return;
     d.tokens -= u.price;

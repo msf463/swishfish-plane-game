@@ -9,7 +9,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js';
+} from './constants.js?v=2';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -144,6 +144,7 @@ export class GameEngine {
       largerTank: false,
       longerJump: false,
       doubleTokens: false,
+      fastForward: false,
     };
 
     // Fuel
@@ -379,6 +380,24 @@ export class GameEngine {
       d.utilities.doubleTokens--;
       this.activeUtils.doubleTokens = true;
     }
+    if (d.utilities.fastForward > 0) {
+      d.utilities.fastForward--;
+      this.activeUtils.fastForward = true;
+      this.state.spaceEntered = true;
+      this.state.spaceFactor = 1;
+      this.state.spaceWarpTimer = 1.6;
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.add('sf-in-space');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#05081d');
+      }
+      if (!this._spaceLoseArtPreloaded && typeof Image !== 'undefined') {
+        this._spaceLoseArtPreloaded = true;
+        ['assets/art/lose-space-clouds.jpg?v=2', 'assets/art/lose-space-fuel.jpg?v=2', 'assets/art/lose-space-alien.jpg?v=2'].forEach((src) => {
+          const img = new Image();
+          img.src = src;
+        });
+      }
+    }
 
     if (this.activeUtils.largerTank && this.activeUtils.longerJump && this.activeUtils.doubleTokens) {
       this._checkAchievement('allUtils');
@@ -401,6 +420,11 @@ export class GameEngine {
 
     this.mode = 'playing';
     this.audio.playMusic('gameplay', true);
+    if (this.activeUtils.fastForward) {
+      this.audio.playSfx('spaceWarp');
+      this._spawnShockwave(this.state.player.x, this.state.player.y, '#38bdf8', 110);
+      this._addPopup(this.state.player.x, this.state.player.y - 44, 'FAST FORWARD!', '#38bdf8', 20);
+    }
     this._emitHud();
   }
 
@@ -1167,6 +1191,10 @@ export class GameEngine {
     // 7b. Outer Space Blast-Off Transition at 15,000 pts!
     if (!this.state.spaceEntered && this.score >= SPACE_WORLD_SCORE) {
       this.state.spaceEntered = true;
+      if (!this.storage.data.spaceUnlocked) {
+        this.storage.data.spaceUnlocked = true;
+        this.storage.save();
+      }
       if (typeof document !== 'undefined') {
         document.documentElement.classList.add('sf-in-space');
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#05081d');

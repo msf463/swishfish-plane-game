@@ -172,6 +172,15 @@ export const UTILITIES = [
     description:
       'Invest in yourself! Every yellow token collected counts double toward your token balance and doubles its score bonus. Single-run consumable.',
   },
+  {
+    id: 'fastForward',
+    name: 'Fast Forward',
+    price: 100,
+    requiresSpace: true,
+    tagline: 'Start directly in Outer Space',
+    description:
+      'Launch straight into the Outer Space level right from takeoff! All score, fuel, and speed progression stay the same. Single-run consumable.',
+  },
 ];
 
 // Free ★ Pilot Starter Tasks — first one is always free, others unlock via quick easy tasks

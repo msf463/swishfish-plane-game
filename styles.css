@@ -990,10 +990,28 @@ html, body {
   justify-content: center;
 }
 
-.sf-powerup-preview {
+.sf-powerup-preview,
+.sf-utility-preview {
   width: 40px;
   height: 40px;
   display: block;
+}
+
+.sf-card.locked {
+  opacity: 0.84;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.sf-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #cbd5e1;
+}
+
+.sf-lock-hint {
+  color: #7dd3fc;
+  font-weight: 700;
 }
 
 .sf-card-bot {

@@ -1,6 +1,6 @@
 // SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
-import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS } from './constants.js';
+import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=2';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 const GUEST_COOKIE_KEY = 'sf_save_bak';
@@ -48,6 +48,7 @@ export function createDefaultState() {
     gamesPlayed: 0,
     purchasesCount: 0,
     tutorialCompleted: false,
+    spaceUnlocked: false,
 
     // Hangar settings
     speedMode: SPEED_MODES.FAST,
@@ -83,6 +84,7 @@ export function createDefaultState() {
       largerTank: 0,
       longerJump: 0,
       doubleTokens: 0,
+      fastForward: 0,
     },
 
     // Claimed bonus offers
@@ -105,10 +107,12 @@ export class GameStorage {
 
   _hydrate(parsed) {
     const def = createDefaultState();
+    const bestScore = parsed.bestScore || 0;
     return {
       ...def,
       ...parsed,
       playerId: parsed.playerId || def.playerId,
+      spaceUnlocked: Boolean(parsed.spaceUnlocked || bestScore >= SPACE_WORLD_SCORE),
       ownedCharacters: { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) },
       upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
       utilities: { ...def.utilities, ...(parsed.utilities || {}) },
@@ -183,6 +187,7 @@ export class GameStorage {
       largerTank: cloudNewer ? cld.utilities.largerTank : Math.max(loc.utilities.largerTank, cld.utilities.largerTank),
       longerJump: cloudNewer ? cld.utilities.longerJump : Math.max(loc.utilities.longerJump, cld.utilities.longerJump),
       doubleTokens: cloudNewer ? cld.utilities.doubleTokens : Math.max(loc.utilities.doubleTokens, cld.utilities.doubleTokens),
+      fastForward: cloudNewer ? cld.utilities.fastForward : Math.max(loc.utilities.fastForward, cld.utilities.fastForward),
     };
 
     // If cloud is newer (e.g., played & spent/earned tokens on another device), trust cloud wallet;
@@ -191,17 +196,20 @@ export class GameStorage {
       ? Math.max(cld.tokens, loc.tokens === 0 ? cld.tokens : cld.tokens)
       : Math.max(loc.tokens, cld.tokens);
 
+    const mergedBestScore = Math.max(loc.bestScore || 0, cld.bestScore || 0);
+
     this.data = {
       ...(cloudNewer ? cld : loc),
       playerId: cld.playerId || loc.playerId,
       callsign: (cloudNewer ? cld.callsign : loc.callsign) || cld.callsign || loc.callsign || '',
       tokens: mergedTokens,
       lifetimeTokens: Math.max(loc.lifetimeTokens || 0, cld.lifetimeTokens || 0),
-      bestScore: Math.max(loc.bestScore || 0, cld.bestScore || 0),
+      bestScore: mergedBestScore,
       bestClouds: Math.max(loc.bestClouds || 0, cld.bestClouds || 0),
       gamesPlayed: Math.max(loc.gamesPlayed || 0, cld.gamesPlayed || 0),
       purchasesCount: Math.max(loc.purchasesCount || 0, cld.purchasesCount || 0),
       tutorialCompleted: !!(loc.tutorialCompleted || cld.tutorialCompleted),
+      spaceUnlocked: !!(loc.spaceUnlocked || cld.spaceUnlocked || mergedBestScore >= SPACE_WORLD_SCORE),
       autoUnlocked: !!(loc.autoUnlocked || cld.autoUnlocked),
       playedManual: !!(loc.playedManual || cld.playedManual),
       playedAuto: !!(loc.playedAuto || cld.playedAuto),
@@ -214,6 +222,10 @@ export class GameStorage {
     };
 
     this.save(false);
+  }
+
+  isSpaceUnlocked() {
+    return Boolean(this.data.spaceUnlocked || (this.data.bestScore || 0) >= SPACE_WORLD_SCORE);
   }
 
   getPlayerId() {
