@@ -4694,39 +4694,106 @@ export class GameRenderer {
     if (state.magnetActive) {
       const pulse = 1 + Math.sin(state.time * 12) * 0.08;
       ctx.save();
-      ctx.scale(pulse, pulse);
-      const mg = ctx.createRadialGradient(0, 0, 12, 0, 0, 64);
-      mg.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
-      mg.addColorStop(0.7, 'rgba(234, 179, 8, 0.22)');
-      mg.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.arc(0, 0, 64, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.arc(0, 0, 50, state.time * 4.5, state.time * 4.5 + Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
+      if (state.isChristmas) {
+        // Christmas Magnet Aura: Blazing Golden Ring + Orbiting Twinkling Christmas Lights!
+        const cy = -5;
+        const ringR = 57;
+        ctx.translate(0, cy);
+        ctx.scale(pulse, pulse);
+        const mg = ctx.createRadialGradient(0, 0, 14, 0, 0, ringR + 18);
+        mg.addColorStop(0, 'rgba(254, 240, 138, 0.70)');
+        mg.addColorStop(0.62, 'rgba(250, 204, 21, 0.36)');
+        mg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(0, 0, ringR + 18, 0, Math.PI * 2); ctx.fill();
+
+        // Crisp glowing comic gold ring
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 6.2;
+        ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fefce8';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath(); ctx.arc(0, 0, ringR, state.time * 4.2, state.time * 4.2 + Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        this._drawOrbitingChristmasLights(ctx, ringR, state.time, 10, true);
+      } else {
+        ctx.scale(pulse, pulse);
+        const mg = ctx.createRadialGradient(0, 0, 12, 0, 0, 64);
+        mg.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+        mg.addColorStop(0.7, 'rgba(234, 179, 8, 0.22)');
+        mg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(0, 0, 64, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 50, state.time * 4.5, state.time * 4.5 + Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
     } else if (state.powerPackActive) {
-      const pulse = 1 + Math.sin(state.time * 11) * 0.07;
+      const pulse = 1 + Math.sin(state.time * 11) * 0.065;
       ctx.save();
-      ctx.scale(pulse, pulse);
-      const pg = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
-      pg.addColorStop(0, 'rgba(34, 197, 94, 0.44)');
-      pg.addColorStop(0.7, 'rgba(22, 163, 74, 0.2)');
-      pg.addColorStop(1, 'rgba(34, 197, 94, 0)');
-      ctx.fillStyle = pg;
-      ctx.beginPath(); ctx.arc(0, 0, 60, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(134, 239, 172, 0.9)';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.stroke();
-      // Orbiting emerald energy motes
-      for (let i = 0; i < 4; i++) {
-        const a = state.time * 5 + (i / 4) * Math.PI * 2;
-        ctx.fillStyle = '#dcfce7';
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * 48, Math.sin(a) * 48, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+      if (state.isChristmas) {
+        // Christmas Power Pack Aura: Ultra-Bright Neon Emerald Shield Ring + Orbiting Twinkling Christmas Lights!
+        const cy = -5;
+        const ringR = 57;
+        ctx.translate(0, cy);
+        ctx.scale(pulse, pulse);
+
+        // Bright luminous emerald glow fill so powered-up sleigh pops unmistakably against snowy blue water!
+        const pg = ctx.createRadialGradient(0, 0, 12, 0, 0, ringR + 20);
+        pg.addColorStop(0, 'rgba(134, 239, 172, 0.72)');
+        pg.addColorStop(0.52, 'rgba(34, 197, 94, 0.46)');
+        pg.addColorStop(0.84, 'rgba(74, 222, 128, 0.24)');
+        pg.addColorStop(1, 'rgba(34, 197, 94, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.arc(0, 0, ringR + 20, 0, Math.PI * 2); ctx.fill();
+
+        // Subtle inner bright lime energy halo
+        ctx.strokeStyle = 'rgba(220, 252, 231, 0.55)';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath(); ctx.arc(0, 0, ringR - 8, -state.time * 3.2, -state.time * 3.2 + Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Bold comic-outlined bright neon-green wreath ring!
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 7.0;
+        ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#bbf7d0';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+
+        // 10 Twinkling Multicolor Comic Christmas Light Bulbs orbiting the glowing green ring!
+        this._drawOrbitingChristmasLights(ctx, ringR, state.time, 10, false);
+      } else {
+        ctx.scale(pulse, pulse);
+        const pg = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
+        pg.addColorStop(0, 'rgba(34, 197, 94, 0.44)');
+        pg.addColorStop(0.7, 'rgba(22, 163, 74, 0.2)');
+        pg.addColorStop(1, 'rgba(34, 197, 94, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.arc(0, 0, 60, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(134, 239, 172, 0.9)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.stroke();
+        // Orbiting emerald energy motes
+        for (let i = 0; i < 4; i++) {
+          const a = state.time * 5 + (i / 4) * Math.PI * 2;
+          ctx.fillStyle = '#dcfce7';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 48, Math.sin(a) * 48, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -4819,14 +4886,72 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _drawOrbitingChristmasLights(ctx, ringR, time, count = 10, isGold = false) {
+    const palette = isGold
+      ? [
+          { fill: '#fde047', glow: 'rgba(253, 224, 71, 0.92)' },
+          { fill: '#ef4444', glow: 'rgba(239, 68, 68, 0.85)' },
+          { fill: '#ffffff', glow: 'rgba(255, 255, 255, 0.92)' },
+          { fill: '#4ade80', glow: 'rgba(74, 222, 128, 0.88)' },
+          { fill: '#38bdf8', glow: 'rgba(56, 189, 248, 0.85)' },
+        ]
+      : [
+          { fill: '#ff4d4d', glow: 'rgba(255, 77, 77, 0.92)' },
+          { fill: '#fde047', glow: 'rgba(253, 224, 71, 0.92)' },
+          { fill: '#38bdf8', glow: 'rgba(56, 189, 248, 0.90)' },
+          { fill: '#f472b6', glow: 'rgba(244, 114, 182, 0.88)' },
+          { fill: '#4ade80', glow: 'rgba(74, 222, 128, 0.95)' },
+        ];
+    const baseAngle = time * 1.9;
+    for (let i = 0; i < count; i++) {
+      const a = baseAngle + (i / count) * Math.PI * 2;
+      const bx = Math.cos(a) * ringR;
+      const by = Math.sin(a) * ringR;
+      const p = palette[i % palette.length];
+      const twinkle = 0.62 + 0.38 * Math.sin(time * 9.5 + i * 1.35);
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(a + Math.PI * 0.5);
+
+      // Luminous radial bulb glow
+      const haloR = 12 * twinkle;
+      const bg = ctx.createRadialGradient(0, -3.2, 1, 0, -3.2, haloR);
+      bg.addColorStop(0, p.glow);
+      bg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -3.2, haloR, 0, Math.PI * 2); ctx.fill();
+
+      // Dark comic bulb socket anchored on the ring wire
+      ctx.fillStyle = '#0d253f';
+      ctx.fillRect(-2.5, -1.6, 5.0, 3.2);
+
+      // Plump comic-outlined teardrop Christmas bulb pointing outward
+      ctx.fillStyle = p.fill;
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.ellipse(0, -5.2, 3.7, 5.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp white specular highlight dot
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.65 + twinkle * 0.35).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(-1.1, -6.5, 1.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   drawSleighCraft(ctx, mode, time) {
-    // Festive Power-Mode Sleigh Paint Overrides (Classic Candy Red / Emerald PowerPack / Gold Magnet / Ice-Gold Jet)
+    // Festive Power-Mode Sleigh Paint Overrides (Classic Candy Red / Bright Neon Emerald PowerPack / Gold Magnet / Ice-Gold Jet)
     let hi = '#ff8577';
     let main = '#dc2626';
     let shade = '#991b1b';
     let trim = '#facc15';
     if (mode === 'powerpack') {
-      hi = '#86efac'; main = '#16a34a'; shade = '#14532d'; trim = '#fef08a';
+      hi = '#bbf7d0'; main = '#22c55e'; shade = '#15803d'; trim = '#fef08a';
     } else if (mode === 'magnet') {
       hi = '#fef9c3'; main = '#f59e0b'; shade = '#b45309'; trim = '#ffffff';
     } else if (mode === 'jet') {
@@ -4933,8 +5058,8 @@ export class GameRenderer {
         ctx.lineWidth = 3.8;
         ctx.lineCap = 'round';
         traceAnt(); ctx.stroke();
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineWidth = 1.7;
+        ctx.strokeStyle = mode === 'powerpack' ? '#86efac' : mode === 'magnet' ? '#fef08a' : '#fde68a';
+        ctx.lineWidth = mode === 'powerpack' || mode === 'magnet' ? 2.1 : 1.7;
         traceAnt(); ctx.stroke();
         ctx.restore();
       }
@@ -4981,8 +5106,8 @@ export class GameRenderer {
     ctx.strokeStyle = strokeDark;
     ctx.lineWidth = 3.4;
     traceReins(); ctx.stroke();
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = mode === 'powerpack' ? '#86efac' : '#fde047';
+    ctx.lineWidth = 1.6;
     traceReins(); ctx.stroke();
     ctx.restore();
 
@@ -4990,7 +5115,7 @@ export class GameRenderer {
     drawReindeer(-13.5, -27, 0, false);
     drawReindeer( 13.5, -30, Math.PI, true);
 
-    // 3. GLEAMING CURVED GOLDEN SLEIGH RUNNERS (left & right ski rails with scrolled front tips!)
+    // 3. GLEAMING CURVED GOLDEN SLEIGH RUNNERS (glowing neon emerald-gold during Power Pack!)
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.scale(side, 1);
@@ -5008,11 +5133,11 @@ export class GameRenderer {
       ctx.strokeStyle = strokeDark;
       ctx.lineWidth = 6.2;
       traceRunner(); ctx.stroke();
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = mode === 'powerpack' ? '#22c55e' : '#f59e0b';
+      ctx.lineWidth = 3.4;
       traceRunner(); ctx.stroke();
-      ctx.strokeStyle = '#fef9c3';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = mode === 'powerpack' ? '#dcfce7' : '#fef9c3';
+      ctx.lineWidth = 1.4;
       traceRunner(); ctx.stroke();
       ctx.restore();
     }
