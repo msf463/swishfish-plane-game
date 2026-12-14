@@ -6,7 +6,7 @@ import { GameRenderer } from './renderer.js?v=5';
 import { GameEngine } from './engine.js?v=5';
 import { LeaderboardClient } from './leaderboard.js';
 import { CloudAccountClient } from './cloud.js';
-import { UIController } from './ui.js?v=10';
+import { UIController } from './ui.js?v=11';
 
 function boot() {
   const isStandalone =

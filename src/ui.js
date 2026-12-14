@@ -1220,7 +1220,10 @@ export class UIController {
 
   _renderStore() {
     const d = this.storage.data;
-    this.el.storeTokens.textContent = d.tokens.toLocaleString();
+    const prevScroll = this.el.storeContent ? this.el.storeContent.scrollTop : 0;
+    if (!this._walletAnimRaf) {
+      this.el.storeTokens.textContent = d.tokens.toLocaleString();
+    }
 
     for (const tabBtn of this.root.querySelectorAll('[data-action="storeTab"]')) {
       tabBtn.classList.toggle('active', tabBtn.dataset.param === this.storeTab);
@@ -1234,7 +1237,7 @@ export class UIController {
         const canAfford = nextTier ? d.tokens >= nextTier.cost : false;
         const pips = Array.from({ length: 5 }, (_, i) => `<span class="sf-pip ${i < lvl ? 'on' : ''}"></span>`).join('');
         return `
-          <div class="sf-card">
+          <div class="sf-card" data-store-item="upgrade:${u.id}">
             <div class="sf-card-top">
               <div class="sf-card-head">
                 <div class="sf-powerup-icon">
@@ -1277,7 +1280,7 @@ export class UIController {
           ? `<button class="sf-btn sm disabled" disabled>${svgIco('lock', 'xs')}<span>Locked</span></button>`
           : `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyUtility" data-param="${u.id}"><span>Buy</span>${svgIco('coin', 'coin-btn')}<span>${u.price}</span></button>`;
         return `
-          <div class="sf-card ${locked ? 'locked' : ''}">
+          <div class="sf-card ${locked ? 'locked' : ''}" data-store-item="utility:${u.id}">
             <div class="sf-card-top">
               <div class="sf-card-head">
                 <div class="sf-powerup-icon">
@@ -1321,7 +1324,7 @@ export class UIController {
             : `<span>Unlock</span>${svgIco('coin', 'coin-btn')}<span>${c.price.toLocaleString()}</span>`;
           const btnCls = equipped ? 'success' : owned || canAfford ? 'primary' : 'disabled';
           return `
-          <div class="sf-card sf-char-card ${equipped ? 'equipped' : ''}">
+          <div class="sf-card sf-char-card ${equipped ? 'equipped' : ''}" data-store-item="char:${c.id}">
             <canvas class="sf-char-preview" data-char="${c.id}" width="72" height="72"></canvas>
             <div class="sf-char-info">
               <div class="sf-card-title">${c.name}</div>
@@ -1351,7 +1354,7 @@ export class UIController {
           ? `<button class="sf-btn sm ghost" data-action="toggleChristmas" data-param="0"><span>Turn Off</span></button>`
           : `<button class="sf-btn sm success" data-action="toggleChristmas" data-param="1">${svgIco('tree', 'xs')}<span>Turn On</span></button>`;
         return `
-          <div class="sf-card sf-theme-card ${active ? 'active' : ''}">
+          <div class="sf-card sf-theme-card ${active ? 'active' : ''}" data-store-item="theme:${t.id}">
             <div class="sf-theme-hero">
               <div class="sf-theme-preview-wrap">
                 <canvas class="sf-theme-preview" data-char="Sleigh" width="124" height="124"></canvas>
@@ -1418,6 +1421,148 @@ export class UIController {
         }).join('')}
       `;
     }
+
+    if (this.el.storeContent && prevScroll > 0) {
+      this.el.storeContent.scrollTop = prevScroll;
+    }
+  }
+
+  _playStorePurchaseFx({ itemKey, cost, oldTokens, newTokens, badgeText = 'UPGRADED!', pipIndex = -1, festive = false }) {
+    const storeEl = this.el.store;
+    if (!storeEl) return;
+    const storeRect = storeEl.getBoundingClientRect();
+
+    // 1. Animate Wallet Counter smoothly rolling down from oldTokens -> newTokens + recoil bump
+    const walletChip = this.el.storeTokens?.closest('.sf-stat-chip');
+    if (this._walletAnimRaf) {
+      cancelAnimationFrame(this._walletAnimRaf);
+      this._walletAnimRaf = null;
+    }
+    if (this.el.storeTokens && oldTokens !== newTokens) {
+      const startTs = performance.now();
+      const dur = 440;
+      const step = (now) => {
+        const t = Math.min(1, (now - startTs) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const val = Math.round(oldTokens + (newTokens - oldTokens) * eased);
+        this.el.storeTokens.textContent = val.toLocaleString();
+        if (t < 1) {
+          this._walletAnimRaf = requestAnimationFrame(step);
+        } else {
+          this._walletAnimRaf = null;
+          this.el.storeTokens.textContent = this.storage.data.tokens.toLocaleString();
+        }
+      };
+      this._walletAnimRaf = requestAnimationFrame(step);
+    }
+
+    let walletX = storeRect.width * 0.5;
+    let walletY = 34;
+    if (walletChip) {
+      walletChip.classList.remove('sf-wallet-spend');
+      void walletChip.offsetWidth;
+      walletChip.classList.add('sf-wallet-spend');
+      setTimeout(() => walletChip.classList.remove('sf-wallet-spend'), 520);
+
+      const wr = walletChip.getBoundingClientRect();
+      walletX = wr.left - storeRect.left + wr.width * 0.5;
+      walletY = wr.top - storeRect.top + wr.height * 0.5;
+
+      // Crisp floating "-cost" pill dropping cleanly out of the wallet chip
+      if (cost > 0) {
+        const spendEl = document.createElement('div');
+        spendEl.className = 'sf-fx-spend';
+        spendEl.textContent = `-${cost.toLocaleString()}`;
+        spendEl.style.left = `${walletX}px`;
+        spendEl.style.top = `${wr.bottom - storeRect.top + 2}px`;
+        storeEl.appendChild(spendEl);
+        setTimeout(() => spendEl.remove(), 1200);
+      }
+    }
+
+    // 2. Highlight & bounce the purchased card + newly lit pip/stat pill
+    const card = this.el.storeContent?.querySelector(`[data-store-item="${itemKey}"]`);
+    if (!card) return;
+
+    card.classList.remove('sf-just-bought');
+    void card.offsetWidth;
+    card.classList.add('sf-just-bought');
+    setTimeout(() => card.classList.remove('sf-just-bought'), 950);
+
+    const iconEl = card.querySelector('.sf-powerup-icon, .sf-char-preview, .sf-theme-preview-wrap');
+    if (iconEl) {
+      iconEl.classList.add('sf-fx-icon-pop');
+      setTimeout(() => iconEl.classList.remove('sf-fx-icon-pop'), 680);
+    }
+    const statEl = card.querySelector('.sf-stat-pill, .sf-lvl-tag, .sf-max-badge');
+    if (statEl) {
+      statEl.classList.add('sf-fx-stat-pop');
+      setTimeout(() => statEl.classList.remove('sf-fx-stat-pop'), 680);
+    }
+    if (pipIndex >= 0) {
+      const pips = card.querySelectorAll('.sf-pip');
+      const targetPip = pips[pipIndex];
+      if (targetPip) {
+        targetPip.classList.add('sf-fx-pip-pop');
+        setTimeout(() => targetPip.classList.remove('sf-fx-pip-pop'), 760);
+      }
+    }
+
+    const cr = card.getBoundingClientRect();
+    const cx = cr.left - storeRect.left + cr.width * 0.72;
+    const cy = cr.top - storeRect.top + cr.height * 0.55;
+
+    // 3. 3 tiny gold coins zipping from the wallet chip right into the purchased card!
+    if (cost > 0) {
+      for (let i = 0; i < 3; i++) {
+        const coin = document.createElement('div');
+        coin.className = 'sf-fx-fly-coin';
+        coin.innerHTML = svgIco('coin', 'xs');
+        coin.style.left = `${walletX}px`;
+        coin.style.top = `${walletY}px`;
+        const dx = cx - walletX + (i - 1) * 14;
+        const dy = cy - walletY + (i - 1) * 6;
+        coin.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+        coin.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+        coin.style.animationDelay = `${i * 55}ms`;
+        storeEl.appendChild(coin);
+        setTimeout(() => coin.remove(), 580 + i * 60);
+      }
+    }
+
+    // 4. Radial burst of comic sparkles / stars erupting from the bought item
+    const colors = festive
+      ? ['#fde047', '#ef4444', '#4ade80', '#ffffff', '#38bdf8']
+      : ['#fde047', '#4ade80', '#ffffff', '#fbbf24', '#38bdf8'];
+    const burstCount = festive ? 14 : 10;
+    for (let i = 0; i < burstCount; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'sf-fx-spark';
+      const angle = (i / burstCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const dist = 34 + Math.random() * 38;
+      const size = 6 + Math.random() * 5;
+      sp.style.left = `${cx}px`;
+      sp.style.top = `${cy}px`;
+      sp.style.width = `${size.toFixed(1)}px`;
+      sp.style.height = `${size.toFixed(1)}px`;
+      sp.style.background = colors[i % colors.length];
+      sp.style.setProperty('--sx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+      sp.style.setProperty('--sy', `${(Math.sin(angle) * dist).toFixed(1)}px`);
+      sp.style.animationDelay = `${(i % 3) * 28}ms`;
+      storeEl.appendChild(sp);
+      setTimeout(() => sp.remove(), 920);
+    }
+
+    // 5. Crisp floating comic badge rising off the purchased card ("LV 2!", "+1 READY!", "UNLOCKED!")
+    if (badgeText) {
+      const tag = document.createElement('div');
+      tag.className = `sf-fx-badge${festive ? ' festive' : ''}`;
+      tag.textContent = badgeText;
+      tag.style.left = `${cx}px`;
+      tag.style.top = `${cr.top - storeRect.top + cr.height * 0.32}px`;
+      storeEl.appendChild(tag);
+      setTimeout(() => tag.remove(), 1200);
+    }
   }
 
   _recordPurchase() {
@@ -1446,11 +1591,22 @@ export class UIController {
     if (lvl >= 5) return;
     const tier = u.levels[lvl];
     if (d.tokens < tier.cost) return;
+    const oldTokens = d.tokens;
     d.tokens -= tier.cost;
-    d.upgrades[id] = lvl + 1;
+    const nextLvl = lvl + 1;
+    d.upgrades[id] = nextLvl;
     this.audio.playSfx('buy');
     this._recordPurchase();
+    const newTokens = d.tokens;
     this._renderStore();
+    this._playStorePurchaseFx({
+      itemKey: `upgrade:${id}`,
+      cost: tier.cost,
+      oldTokens,
+      newTokens,
+      badgeText: nextLvl >= 5 ? 'MAXED!' : `LV ${nextLvl}!`,
+      pipIndex: nextLvl - 1,
+    });
   }
 
   _buyUtility(id) {
@@ -1459,11 +1615,20 @@ export class UIController {
     if (u.requiresSpace && !this.storage.isSpaceUnlocked()) return;
     const d = this.storage.data;
     if (d.tokens < u.price) return;
+    const oldTokens = d.tokens;
     d.tokens -= u.price;
     d.utilities[id] = (d.utilities[id] || 0) + 1;
     this.audio.playSfx('buy');
     this._recordPurchase();
+    const newTokens = d.tokens;
     this._renderStore();
+    this._playStorePurchaseFx({
+      itemKey: `utility:${id}`,
+      cost: u.price,
+      oldTokens,
+      newTokens,
+      badgeText: '+1 READY!',
+    });
   }
 
   _buyOrEquipCharacter(id) {
@@ -1479,13 +1644,22 @@ export class UIController {
       return;
     }
     if (d.tokens < c.price) return;
+    const oldTokens = d.tokens;
     d.tokens -= c.price;
     d.ownedCharacters[id] = true;
     d.selectedCharacter = id;
     this.engine.syncCharacterFromStorage();
     this.audio.playSfx('buy');
     this._recordPurchase();
+    const newTokens = d.tokens;
     this._renderStore();
+    this._playStorePurchaseFx({
+      itemKey: `char:${id}`,
+      cost: c.price,
+      oldTokens,
+      newTokens,
+      badgeText: 'UNLOCKED!',
+    });
   }
 
   _buyTheme(id) {
@@ -1497,17 +1671,26 @@ export class UIController {
       return;
     }
     if (d.tokens < theme.price) return;
+    const oldTokens = d.tokens;
     d.tokens -= theme.price;
     d.christmasOwned = true;
     d.christmasEnabled = true;
     this.audio.playSfx('sleighBell');
     this.audio.playSfx('buy');
     this._recordPurchase();
+    const newTokens = d.tokens;
     this.engine.syncThemeFromStorage?.();
     this._preloadXmasLoseScreens();
     this._updateMenuStats();
-    this.showToast('Christmas Wonderland Unlocked!', "Santa's Sleigh & Winter World are LIVE! Toggle anytime in The Hangar.");
     this._renderStore();
+    this._playStorePurchaseFx({
+      itemKey: `theme:${id}`,
+      cost: theme.price,
+      oldTokens,
+      newTokens,
+      badgeText: 'UNLOCKED!',
+      festive: true,
+    });
   }
 
   _toggleChristmasTheme(forceVal) {

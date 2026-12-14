@@ -2537,4 +2537,195 @@ html.sf-xmas .sf-gameover-screen.xmas-go .sf-go-badge {
   color: #fef9c3;
 }
 
+/* =========================================================================
+   STORE PURCHASE TRANSACTION ANIMATIONS (Zero-Popup Tactile Arcade FX)
+   ========================================================================= */
+
+.sf-card {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Wallet chip recoil & coin flash when spending tokens */
+.sf-stat-chip.sf-wallet-spend {
+  animation: sfWalletSpend 0.46s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes sfWalletSpend {
+  0%   { transform: scale(1); filter: brightness(1); }
+  28%  { transform: scale(0.88) translateY(2px); filter: brightness(1.35); box-shadow: 0 1px 0 #0d253f, 0 0 18px rgba(250, 204, 21, 0.75); }
+  65%  { transform: scale(1.09) translateY(-1px); filter: brightness(1.15); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+/* Purchased card spring pop + golden-emerald flash + diagonal gloss sweep */
+.sf-card.sf-just-bought {
+  animation: sfCardBoughtPop 0.72s cubic-bezier(0.22, 1.28, 0.36, 1);
+  border-color: #fde047 !important;
+  box-shadow:
+    0 0 0 2px rgba(253, 224, 71, 0.55),
+    0 0 26px rgba(74, 222, 128, 0.48),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+.sf-card.sf-just-bought::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -55%;
+  width: 48%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(254, 240, 138, 0.58) 45%,
+    rgba(255, 255, 255, 0.78) 52%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-24deg);
+  pointer-events: none;
+  z-index: 4;
+  animation: sfCardBoughtSweep 0.62s ease-out forwards;
+}
+
+@keyframes sfCardBoughtPop {
+  0%   { transform: scale(1); }
+  22%  { transform: scale(1.038); }
+  52%  { transform: scale(0.988); }
+  100% { transform: scale(1); }
+}
+
+@keyframes sfCardBoughtSweep {
+  0%   { left: -55%; opacity: 0.95; }
+  100% { left: 130%; opacity: 0; }
+}
+
+/* Upgraded item icon celebratory bounce */
+.sf-fx-icon-pop {
+  animation: sfIconBounce 0.56s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
+@keyframes sfIconBounce {
+  0%   { transform: scale(1) rotate(0deg); }
+  30%  { transform: scale(1.22) rotate(-8deg); filter: brightness(1.25); }
+  62%  { transform: scale(0.94) rotate(5deg); }
+  100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+/* Newly updated stat pill / Owned count pop */
+.sf-fx-stat-pop {
+  animation: sfStatPop 0.56s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes sfStatPop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.24); background: rgba(34, 197, 94, 0.75); color: #ffffff; }
+  100% { transform: scale(1); }
+}
+
+/* Newly lit Power-Up level pip glow pop */
+.sf-pip.sf-fx-pip-pop {
+  animation: sfPipPop 0.62s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+@keyframes sfPipPop {
+  0%   { transform: scale(0.5); background: #fef08a; box-shadow: 0 0 0 rgba(254, 240, 138, 0); }
+  40%  { transform: scale(1.65); background: #fef08a; box-shadow: 0 0 14px #fde047, 0 0 22px #4ade80; }
+  100% { transform: scale(1); background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.65); }
+}
+
+/* Floating "-cost" token spend indicator below wallet */
+.sf-fx-spend {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border: 2px solid #0d253f;
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1.5px 0 #0d253f;
+  box-shadow: 0 3px 0 #0d253f, 0 6px 12px rgba(0, 0, 0, 0.35);
+  animation: sfSpendDrop 1.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sfSpendDrop {
+  0%   { opacity: 0; transform: translate(-50%, -6px) scale(0.75); }
+  16%  { opacity: 1; transform: translate(-50%, 4px) scale(1.12); }
+  58%  { opacity: 1; transform: translate(-50%, 16px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, 36px) scale(0.9); }
+}
+
+/* Tiny gold coins zipping from wallet chip down into the purchased card */
+.sf-fx-fly-coin {
+  position: absolute;
+  z-index: 62;
+  pointer-events: none;
+  margin-left: -7px;
+  margin-top: -7px;
+  opacity: 0;
+  animation: sfCoinFly 0.48s cubic-bezier(0.35, 0.05, 0.25, 1) forwards;
+}
+
+@keyframes sfCoinFly {
+  0%   { opacity: 1; transform: translate3d(0, 0, 0) scale(1.15) rotate(0deg); }
+  75%  { opacity: 1; transform: translate3d(calc(var(--dx) * 0.85), calc(var(--dy) * 0.85), 0) scale(1.05) rotate(240deg); }
+  100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) scale(0.45) rotate(360deg); }
+}
+
+/* Comic 4-point sparkle starburst particles erupting from bought card */
+.sf-fx-spark {
+  position: absolute;
+  z-index: 61;
+  pointer-events: none;
+  border-radius: 2px;
+  border: 1.5px solid #0d253f;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  box-shadow: 0 0 8px rgba(254, 240, 138, 0.75);
+  animation: sfSparkBurst 0.82s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes sfSparkBurst {
+  0%   { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(0.35); }
+  25%  { opacity: 1; transform: translate(calc(-50% + var(--sx) * 0.55), calc(-50% + var(--sy) * 0.55)) rotate(135deg) scale(1.15); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) rotate(240deg) scale(0.15); }
+}
+
+/* Floating comic upgrade confirmation tag ("LV 2!", "+1 READY!", "UNLOCKED!") */
+.sf-fx-badge {
+  position: absolute;
+  z-index: 63;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 55%, #15803d 100%);
+  border: 2.2px solid #0d253f;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-shadow: 0 1.5px 0 #0d253f;
+  box-shadow: 0 3.5px 0 #0d253f, 0 8px 18px rgba(4, 18, 38, 0.42);
+  animation: sfBadgeRise 1.12s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+.sf-fx-badge.festive {
+  background: linear-gradient(180deg, #fef08a 0%, #ef4444 52%, #b91c1c 100%);
+  color: #fef9c3;
+}
+
+@keyframes sfBadgeRise {
+  0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.6) rotate(-4deg); }
+  18%  { opacity: 1; transform: translate(-50%, -8px) scale(1.14) rotate(2deg); }
+  62%  { opacity: 1; transform: translate(-50%, -24px) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(0.92) rotate(0deg); }
+}
+
+
 
