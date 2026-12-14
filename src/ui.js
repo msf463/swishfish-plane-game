@@ -14,7 +14,7 @@ import {
   SPACE_WORLD_SCORE,
   THEMES,
 } from './constants.js?v=3';
-import { GameRenderer } from './renderer.js?v=5';
+import { GameRenderer } from './renderer.js?v=6';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;

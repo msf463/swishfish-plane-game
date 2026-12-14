@@ -149,11 +149,13 @@ export class GameRenderer {
     this.boatSprites = {};
     this.spaceSprites = {};
     this.xmasIslandSprites = {};
+    this.xmasSpaceSprites = {};
     this._lastBoatTime = 0;
     this._loadIslandSprites();
     this._loadXmasIslandSprites();
     this._loadBoatSprites();
     this._loadSpaceSprites();
+    this._loadXmasSpaceSprites();
     this._initBoats();
     this.resize();
   }
@@ -233,6 +235,23 @@ export class GameRenderer {
     }
   }
 
+  _loadXmasSpaceSprites() {
+    if (typeof Image === 'undefined') return;
+    const types = ['saturn', 'mars', 'icegiant', 'moon', 'astronaut', 'satellite', 'rocket'];
+    for (const type of types) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onerror = () => {
+        if (!img._triedPng) {
+          img._triedPng = true;
+          img.src = `assets/art/xmas/space-xmas-${type}.png`;
+        }
+      };
+      img.src = `assets/art/xmas/space-xmas-${type}.webp`;
+      this.xmasSpaceSprites[type] = img;
+    }
+  }
+
   _initBoats() {
     // 6 miniature to-scale boats spread across the 2480px archipelago loop
     const defs = [
@@ -303,7 +322,7 @@ export class GameRenderer {
 
     // 1b. Outer Space Deep Cosmos (twinkling stars, nebulae, comic planets, comets, astronauts, satellites!)
     if (spaceFactor > 0.01) {
-      this.drawSpaceWorld(ctx, state.islandOffset, state.time, spaceFactor, state.spaceWarpTimer || 0);
+      this.drawSpaceWorld(ctx, state.islandOffset, state.time, spaceFactor, state.spaceWarpTimer || 0, isXmas);
     }
 
     // 3. Cloud Shadows cast onto the ocean below (fades out cleanly in zero-G Outer Space!)
@@ -326,7 +345,7 @@ export class GameRenderer {
     // 5. Collectibles & Power-Ups + Active Alien Laser Bolts
     for (const ent of state.entities) {
       if (ent.kind === 'laser') {
-        this.drawAlienLaser(ctx, ent, state.time);
+        this.drawAlienLaser(ctx, ent, state.time, isXmas);
       } else if (ent.kind !== 'cloud' && ent.kind !== 'storm' && ent.kind !== 'alien') {
         this.drawPickup(ctx, ent, state.time, isXmas);
       }
@@ -338,7 +357,7 @@ export class GameRenderer {
       for (const ent of state.entities) {
         if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas);
         else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas);
-        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
+        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time, isXmas);
       }
     }
 
@@ -356,13 +375,13 @@ export class GameRenderer {
       for (const ent of state.entities) {
         if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas);
         else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas);
-        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
+        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time, isXmas);
       }
     }
 
-    // 9b. Gentle Animated Falling Snowflakes in Christmas Theme!
-    if (isXmas && earthAlpha > 0.05) {
-      this.drawSnowfall(ctx, state.time, earthAlpha);
+    // 9b. Gentle Animated Falling Snowflakes in Christmas Theme (drifting softly as starlight snow in space too!)
+    if (isXmas) {
+      this.drawSnowfall(ctx, state.time, Math.max(earthAlpha, spaceFactor * 0.48));
     }
 
     // 10. Jet Jump / Space Warp speed lines, Wind Gust vortex streaks, Subtle Sun Glare
@@ -379,7 +398,7 @@ export class GameRenderer {
 
     // 10b. Dramatic Outer Space Launch Banner (non-blocking)
     if ((state.spaceWarpTimer || 0) > 0) {
-      this.drawSpaceBanner(ctx, state.spaceWarpTimer, state.time);
+      this.drawSpaceBanner(ctx, state.spaceWarpTimer, state.time, isXmas);
     }
 
     // 11. Particles & Floating Score Popups
@@ -389,7 +408,7 @@ export class GameRenderer {
     // 12. Crash Zooming Cloud (handles normal, festive holiday, or alien cloud!)
     if (state.crashingCloud) {
       if (state.crashingCloud.kind === 'alien') {
-        this.drawAlienCloud(ctx, state.crashingCloud, state.time);
+        this.drawAlienCloud(ctx, state.crashingCloud, state.time, isXmas);
       } else {
         this.drawCloud(ctx, state.crashingCloud, state.time, biome, spaceFactor, null, isXmas);
       }
@@ -404,40 +423,61 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer) {
+  drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer, isXmas = false) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, spaceFactor);
 
-    // 1. Rich Comic-Book Deep Cosmos Gradient
+    // 1. Rich Comic-Book Deep Cosmos Gradient (Midnight Northern-Lights Indigo-Pine in Christmas Theme!)
     const sg = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    sg.addColorStop(0, '#05081d');
-    sg.addColorStop(0.32, '#101442');
-    sg.addColorStop(0.68, '#1b144f');
-    sg.addColorStop(1, '#091638');
+    if (isXmas) {
+      sg.addColorStop(0, '#040a1f');
+      sg.addColorStop(0.32, '#0a1c3a');
+      sg.addColorStop(0.68, '#131845');
+      sg.addColorStop(1, '#071b30');
+    } else {
+      sg.addColorStop(0, '#05081d');
+      sg.addColorStop(0.32, '#101442');
+      sg.addColorStop(0.68, '#1b144f');
+      sg.addColorStop(1, '#091638');
+    }
     ctx.fillStyle = sg;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // 2. Swirling Comic Milky Way Galactic Dust Band + Layered Nebula Blooms
+    // 2. Swirling Comic Milky Way Galactic Dust Band (or Shimmering Cosmic Aurora Borealis in Christmas Theme!)
     ctx.save();
     const mwScroll = (islandOffset * 0.14) % 880;
     ctx.translate(WORLD_W * 0.5, ((mwScroll) % 880) - 180);
     ctx.rotate(-0.42);
-    const mwGrad = ctx.createLinearGradient(0, -140, 0, 140);
-    mwGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
-    mwGrad.addColorStop(0.35, 'rgba(99, 102, 241, 0.14)');
-    mwGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.18)');
-    mwGrad.addColorStop(0.68, 'rgba(192, 132, 252, 0.14)');
-    mwGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    const mwGrad = ctx.createLinearGradient(0, -155, 0, 155);
+    if (isXmas) {
+      mwGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      mwGrad.addColorStop(0.28, 'rgba(52, 211, 153, 0.22)');
+      mwGrad.addColorStop(0.5, 'rgba(250, 204, 21, 0.14)');
+      mwGrad.addColorStop(0.72, 'rgba(244, 63, 94, 0.18)');
+      mwGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    } else {
+      mwGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
+      mwGrad.addColorStop(0.35, 'rgba(99, 102, 241, 0.14)');
+      mwGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.18)');
+      mwGrad.addColorStop(0.68, 'rgba(192, 132, 252, 0.14)');
+      mwGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    }
     ctx.fillStyle = mwGrad;
-    ctx.fillRect(-320, -140, 640, 280);
+    ctx.fillRect(-320, -155, 640, 310);
     ctx.restore();
 
     const nebScroll = (islandOffset * 0.22) % 920;
-    const nebulae = [
-      { x: 68,  y: ((140 + nebScroll) % 920) - 140, r: 165, col: 'rgba(139, 92, 246, 0.24)' },
-      { x: 300, y: ((465 + nebScroll) % 920) - 140, r: 175, col: 'rgba(6, 182, 212, 0.21)' },
-      { x: 155, y: ((775 + nebScroll) % 920) - 140, r: 155, col: 'rgba(236, 72, 153, 0.17)' },
-    ];
+    const nebulae = isXmas
+      ? [
+          { x: 68,  y: ((140 + nebScroll) % 920) - 140, r: 175, col: 'rgba(16, 185, 129, 0.24)' },
+          { x: 300, y: ((465 + nebScroll) % 920) - 140, r: 180, col: 'rgba(239, 68, 68, 0.20)' },
+          { x: 155, y: ((775 + nebScroll) % 920) - 140, r: 165, col: 'rgba(250, 204, 21, 0.16)' },
+        ]
+      : [
+          { x: 68,  y: ((140 + nebScroll) % 920) - 140, r: 165, col: 'rgba(139, 92, 246, 0.24)' },
+          { x: 300, y: ((465 + nebScroll) % 920) - 140, r: 175, col: 'rgba(6, 182, 212, 0.21)' },
+          { x: 155, y: ((775 + nebScroll) % 920) - 140, r: 155, col: 'rgba(236, 72, 153, 0.17)' },
+        ];
     for (const nb of nebulae) {
       const ng = ctx.createRadialGradient(nb.x, nb.y, 10, nb.x, nb.y, nb.r);
       ng.addColorStop(0, nb.col);
@@ -449,28 +489,31 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // 3. Multi-layer Twinkling Parallax Starfield (3 depth tiers + 4-point comic sparkles)
-    for (const st of SPACE_STARS) {
+    // 3. Multi-layer Twinkling Parallax Starfield (3 depth tiers + 4-point comic holiday sparkles!)
+    const xmasStarColors = ['#fde047', '#ffffff', '#86efac', '#fca5a5', '#bae6fd'];
+    for (let si = 0; si < SPACE_STARS.length; si++) {
+      const st = SPACE_STARS[si];
       const sy = ((st.y + islandOffset * st.depth) % (WORLD_H + 20)) - 10;
       const tw = 0.42 + 0.58 * Math.sin(time * 3.6 + st.seed);
+      const col = isXmas ? xmasStarColors[si % xmasStarColors.length] : st.color;
       ctx.globalAlpha = spaceFactor * tw;
       if (st.sparkle) {
         const sr = st.r * (1.75 + tw * 0.8);
-        this._drawSparkleTwinkle(ctx, st.x, sy, sr, st.color);
+        this._drawSparkleTwinkle(ctx, st.x, sy, sr, col);
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(st.x, sy, st.r * 0.55, 0, Math.PI * 2);
         ctx.fill();
       } else {
         if (st.r > 1.5) {
-          ctx.fillStyle = st.color;
+          ctx.fillStyle = col;
           ctx.globalAlpha = spaceFactor * tw * 0.28;
           ctx.beginPath();
           ctx.arc(st.x, sy, st.r * 2.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = spaceFactor * tw;
         }
-        ctx.fillStyle = st.color;
+        ctx.fillStyle = col;
         ctx.beginPath();
         ctx.arc(st.x, sy, st.r, 0, Math.PI * 2);
         ctx.fill();
@@ -478,10 +521,13 @@ export class GameRenderer {
     }
     ctx.globalAlpha = Math.min(1, spaceFactor);
 
-    // 4. Upgraded Cel-Shaded Comic Comets streaking across deep space!
-    for (const cm of SPACE_COMETS) {
+    // 4. Upgraded Cel-Shaded Comic Comets (Star-of-Wonder Gold, Candy Red & Aurora Mint in Christmas Theme!)
+    const xmasCometColors = ['#fde047', '#fb7185', '#4ade80'];
+    for (let ci = 0; ci < SPACE_COMETS.length; ci++) {
+      const cm = SPACE_COMETS[ci];
       const cyc = (time + cm.seed) % cm.period;
       if (cyc < 1.95) {
+        const cmColor = isXmas ? xmasCometColors[ci % xmasCometColors.length] : cm.color;
         const dist = cyc * cm.speed;
         const fromLeft = Math.cos(cm.angle) >= 0;
         const startX = fromLeft ? -55 : WORLD_W + 55;
@@ -498,8 +544,8 @@ export class GameRenderer {
         // Soft glowing tapered comet tail cone
         const cg = ctx.createLinearGradient(cx, cy, tx, ty);
         cg.addColorStop(0, '#ffffff');
-        cg.addColorStop(0.22, cm.color);
-        cg.addColorStop(0.65, cm.color + '55');
+        cg.addColorStop(0.22, cmColor);
+        cg.addColorStop(0.65, cmColor + '55');
         cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = cg;
         ctx.beginPath();
@@ -510,7 +556,7 @@ export class GameRenderer {
         ctx.fill();
 
         // Crisp inner bright streak
-        ctx.strokeStyle = cm.inner || '#ffffff';
+        ctx.strokeStyle = isXmas ? '#fef9c3' : (cm.inner || '#ffffff');
         ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -524,35 +570,35 @@ export class GameRenderer {
           const jitter = Math.sin(time * 18 + cm.seed + s * 2.1) * 4.2;
           const sx = cx - dx * tailLen * frac + px * jitter;
           const sy = cy - dy * tailLen * frac + py * jitter;
-          this._drawSparkleTwinkle(ctx, sx, sy, 3.4 - s * 0.6, cm.color);
+          this._drawSparkleTwinkle(ctx, sx, sy, 3.6 - s * 0.6, cmColor);
         }
 
         // Bold comic-outlined glowing icy comet head
         const hg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 13);
         hg.addColorStop(0, '#ffffff');
-        hg.addColorStop(0.45, cm.color);
+        hg.addColorStop(0.45, cmColor);
         hg.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = hg;
         ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
 
         ctx.fillStyle = '#0b1536';
         ctx.beginPath(); ctx.arc(cx, cy, 6.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = cm.color;
+        ctx.fillStyle = cmColor;
         ctx.beginPath(); ctx.arc(cx, cy, 4.4, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(cx - 1.0, cy - 1.0, 2.3, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // 5. Scrolling Studio Comic-Book Planets, Moons, Astronauts, Satellites & Rockets!
+    // 5. Scrolling Studio Comic-Book Planets, Moons, Astronauts, Satellites & Rockets (Holiday Editions in Christmas Mode!)
     const objScroll = ((islandOffset * 0.72) % SPACE_LOOP_H + SPACE_LOOP_H) % SPACE_LOOP_H;
     for (const obj of SPACE_OBJECTS) {
       const oy = ((obj.y + objScroll) % SPACE_LOOP_H) - 120;
       if (oy < -120 || oy > WORLD_H + 120) continue;
-      this._drawSpaceObject(ctx, obj, obj.x, oy, time);
+      this._drawSpaceObject(ctx, obj, obj.x, oy, time, isXmas);
     }
 
-    // 6. Detailed Receding Comic Earth Globe Horizon during Blast-Off Transition!
+    // 6. Detailed Receding Comic Earth Globe Horizon during Blast-Off Transition (Snow-Capped Polar Earth in Christmas Mode!)
     if (spaceWarpTimer > 0) {
       const prog = 1 - Math.min(1, spaceWarpTimer / 2.8);
       const earthY = WORLD_H + 145 + prog * 345;
@@ -560,7 +606,7 @@ export class GameRenderer {
       ctx.save();
       // Luminous turquoise-cyan atmospheric outer glow
       const atmo = ctx.createRadialGradient(WORLD_W / 2, earthY, earthR * 0.88, WORLD_W / 2, earthY, earthR * 1.16);
-      atmo.addColorStop(0, 'rgba(14, 165, 233, 0.94)');
+      atmo.addColorStop(0, isXmas ? 'rgba(52, 211, 153, 0.88)' : 'rgba(14, 165, 233, 0.94)');
       atmo.addColorStop(0.55, 'rgba(56, 189, 248, 0.48)');
       atmo.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = atmo;
@@ -568,20 +614,20 @@ export class GameRenderer {
       ctx.arc(WORLD_W / 2, earthY, earthR * 1.16, 0, Math.PI * 2);
       ctx.fill();
 
-      // Clipped vibrant ocean + stylized emerald comic continents + swirling white cloud wisps!
+      // Clipped vibrant ocean + stylized comic continents + swirling white cloud wisps!
       ctx.save();
       ctx.beginPath();
       ctx.arc(WORLD_W / 2, earthY, earthR * 0.94, 0, Math.PI * 2);
       ctx.clip();
 
       const og = ctx.createRadialGradient(WORLD_W * 0.42, earthY - earthR * 0.85, 20, WORLD_W / 2, earthY, earthR);
-      og.addColorStop(0, '#38bdf8');
-      og.addColorStop(0.55, '#0284c7');
-      og.addColorStop(1, '#0369a1');
+      og.addColorStop(0, isXmas ? '#2b7db8' : '#38bdf8');
+      og.addColorStop(0.55, isXmas ? '#1e5b8c' : '#0284c7');
+      og.addColorStop(1, isXmas ? '#0f2d4d' : '#0369a1');
       ctx.fillStyle = og;
       ctx.fillRect(0, earthY - earthR, WORLD_W, earthR * 1.2);
 
-      // Organic comic-book continents & tropical island chains along the receding Earth curve!
+      // Organic comic-book continents (snowy white North Pole landmasses in Christmas Theme!)
       const topY = earthY - earthR * 0.94;
       const landmasses = [
         { x: 54,  y: topY + 66, r: 44, lobes: 6, seed: 1.4, rot: -0.25 },
@@ -594,25 +640,25 @@ export class GameRenderer {
         ctx.translate(lm.x, lm.y);
         ctx.rotate(lm.rot);
         ctx.scale(1.38, 0.72);
-        // Shallow turquoise coastal shelf
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        // Shallow coastal shelf
+        ctx.fillStyle = isXmas ? 'rgba(186, 230, 253, 0.55)' : 'rgba(56, 189, 248, 0.55)';
         this._organicCoastPath(ctx, lm.r * 1.18, lm.lobes, lm.seed);
         ctx.fill();
-        // Warm sandy beach rim + crisp comic dark outline
-        ctx.fillStyle = '#fde68a';
-        ctx.strokeStyle = '#0f3d2e';
+        // Frosted ice rim (or sandy beach) + crisp comic dark outline
+        ctx.fillStyle = isXmas ? '#e0f2fe' : '#fde68a';
+        ctx.strokeStyle = '#0d253f';
         ctx.lineWidth = 2.6;
         this._organicCoastPath(ctx, lm.r, lm.lobes, lm.seed);
         ctx.fill();
         ctx.stroke();
-        // Lush emerald continent interior
-        ctx.fillStyle = '#16a34a';
+        // Snow-blanketed polar continent (or emerald tropical interior)
+        ctx.fillStyle = isXmas ? '#ffffff' : '#16a34a';
         this._organicCoastPath(ctx, lm.r * 0.88, lm.lobes, lm.seed + 0.2);
         ctx.fill();
-        // Sunlit lime highlands
-        ctx.fillStyle = '#4ade80';
+        // Evergreen pine crest (or sunlit lime highlands)
+        ctx.fillStyle = isXmas ? '#16a34a' : '#4ade80';
         ctx.translate(-lm.r * 0.12, -lm.r * 0.14);
-        this._organicCoastPath(ctx, lm.r * 0.56, lm.lobes, lm.seed + 0.5);
+        this._organicCoastPath(ctx, lm.r * 0.52, lm.lobes, lm.seed + 0.5);
         ctx.fill();
         ctx.restore();
       }
@@ -653,8 +699,12 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawSpaceObject(ctx, obj, x, y, time) {
-    const sprite = this.spaceSprites?.[obj.kind];
+  _drawSpaceObject(ctx, obj, x, y, time, isXmas = false) {
+    const xmasSpr = isXmas ? this.xmasSpaceSprites?.[obj.kind] : null;
+    const sprite =
+      xmasSpr && xmasSpr.complete && xmasSpr.naturalWidth > 0
+        ? xmasSpr
+        : this.spaceSprites?.[obj.kind];
     const sz = obj.size || (obj.r ? obj.r * 2.4 : 96);
 
     if (sprite && sprite.complete && sprite.naturalWidth > 0) {
@@ -666,7 +716,7 @@ export class GameRenderer {
       if (obj.kind === 'astronaut') {
         dx = Math.sin(time * 0.95 + obj.seed) * 11;
         dy = Math.cos(time * 1.15 + obj.seed) * 5.5;
-        angle += Math.sin(time * 0.8 + obj.seed) * 0.24;
+        angle += Math.sin(time * 0.8 + obj.seed) * 0.22;
       } else if (obj.kind === 'satellite') {
         dy = Math.sin(time * 0.9 + obj.seed) * 4;
         angle += Math.sin(time * 0.65 + obj.seed) * 0.16;
@@ -675,19 +725,30 @@ export class GameRenderer {
         dx = Math.sin(time * 0.75 + obj.seed) * 14 * dir;
         dy = Math.sin(time * 2.4 + obj.seed) * 4.5;
         angle += Math.sin(time * 1.8 + obj.seed) * 0.06;
+      } else if (isXmas && (obj.kind === 'mars' || obj.kind === 'moon')) {
+        // Keep the Crystal Snowglobe & Snowman Moon gracefully upright with a gentle holiday sway!
+        angle = Math.sin(time * 0.7 + obj.seed) * 0.06;
       }
 
       ctx.translate(x + dx, y + dy);
 
-      // Subtle atmospheric / cosmic glow behind planets & rocket engine
+      // Subtle atmospheric / cosmic holiday glow behind planets
       if (obj.kind === 'saturn' || obj.kind === 'mars' || obj.kind === 'icegiant' || obj.kind === 'moon') {
-        const glowColor =
-          obj.kind === 'saturn' ? 'rgba(251, 191, 36, 0.22)' :
-          obj.kind === 'mars' ? 'rgba(249, 115, 22, 0.22)' :
-          obj.kind === 'icegiant' ? 'rgba(56, 189, 248, 0.24)' :
-          'rgba(226, 232, 240, 0.18)';
-        const glowR = sz * 0.56;
-        const gg = ctx.createRadialGradient(0, 0, glowR * 0.35, 0, 0, glowR);
+        const glowColor = isXmas
+          ? (
+              obj.kind === 'saturn' ? 'rgba(239, 68, 68, 0.28)' :
+              obj.kind === 'mars' ? 'rgba(253, 224, 71, 0.26)' :
+              obj.kind === 'icegiant' ? 'rgba(103, 232, 249, 0.28)' :
+              'rgba(224, 242, 254, 0.24)'
+            )
+          : (
+              obj.kind === 'saturn' ? 'rgba(251, 191, 36, 0.22)' :
+              obj.kind === 'mars' ? 'rgba(249, 115, 22, 0.22)' :
+              obj.kind === 'icegiant' ? 'rgba(56, 189, 248, 0.24)' :
+              'rgba(226, 232, 240, 0.18)'
+            );
+        const glowR = sz * 0.58;
+        const gg = ctx.createRadialGradient(0, 0, glowR * 0.32, 0, 0, glowR);
         gg.addColorStop(0, glowColor);
         gg.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = gg;
@@ -696,22 +757,38 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // Animated zero-G tether ribbon gently floating behind the astronaut
+      // Animated zero-G tether ribbon gently floating behind the astronaut (candy-cane striped for Gingerbread Astronaut!)
       if (obj.kind === 'astronaut') {
         ctx.save();
         ctx.rotate(angle * 0.5);
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
-        ctx.lineWidth = 1.8;
         ctx.lineCap = 'round';
         const sway = Math.sin(time * 2.4 + obj.seed) * 7;
-        ctx.beginPath();
-        ctx.moveTo(obj.flipX ? -sz * 0.16 : sz * 0.16, sz * 0.14);
-        ctx.bezierCurveTo(
-          (obj.flipX ? -sz * 0.38 : sz * 0.38) + sway, sz * 0.36,
-          (obj.flipX ? -sz * 0.08 : sz * 0.08) - sway, sz * 0.54,
-          (obj.flipX ? -sz * 0.24 : sz * 0.24) + sway * 0.5, sz * 0.72
-        );
-        ctx.stroke();
+        const traceTether = () => {
+          ctx.beginPath();
+          ctx.moveTo(obj.flipX ? -sz * 0.16 : sz * 0.16, sz * 0.14);
+          ctx.bezierCurveTo(
+            (obj.flipX ? -sz * 0.38 : sz * 0.38) + sway, sz * 0.36,
+            (obj.flipX ? -sz * 0.08 : sz * 0.08) - sway, sz * 0.54,
+            (obj.flipX ? -sz * 0.24 : sz * 0.24) + sway * 0.5, sz * 0.72
+          );
+        };
+        if (isXmas) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.lineWidth = 2.4;
+          traceTether();
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([4, 4]);
+          traceTether();
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+          ctx.lineWidth = 1.8;
+          traceTether();
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -723,49 +800,71 @@ export class GameRenderer {
 
       // Live animated flourishes layered cleanly over each studio sprite!
       if (obj.kind === 'saturn') {
-        // Twinkling icy starlight glint along the sweeping ring
+        // Twinkling starlight glint along the sweeping ring (and golden ornament sparkle in Christmas mode!)
         const tw = Math.sin(time * 3.6 + obj.seed);
         if (tw > 0.15) {
-          this._drawSparkleTwinkle(ctx, sz * 0.32, -sz * 0.14, 5.2 * ((tw - 0.15) / 0.85), '#fef9c3');
+          this._drawSparkleTwinkle(ctx, sz * 0.32, -sz * 0.14, 5.4 * ((tw - 0.15) / 0.85), '#fef9c3');
         }
+        if (isXmas) {
+          const tw2 = Math.sin(time * 4.4 + obj.seed + 2.1);
+          if (tw2 > 0.2) {
+            this._drawSparkleTwinkle(ctx, -sz * 0.18, -sz * 0.26, 4.8 * ((tw2 - 0.2) / 0.8), '#fde047');
+          }
+        }
+      } else if (obj.kind === 'mars' && isXmas) {
+        // Twinkling golden tree-topper star glow & gently sparkling snow inside the Crystal Snowglobe!
+        const tw = 0.55 + 0.45 * Math.sin(time * 5.2 + obj.seed);
+        this._drawSparkleTwinkle(ctx, sz * 0.08, -sz * 0.11, 5.2 * tw, '#fef08a');
+        const tw2 = 0.45 + 0.55 * Math.cos(time * 3.8 + obj.seed);
+        this._drawSparkleTwinkle(ctx, -sz * 0.14, -sz * 0.22, 3.6 * tw2, '#ffffff');
       } else if (obj.kind === 'icegiant') {
-        // Orbiting tiny comic mini-moon circling smoothly around the Ice Giant!
+        // Orbiting tiny comic mini-moon (candy peppermint mini-moon in Christmas mode!)
         const ma = time * 1.15 + obj.seed;
         const mx = Math.cos(ma) * (sz * 0.44);
         const my = Math.sin(ma) * (sz * 0.22);
         ctx.fillStyle = '#0d1b3e';
-        ctx.beginPath(); ctx.arc(mx, my, 6.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e0f2fe';
-        ctx.beginPath(); ctx.arc(mx, my, 4.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(mx - 1.2, my - 1.2, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx, my, 6.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = isXmas ? '#ffffff' : '#e0f2fe';
+        ctx.beginPath(); ctx.arc(mx, my, 4.6, 0, Math.PI * 2); ctx.fill();
+        if (isXmas) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(mx, my, 2.5, ma, ma + Math.PI * 1.2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(mx - 1.2, my - 1.2, 1.5, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (obj.kind === 'satellite') {
-        // Blinking red/cyan antenna beacon + subtle pulsing radar waves from dish
+        // Blinking beacon (glowing golden Christmas star topper + festive green/gold waves in Christmas mode!)
         const blink = Math.sin(time * 6.5 + obj.seed) > 0;
-        const bx = sz * 0.055;
-        const by = -sz * 0.305;
-        const bg = ctx.createRadialGradient(bx, by, 0.5, bx, by, 7.5);
-        bg.addColorStop(0, blink ? 'rgba(254, 240, 138, 0.95)' : 'rgba(56, 189, 248, 0.85)');
+        const bx = isXmas ? -sz * 0.06 : sz * 0.055;
+        const by = isXmas ? -sz * 0.26 : -sz * 0.305;
+        const bg = ctx.createRadialGradient(bx, by, 0.5, bx, by, isXmas ? 11 : 7.5);
+        bg.addColorStop(0, isXmas ? (blink ? 'rgba(254, 240, 138, 0.98)' : 'rgba(250, 204, 21, 0.6)') : (blink ? 'rgba(254, 240, 138, 0.95)' : 'rgba(56, 189, 248, 0.85)'));
         bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, by, isXmas ? 11 : 7.5, 0, Math.PI * 2); ctx.fill();
 
         const pulse = (time * 1.3 + obj.seed) % 1;
-        ctx.strokeStyle = `rgba(125, 211, 252, ${((1 - pulse) * 0.55).toFixed(2)})`;
+        ctx.strokeStyle = isXmas
+          ? `rgba(134, 239, 172, ${((1 - pulse) * 0.6).toFixed(2)})`
+          : `rgba(125, 211, 252, ${((1 - pulse) * 0.55).toFixed(2)})`;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(-sz * 0.25, sz * 0.14, 6 + pulse * 16, Math.PI * 0.55, Math.PI * 1.12);
+        ctx.arc(isXmas ? sz * 0.1 : -sz * 0.25, isXmas ? -sz * 0.2 : sz * 0.14, 6 + pulse * 16, Math.PI * 0.55, Math.PI * 1.12);
         ctx.stroke();
       } else if (obj.kind === 'rocket') {
-        // Pulsing rocket thruster glow + sparkling comic exhaust stardust
+        // Pulsing rocket thruster glow + sparkling golden comic exhaust stardust
         const fl = 0.8 + Math.sin(time * 24 + obj.seed) * 0.22;
-        const rg = ctx.createRadialGradient(-sz * 0.28, sz * 0.28, 2, -sz * 0.28, sz * 0.28, sz * 0.22 * fl);
-        rg.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-        rg.addColorStop(0.55, 'rgba(249, 115, 22, 0.28)');
+        const rg = ctx.createRadialGradient(-sz * 0.28, sz * 0.28, 2, -sz * 0.28, sz * 0.28, sz * 0.24 * fl);
+        rg.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+        rg.addColorStop(0.55, isXmas ? 'rgba(239, 68, 68, 0.30)' : 'rgba(249, 115, 22, 0.28)');
         rg.addColorStop(1, 'rgba(249, 115, 22, 0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(-sz * 0.28, sz * 0.28, sz * 0.22 * fl, 0, Math.PI * 2);
+        ctx.arc(-sz * 0.28, sz * 0.28, sz * 0.24 * fl, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -784,7 +883,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSpaceBanner(ctx, warpTimer, time) {
+  drawSpaceBanner(ctx, warpTimer, time, isXmas = false) {
     const dur = 2.8;
     const elapsed = dur - warpTimer;
     let alpha = 1;
@@ -794,14 +893,14 @@ export class GameRenderer {
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.translate(WORLD_W / 2, 138);
+    ctx.translate(WORLD_W / 2, 152);
     ctx.scale(scale, scale);
 
-    // Comic space badge pill
-    const bw = 256;
+    // Comic space badge pill (festive North Pole Orbit styling in Christmas Theme!)
+    const bw = 236;
     const bh = 52;
-    ctx.fillStyle = 'rgba(13, 21, 56, 0.88)';
-    ctx.strokeStyle = '#38bdf8';
+    ctx.fillStyle = isXmas ? 'rgba(127, 29, 29, 0.92)' : 'rgba(13, 21, 56, 0.88)';
+    ctx.strokeStyle = isXmas ? '#fde047' : '#38bdf8';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16);
@@ -810,12 +909,12 @@ export class GameRenderer {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 18px "Fredoka", "Nunito", system-ui, sans-serif';
+    ctx.font = '900 17px "Fredoka", "Nunito", system-ui, sans-serif';
     ctx.fillStyle = '#fde047';
-    ctx.fillText('🚀 OUTER SPACE!', 0, -6);
-    ctx.font = '800 11px "Nunito", system-ui, sans-serif';
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillText('Watch out for Alien Laser Clouds!', 0, 13);
+    ctx.fillText(isXmas ? 'NORTH POLE ORBIT!' : '🚀 OUTER SPACE!', 0, -7);
+    ctx.font = '800 10.5px "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = isXmas ? '#fef9c3' : '#bae6fd';
+    ctx.fillText(isXmas ? 'Dodge Santa-Hat Alien Clouds!' : 'Watch out for Alien Laser Clouds!', 0, 12);
 
     ctx.restore();
   }
@@ -3539,7 +3638,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawAlienCloud(ctx, ent, time) {
+  drawAlienCloud(ctx, ent, time, isXmas = false) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -3553,7 +3652,7 @@ export class GameRenderer {
     ctx.rotate(wobble);
     ctx.scale(zoom, zoom);
 
-    // 1. Neon-Lime Laser Targeting Telegraph Line & Glowing Plasma Emitter Orb!
+    // 1. Laser Targeting Telegraph Line & Glowing Plasma Emitter Orb!
     if (charging && !ent.jumpedOver) {
       const aimAngle = ent.aimAngle ?? Math.PI / 2;
       const sx = Math.cos(aimAngle) * 26;
@@ -3563,7 +3662,9 @@ export class GameRenderer {
       const ey = sy + Math.sin(aimAngle) * beamLen;
 
       ctx.save();
-      ctx.strokeStyle = `rgba(163, 230, 53, ${(0.28 + charge * 0.62).toFixed(2)})`;
+      ctx.strokeStyle = isXmas
+        ? `rgba(248, 113, 113, ${(0.34 + charge * 0.62).toFixed(2)})`
+        : `rgba(163, 230, 53, ${(0.28 + charge * 0.62).toFixed(2)})`;
       ctx.lineWidth = 1.8 + charge * 2.2;
       ctx.setLineDash([10, 8]);
       ctx.lineDashOffset = -time * 120;
@@ -3573,12 +3674,12 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Charging neon plasma orb at emitter tip
+      // Charging plasma orb at emitter tip
       const orbR = 5 + charge * 7 + Math.sin(time * 36) * 1.4;
       const og = ctx.createRadialGradient(sx, sy, 1, sx, sy, orbR * 2);
       og.addColorStop(0, '#ffffff');
-      og.addColorStop(0.45, '#a3e635');
-      og.addColorStop(1, 'rgba(163, 230, 53, 0)');
+      og.addColorStop(0.45, isXmas ? '#ef4444' : '#a3e635');
+      og.addColorStop(1, isXmas ? 'rgba(239, 68, 68, 0)' : 'rgba(163, 230, 53, 0)');
       ctx.fillStyle = og;
       ctx.beginPath(); ctx.arc(sx, sy, orbR * 2, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
@@ -3586,8 +3687,8 @@ export class GameRenderer {
 
     // 2. Cosmic Alien Glow Aura
     const ag = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, w * 0.78);
-    ag.addColorStop(0, charging ? 'rgba(163, 230, 53, 0.52)' : 'rgba(74, 222, 128, 0.28)');
-    ag.addColorStop(0.7, 'rgba(139, 92, 246, 0.16)');
+    ag.addColorStop(0, charging ? (isXmas ? 'rgba(239, 68, 68, 0.48)' : 'rgba(163, 230, 53, 0.52)') : 'rgba(74, 222, 128, 0.28)');
+    ag.addColorStop(0.7, isXmas ? 'rgba(239, 68, 68, 0.16)' : 'rgba(139, 92, 246, 0.16)');
     ag.addColorStop(1, 'rgba(74, 222, 128, 0)');
     ctx.fillStyle = ag;
     ctx.beginPath(); ctx.arc(0, 0, w * 0.78, 0, Math.PI * 2); ctx.fill();
@@ -3608,7 +3709,7 @@ export class GameRenderer {
       ctx.stroke();
       ctx.fillStyle = '#072219';
       ctx.beginPath(); ctx.arc(tipX, tipY, 5.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = charging ? '#fef08a' : '#bef264';
+      ctx.fillStyle = isXmas ? (side < 0 ? '#ef4444' : '#fde047') : (charging ? '#fef08a' : '#bef264');
       ctx.beginPath(); ctx.arc(tipX, tipY, 3.4, 0, Math.PI * 2); ctx.fill();
     }
 
@@ -3642,11 +3743,57 @@ export class GameRenderer {
     ctx.ellipse(0, -h * 0.38, 22, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Glowing UFO rim lights
+    // Glowing UFO rim lights (alternating festive Red / Gold / Green Christmas lights in Christmas Theme!)
+    const xmasUfoCols = ['#ef4444', '#fde047', '#22c55e'];
     for (let i = -2; i <= 2; i++) {
-      const lit = Math.floor(time * 8 + i) % 3 === 0;
-      ctx.fillStyle = lit ? '#fef08a' : '#38bdf8';
-      ctx.beginPath(); ctx.arc(i * 7.5, -h * 0.38, 2.0, 0, Math.PI * 2); ctx.fill();
+      if (isXmas) {
+        const idx = (Math.floor(time * 6) + i + 6) % 3;
+        ctx.fillStyle = xmasUfoCols[idx];
+      } else {
+        const lit = Math.floor(time * 8 + i) % 3 === 0;
+        ctx.fillStyle = lit ? '#fef08a' : '#38bdf8';
+      }
+      ctx.beginPath(); ctx.arc(i * 7.5, -h * 0.38, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 5b. Christmas Theme: Jaunty Crooked Comic Santa Hat perched right on top of the Alien UFO Crown!
+    if (isXmas) {
+      ctx.save();
+      ctx.translate(0, -h * 0.47);
+      ctx.rotate(-0.08 + Math.sin(time * 5.2 + ent.seed) * 0.06);
+      const tipSwing = Math.sin(time * 6.4 + ent.seed) * 2.8;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#062018';
+      ctx.lineWidth = 4.0;
+      ctx.beginPath();
+      ctx.moveTo(-17, 3);
+      ctx.bezierCurveTo(-15, -16, -2, -26, 13 + tipSwing * 0.4, -20);
+      ctx.bezierCurveTo(22 + tipSwing * 0.8, -16, 24 + tipSwing, -6, 20 + tipSwing, -2);
+      ctx.bezierCurveTo(15 + tipSwing * 0.5, -9, 12, -7, 16, 3);
+      ctx.closePath();
+      ctx.stroke();
+      const hg = ctx.createLinearGradient(-15, -24, 18, 4);
+      hg.addColorStop(0, '#ff7a7a');
+      hg.addColorStop(0.5, '#ef4444');
+      hg.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = hg;
+      ctx.fill();
+      // Fluffy white fur brim
+      for (const [bx, by, br] of [[-13, 3.6, 4.6], [-4.5, 1.8, 5.2], [4.5, 1.8, 5.2], [13, 3.6, 4.6]]) {
+        ctx.fillStyle = '#062018';
+        ctx.beginPath(); ctx.arc(bx, by, br + 2.0, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const [bx, by, br] of [[-13, 3.6, 4.6], [-4.5, 1.8, 5.2], [4.5, 1.8, 5.2], [13, 3.6, 4.6]]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(bx, by - 0.5, br, 0, Math.PI * 2); ctx.fill();
+      }
+      // Pom-pom
+      ctx.fillStyle = '#062018';
+      ctx.beginPath(); ctx.arc(21 + tipSwing, -1, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(20.6 + tipSwing, -1.5, 4.3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
 
     // 6. Expressive 3-Eyed Comic Alien Face (switches to hilarious shocked face if jumped over!)
@@ -3687,7 +3834,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawAlienLaser(ctx, ent, time) {
+  drawAlienLaser(ctx, ent, time, isXmas = false) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
     const angle = ent.angle ?? Math.PI / 2;
@@ -3696,35 +3843,55 @@ export class GameRenderer {
     const len = 34;
     const thick = 7.5 + Math.sin(time * 42 + ent.seed) * 1.1;
 
-    // 1. Glowing outer plasma halo
+    // 1. Glowing outer plasma halo (Candy Crimson-Gold in Christmas Theme!)
     const lg = ctx.createRadialGradient(0, 0, 2, 0, 0, len * 0.72);
-    lg.addColorStop(0, 'rgba(163, 230, 53, 0.65)');
-    lg.addColorStop(0.6, 'rgba(74, 222, 128, 0.25)');
-    lg.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    if (isXmas) {
+      lg.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+      lg.addColorStop(0.55, 'rgba(239, 68, 68, 0.35)');
+      lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    } else {
+      lg.addColorStop(0, 'rgba(163, 230, 53, 0.65)');
+      lg.addColorStop(0.6, 'rgba(74, 222, 128, 0.25)');
+      lg.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    }
     ctx.fillStyle = lg;
     ctx.beginPath(); ctx.ellipse(0, 0, len * 0.78, thick * 1.9, 0, 0, Math.PI * 2); ctx.fill();
 
     // 2. Bold comic-book dark outline around plasma bolt
-    ctx.fillStyle = '#052e16';
+    ctx.fillStyle = isXmas ? '#450a0a' : '#052e16';
     ctx.beginPath();
     ctx.roundRect(-len * 0.55, -(thick * 0.5 + 2.2), len * 1.1, thick + 4.4, (thick + 4.4) / 2);
     ctx.fill();
 
-    // 3. Bright neon-lime plasma capsule
+    // 3. Bright plasma capsule (Candy-cane crimson/gold/white in Christmas Theme!)
     const bg = ctx.createLinearGradient(-len * 0.5, 0, len * 0.5, 0);
-    bg.addColorStop(0, '#4ade80');
-    bg.addColorStop(0.55, '#bef264');
-    bg.addColorStop(1, '#ffffff');
+    if (isXmas) {
+      bg.addColorStop(0, '#dc2626');
+      bg.addColorStop(0.5, '#f87171');
+      bg.addColorStop(1, '#fef08a');
+    } else {
+      bg.addColorStop(0, '#4ade80');
+      bg.addColorStop(0.55, '#bef264');
+      bg.addColorStop(1, '#ffffff');
+    }
     ctx.fillStyle = bg;
     ctx.beginPath();
     ctx.roundRect(-len * 0.5, -thick * 0.5, len, thick, thick / 2);
     ctx.fill();
 
-    // 4. Crisp white-hot core streak
+    // 4. Crisp white-hot core streak (or candy-cane stripes in Christmas Theme!)
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.roundRect(-len * 0.32, -thick * 0.22, len * 0.72, thick * 0.44, thick * 0.22);
-    ctx.fill();
+    if (isXmas) {
+      for (const sx of [-10, -2, 6]) {
+        ctx.beginPath();
+        ctx.roundRect(sx, -thick * 0.36, 4.2, thick * 0.72, 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.roundRect(-len * 0.32, -thick * 0.22, len * 0.72, thick * 0.44, thick * 0.22);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
