@@ -267,8 +267,7 @@ html, body {
   gap: 5px;
   padding: 6px 11px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(24, 49, 96, 0.88) 0%, rgba(13, 27, 62, 0.92) 100%);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(180deg, rgba(24, 49, 96, 0.94) 0%, rgba(13, 27, 62, 0.96) 100%);
   border: 2px solid #0d253f;
   box-shadow: 0 3px 0 #0d253f, inset 0 1.5px 0 rgba(186, 230, 253, 0.35);
   font-size: 13px;
@@ -584,6 +583,7 @@ html, body {
   pointer-events: none;
   padding: 10px 10px 14px;
   justify-content: space-between;
+  contain: layout style;
 }
 
 .sf-hud-top {
@@ -605,9 +605,8 @@ html, body {
 }
 
 .sf-score-box {
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
   border-radius: 14px;
   padding: 5px 11px;
 }
@@ -630,9 +629,8 @@ html, body {
 }
 
 .sf-fuel-box {
-  background: rgba(15, 23, 42, 0.68);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.80);
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
   border-radius: 13px;
   padding: 6px 9px;
   min-width: 128px;
@@ -868,8 +866,7 @@ html, body {
 
 /* Modal / Sheet Screens (Store, Hangar, Instructions, Trophies, Pause, Game Over, Preflight) */
 .sf-modal-screen {
-  background: linear-gradient(180deg, rgba(8, 47, 73, 0.94) 0%, rgba(15, 23, 42, 0.96) 100%);
-  backdrop-filter: blur(10px);
+  background: linear-gradient(180deg, rgba(8, 47, 73, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%);
   padding: 16px;
   gap: 12px;
   z-index: 20;
@@ -1863,9 +1860,8 @@ html, body {
   min-width: 64px;
   padding: 5px 10px 6px;
   border-radius: 13px;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(186, 230, 253, 0.65);
+  background: rgba(15, 23, 42, 0.84);
+  border: 1.5px solid rgba(186, 230, 253, 0.7);
   box-shadow: 0 4px 12px rgba(2, 44, 72, 0.35);
 }
 

@@ -23,6 +23,11 @@ export class GameEngine {
     this.mode = 'menu'; // 'menu' | 'tutorial' | 'playing' | 'paused' | 'countdown' | 'dying' | 'gameover'
     this.rafId = null;
     this.lastTime = 0;
+    this._renderPaused = false;
+    this._staticRenderedMode = null;
+    this._perfAvgDt = 1 / 60;
+    this._perfSlowFrames = 0;
+    this._perfChecked = false;
 
     // Input state
     this.keys = { left: false, right: false };
@@ -240,12 +245,58 @@ export class GameEngine {
     }
   }
 
+  setRenderPaused(paused) {
+    this._renderPaused = Boolean(paused);
+    if (!this._renderPaused) {
+      this._staticRenderedMode = null;
+      this.lastTime = performance.now();
+    }
+  }
+
   startLoop() {
     if (this.rafId) return;
     this.lastTime = performance.now();
     const tick = (now) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      const rawDt = Math.max(0.001, (now - this.lastTime) / 1000);
+      const dt = Math.min(0.05, rawDt);
       this.lastTime = now;
+
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      if (this._renderPaused) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Skip redundant 60fps canvas redraws while frozen on Pause or Game Over
+      const isStaticMode = this.mode === 'paused' || this.mode === 'gameover';
+      if (isStaticMode) {
+        if (this._staticRenderedMode !== this.mode) {
+          this.renderer.render(this.state);
+          this._staticRenderedMode = this.mode;
+        }
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+      this._staticRenderedMode = null;
+
+      // Adaptive DPR step-down: if an older tablet sustains <42 FPS during active play, drop DPR cap to 1.0 once
+      if (this.mode === 'playing' && !this._perfChecked && this.renderer.dpr > 1.02 && rawDt <= 0.12) {
+        this._perfAvgDt = this._perfAvgDt * 0.92 + rawDt * 0.08;
+        if (this._perfAvgDt > 1 / 42) {
+          this._perfSlowFrames++;
+          if (this._perfSlowFrames >= 90) {
+            this.renderer.setDprCap(1.0);
+            this._perfChecked = true;
+          }
+        } else if (this._perfSlowFrames > 0) {
+          this._perfSlowFrames--;
+        }
+      }
+
       this.update(dt);
       this.renderer.render(this.state);
       this.rafId = requestAnimationFrame(tick);

@@ -14,7 +14,7 @@ import {
   SPACE_WORLD_SCORE,
   THEMES,
 } from './constants.js?v=3';
-import { GameRenderer } from './renderer.js?v=6';
+import { GameRenderer } from './renderer.js?v=7';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -41,6 +41,7 @@ export class UIController {
     this.preflightTimer = null;
     this.lastGameOver = null;
     this._xmasArtPreloaded = false;
+    this._hudCache = {};
     this.gyroStatus =
       typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'
         ? 'needsTap'
@@ -529,7 +530,8 @@ export class UIController {
     }
   }
 
-  _hideAllScreens() {
+  _hideAllScreens(pauseCanvas = false) {
+    this.engine.setRenderPaused?.(pauseCanvas);
     const panels = [
       this.el.splash,
       this.el.menu,
@@ -559,7 +561,7 @@ export class UIController {
   }
 
   showSplash() {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     if (this._splashTimers) {
       for (const tid of this._splashTimers) clearTimeout(tid);
     }
@@ -822,6 +824,7 @@ export class UIController {
 
   launchPlay() {
     this._hideAllScreens();
+    this._hudCache = {};
     this.currentScreen = 'playing';
     this.el.hud.classList.remove('sf-hidden');
     this.engine.startNewRun();
@@ -830,6 +833,7 @@ export class UIController {
 
   launchTutorial(fromInstructions) {
     this._hideAllScreens();
+    this._hudCache = {};
     this.currentScreen = 'tutorial';
     this.el.hud.classList.remove('sf-hidden');
     this.el.tutorialOverlay.classList.remove('sf-hidden');
@@ -858,81 +862,149 @@ export class UIController {
 
   // --- Engine Callbacks ---
   onHudUpdate(h) {
-    this.el.hudScore.textContent = h.score.toLocaleString();
-    this.el.hudCloudMult.textContent = `×${String(h.cloudMultiplier).padStart(2, '0')}`;
-    this.el.hudPps.textContent = `+${h.cloudMultiplier * 3}/s`;
+    const c = this._hudCache;
 
-    const fuelPct = Math.max(0, Math.min(100, (h.fuel / h.maxFuel) * 100));
-    this.el.hudFuelBar.style.width = `${fuelPct}%`;
-    this.el.hudFuelBar.classList.toggle('low', h.fuel <= 1 && !h.reserveActive);
-    this.el.hudFuelText.textContent = `${h.fuel}/${h.maxFuel}`;
+    if (c.score !== h.score) {
+      c.score = h.score;
+      this.el.hudScore.textContent = h.score.toLocaleString();
+    }
+    if (c.cloudMultiplier !== h.cloudMultiplier) {
+      c.cloudMultiplier = h.cloudMultiplier;
+      this.el.hudCloudMult.textContent = `×${String(h.cloudMultiplier).padStart(2, '0')}`;
+      this.el.hudPps.textContent = `+${h.cloudMultiplier * 3}/s`;
+    }
 
+    const fuelPctStr = `${Math.max(0, Math.min(100, (h.fuel / h.maxFuel) * 100)).toFixed(1)}%`;
+    if (c.fuelPctStr !== fuelPctStr) {
+      c.fuelPctStr = fuelPctStr;
+      this.el.hudFuelBar.style.width = fuelPctStr;
+    }
+    const fuelLow = h.fuel <= 1 && !h.reserveActive;
+    if (c.fuelLow !== fuelLow) {
+      c.fuelLow = fuelLow;
+      this.el.hudFuelBar.classList.toggle('low', fuelLow);
+    }
+    const fuelText = `${h.fuel}/${h.maxFuel}`;
+    if (c.fuelText !== fuelText) {
+      c.fuelText = fuelText;
+      this.el.hudFuelText.textContent = fuelText;
+    }
+
+    if (c.reserveActive !== h.reserveActive) {
+      c.reserveActive = h.reserveActive;
+      this.el.hudReserveWrap.classList.toggle('sf-hidden', !h.reserveActive);
+    }
     if (h.reserveActive) {
-      this.el.hudReserveWrap.classList.remove('sf-hidden');
-      this.el.hudReserveBar.style.width = `${h.reservePercent}%`;
-    } else {
-      this.el.hudReserveWrap.classList.add('sf-hidden');
+      const resPctStr = `${Math.max(0, Math.min(100, h.reservePercent)).toFixed(1)}%`;
+      if (c.resPctStr !== resPctStr) {
+        c.resPctStr = resPctStr;
+        this.el.hudReserveBar.style.width = resPctStr;
+      }
     }
 
-    this.el.hudRunTokens.textContent = h.runTokens;
+    if (c.runTokens !== h.runTokens) {
+      c.runTokens = h.runTokens;
+      this.el.hudRunTokens.textContent = h.runTokens;
+    }
 
-    // Active center-top timer (Jet Jump / Super Shrink / Magnet)
+    // Active center-top timer (Jet Jump / Super Shrink / Magnet / Shield)
+    let pillClass = 'sf-active-pill sf-hidden';
+    let pillText = '';
     if (h.jetActive) {
-      this.el.hudActiveTimer.classList.remove('sf-hidden');
-      this.el.hudActiveTimer.className = 'sf-active-pill jet';
-      this.el.hudActiveTimer.textContent = `⚡ JET ${h.jetTimer.toFixed(1)}s`;
+      pillClass = 'sf-active-pill jet';
+      pillText = `⚡ JET ${h.jetTimer.toFixed(1)}s`;
     } else if (h.magnetActive) {
-      this.el.hudActiveTimer.classList.remove('sf-hidden');
-      this.el.hudActiveTimer.className = 'sf-active-pill magnet';
-      this.el.hudActiveTimer.textContent = `🧲 MAGNET ${h.powerPackTimer.toFixed(1)}s`;
+      pillClass = 'sf-active-pill magnet';
+      pillText = `🧲 MAGNET ${h.powerPackTimer.toFixed(1)}s`;
     } else if (h.shrinkActive) {
-      this.el.hudActiveTimer.classList.remove('sf-hidden');
-      this.el.hudActiveTimer.className = 'sf-active-pill shrink';
-      this.el.hudActiveTimer.textContent = `🔹 SHRINK ${h.shrinkTimer.toFixed(1)}s`;
+      pillClass = 'sf-active-pill shrink';
+      pillText = `🔹 SHRINK ${h.shrinkTimer.toFixed(1)}s`;
     } else if (h.shieldActive) {
-      this.el.hudActiveTimer.classList.remove('sf-hidden');
-      this.el.hudActiveTimer.className = 'sf-active-pill shield';
-      this.el.hudActiveTimer.textContent = '🛡 SHIELD READY';
-    } else {
-      this.el.hudActiveTimer.classList.add('sf-hidden');
+      pillClass = 'sf-active-pill shield';
+      pillText = '🛡 SHIELD READY';
+    }
+    if (c.pillClass !== pillClass) {
+      c.pillClass = pillClass;
+      this.el.hudActiveTimer.className = pillClass;
+    }
+    if (pillText && c.pillText !== pillText) {
+      c.pillText = pillText;
+      this.el.hudActiveTimer.textContent = pillText;
     }
 
-    // Middle-center compact Jump Air-Time Countdown Timer
+    // Top-center compact Jump Air-Time Countdown Timer
     if (this.el.hudJumpTimer) {
-      if (h.isJumping && h.jumpTimer > 0) {
-        const pct = Math.max(0, Math.min(100, (h.jumpTimer / (h.jumpDuration || 2.0)) * 100));
-        this.el.hudJumpTimer.classList.remove('sf-hidden');
-        this.el.hudJumpTimer.classList.toggle('warn', h.jumpTimer <= 0.7 && h.jumpTimer > 0.35);
-        this.el.hudJumpTimer.classList.toggle('danger', h.jumpTimer <= 0.35);
-        this.el.hudJumpTimeText.textContent = `${h.jumpTimer.toFixed(1)}s`;
-        this.el.hudJumpBar.style.width = `${pct}%`;
-      } else {
-        this.el.hudJumpTimer.classList.add('sf-hidden');
+      const showJump = Boolean(h.isJumping && h.jumpTimer > 0);
+      if (c.showJump !== showJump) {
+        c.showJump = showJump;
+        this.el.hudJumpTimer.classList.toggle('sf-hidden', !showJump);
+      }
+      if (showJump) {
+        const jumpWarn = h.jumpTimer <= 0.7 && h.jumpTimer > 0.35;
+        const jumpDanger = h.jumpTimer <= 0.35;
+        if (c.jumpWarn !== jumpWarn) {
+          c.jumpWarn = jumpWarn;
+          this.el.hudJumpTimer.classList.toggle('warn', jumpWarn);
+        }
+        if (c.jumpDanger !== jumpDanger) {
+          c.jumpDanger = jumpDanger;
+          this.el.hudJumpTimer.classList.toggle('danger', jumpDanger);
+        }
+        const jumpText = `${h.jumpTimer.toFixed(1)}s`;
+        if (c.jumpText !== jumpText) {
+          c.jumpText = jumpText;
+          this.el.hudJumpTimeText.textContent = jumpText;
+        }
+        const pctStr = `${Math.max(0, Math.min(100, (h.jumpTimer / (h.jumpDuration || 2.0)) * 100)).toFixed(1)}%`;
+        if (c.jumpPctStr !== pctStr) {
+          c.jumpPctStr = pctStr;
+          this.el.hudJumpBar.style.width = pctStr;
+        }
       }
     }
 
     // Left Wind Gust button
-    if (h.windMax > 0) {
-      this.el.hudWindBtn.classList.remove('sf-hidden');
-      this.el.hudWindCount.textContent = h.windBullets;
-      this.el.hudWindBtn.disabled = h.windBullets <= 0;
-    } else {
-      this.el.hudWindBtn.classList.add('sf-hidden');
+    const showWind = h.windMax > 0;
+    if (c.showWind !== showWind) {
+      c.showWind = showWind;
+      this.el.hudWindBtn.classList.toggle('sf-hidden', !showWind);
+    }
+    if (showWind) {
+      if (c.windBullets !== h.windBullets) {
+        c.windBullets = h.windBullets;
+        this.el.hudWindCount.textContent = h.windBullets;
+        this.el.hudWindBtn.disabled = h.windBullets <= 0;
+      }
     }
 
     // Right Power Pack button / Cooldown indicator
+    let powerClass;
+    let powerLabel;
+    let powerDisabled;
     if (h.powerPackActive) {
-      this.el.hudPowerBtn.className = 'sf-side-btn power active';
-      this.el.hudPowerLabel.textContent = `${h.powerPackTimer.toFixed(1)}s`;
-      this.el.hudPowerBtn.disabled = true;
+      powerClass = 'sf-side-btn power active';
+      powerLabel = `${h.powerPackTimer.toFixed(1)}s`;
+      powerDisabled = true;
     } else if (h.powerPackCooldown <= 0) {
-      this.el.hudPowerBtn.className = 'sf-side-btn power ready';
-      this.el.hudPowerLabel.textContent = 'READY';
-      this.el.hudPowerBtn.disabled = false;
+      powerClass = 'sf-side-btn power ready';
+      powerLabel = 'READY';
+      powerDisabled = false;
     } else {
-      this.el.hudPowerBtn.className = 'sf-side-btn power cooling';
-      this.el.hudPowerLabel.textContent = `${Math.ceil(h.powerPackCooldown)}s`;
-      this.el.hudPowerBtn.disabled = true;
+      powerClass = 'sf-side-btn power cooling';
+      powerLabel = `${Math.ceil(h.powerPackCooldown)}s`;
+      powerDisabled = true;
+    }
+    if (c.powerClass !== powerClass) {
+      c.powerClass = powerClass;
+      this.el.hudPowerBtn.className = powerClass;
+    }
+    if (c.powerLabel !== powerLabel) {
+      c.powerLabel = powerLabel;
+      this.el.hudPowerLabel.textContent = powerLabel;
+    }
+    if (c.powerDisabled !== powerDisabled) {
+      c.powerDisabled = powerDisabled;
+      this.el.hudPowerBtn.disabled = powerDisabled;
     }
   }
 
@@ -1210,7 +1282,7 @@ export class UIController {
 
   // --- Store Screen ---
   showStore(tab = 'powerups') {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     this.currentScreen = 'store';
     this.storeTab = tab;
     this.el.store.classList.remove('sf-hidden');
@@ -1761,7 +1833,7 @@ export class UIController {
 
   // --- The Hangar (Options + Character Select) ---
   showHangar() {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     this.currentScreen = 'hangar';
     this.el.hangar.classList.remove('sf-hidden');
     this.audio.playMusic('store');
@@ -1986,7 +2058,7 @@ export class UIController {
 
   // --- Frictionless Cloud Save (Silent Auto-Save + 1-Step Username & 4-Digit PIN) ---
   showAccount() {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     this.currentScreen = 'account';
     this.authMessage = null;
     this.accountMode = 'pin';
@@ -2235,7 +2307,7 @@ export class UIController {
 
   // --- Global Leaderboard Screen ---
   showLeaderboard(tab = 'all_time') {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     this.currentScreen = 'leaderboard';
     this.lbTab = tab;
     this.el.leaderboard.classList.remove('sf-hidden');
@@ -2357,7 +2429,7 @@ export class UIController {
 
   // --- 3-Page Instructions Screen ---
   showInstructions(page = 0) {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     this.currentScreen = 'instructions';
     this.instructionPage = page;
     this.el.instructions.classList.remove('sf-hidden');
@@ -2444,7 +2516,7 @@ export class UIController {
 
   // --- Trophies / Achievements Screen ---
   showTrophies() {
-    this._hideAllScreens();
+    this._hideAllScreens(true);
     this.currentScreen = 'trophies';
     this.el.trophies.classList.remove('sf-hidden');
     const unlocked = this.storage.data.achievements;

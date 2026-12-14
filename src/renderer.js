@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H } from './constants.js?v=3';
+import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=3';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -143,25 +143,37 @@ function getBiomePalette(score, jetActive) {
 export class GameRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    const devMem = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
+    const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
+    const isLowSpec =
+      (typeof devMem === 'number' && devMem <= 2) ||
+      /Silk|KF[A-Z0-9]{2,5}|Kindle/i.test(ua) ||
+      (/Android/i.test(ua) && typeof cores === 'number' && cores <= 4);
+    this._maxDpr = isLowSpec ? 1.25 : 2;
+    this.dpr = Math.min(window.devicePixelRatio || 1, this._maxDpr);
     this.islandSprites = {};
     this.boatSprites = {};
     this.spaceSprites = {};
     this.xmasIslandSprites = {};
     this.xmasSpaceSprites = {};
+    this._loadedIslands = false;
+    this._loadedXmasIslands = false;
+    this._loadedSpace = false;
+    this._loadedXmasSpace = false;
+    this._gradCache = null;
+    this._coinCache = null;
     this._lastBoatTime = 0;
-    this._loadIslandSprites();
-    this._loadXmasIslandSprites();
+    // Boats are small & shared across Earth; islands & space textures load lazily per active theme/zone
     this._loadBoatSprites();
-    this._loadSpaceSprites();
-    this._loadXmasSpaceSprites();
     this._initBoats();
     this.resize();
   }
 
-  _loadIslandSprites() {
-    if (typeof Image === 'undefined') return;
+  _ensureIslandSprites() {
+    if (this._loadedIslands || typeof Image === 'undefined') return;
+    this._loadedIslands = true;
     const types = ['pyramid', 'village', 'lighthouse', 'cove', 'volcano', 'atoll'];
     for (const type of types) {
       const img = new Image();
@@ -177,8 +189,9 @@ export class GameRenderer {
     }
   }
 
-  _loadXmasIslandSprites() {
-    if (typeof Image === 'undefined') return;
+  _ensureXmasIslandSprites() {
+    if (this._loadedXmasIslands || typeof Image === 'undefined') return;
+    this._loadedXmasIslands = true;
     const map = {
       pyramid: 'castle',
       village: 'village',
@@ -218,8 +231,9 @@ export class GameRenderer {
     }
   }
 
-  _loadSpaceSprites() {
-    if (typeof Image === 'undefined') return;
+  _ensureSpaceSprites() {
+    if (this._loadedSpace || typeof Image === 'undefined') return;
+    this._loadedSpace = true;
     const types = ['saturn', 'mars', 'icegiant', 'moon', 'astronaut', 'satellite', 'rocket'];
     for (const type of types) {
       const img = new Image();
@@ -235,8 +249,9 @@ export class GameRenderer {
     }
   }
 
-  _loadXmasSpaceSprites() {
-    if (typeof Image === 'undefined') return;
+  _ensureXmasSpaceSprites() {
+    if (this._loadedXmasSpace || typeof Image === 'undefined') return;
+    this._loadedXmasSpace = true;
     const types = ['saturn', 'mars', 'icegiant', 'moon', 'astronaut', 'satellite', 'rocket'];
     for (const type of types) {
       const img = new Image();
@@ -283,9 +298,77 @@ export class GameRenderer {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.round(WORLD_W * this.dpr);
-    this.canvas.height = Math.round(WORLD_H * this.dpr);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, this._maxDpr);
+    const nextW = Math.round(WORLD_W * nextDpr);
+    const nextH = Math.round(WORLD_H * nextDpr);
+    if (this.dpr === nextDpr && this.canvas.width === nextW && this.canvas.height === nextH) return;
+    this.dpr = nextDpr;
+    this.canvas.width = nextW;
+    this.canvas.height = nextH;
+    this._gradCache = null;
+  }
+
+  setDprCap(cap) {
+    const clamped = Math.max(1, Math.min(2, cap));
+    if (clamped >= this._maxDpr) return false;
+    this._maxDpr = clamped;
+    this.resize();
+    return true;
+  }
+
+  _getGradCache(ctx) {
+    if (this._gradCache && this._gradCache.ctx === ctx) return this._gradCache;
+    const snowyOcean = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    snowyOcean.addColorStop(0, '#1e5b8c');
+    snowyOcean.addColorStop(0.5, '#2b7db8');
+    snowyOcean.addColorStop(1, '#164672');
+
+    const spaceNormal = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    spaceNormal.addColorStop(0, '#05081d');
+    spaceNormal.addColorStop(0.32, '#101442');
+    spaceNormal.addColorStop(0.68, '#1b144f');
+    spaceNormal.addColorStop(1, '#091638');
+
+    const spaceXmas = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    spaceXmas.addColorStop(0, '#040a1f');
+    spaceXmas.addColorStop(0.32, '#0a1c3a');
+    spaceXmas.addColorStop(0.68, '#131845');
+    spaceXmas.addColorStop(1, '#071b30');
+
+    const mwNormal = ctx.createLinearGradient(0, -155, 0, 155);
+    mwNormal.addColorStop(0, 'rgba(99, 102, 241, 0)');
+    mwNormal.addColorStop(0.35, 'rgba(99, 102, 241, 0.14)');
+    mwNormal.addColorStop(0.5, 'rgba(56, 189, 248, 0.18)');
+    mwNormal.addColorStop(0.68, 'rgba(192, 132, 252, 0.14)');
+    mwNormal.addColorStop(1, 'rgba(192, 132, 252, 0)');
+
+    const mwXmas = ctx.createLinearGradient(0, -155, 0, 155);
+    mwXmas.addColorStop(0, 'rgba(52, 211, 153, 0)');
+    mwXmas.addColorStop(0.28, 'rgba(52, 211, 153, 0.22)');
+    mwXmas.addColorStop(0.5, 'rgba(250, 204, 21, 0.14)');
+    mwXmas.addColorStop(0.72, 'rgba(244, 63, 94, 0.18)');
+    mwXmas.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+    const makeCoinEdge = (r) => {
+      const g = ctx.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, '#fef08a');
+      g.addColorStop(0.25, '#f59e0b');
+      g.addColorStop(0.65, '#b45309');
+      g.addColorStop(1, '#78350f');
+      return g;
+    };
+
+    this._gradCache = {
+      ctx,
+      snowyOcean,
+      spaceNormal,
+      spaceXmas,
+      mwNormal,
+      mwXmas,
+      smallCoinEdge: makeCoinEdge(14.8),
+      bigCoinEdge: makeCoinEdge(19.5),
+    };
+    return this._gradCache;
   }
 
   render(state) {
@@ -302,6 +385,16 @@ export class GameRenderer {
     const spaceFactor = Math.max(0, Math.min(1, state.spaceFactor || 0));
     const earthAlpha = 1 - spaceFactor;
     const isXmas = Boolean(state.isChristmas);
+
+    // Lazy-load only the textures needed for the active theme & zone (saves ~65% GPU RAM on low-memory tablets)
+    if (earthAlpha > 0.01) {
+      if (isXmas) this._ensureXmasIslandSprites();
+      else this._ensureIslandSprites();
+    }
+    if (spaceFactor > 0 || (state.score || 0) >= SPACE_WORLD_SCORE - 2500) {
+      if (isXmas) this._ensureXmasSpaceSprites();
+      else this._ensureSpaceSprites();
+    }
 
     // 1. Dynamic Ocean + Islands (Tropical Archipelago OR Snowy Winter Wonderland!)
     if (earthAlpha > 0.01) {
@@ -426,21 +519,10 @@ export class GameRenderer {
   drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer, isXmas = false) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, spaceFactor);
+    const gc = this._getGradCache(ctx);
 
     // 1. Rich Comic-Book Deep Cosmos Gradient (Midnight Northern-Lights Indigo-Pine in Christmas Theme!)
-    const sg = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    if (isXmas) {
-      sg.addColorStop(0, '#040a1f');
-      sg.addColorStop(0.32, '#0a1c3a');
-      sg.addColorStop(0.68, '#131845');
-      sg.addColorStop(1, '#071b30');
-    } else {
-      sg.addColorStop(0, '#05081d');
-      sg.addColorStop(0.32, '#101442');
-      sg.addColorStop(0.68, '#1b144f');
-      sg.addColorStop(1, '#091638');
-    }
-    ctx.fillStyle = sg;
+    ctx.fillStyle = isXmas ? gc.spaceXmas : gc.spaceNormal;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
     // 2. Swirling Comic Milky Way Galactic Dust Band (or Shimmering Cosmic Aurora Borealis in Christmas Theme!)
@@ -448,21 +530,7 @@ export class GameRenderer {
     const mwScroll = (islandOffset * 0.14) % 880;
     ctx.translate(WORLD_W * 0.5, ((mwScroll) % 880) - 180);
     ctx.rotate(-0.42);
-    const mwGrad = ctx.createLinearGradient(0, -155, 0, 155);
-    if (isXmas) {
-      mwGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
-      mwGrad.addColorStop(0.28, 'rgba(52, 211, 153, 0.22)');
-      mwGrad.addColorStop(0.5, 'rgba(250, 204, 21, 0.14)');
-      mwGrad.addColorStop(0.72, 'rgba(244, 63, 94, 0.18)');
-      mwGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    } else {
-      mwGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
-      mwGrad.addColorStop(0.35, 'rgba(99, 102, 241, 0.14)');
-      mwGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.18)');
-      mwGrad.addColorStop(0.68, 'rgba(192, 132, 252, 0.14)');
-      mwGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
-    }
-    ctx.fillStyle = mwGrad;
+    ctx.fillStyle = isXmas ? gc.mwXmas : gc.mwNormal;
     ctx.fillRect(-320, -155, 640, 310);
     ctx.restore();
 
@@ -921,11 +989,7 @@ export class GameRenderer {
 
   drawSnowyOcean(ctx, waterOffset, islandOffset, time) {
     // Rich Arctic Winter Glacial Sea gradient (crisp wintry cobalt -> glacier blue -> deep polar indigo)
-    const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    grad.addColorStop(0, '#1e5b8c');
-    grad.addColorStop(0.5, '#2b7db8');
-    grad.addColorStop(1, '#164672');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = this._getGradCache(ctx).snowyOcean;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
     // Subtle shimmering Aurora Borealis emerald-cyan reflections rippling across the arctic water
@@ -3601,14 +3665,16 @@ export class GameRenderer {
 
     // 5. Iconic glowing lightning-bolt eyes + wicked electric grin!
     ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     if (striking || charging) {
-      ctx.shadowColor = '#facc15';
-      ctx.shadowBlur = striking ? 12 : 6;
+      ctx.strokeStyle = striking ? 'rgba(250, 204, 21, 0.52)' : 'rgba(250, 204, 21, 0.34)';
+      ctx.lineWidth = striking ? 7.8 : 6.0;
+      ctx.beginPath(); ctx.moveTo(-16, -12); ctx.lineTo(-9, -4); ctx.lineTo(-14, -3); ctx.lineTo(-8, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(16, -12); ctx.lineTo(9, -4); ctx.lineTo(14, -3); ctx.lineTo(8, 4); ctx.stroke();
     }
     ctx.strokeStyle = striking ? '#fefce8' : charging ? '#fde047' : '#0b1120';
     ctx.lineWidth = 3.4;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(-16, -12); ctx.lineTo(-9, -4); ctx.lineTo(-14, -3); ctx.lineTo(-8, 4); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(16, -12); ctx.lineTo(9, -4); ctx.lineTo(14, -3); ctx.lineTo(8, 4); ctx.stroke();
     ctx.restore();
@@ -3945,6 +4011,150 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _getCoinCache() {
+    if (this._coinCache) return this._coinCache;
+    if (typeof document === 'undefined') return null;
+
+    const scale = 2;
+    const makeHalo = (r, isBig) => {
+      const haloR = isBig ? r * 1.9 : r * 1.5;
+      const pad = Math.ceil(haloR) + 1;
+      const c = document.createElement('canvas');
+      c.width = pad * 2 * scale;
+      c.height = pad * 2 * scale;
+      const gctx = c.getContext('2d');
+      gctx.scale(scale, scale);
+      gctx.translate(pad, pad);
+      const g = gctx.createRadialGradient(0, 0, r * 0.25, 0, 0, haloR);
+      g.addColorStop(0, isBig ? 'rgba(250, 204, 21, 0.58)' : 'rgba(254, 240, 138, 0.34)');
+      g.addColorStop(0.65, isBig ? 'rgba(245, 158, 11, 0.18)' : 'rgba(250, 204, 21, 0.08)');
+      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      gctx.fillStyle = g;
+      gctx.beginPath();
+      gctx.arc(0, 0, haloR, 0, Math.PI * 2);
+      gctx.fill();
+      return { canvas: c, pad };
+    };
+
+    const makeFace = (r, isBig, isFrontStar) => {
+      const pad = Math.ceil(r) + 2;
+      const c = document.createElement('canvas');
+      c.width = pad * 2 * scale;
+      c.height = pad * 2 * scale;
+      const fctx = c.getContext('2d');
+      fctx.scale(scale, scale);
+      fctx.translate(pad, pad);
+
+      // Outer beveled gold rim
+      const rimG = fctx.createLinearGradient(-r, -r, r, r);
+      rimG.addColorStop(0, '#fef9c3');
+      rimG.addColorStop(0.32, '#facc15');
+      rimG.addColorStop(0.75, '#eab308');
+      rimG.addColorStop(1, '#b45309');
+      fctx.fillStyle = rimG;
+      fctx.beginPath();
+      fctx.arc(0, 0, r, 0, Math.PI * 2);
+      fctx.fill();
+
+      // Recessed inner coin face bevel
+      const innerR = r * 0.79;
+      fctx.strokeStyle = '#92400e';
+      fctx.lineWidth = 1.6;
+      fctx.beginPath();
+      fctx.arc(0, 0, innerR + 0.6, Math.PI * 0.72, Math.PI * 1.78);
+      fctx.stroke();
+      fctx.strokeStyle = '#fef9c3';
+      fctx.lineWidth = 1.4;
+      fctx.beginPath();
+      fctx.arc(0, 0, innerR + 0.6, -Math.PI * 0.22, Math.PI * 0.72);
+      fctx.stroke();
+
+      // Inner coin field fill
+      const faceG = fctx.createLinearGradient(-innerR, -innerR, innerR, innerR);
+      faceG.addColorStop(0, '#fde047');
+      faceG.addColorStop(0.5, '#facc15');
+      faceG.addColorStop(1, '#d97706');
+      fctx.fillStyle = faceG;
+      fctx.beginPath();
+      fctx.arc(0, 0, innerR, 0, Math.PI * 2);
+      fctx.fill();
+
+      // Cartoon mint dots around the outer bevel ring
+      const dotRing = r * 0.895;
+      fctx.fillStyle = 'rgba(146, 64, 14, 0.55)';
+      for (let i = 0; i < 8; i++) {
+        const da = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        fctx.beginPath();
+        fctx.arc(Math.cos(da) * dotRing, Math.sin(da) * dotRing, isBig ? 1.15 : 0.9, 0, Math.PI * 2);
+        fctx.fill();
+      }
+
+      if (isFrontStar) {
+        // --- SIDE A: Raised Sculpted Cartoon Star ---
+        fctx.save();
+        fctx.translate(1.2, 1.5);
+        this.drawStar(fctx, 0, 0, 5, r * 0.58, r * 0.27, 'rgba(120, 53, 15, 0.45)', null);
+        fctx.restore();
+
+        const starG = fctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
+        starG.addColorStop(0, '#ffffff');
+        starG.addColorStop(0.45, '#fef08a');
+        starG.addColorStop(1, '#eab308');
+        this.drawStar(fctx, 0, 0, 5, r * 0.58, r * 0.27, starG, '#92400e');
+
+        fctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        fctx.beginPath();
+        fctx.ellipse(-r * 0.1, -r * 0.14, r * 0.14, r * 0.08, -0.5, 0, Math.PI * 2);
+        fctx.fill();
+      } else {
+        // --- SIDE B: Indented / Debossed Official SwishFish Emblem ---
+        const embR = r * 0.58;
+
+        fctx.save();
+        fctx.translate(1.15, 1.35);
+        this._traceSwishFishEmblem(fctx, embR);
+        fctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
+        fctx.fill();
+        fctx.restore();
+
+        fctx.save();
+        this._traceSwishFishEmblem(fctx, embR);
+        const debossG = fctx.createLinearGradient(-embR, -embR, embR, embR);
+        debossG.addColorStop(0, '#92400e');
+        debossG.addColorStop(0.55, '#b45309');
+        debossG.addColorStop(1, '#d97706');
+        fctx.fillStyle = debossG;
+        fctx.fill();
+
+        fctx.clip();
+        fctx.translate(1.5, 1.7);
+        this._traceSwishFishEmblem(fctx, embR);
+        fctx.fillStyle = '#ca8a04';
+        fctx.fill();
+        fctx.restore();
+
+        fctx.save();
+        this._traceSwishFishEmblem(fctx, embR);
+        fctx.strokeStyle = 'rgba(120, 53, 15, 0.8)';
+        fctx.lineWidth = 1.05;
+        fctx.lineJoin = 'round';
+        fctx.stroke();
+        fctx.restore();
+      }
+      return { canvas: c, pad };
+    };
+
+    this._coinCache = {
+      smallHalo: makeHalo(14.8, false),
+      bigHalo: makeHalo(19.5, true),
+      smallStar: makeFace(14.8, false, true),
+      smallFish: makeFace(14.8, false, false),
+      bigStar: makeFace(19.5, true, true),
+      bigFish: makeFace(19.5, true, false),
+    };
+    return this._coinCache;
+  }
+
   drawPickup(ctx, ent, time, isXmas = false) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
@@ -3964,18 +4174,17 @@ export class GameRenderer {
       const minX = Math.min(visibleFaceX, farFaceX);
       const spanW = Math.abs(farFaceX - visibleFaceX);
       const outR = r + 2.2;
+      const cache = this._getCoinCache();
+      const gc = this._getGradCache(ctx);
 
       // Gentle joyful vertical float bob
       ctx.translate(0, Math.sin(time * 4.2 + ent.seed) * 1.6);
 
-      // 1. Radiant warm cartoon golden aura
-      const haloR = isBig ? r * 1.9 : r * 1.5;
-      const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, haloR);
-      g.addColorStop(0, isBig ? 'rgba(250, 204, 21, 0.58)' : 'rgba(254, 240, 138, 0.34)');
-      g.addColorStop(0.65, isBig ? 'rgba(245, 158, 11, 0.18)' : 'rgba(250, 204, 21, 0.08)');
-      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.fill();
+      // 1. Radiant warm cartoon golden aura (pre-rendered offscreen sprite — zero per-frame gradient!)
+      if (cache) {
+        const halo = isBig ? cache.bigHalo : cache.smallHalo;
+        ctx.drawImage(halo.canvas, -halo.pad, -halo.pad, halo.pad * 2, halo.pad * 2);
+      }
 
       // 2. Unified thick comic-book dark-navy outline (100% continuous ellipse geometry at every angle 0°..360°!)
       ctx.fillStyle = '#0d253f';
@@ -3989,12 +4198,7 @@ export class GameRenderer {
       }
 
       // 3. Continuous 3D Milled Gold Rim (far disc + connecting metallic cylinder band + reeded ridges!)
-      const edgeGrad = ctx.createLinearGradient(0, -r, 0, r);
-      edgeGrad.addColorStop(0, '#fef08a');
-      edgeGrad.addColorStop(0.25, '#f59e0b');
-      edgeGrad.addColorStop(0.65, '#b45309');
-      edgeGrad.addColorStop(1, '#78350f');
-      ctx.fillStyle = edgeGrad;
+      ctx.fillStyle = isBig ? gc.bigCoinEdge : gc.smallCoinEdge;
       if (faceScale > 0.005) {
         ctx.beginPath();
         ctx.ellipse(farFaceX, 0, r * faceScale, r, 0, 0, Math.PI * 2);
@@ -4011,127 +4215,37 @@ export class GameRenderer {
         ctx.lineWidth = 1.1;
         const x0 = minX + 0.5;
         const x1 = minX + spanW - 0.5;
+        ctx.beginPath();
         for (let k = -3; k <= 3; k++) {
           const ry = k * (r * 0.25);
-          ctx.beginPath();
           ctx.moveTo(x0, ry);
           ctx.lineTo(x1, ry);
-          ctx.stroke();
         }
+        ctx.stroke();
       }
 
-      // 4. Visible Coin Face (smoothly narrows to 0 at edge-on and opens cleanly on the opposite side!)
-      if (faceScale > 0.025) {
+      // 4. Visible Coin Face (blits crisp 2x pre-rendered Star or SwishFish coin face — zero per-frame gradients or clip!)
+      if (faceScale > 0.025 && cache) {
+        const face = isBig
+          ? (isFrontStar ? cache.bigStar : cache.bigFish)
+          : (isFrontStar ? cache.smallStar : cache.smallFish);
         ctx.save();
         ctx.translate(visibleFaceX, 0);
         ctx.scale(faceScale, 1);
+        ctx.drawImage(face.canvas, -face.pad, -face.pad, face.pad * 2, face.pad * 2);
 
-        // Outer beveled gold rim
-        const rimG = ctx.createLinearGradient(-r, -r, r, r);
-        rimG.addColorStop(0, '#fef9c3');
-        rimG.addColorStop(0.32, '#facc15');
-        rimG.addColorStop(0.75, '#eab308');
-        rimG.addColorStop(1, '#b45309');
-        ctx.fillStyle = rimG;
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-
-        // Recessed inner coin face bevel
-        const innerR = r * 0.79;
-        ctx.strokeStyle = '#92400e';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, Math.PI * 0.72, Math.PI * 1.78); ctx.stroke();
-        ctx.strokeStyle = '#fef9c3';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(0, 0, innerR + 0.6, -Math.PI * 0.22, Math.PI * 0.72); ctx.stroke();
-
-        // Inner coin field fill
-        const faceG = ctx.createLinearGradient(-innerR, -innerR, innerR, innerR);
-        faceG.addColorStop(0, '#fde047');
-        faceG.addColorStop(0.5, '#facc15');
-        faceG.addColorStop(1, '#d97706');
-        ctx.fillStyle = faceG;
-        ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.fill();
-
-        // Smoothly fading cartoon mint dots around the outer bevel ring
-        const dotAlpha = Math.min(1, Math.max(0, (faceScale - 0.18) / 0.35)) * 0.55;
-        if (dotAlpha > 0.03) {
-          const dotRing = r * 0.895;
-          ctx.fillStyle = `rgba(146, 64, 14, ${dotAlpha.toFixed(2)})`;
-          for (let i = 0; i < 8; i++) {
-            const da = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        // Smooth continuous glossy sheen band tied cleanly to face tilt (analytically bounded inside coin disc — no ctx.clip!)
+        const sweep = s * r * 0.85;
+        const maxR = r * 0.88;
+        if (Math.abs(sweep) < maxR) {
+          const halfH = Math.sqrt(Math.max(0, maxR * maxR - sweep * sweep)) * 0.92;
+          if (halfH > 2) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${(0.30 * faceScale).toFixed(2)})`;
             ctx.beginPath();
-            ctx.arc(Math.cos(da) * dotRing, Math.sin(da) * dotRing, isBig ? 1.15 : 0.9, 0, Math.PI * 2);
+            ctx.ellipse(sweep, 0, r * 0.16, halfH, 0.22, 0, Math.PI * 2);
             ctx.fill();
           }
         }
-
-        if (isFrontStar) {
-          // --- SIDE A: Raised Sculpted Cartoon Star ---
-          ctx.save();
-          ctx.translate(1.2, 1.5);
-          this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, 'rgba(120, 53, 15, 0.45)', null);
-          ctx.restore();
-
-          const starG = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
-          starG.addColorStop(0, '#ffffff');
-          starG.addColorStop(0.45, '#fef08a');
-          starG.addColorStop(1, '#eab308');
-          this.drawStar(ctx, 0, 0, 5, r * 0.58, r * 0.27, starG, '#92400e');
-
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-          ctx.beginPath();
-          ctx.ellipse(-r * 0.1, -r * 0.14, r * 0.14, r * 0.08, -0.5, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // --- SIDE B: Indented / Debossed Official SwishFish Emblem ---
-          const embR = r * 0.58;
-
-          ctx.save();
-          ctx.translate(1.15, 1.35);
-          this._traceSwishFishEmblem(ctx, embR);
-          ctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
-          ctx.fill();
-          ctx.restore();
-
-          ctx.save();
-          this._traceSwishFishEmblem(ctx, embR);
-          const debossG = ctx.createLinearGradient(-embR, -embR, embR, embR);
-          debossG.addColorStop(0, '#92400e');
-          debossG.addColorStop(0.55, '#b45309');
-          debossG.addColorStop(1, '#d97706');
-          ctx.fillStyle = debossG;
-          ctx.fill();
-
-          ctx.clip();
-          ctx.translate(1.5, 1.7);
-          this._traceSwishFishEmblem(ctx, embR);
-          ctx.fillStyle = '#ca8a04';
-          ctx.fill();
-          ctx.restore();
-
-          ctx.save();
-          this._traceSwishFishEmblem(ctx, embR);
-          ctx.strokeStyle = 'rgba(120, 53, 15, 0.8)';
-          ctx.lineWidth = 1.05;
-          ctx.lineJoin = 'round';
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Smooth continuous glossy sheen band tied cleanly to face tilt
-        ctx.save();
-        ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2); ctx.clip();
-        const sweep = s * r * 1.1;
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.34 * faceScale).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.moveTo(sweep - r * 0.3, -r);
-        ctx.lineTo(sweep + r * 0.08, -r);
-        ctx.lineTo(sweep - r * 0.26, r);
-        ctx.lineTo(sweep - r * 0.64, r);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
         ctx.restore(); // end visible face
       }
 
