@@ -58,6 +58,17 @@ function boot() {
   };
   cloud.initAutoLogin();
 
+  // Register Offline PWA Service Worker so SwishFish launches & plays 100% offline (including Airplane Mode)
+  let swReg = null;
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker
+      .register('./sw.js', { scope: './' })
+      .then((reg) => {
+        swReg = reg;
+      })
+      .catch(() => {});
+  }
+
   // Flush cloud save, silence all audio, and auto-pause flight when minimized / switching apps
   const flushCloud = () => {
     if (cloud.isAutoSaveActive() || cloud.isSignedIn()) cloud.pushProfileNow(true);
@@ -70,9 +81,30 @@ function boot() {
   const onReturnForeground = () => {
     if (!document.hidden) {
       audio.resumeFromBackground();
+      swReg?.update?.().catch(() => {});
     }
   };
+  const onBackOnline = () => {
+    // Re-sync offline wallet, upgrades, trophies, and best score as soon as connection returns!
+    if (cloud.isAutoSaveActive() || cloud.isSignedIn()) {
+      cloud.pushProfileNow(false).catch(() => {});
+    }
+    const d = storage.data;
+    if (leaderboard.isConfigured() && d.callsign && d.callsign.length >= 2 && d.bestScore > 0) {
+      leaderboard
+        .submitScore({
+          score: d.bestScore,
+          clouds: d.bestClouds,
+          character: d.selectedCharacter,
+          speedMode: d.speedMode,
+          controlMode: d.controlMode,
+        })
+        .catch(() => {});
+    }
+    swReg?.update?.().catch(() => {});
+  };
 
+  window.addEventListener('online', onBackOnline);
   window.addEventListener('pagehide', onEnterBackground);
   window.addEventListener('blur', onEnterBackground);
   window.addEventListener('focus', onReturnForeground);
