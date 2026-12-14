@@ -896,6 +896,7 @@ html, body {
 
 .sf-scroll-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -903,6 +904,10 @@ html, body {
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.sf-scroll-body > * {
+  flex-shrink: 0;
 }
 
 .sf-scroll-body::-webkit-scrollbar {
@@ -920,6 +925,7 @@ html, body {
 
 .sf-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 7px;
   overflow-x: auto;
   padding: 2px 1px 5px;
@@ -974,6 +980,8 @@ html, body {
 }
 
 .sf-card {
+  position: relative;
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.09);
   border: 1.5px solid rgba(255, 255, 255, 0.16);
   border-radius: 16px;
