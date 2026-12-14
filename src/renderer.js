@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H } from './constants.js';
+import { WORLD_W, WORLD_H } from './constants.js?v=3';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -148,8 +148,10 @@ export class GameRenderer {
     this.islandSprites = {};
     this.boatSprites = {};
     this.spaceSprites = {};
+    this.xmasIslandSprites = {};
     this._lastBoatTime = 0;
     this._loadIslandSprites();
+    this._loadXmasIslandSprites();
     this._loadBoatSprites();
     this._loadSpaceSprites();
     this._initBoats();
@@ -170,6 +172,30 @@ export class GameRenderer {
       };
       img.src = `assets/art/islands/island-${type}.webp`;
       this.islandSprites[type] = img;
+    }
+  }
+
+  _loadXmasIslandSprites() {
+    if (typeof Image === 'undefined') return;
+    const map = {
+      pyramid: 'castle',
+      village: 'village',
+      lighthouse: 'lighthouse',
+      cove: 'gingerbread',
+      volcano: 'workshop',
+      atoll: 'snowman',
+    };
+    for (const [slot, file] of Object.entries(map)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onerror = () => {
+        if (!img._triedPng) {
+          img._triedPng = true;
+          img.src = `assets/art/xmas/xmas-${file}.png`;
+        }
+      };
+      img.src = `assets/art/xmas/xmas-${file}.webp`;
+      this.xmasIslandSprites[slot] = img;
     }
   }
 
@@ -256,16 +282,21 @@ export class GameRenderer {
     const biome = getBiomePalette(state.score, state.jetActive);
     const spaceFactor = Math.max(0, Math.min(1, state.spaceFactor || 0));
     const earthAlpha = 1 - spaceFactor;
+    const isXmas = Boolean(state.isChristmas);
 
-    // 1. Dynamic Ocean + Tropical Archipelago (fades smoothly away as you blast into Outer Space!)
+    // 1. Dynamic Ocean + Islands (Tropical Archipelago OR Snowy Winter Wonderland!)
     if (earthAlpha > 0.01) {
-      this.drawOcean(ctx, state.waterOffset, state.time, biome);
+      if (isXmas) {
+        this.drawSnowyOcean(ctx, state.waterOffset, state.islandOffset, state.time);
+      } else {
+        this.drawOcean(ctx, state.waterOffset, state.time, biome);
+      }
       ctx.save();
       ctx.globalAlpha = earthAlpha;
-      this.drawSeaLife(ctx, state.islandOffset, state.time);
-      this.drawIslands(ctx, state.islandOffset, state.time, biome);
-      this.drawBoats(ctx, state.islandOffset, state.time);
-      this.drawSeagulls(ctx, state.islandOffset, state.time);
+      if (!isXmas) this.drawSeaLife(ctx, state.islandOffset, state.time);
+      this.drawIslands(ctx, state.islandOffset, state.time, biome, isXmas);
+      this.drawBoats(ctx, state.islandOffset, state.time, isXmas);
+      this.drawSeagulls(ctx, state.islandOffset, state.time, isXmas);
       this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
       ctx.restore();
     }
@@ -297,36 +328,41 @@ export class GameRenderer {
       if (ent.kind === 'laser') {
         this.drawAlienLaser(ctx, ent, state.time);
       } else if (ent.kind !== 'cloud' && ent.kind !== 'storm' && ent.kind !== 'alien') {
-        this.drawPickup(ctx, ent, state.time);
+        this.drawPickup(ctx, ent, state.time, isXmas);
       }
     }
 
-    // 6. Clouds / Storm Clouds / Falling Alien Clouds below player when jumping / jet-jumping
+    // 6. Clouds / Storm (Blizzard) Clouds / Falling Alien Clouds below player when jumping / jet-jumping
     const playerAboveClouds = state.player.isJumping || state.jetActive;
     if (playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player);
-        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas);
+        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas);
         else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
       }
     }
 
-    // 7. Wingtip Contrails & Expanding Shockwave Rings
+    // 7. Wingtip Contrails / Sleigh Stardust & Expanding Shockwave Rings
     this.drawTrails(ctx, state.trails || []);
     this.drawShockwaves(ctx, state.shockwaves || []);
 
-    // 8. Player Craft (with dynamic altitude shadow & space fishbowl helmet in Outer Space!)
+    // 8. Player Craft (or Santa's Sleigh & Reindeer in Christmas Theme!)
     if (!state.player.hidden) {
       this.drawPlayer(ctx, state);
     }
 
-    // 9. Clouds / Storm Clouds / Falling Alien Clouds above normal-altitude player
+    // 9. Clouds / Storm (Blizzard) Clouds / Falling Alien Clouds above normal-altitude player
     if (!playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player);
-        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas);
+        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas);
         else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time);
       }
+    }
+
+    // 9b. Gentle Animated Falling Snowflakes in Christmas Theme!
+    if (isXmas && earthAlpha > 0.05) {
+      this.drawSnowfall(ctx, state.time, earthAlpha);
     }
 
     // 10. Jet Jump / Space Warp speed lines, Wind Gust vortex streaks, Subtle Sun Glare
@@ -350,12 +386,12 @@ export class GameRenderer {
     this.drawParticles(ctx, state.particles);
     this.drawPopups(ctx, state.popups);
 
-    // 12. Crash Zooming Cloud (handles normal or alien cloud!)
+    // 12. Crash Zooming Cloud (handles normal, festive holiday, or alien cloud!)
     if (state.crashingCloud) {
       if (state.crashingCloud.kind === 'alien') {
         this.drawAlienCloud(ctx, state.crashingCloud, state.time);
       } else {
-        this.drawCloud(ctx, state.crashingCloud, state.time, biome, spaceFactor);
+        this.drawCloud(ctx, state.crashingCloud, state.time, biome, spaceFactor, null, isXmas);
       }
     }
 
@@ -784,6 +820,138 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  drawSnowyOcean(ctx, waterOffset, islandOffset, time) {
+    // Rich Arctic Winter Glacial Sea gradient (crisp wintry cobalt -> glacier blue -> deep polar indigo)
+    const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    grad.addColorStop(0, '#1e5b8c');
+    grad.addColorStop(0.5, '#2b7db8');
+    grad.addColorStop(1, '#164672');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Subtle shimmering Aurora Borealis emerald-cyan reflections rippling across the arctic water
+    ctx.save();
+    const auroraShift = Math.sin(time * 0.45) * 28;
+    const ag = ctx.createLinearGradient(0, 40 + auroraShift, WORLD_W, WORLD_H * 0.65);
+    ag.addColorStop(0, 'rgba(52, 211, 153, 0.0)');
+    ag.addColorStop(0.32, 'rgba(52, 211, 153, 0.085)');
+    ag.addColorStop(0.58, 'rgba(125, 211, 252, 0.11)');
+    ag.addColorStop(0.82, 'rgba(167, 139, 250, 0.075)');
+    ag.addColorStop(1, 'rgba(52, 211, 153, 0.0)');
+    ctx.fillStyle = ag;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Gentle wintry wave crests
+    const waveStep = 86;
+    const wyStart = ((waterOffset * 0.95) % waveStep) - waveStep;
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.19)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (let y = wyStart; y < WORLD_H + waveStep; y += waveStep) {
+      for (let col = 0; col < 3; col++) {
+        const x = col * 130 + ((Math.floor((y - wyStart) / waveStep) % 2) * 58) + Math.sin(time * 1.1 + col) * 6;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 22, y - 5, x + 44, y);
+        ctx.quadraticCurveTo(x + 66, y + 5, x + 88, y);
+        ctx.stroke();
+      }
+    }
+
+    // Drifting comic-book Frosted Ice Floes gliding past between the winter islands!
+    const floeLoop = 1120;
+    const fScroll = ((islandOffset * 0.85) % floeLoop + floeLoop) % floeLoop;
+    const floes = [
+      { x: 52,  y: 90,   rx: 24, ry: 15, rot: 0.2 },
+      { x: 308, y: 230,  rx: 28, ry: 17, rot: -0.3 },
+      { x: 176, y: 390,  rx: 20, ry: 13, rot: 0.45 },
+      { x: 64,  y: 560,  rx: 26, ry: 16, rot: -0.18 },
+      { x: 292, y: 740,  rx: 22, ry: 14, rot: 0.35 },
+      { x: 145, y: 920,  rx: 29, ry: 18, rot: -0.25 },
+      { x: 318, y: 1040, rx: 19, ry: 12, rot: 0.15 },
+    ];
+    for (const fl of floes) {
+      const fy = ((fl.y + fScroll) % floeLoop) - 60;
+      if (fy < -50 || fy > WORLD_H + 50) continue;
+      ctx.save();
+      ctx.translate(fl.x + Math.sin(time * 0.7 + fl.y) * 3, fy);
+      ctx.rotate(fl.rot + Math.sin(time * 0.5 + fl.x) * 0.04);
+      // Underwater glacial ice shelf glow
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(2, 4, fl.rx * 1.12, fl.ry * 1.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Crisp dark-navy comic outline + beveled ice ledge
+      ctx.fillStyle = '#7dd3fc';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-fl.rx, -fl.ry * 0.15);
+      ctx.lineTo(-fl.rx * 0.45, -fl.ry);
+      ctx.lineTo(fl.rx * 0.52, -fl.ry * 0.85);
+      ctx.lineTo(fl.rx, fl.ry * 0.08);
+      ctx.lineTo(fl.rx * 0.48, fl.ry);
+      ctx.lineTo(-fl.rx * 0.55, fl.ry * 0.88);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Bright powdery snow cap on top of ice floe
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.moveTo(-fl.rx * 0.82, -fl.ry * 0.18);
+      ctx.lineTo(-fl.rx * 0.38, -fl.ry * 0.82);
+      ctx.lineTo(fl.rx * 0.45, -fl.ry * 0.7);
+      ctx.lineTo(fl.rx * 0.82, -fl.ry * 0.02);
+      ctx.lineTo(fl.rx * 0.36, fl.ry * 0.62);
+      ctx.lineTo(-fl.rx * 0.44, fl.ry * 0.56);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  drawSnowfall(ctx, time, earthAlpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, earthAlpha);
+    // 36 gentle layered cartoon snowflakes drifting across the winter sky
+    for (let i = 0; i < 36; i++) {
+      const seed = i * 37.13 + 5.7;
+      const depth = i % 3 === 0 ? 1.35 : i % 3 === 1 ? 0.95 : 0.65;
+      const speedY = 38 + depth * 34;
+      const sy = ((time * speedY + (seed * 29) % WORLD_H) % (WORLD_H + 24)) - 12;
+      const baseX = ((seed * 61) % WORLD_W);
+      const sx = ((baseX + Math.sin(time * (1.2 + depth * 0.4) + seed) * (12 + depth * 8) - time * 8 * depth) % (WORLD_W + 20) + (WORLD_W + 20)) % (WORLD_W + 20) - 10;
+      const r = 1.4 + depth * 1.5;
+
+      if (depth > 1.2 && i % 6 === 0) {
+        // Crisp tiny 6-spoke crystal snowflake star
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.1;
+        ctx.lineCap = 'round';
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(time * 0.9 + seed);
+        for (let a = 0; a < 3; a++) {
+          const ang = (a / 3) * Math.PI;
+          const dx = Math.cos(ang) * (r + 1.4);
+          const dy = Math.sin(ang) * (r + 1.4);
+          ctx.beginPath();
+          ctx.moveTo(-dx, -dy);
+          ctx.lineTo(dx, dy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.48 + depth * 0.32).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   drawOcean(ctx, waterOffset, time, biome) {
     const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
     grad.addColorStop(0, lerpRgb(biome.top, biome.top, 0));
@@ -1071,7 +1239,7 @@ export class GameRenderer {
     }
   }
 
-  drawBoats(ctx, islandOffset, time) {
+  drawBoats(ctx, islandOffset, time, isXmas = false) {
     this._updateBoats(time);
     if (!this.boats) return;
 
@@ -1136,6 +1304,20 @@ export class GameRenderer {
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
         ctx.drawImage(sprite, -b.size / 2, -b.size / 2, b.size, b.size);
       }
+      if (isXmas) {
+        const bulbs = ['#ef4444', '#fde047', '#22c55e', '#38bdf8'];
+        for (let k = 0; k < 4; k++) {
+          const ly = -b.size * 0.24 + k * (b.size * 0.16);
+          const lx = (k % 2 === 0 ? -1 : 1) * b.size * 0.14;
+          const tw = 0.55 + 0.45 * Math.sin(time * 6 + b.seed + k * 1.7);
+          ctx.fillStyle = bulbs[k];
+          ctx.globalAlpha = tw;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
     }
 
@@ -1192,7 +1374,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawIslands(ctx, islandOffset, time, biome) {
+  drawIslands(ctx, islandOffset, time, biome, isXmas = false) {
     const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
     for (const isl of ISLAND_TEMPLATES) {
       const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 170;
@@ -1208,7 +1390,8 @@ export class GameRenderer {
         biome,
         isl.seed || 1,
         isl.lobes || 5,
-        !!isl.flipX
+        !!isl.flipX,
+        isXmas
       );
     }
   }
@@ -1323,20 +1506,81 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5, flipX = false) {
-    const sprite = this.islandSprites?.[type];
+  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5, flipX = false, isXmas = false) {
+    const sprite = isXmas ? this.xmasIslandSprites?.[type] : this.islandSprites?.[type];
     if (sprite && sprite.complete && sprite.naturalWidth > 0) {
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(rot);
-      if (flipX) ctx.scale(-1, 1);
+      // Keep cozy winter villages, snowmen, workshops, and castles upright (gentle tilt only)
+      ctx.rotate(isXmas ? rot * 0.12 : rot);
+      if (flipX && !isXmas) ctx.scale(-1, 1);
 
-      const drawSize = r * 2.55;
+      const drawSize = r * (isXmas ? 2.65 : 2.55);
 
-      // 1. Crisp Studio Comic-Book Island Sprite (with custom contour-hugging turquoise shoal & shoreline foam!)
+      // 1. Crisp Studio Comic-Book Island Sprite
       ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
 
-      // 3. Live Animated Landmark Details (so the illustrated islands breathe with the game world!)
+      // 2. Live Animated Landmark Details!
+      if (isXmas) {
+        if (type === 'lighthouse') {
+          // Rotating warm golden winter lighthouse beacon!
+          const lx = drawSize * 0.11;
+          const ly = -drawSize * 0.31;
+          const beamA = time * 1.45 + seed;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(beamA);
+          const bg = ctx.createLinearGradient(0, 0, drawSize * 0.44, 0);
+          bg.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+          bg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(drawSize * 0.44, -drawSize * 0.12);
+          ctx.lineTo(drawSize * 0.44, drawSize * 0.12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (type === 'village') {
+          // Twinkling colorful Christmas tree lights & star glow in the center plaza!
+          const tw = 0.65 + 0.35 * Math.sin(time * 5.2 + seed);
+          this._drawSparkleTwinkle(ctx, 0, -drawSize * 0.16, 6.2 * tw, '#fef08a');
+          const lightCols = ['#ef4444', '#fde047', '#38bdf8', '#22c55e'];
+          for (let k = 0; k < 4; k++) {
+            const p = 0.45 + 0.55 * Math.sin(time * 6.5 + seed + k * 1.6);
+            ctx.fillStyle = lightCols[k];
+            ctx.globalAlpha = p;
+            ctx.beginPath();
+            ctx.arc((k - 1.5) * drawSize * 0.04, -drawSize * 0.06 + (k % 2) * drawSize * 0.05, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        } else if (type === 'volcano') {
+          // Cozy rising white chimney smoke puffs from Santa's North Pole Workshop!
+          for (let k = 0; k < 3; k++) {
+            const prog = (time * 0.48 + k / 3 + seed * 0.1) % 1;
+            const sx = -drawSize * 0.07 + Math.sin(prog * 5 + k) * 5;
+            const sy = -drawSize * 0.18 - prog * drawSize * 0.18;
+            ctx.fillStyle = `rgba(255, 255, 255, ${((1 - prog) * 0.55).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.2 + prog * 5.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (type === 'pyramid') {
+          // Sparkling ice crystal diamond twinkles across the Polar Ice Castle spires!
+          const tw1 = Math.sin(time * 4.6 + seed);
+          const tw2 = Math.cos(time * 3.9 + seed * 1.4);
+          if (tw1 > 0.15) this._drawSparkleTwinkle(ctx, 0, -drawSize * 0.28, 5.5 * tw1, '#e0f2fe');
+          if (tw2 > 0.15) this._drawSparkleTwinkle(ctx, drawSize * 0.12, -drawSize * 0.1, 4.6 * tw2, '#fef08a');
+        } else if (type === 'cove' || type === 'atoll') {
+          // Frosty snow & candy crystal glint
+          const tw = Math.sin(time * 4.2 + seed);
+          if (tw > 0.2) this._drawSparkleTwinkle(ctx, drawSize * 0.06, -drawSize * 0.04, 5.0 * tw, '#ffffff');
+        }
+        ctx.restore();
+        return;
+      }
+
       if (type === 'lighthouse') {
         // Rotating golden lighthouse beacon sweeping gently across the coastal waters!
         const lx = -drawSize * 0.13;
@@ -1910,7 +2154,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawCloud(ctx, ent, time, biome, spaceFactor = 0, player = null) {
+  drawCloud(ctx, ent, time, biome, spaceFactor = 0, player = null, isXmas = false) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -2245,6 +2489,14 @@ export class GameRenderer {
     }
     ctx.restore(); // end face transform
 
+    // Christmas Theme: Festive Animated Holiday Hats, Glowing Christmas Lights & Reindeer Antlers!
+    if (isXmas) {
+      ctx.save();
+      ctx.scale(ent.flipX ? -1 : 1, 1);
+      this._drawCloudHolidayDecor(ctx, w, h, time, ent);
+      ctx.restore();
+    }
+
     // Outer Space Mode: Glossy Comic Fishbowl / Astronaut Space Helmet right over the cloud!
     if (spaceFactor > 0.25) {
       ctx.save();
@@ -2255,6 +2507,210 @@ export class GameRenderer {
     }
 
     ctx.restore();
+  }
+
+  _drawCloudHolidayDecor(ctx, w, h, time, ent) {
+    const seed = ent.seed || 0;
+    const style = Math.abs(Math.round(seed * 13.7)) % 4;
+    const sway = Math.sin(time * 5.2 + seed) * 0.08;
+
+    if (style === 0) {
+      // Style 0: Classic Fluffy Red Comic Santa Hat with Bouncy Swinging White Pom-Pom!
+      ctx.save();
+      ctx.translate(-w * 0.12, -h * 0.37);
+      ctx.rotate(-0.22 + sway * 0.6);
+      const s = Math.min(1.2, Math.max(0.76, w / 82));
+      ctx.scale(s, s);
+      const tipSwing = Math.sin(time * 6.4 + seed) * 4.2;
+
+      // Red conical hat body bending playfully to the side
+      ctx.fillStyle = '#0d253f';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 4.6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-19, 4);
+      ctx.quadraticCurveTo(-8, -26, 18 + tipSwing * 0.6, -24);
+      ctx.quadraticCurveTo(26 + tipSwing, -16, 25 + tipSwing, -6);
+      ctx.quadraticCurveTo(14, -10, 18, 4);
+      ctx.closePath();
+      ctx.stroke();
+
+      const hg = ctx.createLinearGradient(-16, -24, 20, 4);
+      hg.addColorStop(0, '#ff6b6b');
+      hg.addColorStop(0.5, '#ef4444');
+      hg.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = hg;
+      ctx.fill();
+
+      // Fluffy white fur brim
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-22, -1, 43, 11.5, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bouncy white pom-pom at hat tip
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(25 + tipSwing, -4, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (style === 1) {
+      // Style 1: Tangled String of Glowing Twinkling Christmas Lights Draped Across the Cloud!
+      ctx.save();
+      const yTop = -h * 0.28;
+      // Dark evergreen wire draped in a playful festoon curve
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.42, yTop + 6);
+      ctx.quadraticCurveTo(-w * 0.15, yTop - 6, 0, yTop + 3);
+      ctx.quadraticCurveTo(w * 0.18, yTop + 11, w * 0.42, yTop + 1);
+      ctx.stroke();
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 5 Alternating Glowing Holiday Bulbs!
+      const bulbs = [
+        { x: -w * 0.34, y: yTop + 3,  col: '#ef4444', glow: 'rgba(239, 68, 68, 0.72)' },
+        { x: -w * 0.17, y: yTop - 1,  col: '#fde047', glow: 'rgba(253, 224, 71, 0.78)' },
+        { x: 0,         y: yTop + 5,  col: '#22c55e', glow: 'rgba(34, 197, 94, 0.72)' },
+        { x: w * 0.18,  y: yTop + 8,  col: '#38bdf8', glow: 'rgba(56, 189, 248, 0.75)' },
+        { x: w * 0.34,  y: yTop + 4,  col: '#f472b6', glow: 'rgba(244, 114, 182, 0.72)' },
+      ];
+      for (let i = 0; i < bulbs.length; i++) {
+        const b = bulbs[i];
+        const phase = 0.52 + 0.48 * Math.sin(time * 6.2 + seed + i * 1.45);
+        // Soft luminous bulb halo
+        const bg = ctx.createRadialGradient(b.x, b.y + 4, 1, b.x, b.y + 4, 11 * phase);
+        bg.addColorStop(0, b.glow);
+        bg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(b.x, b.y + 4, 11 * phase, 0, Math.PI * 2); ctx.fill();
+
+        // Socket cap + teardrop comic bulb
+        ctx.fillStyle = '#0d253f';
+        ctx.fillRect(b.x - 2.2, b.y - 1, 4.4, 3);
+        ctx.fillStyle = b.col;
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y + 4.8, 3.6, 4.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Tiny bright bulb highlight dot
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.55 + phase * 0.4).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(b.x - 1.1, b.y + 3.2, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (style === 2) {
+      // Style 2: Bouncy Comic Reindeer Antlers + Glowing Shiny Red Rudolph Nose!
+      ctx.save();
+      const s = Math.min(1.18, Math.max(0.75, w / 84));
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(side * w * 0.24, -h * 0.34);
+        ctx.scale(side * s, s);
+        ctx.rotate(sway * 0.8);
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // Thick comic dark-navy outline pass
+        const traceAntler = () => {
+          ctx.beginPath();
+          ctx.moveTo(0, 4);
+          ctx.quadraticCurveTo(6, -10, 14, -22);
+          ctx.moveTo(6, -8);
+          ctx.lineTo(18, -12);
+          ctx.moveTo(9, -14);
+          ctx.lineTo(6, -24);
+        };
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 7.4;
+        traceAntler();
+        ctx.stroke();
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = 3.8;
+        traceAntler();
+        ctx.stroke();
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 1.4;
+        traceAntler();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Glowing Shiny Red Rudolph Nose right on the cloud's face!
+      const np = 0.72 + 0.28 * Math.sin(time * 7 + seed);
+      const ng = ctx.createRadialGradient(0, 2, 1, 0, 2, 12 * np);
+      ng.addColorStop(0, 'rgba(239, 68, 68, 0.72)');
+      ng.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.arc(0, 2, 12 * np, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.arc(0, 2, 4.8 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath(); ctx.arc(-1.5 * s, 0.6, 1.5 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else {
+      // Style 3: Pointy Festive Green & Red Elf Hat with Swinging Golden Jingle Bell & Holly!
+      ctx.save();
+      ctx.translate(w * 0.1, -h * 0.37);
+      ctx.rotate(0.18 + sway * 0.7);
+      const s = Math.min(1.18, Math.max(0.76, w / 84));
+      ctx.scale(s, s);
+      const bellSwing = Math.sin(time * 7.2 + seed) * 3.8;
+
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 4.4;
+      ctx.beginPath();
+      ctx.moveTo(-18, 4);
+      ctx.quadraticCurveTo(-4, -26, -24 + bellSwing, -20);
+      ctx.quadraticCurveTo(-10, -10, 18, 4);
+      ctx.closePath();
+      ctx.stroke();
+      const eg = ctx.createLinearGradient(-20, -24, 16, 4);
+      eg.addColorStop(0, '#4ade80');
+      eg.addColorStop(0.55, '#16a34a');
+      eg.addColorStop(1, '#14532d');
+      ctx.fillStyle = eg;
+      ctx.fill();
+
+      // Festive zig-zag red collar trim
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-20, 0);
+      ctx.lineTo(20, 0);
+      ctx.lineTo(15, 9);
+      ctx.lineTo(6, 4);
+      ctx.lineTo(0, 10);
+      ctx.lineTo(-7, 4);
+      ctx.lineTo(-15, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden jingle bell at the elf hat tip
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(-24 + bellSwing, -19, 5.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   _drawCloudSpaceHelmet(ctx, w, h, time, seed) {
@@ -2606,7 +3062,220 @@ export class GameRenderer {
     ctx.stroke();
   }
 
-  drawStormCloud(ctx, ent, time, spaceFactor = 0) {
+  drawBlizzardCloud(ctx, ent, time, spaceFactor = 0) {
+    ctx.save();
+    ctx.translate(ent.x, ent.y);
+
+    let zapState = ent.zapState;
+    let zapProgress = ent.zapProgress || 0;
+    if (!zapState) {
+      const cycle = (time + (ent.seed || 0) * 0.37) % 2.2;
+      if (cycle < 1.05) { zapState = 'idle'; zapProgress = cycle / 1.05; }
+      else if (cycle < 1.48) { zapState = 'charge'; zapProgress = (cycle - 1.05) / 0.43; }
+      else { zapState = 'strike'; zapProgress = (cycle - 1.48) / 0.72; }
+    }
+    const charging = zapState === 'charge';
+    const striking = zapState === 'strike';
+
+    if (charging || striking) {
+      const vib = striking ? 2.4 : 1.1 * zapProgress;
+      ctx.translate(Math.sin(time * 54 + ent.seed) * vib, Math.cos(time * 48 + ent.seed) * vib);
+    }
+    const pulse = 1 + Math.sin(time * (striking ? 16 : 6.5) + ent.seed) * (striking ? 0.05 : 0.025);
+    ctx.scale(pulse, pulse);
+
+    const w = ent.w;
+    const h = ent.h;
+    const r = Math.min(w, h) * 0.34;
+    const strikeReach = w * 0.75;
+
+    // 1. Swirling icy blizzard snow flurries blowing diagonally underneath
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+    for (let i = 0; i < 6; i++) {
+      const p = (time * 2.2 + i * 0.17 + ent.seed) % 1;
+      const fx = -w * 0.34 + i * (w * 0.14) - p * 14;
+      const fy = h * 0.22 + p * 30;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.8 + (i % 2) * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. 360° Freezing Blizzard Danger Aura (charge frost ring -> blazing 360° snow-squall!)
+    const auraR = striking ? strikeReach * 1.14 : charging ? w * (0.62 + zapProgress * 0.16) : w * 0.68;
+    const glow = ctx.createRadialGradient(0, 0, r * 0.35, 0, 0, auraR);
+    if (striking) {
+      glow.addColorStop(0, 'rgba(224, 242, 254, 0.68)');
+      glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.38)');
+      glow.addColorStop(0.85, 'rgba(14, 165, 233, 0.2)');
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    } else if (charging) {
+      glow.addColorStop(0, `rgba(186, 230, 253, ${0.24 + zapProgress * 0.36})`);
+      glow.addColorStop(0.7, `rgba(56, 189, 248, ${0.18 + zapProgress * 0.18})`);
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    } else {
+      glow.addColorStop(0, 'rgba(125, 211, 252, 0.3)');
+      glow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    }
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Charge telegraph rotating frost warning ring
+    if (charging) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(224, 242, 254, ${0.4 + zapProgress * 0.55})`;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, w * (0.52 + zapProgress * 0.22), time * 5.5, time * 5.5 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 3. Hanging Crystalline Comic Icicles along the bottom rim!
+    const icicles = [
+      { x: -w * 0.26, len: 14 },
+      { x: -w * 0.11, len: 18 },
+      { x:  w * 0.05, len: 15 },
+      { x:  w * 0.22, len: 17 },
+    ];
+    for (const ic of icicles) {
+      ctx.fillStyle = '#bae6fd';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ic.x - 5, h * 0.16);
+      ctx.lineTo(ic.x, h * 0.16 + ic.len);
+      ctx.lineTo(ic.x + 5, h * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // White specular ice glint on left edge of icicle
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(ic.x - 2.6, h * 0.18);
+      ctx.lineTo(ic.x - 0.6, h * 0.16 + ic.len * 0.72);
+      ctx.lineTo(ic.x + 0.5, h * 0.18);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 4. Frosted Glacial-Blue Comic Cloud Silhouette (bold dark-navy ink outline!)
+    const puffs = [
+      { x: -w * 0.30, y:  h * 0.04, rad: r * 0.90 },
+      { x: -w * 0.12, y: -h * 0.16, rad: r * 1.04 },
+      { x:  w * 0.12, y: -h * 0.14, rad: r * 1.00 },
+      { x:  w * 0.30, y:  h * 0.05, rad: r * 0.88 },
+      { x:  0,        y:  h * 0.12, rad: r * 0.94 },
+    ];
+    ctx.fillStyle = '#0d253f';
+    for (const p of puffs) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.rad + 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+    const bodyG = ctx.createLinearGradient(0, -h * 0.55, 0, h * 0.45);
+    bodyG.addColorStop(0, '#f0f9ff');
+    bodyG.addColorStop(0.45, '#7dd3fc');
+    bodyG.addColorStop(1, '#0284c7');
+    ctx.fillStyle = bodyG;
+    for (const p of puffs) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.rad, 0, Math.PI * 2); ctx.fill();
+    }
+    // Crisp frosty white top crest highlights
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    for (const p of puffs.slice(1, 3)) {
+      ctx.beginPath(); ctx.arc(p.x - 2, p.y - p.rad * 0.25, p.rad * 0.58, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 5. Grumpy Freezing Blizzard Face (icy furrowed brows, glowing frost eyes & puffing wind mouth!)
+    ctx.save();
+    const eyeCol = striking ? '#ffffff' : '#e0f2fe';
+    // Glowing frost eyes
+    ctx.fillStyle = '#0d253f';
+    ctx.beginPath(); ctx.ellipse(-10.5, -2, 5.2, 4.4, 0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(10.5, -2, 5.2, 4.4, -0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = eyeCol;
+    ctx.beginPath(); ctx.arc(-10.5, -2, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(10.5, -2, 2.6, 0, Math.PI * 2); ctx.fill();
+    // Frosted thick angry brows
+    ctx.strokeStyle = '#0d253f';
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-17, -9); ctx.lineTo(-5, -5.2);
+    ctx.moveTo(17, -9);  ctx.lineTo(5, -5.2);
+    ctx.stroke();
+    // Puffed cheeks blowing an icy O-mouth gale!
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+    ctx.beginPath(); ctx.arc(-14, 6.5, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(14, 6.5, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0d253f';
+    const mouthR = striking ? 5.6 : charging ? 4.4 : 3.4;
+    ctx.beginPath(); ctx.arc(0, 8.2, mouthR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#bae6fd';
+    ctx.beginPath(); ctx.arc(0, 8.2, mouthR * 0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 6. 360° BLIZZARD FREEZE BLAST! Swirling ice-crystal wind gusts + sharp frost spikes all around!
+    if (striking) {
+      const spin = time * 6.5 + (ent.seed || 0);
+      // Swirling concentric icy gale arcs
+      ctx.save();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+      ctx.lineWidth = 3.0;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a0 = spin + (i / 6) * Math.PI * 2;
+        const rad = strikeReach * (0.72 + (i % 2) * 0.2);
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, a0, a0 + 0.62);
+        ctx.stroke();
+      }
+      // 8 radiating crystalline frost shards + spinning snowflake bursts around the full 360° perimeter!
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + spin * 0.35;
+        const r0 = w * 0.36;
+        const r1 = strikeReach * (0.94 + Math.sin(time * 24 + i) * 0.08);
+        const mx = Math.cos(ang) * ((r0 + r1) * 0.5);
+        const my = Math.sin(ang) * ((r0 + r1) * 0.5);
+        const px = -Math.sin(ang) * 4.2;
+        const py = Math.cos(ang) * 4.2;
+
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#7dd3fc';
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+        ctx.lineTo(mx + px, my + py);
+        ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        ctx.lineTo(mx - px, my - py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Tiny glowing snowflake tip star
+        this._drawSparkleTwinkle(ctx, Math.cos(ang) * r1, Math.sin(ang) * r1, 4.5, '#ffffff');
+      }
+      ctx.restore();
+    }
+
+    if (spaceFactor > 0.25) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (spaceFactor - 0.25) / 0.5);
+      this._drawCloudSpaceHelmet(ctx, w, h, time, (ent.seed || 0) + 7);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawStormCloud(ctx, ent, time, spaceFactor = 0, isXmas = false) {
+    if (isXmas) {
+      this.drawBlizzardCloud(ctx, ent, time, spaceFactor);
+      return;
+    }
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -3027,7 +3696,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawPickup(ctx, ent, time) {
+  drawPickup(ctx, ent, time, isXmas = false) {
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -3228,6 +3897,44 @@ export class GameRenderer {
         if (tw2 > 0.1) {
           this._drawSparkleTwinkle(ctx, r * 0.65 * faceScale + halfT + 1.5, r * 0.56, 4.6 * tw2, '#fef08a');
         }
+      }
+
+      // 6. Christmas Mode: Fluffy Comic Snow Cap draped on top of the spinning coin + glittering snowflakes!
+      if (isXmas) {
+        ctx.save();
+        const capW = Math.max(5.5, r * 0.88 * Math.max(0.32, faceScale) + halfT * 0.85);
+        const capY = -r * 0.78;
+        // Fluffy comic white snow drift resting on the top rim of the coin
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 1.75;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-capW, capY + 2.5);
+        ctx.quadraticCurveTo(-capW * 0.72, capY - 5.2, -capW * 0.22, capY - 4.4);
+        ctx.quadraticCurveTo(capW * 0.12, capY - 6.2, capW * 0.58, capY - 4.0);
+        ctx.quadraticCurveTo(capW * 0.92, capY - 2.6, capW, capY + 2.4);
+        ctx.quadraticCurveTo(capW * 0.58, capY + 5.2, capW * 0.28, capY + 2.4);
+        ctx.quadraticCurveTo(0, capY + 5.8, -capW * 0.34, capY + 2.6);
+        ctx.quadraticCurveTo(-capW * 0.68, capY + 5.0, -capW, capY + 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Soft icy-cyan snow underside shading
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(0, capY + 1.8, capW * 0.62, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbiting tiny sparkling snowflakes drifting gently around the coin
+        for (let k = 0; k < 2; k++) {
+          const fa = time * 2.4 + ent.seed * 1.7 + k * Math.PI;
+          const fx = Math.cos(fa) * (r * 0.95 + 3.5);
+          const fy = Math.sin(fa) * (r * 0.72 + 2.5);
+          this._drawSparkleTwinkle(ctx, fx, fy, isBig ? 4.2 : 3.2, k === 0 ? '#ffffff' : '#bae6fd');
+        }
+        ctx.restore();
       }
     } else if (ent.kind === 'reserve') {
       // 3D Spinning Ruby-Red Reserve Fuel Medallion (slow readable spin!)
@@ -3976,17 +4683,18 @@ export class GameRenderer {
       ? 'jet'
       : 'normal';
 
-    if (charId === 'Balloon') this.drawBalloonCraft(ctx, mode, state.time);
+    if (state.isChristmas) this.drawSleighCraft(ctx, mode, state.time);
+    else if (charId === 'Balloon') this.drawBalloonCraft(ctx, mode, state.time);
     else if (charId === 'Unidentified') this.drawUfoCraft(ctx, mode, state.time);
     else this.drawBiplaneCraft(ctx, charId === 'Pinkie', mode, state.time);
 
     // Cute Glass Fishbowl Space Helmet over SwishFish's head while flying in Outer Space!
     const sf = state.spaceFactor || 0;
-    if (sf > 0.35 && charId !== 'Unidentified') {
+    if (sf > 0.35 && (state.isChristmas || charId !== 'Unidentified')) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (sf - 0.35) / 0.45);
-      const hy = charId === 'Balloon' ? 22 : 3;
-      const hr = charId === 'Balloon' ? 11.5 : 13.5;
+      const hy = state.isChristmas ? 11 : charId === 'Balloon' ? 22 : 3;
+      const hr = charId === 'Balloon' && !state.isChristmas ? 11.5 : 13.5;
       const hg = ctx.createRadialGradient(-3.5, hy - 4, 1.5, 0, hy, hr);
       hg.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
       hg.addColorStop(0.7, 'rgba(125, 211, 252, 0.12)');
@@ -4027,6 +4735,349 @@ export class GameRenderer {
     }
 
     ctx.restore();
+  }
+
+  drawSleighCraft(ctx, mode, time) {
+    // Festive Power-Mode Sleigh Paint Overrides (Classic Candy Red / Emerald PowerPack / Gold Magnet / Ice-Gold Jet)
+    let hi = '#ff8577';
+    let main = '#dc2626';
+    let shade = '#991b1b';
+    let trim = '#facc15';
+    if (mode === 'powerpack') {
+      hi = '#86efac'; main = '#16a34a'; shade = '#14532d'; trim = '#fef08a';
+    } else if (mode === 'magnet') {
+      hi = '#fef9c3'; main = '#f59e0b'; shade = '#b45309'; trim = '#ffffff';
+    } else if (mode === 'jet') {
+      hi = '#bae6fd'; main = '#0ea5e9'; shade = '#0369a1'; trim = '#fef08a';
+    }
+
+    const strokeDark = '#0d253f';
+
+    // 1. TWO ANIMATED GALLOPING REINDEER IN FRONT (Rudolph on right-front, Dasher on left-front!)
+    const drawReindeer = (rx, baseY, phaseOffset, isRudolph) => {
+      const gallop = Math.sin(time * 15 + phaseOffset);
+      const gallop2 = Math.cos(time * 15 + phaseOffset);
+      const yBob = gallop * 2.3;
+      const bodyPitch = gallop2 * 0.045;
+
+      ctx.save();
+      ctx.translate(rx, baseY + yBob);
+      ctx.rotate(bodyPitch);
+
+      // Animated kicking hooves / legs extending cleanly from shoulders & haunches
+      const fLeg = gallop * 4.5;
+      const bLeg = -gallop * 4.5;
+      ctx.lineCap = 'round';
+      for (const [lx, ly, dy] of [
+        [-4.5, -5, -4 + fLeg],
+        [ 4.5, -5, -4 - fLeg * 0.6],
+        [-4.5,  8,  5 + bLeg],
+        [ 4.5,  8,  5 - bLeg * 0.6],
+      ]) {
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly + dy); ctx.stroke();
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        // Little black hoof tip
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(lx, ly + dy, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Fluffy wagging cream tail
+      const tailWag = Math.sin(time * 18 + phaseOffset) * 2.0;
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(tailWag * 0.4, 12.2, 2.8, 3.6, tailWag * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Reindeer torso (warm chestnut-brown cel-shaded oval with dark-navy comic outline)
+      ctx.fillStyle = strokeDark;
+      ctx.beginPath(); ctx.ellipse(0, 1.5, 7.6, 12.2, 0, 0, Math.PI * 2); ctx.fill();
+      const rg = ctx.createLinearGradient(-6, -10, 6, 12);
+      rg.addColorStop(0, '#d97706');
+      rg.addColorStop(0.55, '#b45309');
+      rg.addColorStop(1, '#78350f');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.ellipse(0, 1.5, 5.8, 10.4, 0, 0, Math.PI * 2); ctx.fill();
+      // Cream back highlight stripe
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.48)';
+      ctx.beginPath(); ctx.ellipse(-1.2, 0.5, 2.4, 6.2, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Festive Red & Gold Jingle Collar!
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 4.4;
+      ctx.beginPath(); ctx.moveTo(-5.2, -5.5); ctx.quadraticCurveTo(0, -3.2, 5.2, -5.5); ctx.stroke();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(0, -4.2, 1.7, 0, Math.PI * 2); ctx.fill();
+
+      // Reindeer head & expressive ears
+      ctx.fillStyle = strokeDark;
+      ctx.beginPath(); ctx.ellipse(-5.8, -9.5, 3.8, 2.1, -0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse( 5.8, -9.5, 3.8, 2.1,  0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath(); ctx.ellipse(-5.6, -9.5, 2.4, 1.1, -0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse( 5.6, -9.5, 2.4, 1.1,  0.45, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = strokeDark;
+      ctx.beginPath(); ctx.ellipse(0, -11.5, 5.6, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c26d18';
+      ctx.beginPath(); ctx.ellipse(0, -11.5, 4.1, 5.3, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Bouncy branching comic Antlers!
+      const antSway = Math.sin(time * 15 + phaseOffset) * 0.08;
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.translate(s * 3.2, -9.2);
+        ctx.scale(s, 1);
+        ctx.rotate(antSway);
+        const traceAnt = () => {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(5.5, -2.5, 9.2, -7.2);
+          ctx.moveTo(4.2, -2.6);
+          ctx.lineTo(8.8, -1.8);
+          ctx.moveTo(6.2, -4.6);
+          ctx.lineTo(5.4, -8.5);
+        };
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = 3.8;
+        ctx.lineCap = 'round';
+        traceAnt(); ctx.stroke();
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.7;
+        traceAnt(); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Snout nose — GLOWING SHINY RED RUDOLPH NOSE on lead reindeer!
+      if (isRudolph) {
+        const glowR = 9.5 + Math.sin(time * 10) * 2.2;
+        const ng = ctx.createRadialGradient(0, -17.5, 1, 0, -17.5, glowR);
+        ng.addColorStop(0, 'rgba(239, 68, 68, 0.88)');
+        ng.addColorStop(0.55, 'rgba(248, 113, 113, 0.38)');
+        ng.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = ng;
+        ctx.beginPath(); ctx.arc(0, -17.5, glowR, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, -17.2, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-0.9, -18.0, 1.0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(0, -16.8, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.restore();
+    };
+
+    // 2. TAUT ANIMATED GOLDEN LEATHER REINS connecting Reindeer back to SwishFish!
+    const rWaveL = Math.sin(time * 15) * 2.3;
+    const rWaveR = Math.sin(time * 15 + Math.PI) * 2.3;
+    ctx.save();
+    ctx.lineCap = 'round';
+    const traceReins = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13.5, -24 + rWaveL);
+      ctx.quadraticCurveTo(-12, -8, -7, 8);
+      ctx.moveTo( 13.5, -24 + rWaveR);
+      ctx.quadraticCurveTo( 12, -8,  7, 8);
+      // Cross-harness bar between reindeer
+      ctx.moveTo(-11, -24 + rWaveL);
+      ctx.lineTo( 11, -24 + rWaveR);
+    };
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 3.4;
+    traceReins(); ctx.stroke();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.5;
+    traceReins(); ctx.stroke();
+    ctx.restore();
+
+    // Draw Dasher (left) and Rudolph (right, slightly ahead!)
+    drawReindeer(-13.5, -27, 0, false);
+    drawReindeer( 13.5, -30, Math.PI, true);
+
+    // 3. GLEAMING CURVED GOLDEN SLEIGH RUNNERS (left & right ski rails with scrolled front tips!)
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const traceRunner = () => {
+        ctx.beginPath();
+        ctx.moveTo(18.5, 35);
+        ctx.lineTo(18.5, -4);
+        ctx.quadraticCurveTo(18.5, -13, 12.5, -12.5);
+        // Cross struts tying runner into sleigh hull
+        ctx.moveTo(18.5, 24); ctx.lineTo(13, 24);
+        ctx.moveTo(18.5,  6); ctx.lineTo(13,  6);
+      };
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 6.2;
+      traceRunner(); ctx.stroke();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.2;
+      traceRunner(); ctx.stroke();
+      ctx.strokeStyle = '#fef9c3';
+      ctx.lineWidth = 1.2;
+      traceRunner(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. CLASSIC COMIC-BOOK CRIMSON & GOLD SANTA SLEIGH BODY!
+    // Outer thick dark-navy comic contour
+    ctx.fillStyle = strokeDark;
+    ctx.beginPath();
+    ctx.roundRect(-16.5, -6.5, 33, 41.5, [13, 13, 11, 11]);
+    ctx.fill();
+
+    // Cel-shaded candy-red wooden hull
+    const hullG = ctx.createLinearGradient(-15, -4, 15, 32);
+    hullG.addColorStop(0, hi);
+    hullG.addColorStop(0.5, main);
+    hullG.addColorStop(1, shade);
+    ctx.fillStyle = hullG;
+    ctx.beginPath();
+    ctx.roundRect(-13.8, -3.8, 27.6, 36.2, [10.5, 10.5, 8.5, 8.5]);
+    ctx.fill();
+
+    // Glossy golden side trim rails & scrolled nose accent
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-12.2, -2.2, 24.4, 33, [9, 9, 7, 7]);
+    ctx.stroke();
+
+    // Cozy dark velvet interior cabin recess
+    ctx.fillStyle = '#1e1b4b';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-10.2, 2.5, 20.4, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Plush white snowy-fur dashboard trim along the front prow
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-12.2, -3.2, 24.4, 6.2, 3.1);
+    ctx.fill();
+    ctx.stroke();
+
+    // 5. OVERFLOWING TOY SACK & WRAPPED COMIC PRESENTS in the back of the sleigh!
+    // Brown burlap gift sack
+    ctx.fillStyle = '#92400e';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 24.5, 11.2, 7.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 3 Tiny Colorful Wrapped Presents peeking out of Santa's sack!
+    const gifts = [
+      { x: -6.2, y: 21.5, w: 7.4, h: 6.4, col: '#22c55e', rib: '#fde047', rot: -0.18 },
+      { x:  5.8, y: 21.8, w: 7.2, h: 6.4, col: '#38bdf8', rib: '#ef4444', rot:  0.22 },
+      { x:  0.0, y: 25.0, w: 7.6, h: 6.2, col: '#fde047', rib: '#ef4444', rot:  0.04 },
+    ];
+    for (const g of gifts) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.rot);
+      ctx.fillStyle = g.col;
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-g.w / 2, -g.h / 2, g.w, g.h, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = g.rib;
+      ctx.fillRect(-1.0, -g.h / 2 + 0.6, 2.0, g.h - 1.2);
+      ctx.fillRect(-g.w / 2 + 0.6, -1.0, g.w - 1.2, 2.0);
+      ctx.restore();
+    }
+
+    // 6. SWISHFISH PILOT IN SLEIGH WEARING A JAUNTY RED & WHITE SANTA HAT + FLUTTERING SCARF!
+    // Fluttering white scarf ribbon trailing playfully behind
+    const scarfW1 = Math.sin(time * 16) * 3.2;
+    const scarfW2 = Math.cos(time * 14) * 3.8;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(4, 14);
+    ctx.quadraticCurveTo(9 + scarfW1, 21, 5 + scarfW2, 28);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.0;
+    ctx.stroke();
+    ctx.restore();
+
+    // SwishFish cartoon head (faithful silver-blue rounded comic fish head peeking up!)
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 11.2, 7.2, 8.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Cute aviator goggles resting just under the Santa hat brim
+    ctx.fillStyle = '#bae6fd';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(-3.2, 8.0, 2.5, 1.9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse( 3.2, 8.0, 2.5, 1.9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Jaunty Red Comic Santa Hat perched on SwishFish's head with swinging pom-pom!
+    const pomSwing = Math.sin(time * 11) * 2.8;
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 1.9;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-7.2, 11.5);
+    ctx.quadraticCurveTo(0, 6.5, 7.2, 11.5);
+    ctx.quadraticCurveTo(6.0, 18.5, -2.5 + pomSwing, 20.5);
+    ctx.quadraticCurveTo(-7.5, 17.5, -7.2, 11.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluffy white Santa hat fur brim
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-8.2, 9.2, 16.4, 4.2, 2.1);
+    ctx.fill();
+    ctx.stroke();
+
+    // Swinging fluffy white Santa hat pom-pom!
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-2.5 + pomSwing, 20.8, 2.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle magical golden stardust glint off the sleigh runners
+    const gl = Math.sin(time * 8);
+    if (gl > 0.1) {
+      this._drawSparkleTwinkle(ctx, -18.5, 34, 4.4 * gl, '#fef08a');
+    }
+    if (-gl > 0.1) {
+      this._drawSparkleTwinkle(ctx, 18.5, 34, 4.4 * (-gl), '#ffffff');
+    }
   }
 
   drawBiplaneCraft(ctx, isPink, mode, time) {
@@ -4646,11 +5697,12 @@ export class GameRenderer {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    ctx.translate(w / 2, h / 2 + 2);
-    const scale = Math.min(w, h) / 108;
+    ctx.translate(w / 2, h / 2 + (charId === 'Sleigh' ? 4 : 2));
+    const scale = Math.min(w, h) / (charId === 'Sleigh' ? 116 : 108);
     ctx.scale(scale, scale);
     const dummy = GameRenderer.prototype;
-    if (charId === 'Balloon') dummy.drawBalloonCraft.call(dummy, ctx, 'normal', time);
+    if (charId === 'Sleigh') dummy.drawSleighCraft.call(dummy, ctx, 'normal', time);
+    else if (charId === 'Balloon') dummy.drawBalloonCraft.call(dummy, ctx, 'normal', time);
     else if (charId === 'Unidentified') dummy.drawUfoCraft.call(dummy, ctx, 'normal', time);
     else dummy.drawBiplaneCraft.call(dummy, ctx, charId === 'Pinkie', 'normal', time);
     ctx.restore();

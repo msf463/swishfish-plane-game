@@ -397,6 +397,19 @@ export class AudioManager {
         this._noise(0.22, 0.24, 1200, 'bandpass');
         this._tone(420, 'sawtooth', 0.16, 0.22, now, 95);
         break;
+      case 'sleighBell':
+        // Bright shimmering comic sleigh bells!
+        this._tone(2093, 'sine', 0.08, 0.14, now);
+        this._tone(2637, 'triangle', 0.06, 0.16, now + 0.03);
+        this._tone(3136, 'sine', 0.06, 0.18, now + 0.06);
+        this._noise(0.055, 0.14, 5200, 'highpass');
+        break;
+      case 'blizzard':
+        // Icy swirling winter gale + crystalline frost chime
+        this._noise(0.28, 0.52, 1450, 'bandpass');
+        this._tone(1760, 'sine', 0.09, 0.18, now, 880);
+        this._tone(1318.5, 'triangle', 0.09, 0.26, now + 0.07, 523.25);
+        break;
       default:
         this._tone(520, 'sine', 0.1, 0.08, now);
     }

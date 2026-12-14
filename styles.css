@@ -47,6 +47,11 @@ html, body {
     background-image: none;
   }
 
+  html.sf-xmas,
+  html.sf-xmas body {
+    background-color: #164672;
+  }
+
   html.sf-in-space,
   html.sf-in-space body {
     background-color: #05081d;
@@ -950,6 +955,22 @@ html, body {
   border-color: #0d253f;
   box-shadow: 0 3px 0 #0d253f, inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.sf-store-tabs {
+  gap: 5px;
+}
+
+.sf-store-tabs .sf-tab-pill {
+  padding: 7px 5px;
+  font-size: 11px;
+  gap: 3px;
+}
+
+.sf-store-tabs .sf-ico.coin-btn {
+  width: 17px;
+  height: 17px;
+  margin: -2px 0;
 }
 
 .sf-card {
@@ -1977,6 +1998,10 @@ html, body {
     background-clip: text;
   }
 
+  html.sf-xmas .sf-ios-status-strip {
+    background-color: #1e5b8c;
+  }
+
   html.sf-in-space .sf-ios-status-strip {
     background-color: #05081d;
   }
@@ -1998,6 +2023,11 @@ html, body {
     min-height: 100%;
     overflow: hidden;
     background: #119dbb;
+  }
+
+  html.sf-xmas,
+  html.sf-xmas body {
+    background: #1e5b8c;
   }
 
   html.sf-in-space,
@@ -2075,6 +2105,11 @@ html.sf-standalone body {
   background: #119dbb;
 }
 
+html.sf-standalone.sf-xmas,
+html.sf-standalone.sf-xmas body {
+  background: #1e5b8c;
+}
+
 html.sf-standalone.sf-in-space,
 html.sf-standalone.sf-in-space body {
   background: #05081d;
@@ -2129,3 +2164,343 @@ html.sf-standalone .sf-splash {
 html.sf-standalone .sf-tutorial-overlay.compact {
   padding-top: calc(env(safe-area-inset-top, 0px) * 1.65 + 86px);
 }
+
+/* =========================================================================
+   CHRISTMAS WONDERLAND THEME — Store Card, Hangar Card, Banner & Holiday UI
+   ========================================================================= */
+
+/* Store Theme Showcase Card */
+.sf-theme-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(185, 28, 28, 0.28) 0%, rgba(15, 58, 94, 0.72) 52%, rgba(20, 83, 45, 0.34) 100%);
+  border: 2px solid rgba(254, 240, 138, 0.48);
+  box-shadow: 0 8px 20px rgba(4, 18, 38, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+
+.sf-theme-card.active {
+  border-color: #fde047;
+  box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.45), 0 10px 24px rgba(185, 28, 28, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.34);
+}
+
+.sf-theme-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sf-theme-preview-wrap {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  border: 2.2px solid #0d253f;
+  background: radial-gradient(circle at 50% 42%, #38bdf8 0%, #1e5b8c 65%, #0f2d4d 100%);
+  box-shadow: 0 4px 0 #0d253f, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sf-theme-preview {
+  width: 82px;
+  height: 82px;
+  display: block;
+}
+
+.sf-theme-head {
+  min-width: 0;
+  flex: 1;
+}
+
+.sf-theme-head .sf-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+}
+
+.sf-xmas-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+  color: #ffffff;
+  border: 1.5px solid #0d253f;
+  font-weight: 900;
+}
+
+.sf-theme-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.sf-theme-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(224, 242, 254, 0.32);
+  color: #f0f9ff;
+}
+
+/* Hangar Christmas Toggle Card */
+.sf-xmas-hangar-card {
+  border: 1.8px solid rgba(253, 224, 71, 0.42);
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.22) 0%, rgba(15, 58, 94, 0.56) 60%, rgba(21, 128, 61, 0.24) 100%);
+}
+
+.sf-xmas-hangar-card.active {
+  border-color: #fde047;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.18);
+}
+
+.sf-xmas-hangar-preview {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  border: 2px solid #0d253f;
+  background: radial-gradient(circle at 50% 42%, #38bdf8 0%, #1e5b8c 72%, #0f2d4d 100%);
+}
+
+/* Swap airplane icon for Santa Sleigh icon on Play/Launch/Fly Again buttons in Christmas mode */
+.sf-ico-xmas {
+  display: none;
+}
+
+html.sf-xmas .sf-ico-normal {
+  display: none;
+}
+
+html.sf-xmas .sf-ico-xmas {
+  display: block;
+}
+
+/* Main Menu Festive Ribbon Pill (hidden by default; shown centered when html.sf-xmas is active) */
+.sf-xmas-banner {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  margin: -6px auto 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2.2px solid #0d253f;
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  color: #fef9c3;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1.5px 0 #0d253f;
+  box-shadow:
+    0 3.5px 0 #0d253f,
+    0 6px 14px rgba(13, 37, 63, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+}
+
+html.sf-xmas .sf-xmas-banner {
+  display: flex;
+  animation: sfXmasBannerPop 0.45s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes sfXmasBannerPop {
+  from { transform: translateY(-6px) scale(0.9); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* ---- Full Comic-Book Holiday Flavor Across ALL Buttons & Menus when html.sf-xmas is ON ---- */
+
+html.sf-xmas .sf-stage {
+  background: #1e5b8c;
+}
+
+html.sf-xmas .sf-menu {
+  background: linear-gradient(180deg, rgba(12, 34, 64, 0) 0%, rgba(12, 34, 64, 0) 58%, rgba(15, 42, 74, 0.5) 100%);
+}
+
+/* Snow-dusted top-bar & wallet stat chips */
+html.sf-xmas .sf-stat-chip {
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.92) 0%, rgba(127, 29, 29, 0.95) 100%);
+  border-color: #0d253f;
+  box-shadow:
+    0 3px 0 #0d253f,
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -2px 0 rgba(69, 10, 10, 0.4);
+}
+
+html.sf-xmas .sf-chip-btn {
+  background: linear-gradient(180deg, #16a34a 0%, #166534 100%);
+}
+
+html.sf-xmas .sf-cloud-chip.signed-in {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+}
+
+/* Glossy Snow-Capped Holiday Comic Buttons */
+html.sf-xmas .sf-btn::before {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  border-radius: 13px 13px 45% 45% / 9px 9px 100% 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(224, 242, 254, 0.72) 55%, rgba(255, 255, 255, 0) 100%);
+}
+
+/* Play Now / Fly Again — Festive Evergreen Pine with Candy-Cane Border Trim & Snow Cap */
+html.sf-xmas .sf-btn.play-big {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.08) 0 10px,
+      rgba(239, 68, 68, 0.08) 10px 20px
+    ),
+    linear-gradient(180deg, #22c55e 0%, #15803d 54%, #14532d 100%);
+  border-color: #0d253f;
+  color: #ffffff;
+  text-shadow: 0 2.5px 0 #0d253f, 0 0 12px rgba(254, 240, 138, 0.45);
+  box-shadow:
+    0 6px 0 #0d253f,
+    0 12px 24px rgba(15, 68, 42, 0.45),
+    inset 0 -4px 0 rgba(5, 46, 22, 0.42),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Primary Buttons (Store / Buy / Save) — Santa Crimson & Gold Trim */
+html.sf-xmas .sf-btn.primary {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 48%, #991b1b 100%);
+  color: #fef9c3;
+  text-shadow: 0 2px 0 #0d253f;
+  box-shadow:
+    0 5px 0 #0d253f,
+    0 9px 18px rgba(127, 29, 29, 0.38),
+    inset 0 -3px 0 rgba(69, 10, 10, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* Secondary Buttons (The Hangar / Sync) — Frosty Glacier Ice Blue */
+html.sf-xmas .sf-btn.secondary {
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 46%, #0369a1 100%);
+  color: #ffffff;
+  text-shadow: 0 2px 0 #0d253f;
+}
+
+/* Ghost Buttons (Ranks / Guide / Trophies / Back / Menu) — Midnight Winter Pine */
+html.sf-xmas .sf-btn.ghost {
+  background: linear-gradient(180deg, #1f5c4e 0%, #134038 56%, #0c2b26 100%);
+  color: #f0fdf4;
+  border-color: #0d253f;
+  box-shadow:
+    0 4px 0 #0d253f,
+    0 7px 14px rgba(4, 18, 38, 0.38),
+    inset 0 -3px 0 rgba(6, 24, 20, 0.45),
+    inset 0 2px 0 rgba(224, 242, 254, 0.55);
+}
+
+html.sf-xmas .sf-btn.ghost::before {
+  background: linear-gradient(180deg, rgba(240, 249, 255, 0.72) 0%, rgba(224, 242, 254, 0.2) 60%, rgba(255, 255, 255, 0) 100%);
+}
+
+/* Modal / Sheet Screens — Cozy Winter Pine & Frost Backdrop with Twinkling Holiday Lights Garland */
+html.sf-xmas .sf-modal-screen {
+  background: linear-gradient(180deg, rgba(13, 52, 82, 0.95) 0%, rgba(14, 38, 48, 0.97) 58%, rgba(26, 20, 34, 0.97) 100%);
+}
+
+html.sf-xmas .sf-sheet-header {
+  position: relative;
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(254, 240, 138, 0.28);
+}
+
+/* Twinkling Christmas light bulbs strung beneath every modal header */
+html.sf-xmas .sf-sheet-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 10px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle 3.8px at 12px 5px, #ff4d4d 0 65%, transparent 72%),
+    radial-gradient(circle 3.8px at 36px 5px, #fde047 0 65%, transparent 72%),
+    radial-gradient(circle 3.8px at 60px 5px, #4ade80 0 65%, transparent 72%),
+    radial-gradient(circle 3.8px at 84px 5px, #38bdf8 0 65%, transparent 72%);
+  background-size: 96px 10px;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 0 4px rgba(253, 224, 71, 0.7));
+  animation: sfXmasLightsTwinkle 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes sfXmasLightsTwinkle {
+  0% { opacity: 0.72; filter: drop-shadow(0 0 3px rgba(253, 224, 71, 0.55)); }
+  100% { opacity: 1; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)); }
+}
+
+/* Festive Holiday Tabs & Segmented Toggles */
+html.sf-xmas .sf-tab-pill {
+  background: linear-gradient(180deg, #1b4d44 0%, #0f332e 100%);
+  color: #ecfdf5;
+  box-shadow: 0 3px 0 #0d253f, inset 0 1.8px 0 rgba(240, 249, 255, 0.55);
+}
+
+html.sf-xmas .sf-tab-pill.active {
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 52%, #991b1b 100%);
+  color: #fef9c3;
+  text-shadow: 0 1.5px 0 #0d253f;
+  box-shadow: 0 3px 0 #0d253f, inset 0 2px 0 rgba(255, 255, 255, 0.72);
+}
+
+html.sf-xmas .sf-seg {
+  background: rgba(11, 35, 38, 0.88);
+}
+
+html.sf-xmas .sf-seg button.on {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  color: #fef9c3;
+  text-shadow: 0 1px 0 #0d253f;
+}
+
+/* Frosted Snow-Dusted Cards & Banners */
+html.sf-xmas .sf-card {
+  background: linear-gradient(180deg, rgba(240, 249, 255, 0.13) 0%, rgba(15, 45, 72, 0.42) 100%);
+  border-color: rgba(224, 242, 254, 0.3);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.24);
+}
+
+html.sf-xmas .sf-info-banner {
+  background: rgba(22, 163, 74, 0.18);
+  border-color: rgba(134, 239, 172, 0.42);
+  color: #ecfdf5;
+}
+
+html.sf-xmas .sf-toast {
+  background: linear-gradient(135deg, #7f1d1d 0%, #14532d 100%);
+  border-color: #fde047;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Frost-trimmed Live HUD Boxes */
+html.sf-xmas .sf-score-box,
+html.sf-xmas .sf-fuel-box {
+  background: rgba(13, 45, 76, 0.74);
+  border-color: rgba(224, 242, 254, 0.48);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+html.sf-xmas .sf-gameover-screen.xmas-go .sf-go-panel {
+  border-color: rgba(254, 240, 138, 0.52);
+  background: rgba(15, 42, 68, 0.84);
+  box-shadow: 0 14px 32px rgba(2, 32, 58, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+html.sf-xmas .sf-gameover-screen.xmas-go .sf-go-badge {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  color: #fef9c3;
+}
+

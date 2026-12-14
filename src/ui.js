@@ -12,8 +12,9 @@ import {
   ACHIEVEMENTS,
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
-} from './constants.js?v=2';
-import { GameRenderer } from './renderer.js?v=2';
+  THEMES,
+} from './constants.js?v=3';
+import { GameRenderer } from './renderer.js?v=3';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -46,6 +47,7 @@ export class UIController {
 
     this._bindDomRefs();
     this._bindEvents();
+    this.engine.syncThemeFromStorage?.();
     this.showSplash();
   }
 
@@ -436,6 +438,12 @@ export class UIController {
       case 'buyOrEquipChar':
         this._buyOrEquipCharacter(param);
         break;
+      case 'buyTheme':
+        this._buyTheme(param);
+        break;
+      case 'toggleChristmas':
+        this._toggleChristmasTheme(param);
+        break;
       case 'claimOffer':
         this._claimOffer(param);
         break;
@@ -759,13 +767,16 @@ export class UIController {
       </div>`;
     }).join('');
 
+    const isXmas = this.storage.isChristmasActive();
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
+    const craftName = isXmas ? "Santa's Sleigh & Reindeer" : charDef.name;
+    const craftPreviewId = isXmas ? 'Sleigh' : charDef.id;
     this.el.preflightBody.innerHTML = `
       <div class="sf-preflight-pilot">
         <canvas id="preflightCharCanvas" width="68" height="68"></canvas>
         <div>
-          <div class="sf-label-xs">ACTIVE CRAFT</div>
-          <div class="sf-pilot-name">${charDef.name}</div>
+          <div class="sf-label-xs">${isXmas ? 'HOLIDAY CRAFT' : 'ACTIVE CRAFT'}</div>
+          <div class="sf-pilot-name">${craftName}</div>
           <div class="sf-pilot-sub">${d.speedMode === SPEED_MODES.SUPER_FAST ? 'Super Fast' : 'Fast'} • ${d.controlMode === CONTROL_MODES.AUTO ? 'Auto Tilt' : 'Manual Drag'}</div>
         </div>
       </div>
@@ -775,7 +786,7 @@ export class UIController {
       <div class="sf-grid-list">${upgHtml}</div>
     `;
     const pc = this.root.querySelector('#preflightCharCanvas');
-    if (pc) GameRenderer.drawCharacterPreview(pc, charDef.id, 0);
+    if (pc) GameRenderer.drawCharacterPreview(pc, craftPreviewId, 0.4);
 
     // Smooth auto-launch bar (1.4s — snappier than 2011's 3s, plus instant Launch Now button!)
     this._clearPreflightTimer();
@@ -1033,11 +1044,14 @@ export class UIController {
     this.lastGameOver = res;
     const isCloud = res.reason === 'cloud';
     const inSpace = Boolean(res.inSpace || (res.score || 0) >= SPACE_WORLD_SCORE);
+    const isXmas = this.storage.isChristmasActive();
     const cause = res.cause || res.reason;
 
     if (typeof document !== 'undefined') {
       document.documentElement.classList.toggle('sf-in-space', inSpace);
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', inSpace ? '#05081d' : '#119dbb');
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', inSpace ? '#05081d' : isXmas ? '#1e5b8c' : '#119dbb');
     }
 
     this.el.gameover.classList.remove(
@@ -1047,7 +1061,8 @@ export class UIController {
       'in-space',
       'space-cloud',
       'space-fuel',
-      'space-alien'
+      'space-alien',
+      'xmas-go'
     );
 
     if (inSpace) {
@@ -1086,9 +1101,16 @@ export class UIController {
       this.el.gameover.style.backgroundPosition = '';
       this.el.gameover.style.backgroundImage = '';
       this.el.gameover.classList.add(isCloud ? 'cloud' : 'fuel');
-      this.el.goBadge.innerHTML = isCloud
-        ? `${svgIco('cloud', 'xs')}<span>CLOUD CRASH</span>`
-        : `${svgIco('bolt', 'xs')}<span>OUT OF FUEL</span>`;
+      if (isXmas) this.el.gameover.classList.add('xmas-go');
+      if (isXmas) {
+        this.el.goBadge.innerHTML = isCloud
+          ? `${svgIco('snowflake', 'xs')}<span>SNOWY CRASH</span>`
+          : `${svgIco('snowflake', 'xs')}<span>OUT OF FUEL</span>`;
+      } else {
+        this.el.goBadge.innerHTML = isCloud
+          ? `${svgIco('cloud', 'xs')}<span>CLOUD CRASH</span>`
+          : `${svgIco('bolt', 'xs')}<span>OUT OF FUEL</span>`;
+      }
       this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
       this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
     }
@@ -1261,17 +1283,25 @@ export class UIController {
         GameRenderer.drawUtilityPreview(cv, cv.dataset.utility);
       }
     } else if (this.storeTab === 'characters') {
-      this.el.storeContent.innerHTML = CHARACTERS.map((c) => {
-        const owned = !!d.ownedCharacters[c.id];
-        const equipped = d.selectedCharacter === c.id;
-        const canAfford = d.tokens >= c.price;
-        const btnText = equipped
-          ? 'Equipped'
-          : owned
-          ? 'Equip'
-          : `<span>Unlock</span>${svgIco('coin', 'coin-btn')}<span>${c.price.toLocaleString()}</span>`;
-        const btnCls = equipped ? 'success' : owned || canAfford ? 'primary' : 'disabled';
-        return `
+      const xmasBanner = this.storage.isChristmasActive()
+        ? `<div class="sf-info-banner" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+             <span><b>Christmas Theme is ON:</b> You're flying <b>Santa's Sleigh &amp; Reindeer</b>! Turn it off anytime in The Hangar to fly your Fleet aircraft.</span>
+             <button class="sf-btn ghost sm" data-action="toggleChristmas" data-param="0">Turn Off</button>
+           </div>`
+        : '';
+      this.el.storeContent.innerHTML =
+        xmasBanner +
+        CHARACTERS.map((c) => {
+          const owned = !!d.ownedCharacters[c.id];
+          const equipped = d.selectedCharacter === c.id;
+          const canAfford = d.tokens >= c.price;
+          const btnText = equipped
+            ? 'Equipped'
+            : owned
+            ? 'Equip'
+            : `<span>Unlock</span>${svgIco('coin', 'coin-btn')}<span>${c.price.toLocaleString()}</span>`;
+          const btnCls = equipped ? 'success' : owned || canAfford ? 'primary' : 'disabled';
+          return `
           <div class="sf-card sf-char-card ${equipped ? 'equipped' : ''}">
             <canvas class="sf-char-preview" data-char="${c.id}" width="72" height="72"></canvas>
             <div class="sf-char-info">
@@ -1282,9 +1312,55 @@ export class UIController {
             </div>
           </div>
         `;
-      }).join('');
+        }).join('');
       for (const cv of this.el.storeContent.querySelectorAll('.sf-char-preview')) {
         GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
+      }
+    } else if (this.storeTab === 'themes') {
+      this.el.storeContent.innerHTML = THEMES.map((t) => {
+        const owned = Boolean(d.christmasOwned);
+        const active = this.storage.isChristmasActive();
+        const canAfford = d.tokens >= t.price;
+        const statusPill = active
+          ? `<div class="sf-stat-pill sf-xmas-active-pill">${svgIco('snowflake', 'xs')}<span>ACTIVE</span></div>`
+          : owned
+          ? `<div class="sf-stat-pill">Owned • OFF</div>`
+          : `<div class="sf-stat-pill">Full Game Theme</div>`;
+        const actionBtn = !owned
+          ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyTheme" data-param="${t.id}"><span>Unlock</span>${svgIco('coin', 'coin-btn')}<span>${t.price.toLocaleString()}</span></button>`
+          : active
+          ? `<button class="sf-btn sm ghost" data-action="toggleChristmas" data-param="0"><span>Turn Off</span></button>`
+          : `<button class="sf-btn sm success" data-action="toggleChristmas" data-param="1">${svgIco('tree', 'xs')}<span>Turn On</span></button>`;
+        return `
+          <div class="sf-card sf-theme-card ${active ? 'active' : ''}">
+            <div class="sf-theme-hero">
+              <div class="sf-theme-preview-wrap">
+                <canvas class="sf-theme-preview" data-char="Sleigh" width="124" height="124"></canvas>
+              </div>
+              <div class="sf-theme-head">
+                <div class="sf-card-title">${svgIco('tree', 'sm')}<span>${t.name}</span></div>
+                <div class="sf-card-sub">${t.tagline}</div>
+                <div style="margin-top:6px">${statusPill}</div>
+              </div>
+            </div>
+            <p class="sf-card-desc">${t.description}</p>
+            <div class="sf-theme-tags">
+              <span class="sf-theme-tag">Santa's Sleigh &amp; Reindeer</span>
+              <span class="sf-theme-tag">6 Snowy Islands</span>
+              <span class="sf-theme-tag">Holiday Hat &amp; Light Clouds</span>
+              <span class="sf-theme-tag">360° Blizzard Clouds</span>
+              <span class="sf-theme-tag">Snowy Coins</span>
+              <span class="sf-theme-tag">Festive Menus</span>
+            </div>
+            <div class="sf-card-bot">
+              <span class="sf-card-sub">${owned ? 'Toggle ON/OFF anytime in Hangar' : 'Permanent • Toggle in Hangar'}</span>
+              ${actionBtn}
+            </div>
+          </div>
+        `;
+      }).join('');
+      for (const cv of this.el.storeContent.querySelectorAll('.sf-theme-preview')) {
+        GameRenderer.drawCharacterPreview(cv, 'Sleigh', 0.4);
       }
     } else if (this.storeTab === 'bonuses') {
       const readyCount = BONUS_OFFERS.filter((o) => !d.claimedOffers[o.id] && this._isOfferUnlocked(o)).length;
@@ -1393,6 +1469,53 @@ export class UIController {
     this._renderStore();
   }
 
+  _buyTheme(id) {
+    const theme = THEMES.find((t) => t.id === id);
+    if (!theme || theme.id !== 'christmas') return;
+    const d = this.storage.data;
+    if (d.christmasOwned) {
+      this._toggleChristmasTheme('1');
+      return;
+    }
+    if (d.tokens < theme.price) return;
+    d.tokens -= theme.price;
+    d.christmasOwned = true;
+    d.christmasEnabled = true;
+    this.audio.playSfx('sleighBell');
+    this.audio.playSfx('buy');
+    this._recordPurchase();
+    this.engine.syncThemeFromStorage?.();
+    this._updateMenuStats();
+    this.showToast('Christmas Wonderland Unlocked!', "Santa's Sleigh & Winter World are LIVE! Toggle anytime in The Hangar.");
+    this._renderStore();
+  }
+
+  _toggleChristmasTheme(forceVal) {
+    const d = this.storage.data;
+    if (!d.christmasOwned) {
+      this.audio.playSfx('click');
+      this.showStore('themes');
+      return;
+    }
+    const next =
+      forceVal === '1' || forceVal === true
+        ? true
+        : forceVal === '0' || forceVal === false
+        ? false
+        : !d.christmasEnabled;
+    if (d.christmasEnabled === next) return;
+    d.christmasEnabled = next;
+    this.storage.save();
+    this.engine.syncThemeFromStorage?.();
+    this.audio.playSfx(next ? 'sleighBell' : 'click');
+    this.showToast(
+      next ? 'Christmas Theme ON' : 'Classic Tropical Theme ON',
+      next ? "Santa's Sleigh & Winter Wonderland activated!" : 'Switched back to classic tropical islands & aircraft.'
+    );
+    if (this.currentScreen === 'hangar') this._renderHangar();
+    else if (this.currentScreen === 'store') this._renderStore();
+  }
+
   _isOfferUnlocked(offer) {
     const d = this.storage.data;
     switch (offer.id) {
@@ -1486,14 +1609,25 @@ export class UIController {
         ? 'Tilt your phone left & right to steer'
         : 'Move your cursor across the screen to steer';
 
+    const xmasOwned = Boolean(d.christmasOwned);
+    const xmasActive = this.storage.isChristmasActive();
+
     const charSlots = CHARACTERS.map((c) => {
       const owned = !!d.ownedCharacters[c.id];
       const active = d.selectedCharacter === c.id;
+      const showActiveHighlight = active && !xmasActive;
+      const badgeLabel = active
+        ? xmasActive
+          ? 'STANDBY'
+          : 'ACTIVE'
+        : owned
+        ? 'READY'
+        : `${svgIco('lock', 'xs')}<span>5k</span>`;
       return `
-        <button class="sf-hangar-char ${active ? 'selected' : ''} ${owned ? '' : 'locked'}" data-action="selectChar" data-param="${c.id}">
+        <button class="sf-hangar-char ${showActiveHighlight ? 'selected' : ''} ${owned ? '' : 'locked'}" data-action="selectChar" data-param="${c.id}">
           <canvas class="sf-char-preview" data-char="${c.id}" width="64" height="64"></canvas>
           <span class="sf-hc-name">${c.name}</span>
-          <span class="sf-hc-badge">${active ? 'ACTIVE' : owned ? 'READY' : `${svgIco('lock', 'xs')}<span>5k</span>`}</span>
+          <span class="sf-hc-badge">${badgeLabel}</span>
         </button>
       `;
     }).join('');
@@ -1503,6 +1637,37 @@ export class UIController {
     const cloudSub = cloudSignedIn
       ? `Synced everywhere as ${this._escapeHtml(cloudName || 'Pilot')}`
       : 'Auto-saving on this device — set a 4-digit PIN to sync anywhere';
+
+    const xmasCardHtml = xmasOwned
+      ? `
+      <div class="sf-card sf-xmas-hangar-card ${xmasActive ? 'active' : ''}">
+        <div class="sf-setting-row" style="padding:2px 0;border:none">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            <canvas class="sf-char-preview sf-xmas-hangar-preview" data-char="Sleigh" width="56" height="56"></canvas>
+            <div style="min-width:0">
+              <div class="sf-card-title">${svgIco('tree', 'sm')}<span>Christmas Theme</span></div>
+              <div class="sf-card-sub">${xmasActive ? "Santa's Sleigh & Winter Wonderland ON" : 'Off — flying classic tropical islands'}</div>
+            </div>
+          </div>
+          <div class="sf-seg">
+            <button class="${!xmasActive ? 'on' : ''}" data-action="toggleChristmas" data-param="0">OFF</button>
+            <button class="${xmasActive ? 'on' : ''}" data-action="toggleChristmas" data-param="1">ON</button>
+          </div>
+        </div>
+      </div>`
+      : `
+      <div class="sf-card sf-xmas-hangar-card">
+        <div class="sf-setting-row" style="padding:2px 0;border:none">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            <canvas class="sf-char-preview sf-xmas-hangar-preview" data-char="Sleigh" width="56" height="56"></canvas>
+            <div style="min-width:0">
+              <div class="sf-card-title">${svgIco('tree', 'sm')}<span>Christmas Theme</span></div>
+              <div class="sf-card-sub">Unlock Santa's Sleigh &amp; Snowy World in Store</div>
+            </div>
+          </div>
+          <button class="sf-btn primary sm" data-action="store" data-param="themes">${svgIco('coin', 'coin-btn')}<span>1,000</span></button>
+        </div>
+      </div>`;
 
     this.el.hangarContent.innerHTML = `
       <div class="sf-card">
@@ -1519,8 +1684,10 @@ export class UIController {
         </div>
       </div>
 
+      ${xmasCardHtml}
+
       <div class="sf-card">
-        <div class="sf-section-label">Select Aircraft</div>
+        <div class="sf-section-label">Select Aircraft${xmasActive ? ' <span class="sf-lvl-tag">Turn Off Christmas to Fly</span>' : ''}</div>
         <div class="sf-hangar-grid">${charSlots}</div>
       </div>
 

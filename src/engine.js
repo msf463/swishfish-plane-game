@@ -9,7 +9,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=2';
+} from './constants.js?v=3';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -86,13 +86,16 @@ export class GameEngine {
       spaceFactor: 0,
       spaceWarpTimer: 0,
       spaceEntered: false,
+      isChristmas: false,
     };
   }
 
   _resetRunState() {
     const d = this.storage.data;
+    const isXmas = Boolean(this.storage.isChristmasActive?.());
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
     this.state.characterId = charDef.id;
+    this.state.isChristmas = isXmas;
     this.state.score = 0;
     this.state.entities = [];
     this.state.particles = [];
@@ -113,7 +116,8 @@ export class GameEngine {
     this.state.spaceEntered = false;
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('sf-in-space');
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#119dbb');
+      document.documentElement.classList.toggle('sf-xmas', isXmas);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isXmas ? '#1e5b8c' : '#119dbb');
     }
 
     this.state.player = {
@@ -285,8 +289,20 @@ export class GameEngine {
     const d = this.storage.data;
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
     this.state.characterId = charDef.id;
+    this.syncThemeFromStorage();
     if (this.mode === 'menu') {
       this.state.player.y = WORLD_H * 0.49;
+    }
+  }
+
+  syncThemeFromStorage() {
+    const isXmas = Boolean(this.storage.isChristmasActive?.());
+    this.state.isChristmas = isXmas;
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('sf-xmas', isXmas);
+      if (!document.documentElement.classList.contains('sf-in-space')) {
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isXmas ? '#1e5b8c' : '#119dbb');
+      }
     }
   }
 
@@ -602,6 +618,11 @@ export class GameEngine {
     mp.targetX = p.x;
     mp.targetY = p.y;
     mp.holdTimer = 1.8;
+    if (this.state.isChristmas) {
+      this.audio.playSfx('sleighBell');
+      this._spawnParticles(p.x, p.y, '#fef08a', 8, 105);
+      this._spawnParticles(p.x, p.y, '#ffffff', 6, 85);
+    }
 
     if (trick === 1) {
       // Trick 1: Joyful Hop & Happy Wing-Wag!
@@ -810,10 +831,16 @@ export class GameEngine {
     this.singleJumpClouds = 0;
     this.hasJumpedAtAll = true;
     this.audio.playSfx('jump');
-
-    // Subtle lift burst particles & shockwave ring
-    this._spawnParticles(p.x, p.y + 18, '#e0f2fe', 10, 88);
-    this._spawnShockwave(p.x, p.y + 4, '#bae6fd', 56);
+    if (this.state.isChristmas) {
+      this.audio.playSfx('sleighBell');
+      this._spawnParticles(p.x, p.y + 18, '#fef08a', 8, 95);
+      this._spawnParticles(p.x, p.y + 18, '#ffffff', 8, 82);
+      this._spawnShockwave(p.x, p.y + 4, '#fde047', 60);
+    } else {
+      // Subtle lift burst particles & shockwave ring
+      this._spawnParticles(p.x, p.y + 18, '#e0f2fe', 10, 88);
+      this._spawnShockwave(p.x, p.y + 4, '#bae6fd', 56);
+    }
     this._emitHud();
   }
 
@@ -1833,7 +1860,7 @@ export class GameEngine {
         return true;
       }
 
-      // Normal flight hit by Storm Cloud -> Lightning Jolt resets cloud multiplier to 0 & strips Shield!
+      // Normal flight hit by Storm / Blizzard Cloud -> resets cloud multiplier to 0 & strips Shield!
       if (!ent.hitPlayer) {
         ent.hitPlayer = true;
         this.cloudMultiplier = 0;
@@ -1841,11 +1868,19 @@ export class GameEngine {
         p.blinkTimer = 0.4;
         this.state.flashAlpha = 0.9;
         this.state.screenShake = 0.85;
-        this.audio.playSfx('thunder');
-        this._spawnShockwave(p.x, p.y, '#fde047', 86);
-        this._spawnParticles(p.x, p.y, '#fde047', 18, 175);
-        this._spawnParticles((p.x + ent.x) * 0.5, (p.y + ent.y) * 0.5, '#7dd3fc', 12, 140);
-        this._addPopup(p.x, p.y - 40, 'ZAPPED! x0', '#fde047', 20);
+        if (this.state.isChristmas) {
+          this.audio.playSfx('blizzard');
+          this._spawnShockwave(p.x, p.y, '#7dd3fc', 92);
+          this._spawnParticles(p.x, p.y, '#ffffff', 20, 185);
+          this._spawnParticles((p.x + ent.x) * 0.5, (p.y + ent.y) * 0.5, '#38bdf8', 16, 155);
+          this._addPopup(p.x, p.y - 40, 'FROSTED! x0', '#bae6fd', 20);
+        } else {
+          this.audio.playSfx('thunder');
+          this._spawnShockwave(p.x, p.y, '#fde047', 86);
+          this._spawnParticles(p.x, p.y, '#fde047', 18, 175);
+          this._spawnParticles((p.x + ent.x) * 0.5, (p.y + ent.y) * 0.5, '#7dd3fc', 12, 140);
+          this._addPopup(p.x, p.y - 40, 'ZAPPED! x0', '#fde047', 20);
+        }
         this.roundStats.lightningHits++;
         if (this.roundStats.lightningHits >= 5) this._checkAchievement('lightning5');
         this._emitHud();
@@ -1964,6 +1999,9 @@ export class GameEngine {
       this.fuel = Math.min(this.maxFuel, this.fuel + fuelGain);
       this.audio.playSfx(isBig ? 'bigToken' : 'token');
       this._spawnParticles(ent.x, ent.y, '#fde047', isBig ? 14 : 8, 110);
+      if (this.state.isChristmas) {
+        this._spawnParticles(ent.x, ent.y, '#e0f2fe', isBig ? 10 : 6, 92);
+      }
       this._addPopup(ent.x, ent.y - 12, `+${ptsGain}`, '#fde047', isBig ? 22 : 18);
 
       // Lifetime token achievements checked live
@@ -2232,16 +2270,20 @@ export class GameEngine {
         ? 'rgba(74, 222, 128, 0.7)'
         : this.state.jetActive
         ? 'rgba(251, 146, 60, 0.78)'
+        : this.state.isChristmas
+        ? p.isJumping
+          ? 'rgba(254, 240, 138, 0.82)'
+          : 'rgba(253, 224, 71, 0.56)'
         : p.isJumping
         ? 'rgba(224, 242, 254, 0.65)'
         : 'rgba(255, 255, 255, 0.32)';
       this.state.trails.push({
         x: p.x,
-        y: p.y + (this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
-        spread: (this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
+        y: p.y + (this.state.isChristmas ? 34 : this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
+        spread: (this.state.isChristmas ? 15 : this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
         color: trailColor,
-        life: 0.34,
-        maxLife: 0.34,
+        life: this.state.isChristmas ? 0.42 : 0.34,
+        maxLife: this.state.isChristmas ? 0.42 : 0.34,
         vy: 150 * speedMult,
       });
     }

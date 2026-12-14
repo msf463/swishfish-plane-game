@@ -10,6 +10,18 @@ export const SCALE_X = WORLD_W / 320;
 export const SCALE_Y = WORLD_H / 480;
 export const TROPHY_REWARD_TOKENS = 100;
 export const SPACE_WORLD_SCORE = 15000;
+export const CHRISTMAS_THEME_PRICE = 1000;
+
+export const THEMES = [
+  {
+    id: 'christmas',
+    name: 'Christmas Wonderland',
+    price: CHRISTMAS_THEME_PRICE,
+    tagline: 'Santa Sleigh & Reindeer • Snowy World • Holiday Clouds',
+    description:
+      'Transform the entire game into a comic-book Winter Wonderland! Unlocks Santa’s Sleigh & Reindeer, snowy North Pole islands, festive cloud hats & lights, Blizzard Clouds, snowy coins, and holiday menus. Toggle ON/OFF anytime in The Hangar!',
+  },
+];
 
 export const SPEED_MODES = {
   FAST: 0,

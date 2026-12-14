@@ -1,6 +1,6 @@
 // SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
-import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=2';
+import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=3';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 const GUEST_COOKIE_KEY = 'sf_save_bak';
@@ -49,6 +49,8 @@ export function createDefaultState() {
     purchasesCount: 0,
     tutorialCompleted: false,
     spaceUnlocked: false,
+    christmasOwned: false,
+    christmasEnabled: false,
 
     // Hangar settings
     speedMode: SPEED_MODES.FAST,
@@ -210,6 +212,10 @@ export class GameStorage {
       purchasesCount: Math.max(loc.purchasesCount || 0, cld.purchasesCount || 0),
       tutorialCompleted: !!(loc.tutorialCompleted || cld.tutorialCompleted),
       spaceUnlocked: !!(loc.spaceUnlocked || cld.spaceUnlocked || mergedBestScore >= SPACE_WORLD_SCORE),
+      christmasOwned: !!(loc.christmasOwned || cld.christmasOwned),
+      christmasEnabled: cloudNewer
+        ? !!(cld.christmasEnabled && (loc.christmasOwned || cld.christmasOwned))
+        : !!(loc.christmasEnabled && (loc.christmasOwned || cld.christmasOwned)),
       autoUnlocked: !!(loc.autoUnlocked || cld.autoUnlocked),
       playedManual: !!(loc.playedManual || cld.playedManual),
       playedAuto: !!(loc.playedAuto || cld.playedAuto),
@@ -226,6 +232,10 @@ export class GameStorage {
 
   isSpaceUnlocked() {
     return Boolean(this.data.spaceUnlocked || (this.data.bestScore || 0) >= SPACE_WORLD_SCORE);
+  }
+
+  isChristmasActive() {
+    return Boolean(this.data.christmasOwned && this.data.christmasEnabled);
   }
 
   getPlayerId() {
