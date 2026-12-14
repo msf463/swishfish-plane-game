@@ -14,7 +14,7 @@ import {
   SPACE_WORLD_SCORE,
   THEMES,
 } from './constants.js?v=3';
-import { GameRenderer } from './renderer.js?v=3';
+import { GameRenderer } from './renderer.js?v=4';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -40,6 +40,7 @@ export class UIController {
     this.toastActive = false;
     this.preflightTimer = null;
     this.lastGameOver = null;
+    this._xmasArtPreloaded = false;
     this.gyroStatus =
       typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'
         ? 'needsTap'
@@ -48,7 +49,17 @@ export class UIController {
     this._bindDomRefs();
     this._bindEvents();
     this.engine.syncThemeFromStorage?.();
+    if (this.storage.isChristmasActive()) this._preloadXmasLoseScreens();
     this.showSplash();
+  }
+
+  _preloadXmasLoseScreens() {
+    if (this._xmasArtPreloaded || typeof Image === 'undefined') return;
+    this._xmasArtPreloaded = true;
+    for (const src of ['assets/art/lose-xmas-clouds.jpg?v=1', 'assets/art/lose-xmas-fuel.jpg?v=1']) {
+      const img = new Image();
+      img.src = src;
+    }
   }
 
   _isMobileDevice() {
@@ -1062,7 +1073,9 @@ export class UIController {
       'space-cloud',
       'space-fuel',
       'space-alien',
-      'xmas-go'
+      'xmas-go',
+      'xmas-cloud',
+      'xmas-fuel'
     );
 
     if (inSpace) {
@@ -1096,21 +1109,27 @@ export class UIController {
       this.el.gameover.style.backgroundColor = '#05081d';
       this.el.gameover.style.backgroundPosition = 'center bottom';
       this.el.gameover.style.backgroundImage = spaceBg;
+    } else if (isXmas) {
+      const xmasBg = isCloud
+        ? "url('assets/art/lose-xmas-clouds.jpg?v=1')"
+        : "url('assets/art/lose-xmas-fuel.jpg?v=1')";
+      this.el.gameover.classList.add('xmas-go', isCloud ? 'xmas-cloud' : 'xmas-fuel');
+      this.el.gameover.style.backgroundColor = '#7fc5ef';
+      this.el.gameover.style.backgroundPosition = 'center center';
+      this.el.gameover.style.backgroundImage = xmasBg;
+      this.el.goBadge.innerHTML = isCloud
+        ? `${svgIco('snowflake', 'xs')}<span>SNOWY CRASH</span>`
+        : `${svgIco('snowflake', 'xs')}<span>OUT OF FUEL</span>`;
+      this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
+      this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
     } else {
       this.el.gameover.style.backgroundColor = '';
       this.el.gameover.style.backgroundPosition = '';
       this.el.gameover.style.backgroundImage = '';
       this.el.gameover.classList.add(isCloud ? 'cloud' : 'fuel');
-      if (isXmas) this.el.gameover.classList.add('xmas-go');
-      if (isXmas) {
-        this.el.goBadge.innerHTML = isCloud
-          ? `${svgIco('snowflake', 'xs')}<span>SNOWY CRASH</span>`
-          : `${svgIco('snowflake', 'xs')}<span>OUT OF FUEL</span>`;
-      } else {
-        this.el.goBadge.innerHTML = isCloud
-          ? `${svgIco('cloud', 'xs')}<span>CLOUD CRASH</span>`
-          : `${svgIco('bolt', 'xs')}<span>OUT OF FUEL</span>`;
-      }
+      this.el.goBadge.innerHTML = isCloud
+        ? `${svgIco('cloud', 'xs')}<span>CLOUD CRASH</span>`
+        : `${svgIco('bolt', 'xs')}<span>OUT OF FUEL</span>`;
       this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
       this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
     }
@@ -1485,6 +1504,7 @@ export class UIController {
     this.audio.playSfx('buy');
     this._recordPurchase();
     this.engine.syncThemeFromStorage?.();
+    this._preloadXmasLoseScreens();
     this._updateMenuStats();
     this.showToast('Christmas Wonderland Unlocked!', "Santa's Sleigh & Winter World are LIVE! Toggle anytime in The Hangar.");
     this._renderStore();
@@ -1507,6 +1527,7 @@ export class UIController {
     d.christmasEnabled = next;
     this.storage.save();
     this.engine.syncThemeFromStorage?.();
+    if (next) this._preloadXmasLoseScreens();
     this.audio.playSfx(next ? 'sleighBell' : 'click');
     this.showToast(
       next ? 'Christmas Theme ON' : 'Classic Tropical Theme ON',

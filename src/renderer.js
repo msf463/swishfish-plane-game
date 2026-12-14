@@ -2512,77 +2512,116 @@ export class GameRenderer {
   _drawCloudHolidayDecor(ctx, w, h, time, ent) {
     const seed = ent.seed || 0;
     const style = Math.abs(Math.round(seed * 13.7)) % 4;
-    const sway = Math.sin(time * 5.2 + seed) * 0.08;
+    const sway = Math.sin(time * 4.8 + seed) * 0.055;
 
     if (style === 0) {
-      // Style 0: Classic Fluffy Red Comic Santa Hat with Bouncy Swinging White Pom-Pom!
+      // Style 0: Plush Comic Santa Hat snugged naturally onto the cloud's top crown!
       ctx.save();
-      ctx.translate(-w * 0.12, -h * 0.37);
-      ctx.rotate(-0.22 + sway * 0.6);
-      const s = Math.min(1.2, Math.max(0.76, w / 82));
+      ctx.translate(-w * 0.03, -h * 0.43);
+      ctx.rotate(-0.08 + sway * 0.55);
+      const s = Math.min(1.22, Math.max(0.74, w / 86));
       ctx.scale(s, s);
-      const tipSwing = Math.sin(time * 6.4 + seed) * 4.2;
+      const tipSwing = Math.sin(time * 5.8 + seed) * 3.2;
 
-      // Red conical hat body bending playfully to the side
-      ctx.fillStyle = '#0d253f';
+      // 1. Plump drooping red Santa cone (wide snug base rising high then curling over right)
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.strokeStyle = '#0d253f';
       ctx.lineWidth = 4.6;
-      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-19, 4);
-      ctx.quadraticCurveTo(-8, -26, 18 + tipSwing * 0.6, -24);
-      ctx.quadraticCurveTo(26 + tipSwing, -16, 25 + tipSwing, -6);
-      ctx.quadraticCurveTo(14, -10, 18, 4);
+      ctx.moveTo(-23, 5);
+      ctx.bezierCurveTo(-22, -20, -4, -34, 15 + tipSwing * 0.4, -27);
+      ctx.bezierCurveTo(28 + tipSwing * 0.85, -22, 31 + tipSwing, -9, 26 + tipSwing, -4);
+      ctx.bezierCurveTo(20 + tipSwing * 0.5, -12, 16, -9, 21, 5);
       ctx.closePath();
       ctx.stroke();
 
-      const hg = ctx.createLinearGradient(-16, -24, 20, 4);
-      hg.addColorStop(0, '#ff6b6b');
-      hg.addColorStop(0.5, '#ef4444');
+      const hg = ctx.createLinearGradient(-20, -32, 24, 6);
+      hg.addColorStop(0, '#ff7a7a');
+      hg.addColorStop(0.45, '#ef4444');
       hg.addColorStop(1, '#b91c1c');
       ctx.fillStyle = hg;
       ctx.fill();
 
-      // Fluffy white fur brim
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0d253f';
+      // Comic sheen crescent on upper-left dome of hat + subtle fold crease
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.roundRect(-22, -1, 43, 11.5, 6);
-      ctx.fill();
+      ctx.moveTo(-14, -7);
+      ctx.quadraticCurveTo(-11, -21, 1, -24);
       ctx.stroke();
 
-      // Bouncy white pom-pom at hat tip
-      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(127, 29, 29, 0.55)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(25 + tipSwing, -4, 6.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(11, -13);
+      ctx.quadraticCurveTo(18 + tipSwing * 0.4, -15, 22 + tipSwing * 0.7, -9);
       ctx.stroke();
+
+      // 2. Curved scalloped fluffy white fur brim that hugs the cloud's rounded crown!
+      const brimPuffs = [
+        { x: -19, y: 6.2, r: 6.2 },
+        { x: -10, y: 3.4, r: 7.0 },
+        { x: 0,   y: 2.3, r: 7.4 },
+        { x: 10,  y: 3.4, r: 7.0 },
+        { x: 19,  y: 6.2, r: 6.2 },
+      ];
+      // Outer dark-navy comic outline pass
+      ctx.fillStyle = '#0d253f';
+      for (const bp of brimPuffs) {
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y, bp.r + 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Soft cool underside shading
+      ctx.fillStyle = '#dbeafe';
+      for (const bp of brimPuffs) {
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y + 0.8, bp.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Bright snowy white fur highlight
+      ctx.fillStyle = '#ffffff';
+      for (const bp of brimPuffs) {
+        ctx.beginPath();
+        ctx.arc(bp.x - 0.6, bp.y - 1.1, bp.r * 0.86, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Fluffy bouncy white pom-pom at hat tip
+      const px = 27 + tipSwing;
+      const py = -2.5;
+      ctx.fillStyle = '#0d253f';
+      ctx.beginPath(); ctx.arc(px, py, 8.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#dbeafe';
+      ctx.beginPath(); ctx.arc(px, py + 0.7, 5.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(px - 0.8, py - 1.0, 5.0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     } else if (style === 1) {
-      // Style 1: Tangled String of Glowing Twinkling Christmas Lights Draped Across the Cloud!
+      // Style 1: Glowing Twinkling Christmas Lights Garland Draped Across the Cloud Crown!
       ctx.save();
-      const yTop = -h * 0.28;
-      // Dark evergreen wire draped in a playful festoon curve
+      const yTop = -h * 0.41;
+      // Dark evergreen wire draped gracefully across upper puffs (clear of eyes!)
       ctx.strokeStyle = '#0d253f';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.0;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-w * 0.42, yTop + 6);
-      ctx.quadraticCurveTo(-w * 0.15, yTop - 6, 0, yTop + 3);
-      ctx.quadraticCurveTo(w * 0.18, yTop + 11, w * 0.42, yTop + 1);
+      ctx.moveTo(-w * 0.37, yTop + 6);
+      ctx.quadraticCurveTo(-w * 0.14, yTop - 5, 0, yTop + 1);
+      ctx.quadraticCurveTo(w * 0.15, yTop + 7, w * 0.37, yTop + 1);
       ctx.stroke();
       ctx.strokeStyle = '#15803d';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       // 5 Alternating Glowing Holiday Bulbs!
       const bulbs = [
-        { x: -w * 0.34, y: yTop + 3,  col: '#ef4444', glow: 'rgba(239, 68, 68, 0.72)' },
-        { x: -w * 0.17, y: yTop - 1,  col: '#fde047', glow: 'rgba(253, 224, 71, 0.78)' },
-        { x: 0,         y: yTop + 5,  col: '#22c55e', glow: 'rgba(34, 197, 94, 0.72)' },
-        { x: w * 0.18,  y: yTop + 8,  col: '#38bdf8', glow: 'rgba(56, 189, 248, 0.75)' },
-        { x: w * 0.34,  y: yTop + 4,  col: '#f472b6', glow: 'rgba(244, 114, 182, 0.72)' },
+        { x: -w * 0.30, y: yTop + 3,  col: '#ef4444', glow: 'rgba(239, 68, 68, 0.72)' },
+        { x: -w * 0.15, y: yTop - 1,  col: '#fde047', glow: 'rgba(253, 224, 71, 0.78)' },
+        { x: 0,         y: yTop + 2,  col: '#22c55e', glow: 'rgba(34, 197, 94, 0.72)' },
+        { x: w * 0.16,  y: yTop + 5,  col: '#38bdf8', glow: 'rgba(56, 189, 248, 0.75)' },
+        { x: w * 0.30,  y: yTop + 2,  col: '#f472b6', glow: 'rgba(244, 114, 182, 0.72)' },
       ];
       for (let i = 0; i < bulbs.length; i++) {
         const b = bulbs[i];
@@ -2617,7 +2656,7 @@ export class GameRenderer {
       const s = Math.min(1.18, Math.max(0.75, w / 84));
       for (const side of [-1, 1]) {
         ctx.save();
-        ctx.translate(side * w * 0.24, -h * 0.34);
+        ctx.translate(side * w * 0.24, -h * 0.36);
         ctx.scale(side * s, s);
         ctx.rotate(sway * 0.8);
 
@@ -2663,52 +2702,95 @@ export class GameRenderer {
       ctx.beginPath(); ctx.arc(-1.5 * s, 0.6, 1.5 * s, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     } else {
-      // Style 3: Pointy Festive Green & Red Elf Hat with Swinging Golden Jingle Bell & Holly!
+      // Style 3: Plump Festive Comic Green & Red Elf Hat snugged cleanly on the cloud's crown!
       ctx.save();
-      ctx.translate(w * 0.1, -h * 0.37);
-      ctx.rotate(0.18 + sway * 0.7);
-      const s = Math.min(1.18, Math.max(0.76, w / 84));
+      ctx.translate(w * 0.02, -h * 0.43);
+      ctx.rotate(0.06 + sway * 0.6);
+      const s = Math.min(1.2, Math.max(0.74, w / 86));
       ctx.scale(s, s);
-      const bellSwing = Math.sin(time * 7.2 + seed) * 3.8;
+      const bellSwing = Math.sin(time * 6.5 + seed) * 3.0;
 
+      // 1. Tall plump curved emerald elf cone leaning playfully to the right (no pinched paths!)
       ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.strokeStyle = '#0d253f';
-      ctx.lineWidth = 4.4;
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
-      ctx.moveTo(-18, 4);
-      ctx.quadraticCurveTo(-4, -26, -24 + bellSwing, -20);
-      ctx.quadraticCurveTo(-10, -10, 18, 4);
+      ctx.moveTo(-22, 5);
+      ctx.bezierCurveTo(-19, -18, 0, -34, 24 + bellSwing, -26);
+      ctx.bezierCurveTo(16 + bellSwing * 0.5, -17, 17, -6, 22, 5);
       ctx.closePath();
       ctx.stroke();
-      const eg = ctx.createLinearGradient(-20, -24, 16, 4);
-      eg.addColorStop(0, '#4ade80');
-      eg.addColorStop(0.55, '#16a34a');
-      eg.addColorStop(1, '#14532d');
+
+      const eg = ctx.createLinearGradient(-20, -30, 22, 5);
+      eg.addColorStop(0, '#86efac');
+      eg.addColorStop(0.45, '#22c55e');
+      eg.addColorStop(1, '#15803d');
       ctx.fillStyle = eg;
       ctx.fill();
 
-      // Festive zig-zag red collar trim
+      // Bright mint comic highlight along left slope
+      ctx.strokeStyle = 'rgba(220, 252, 231, 0.55)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-13, -3);
+      ctx.quadraticCurveTo(-7, -18, 8 + bellSwing * 0.3, -24);
+      ctx.stroke();
+
+      // 2. Curved crimson scalloped zig-zag cuff hugging the cloud's rounded crown!
       ctx.fillStyle = '#ef4444';
       ctx.strokeStyle = '#0d253f';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(-20, 0);
-      ctx.lineTo(20, 0);
-      ctx.lineTo(15, 9);
-      ctx.lineTo(6, 4);
-      ctx.lineTo(0, 10);
-      ctx.lineTo(-7, 4);
-      ctx.lineTo(-15, 9);
+      ctx.moveTo(-24, 5.5);
+      ctx.quadraticCurveTo(0, -2.5, 24, 5.5);
+      ctx.lineTo(18.5, 13.5);
+      ctx.lineTo(10, 6.2);
+      ctx.lineTo(0, 12.8);
+      ctx.lineTo(-10, 6.2);
+      ctx.lineTo(-18.5, 13.5);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Golden jingle bell at the elf hat tip
+      // Tiny bright gold dots at the 3 lower zig-zag tips
       ctx.fillStyle = '#fde047';
+      for (const [gx, gy] of [[-18.2, 12.4], [0, 11.8], [18.2, 12.4]]) {
+        ctx.beginPath();
+        ctx.arc(gx, gy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cute holly berries tucked onto the cuff center
+      ctx.fillStyle = '#15803d';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(-4.5, 2.2, 4.2, 2.1, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(4.5, 2.2, 4.2, 2.1, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(0, 2.6, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // 3. Gleaming 3D golden jingle bell hanging from the elf hat tip
+      const bx = 25 + bellSwing;
+      const by = -23.5;
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(-24 + bellSwing, -19, 5.0, 0, Math.PI * 2);
+      ctx.arc(bx, by, 5.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      // Jingle bell slit + glossy glint
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx - 2.4, by + 1.4);
+      ctx.lineTo(bx + 2.4, by + 1.4);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(bx - 1.6, by - 1.7, 1.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
