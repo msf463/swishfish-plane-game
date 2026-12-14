@@ -2,7 +2,7 @@
 // Enables full Airplane Mode gameplay (all art, islands, Outer Space, Christmas theme & iOS Range audio)
 // while keeping code/HTML Network-First so online users always receive updates immediately.
 
-const CACHE_VERSION = 'swishfish-offline-v2';
+const CACHE_VERSION = 'swishfish-offline-v3';
 
 // Core shell + JS/CSS + all active art & audio precached on install
 const CORE_PRECACHE = [
@@ -93,27 +93,30 @@ const MEDIA_PRECACHE = [
   './assets/audio/useOfWindGust.mp3',
 ];
 
-async function cacheUrlsSafely(cache, urls) {
-  await Promise.allSettled(
-    urls.map(async (url) => {
-      try {
-        const res = await fetch(new Request(url, { cache: 'reload' }));
-        if (res && res.status === 200) {
-          await cache.put(url, res);
+async function cacheUrlsSafely(cache, urls, batchSize = 3) {
+  for (let i = 0; i < urls.length; i += batchSize) {
+    const chunk = urls.slice(i, i + batchSize);
+    await Promise.allSettled(
+      chunk.map(async (url) => {
+        try {
+          const res = await fetch(new Request(url, { cache: 'reload' }));
+          if (res && res.status === 200) {
+            await cache.put(url, res);
+          }
+        } catch {
+          // Ignore individual flaky asset fetches so install still succeeds
         }
-      } catch {
-        // Ignore individual flaky asset fetches so install still succeeds
-      }
-    })
-  );
+      })
+    );
+  }
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_VERSION);
-      await cacheUrlsSafely(cache, CORE_PRECACHE);
-      await cacheUrlsSafely(cache, MEDIA_PRECACHE);
+      await cacheUrlsSafely(cache, CORE_PRECACHE, 4);
+      await cacheUrlsSafely(cache, MEDIA_PRECACHE, 3);
       await self.skipWaiting();
     })()
   );

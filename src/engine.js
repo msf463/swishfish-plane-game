@@ -283,17 +283,32 @@ export class GameEngine {
       }
       this._staticRenderedMode = null;
 
-      // Adaptive DPR step-down: if an older tablet sustains <42 FPS during active play, drop DPR cap to 1.0 once
-      if (this.mode === 'playing' && !this._perfChecked && this.renderer.dpr > 1.02 && rawDt <= 0.12) {
-        this._perfAvgDt = this._perfAvgDt * 0.92 + rawDt * 0.08;
-        if (this._perfAvgDt > 1 / 42) {
-          this._perfSlowFrames++;
-          if (this._perfSlowFrames >= 90) {
-            this.renderer.setDprCap(1.0);
-            this._perfChecked = true;
+      // 2-stage adaptive DPR step-down: reacts quickly on older Fire / low-end tablets even if UA wasn't flagged
+      if (this.mode === 'playing' && !this._perfChecked && rawDt <= 0.12) {
+        this._perfAvgDt = this._perfAvgDt * 0.9 + rawDt * 0.1;
+        if (this.renderer.dpr > 1.02) {
+          if (this._perfAvgDt > 1 / 44) {
+            this._perfSlowFrames++;
+            if (this._perfSlowFrames >= 45) {
+              this.renderer.setDprCap(1.0);
+              this._perfSlowFrames = 0;
+              this._perfAvgDt = 1 / 55;
+            }
+          } else if (this._perfSlowFrames > 0) {
+            this._perfSlowFrames--;
           }
-        } else if (this._perfSlowFrames > 0) {
-          this._perfSlowFrames--;
+        } else if (this.renderer.dpr > 0.86) {
+          if (this._perfAvgDt > 1 / 38) {
+            this._perfSlowFrames++;
+            if (this._perfSlowFrames >= 60) {
+              this.renderer.setDprCap(0.85);
+              this._perfChecked = true;
+            }
+          } else if (this._perfSlowFrames > 0) {
+            this._perfSlowFrames--;
+          }
+        } else {
+          this._perfChecked = true;
         }
       }
 

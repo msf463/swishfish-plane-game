@@ -151,7 +151,7 @@ export class GameRenderer {
       (typeof devMem === 'number' && devMem <= 2) ||
       /Silk|KF[A-Z0-9]{2,5}|Kindle/i.test(ua) ||
       (/Android/i.test(ua) && typeof cores === 'number' && cores <= 4);
-    this._maxDpr = isLowSpec ? 1.25 : 2;
+    this._maxDpr = isLowSpec ? 1.0 : 2;
     this.dpr = Math.min(window.devicePixelRatio || 1, this._maxDpr);
     this.islandSprites = {};
     this.boatSprites = {};
@@ -164,6 +164,11 @@ export class GameRenderer {
     this._loadedXmasSpace = false;
     this._gradCache = null;
     this._coinCache = null;
+    this._cloudSpriteCache = null;
+    this._sunGlowCache = null;
+    this._oceanGradKey = '';
+    this._oceanGrad = null;
+    this._lowSpecSprites = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
     this._lastBoatTime = 0;
     // Boats are small & shared across Earth; islands & space textures load lazily per active theme/zone
     this._loadBoatSprites();
@@ -306,14 +311,167 @@ export class GameRenderer {
     this.canvas.width = nextW;
     this.canvas.height = nextH;
     this._gradCache = null;
+    this._oceanGradKey = '';
+    this._oceanGrad = null;
+    if (this.ctx && 'imageSmoothingQuality' in this.ctx) {
+      this.ctx.imageSmoothingQuality = this.dpr <= 1.05 ? 'low' : 'medium';
+    }
   }
 
   setDprCap(cap) {
-    const clamped = Math.max(1, Math.min(2, cap));
+    const clamped = Math.max(0.85, Math.min(2, cap));
     if (clamped >= this._maxDpr) return false;
     this._maxDpr = clamped;
     this.resize();
     return true;
+  }
+
+  // On low-DPR tablets, pre-downscale 420-512px sprites once onto crisp 240px offscreen canvases (4x less texture cache thrash)
+  _getDrawSprite(sprite, maxPx = 240) {
+    if (this.dpr > 1.05 || !this._lowSpecSprites || typeof document === 'undefined') return sprite;
+    if (sprite.naturalWidth <= maxPx + 40) return sprite;
+    let cached = this._lowSpecSprites.get(sprite);
+    if (cached) return cached;
+    const c = document.createElement('canvas');
+    c.width = maxPx;
+    c.height = maxPx;
+    const sctx = c.getContext('2d');
+    sctx.imageSmoothingEnabled = true;
+    sctx.drawImage(sprite, 0, 0, maxPx, maxPx);
+    this._lowSpecSprites.set(sprite, c);
+    return c;
+  }
+
+  _getCloudSpriteCache() {
+    if (this._cloudSpriteCache) return this._cloudSpriteCache;
+    if (typeof document === 'undefined') return null;
+
+    const scale = 2;
+    const baseW = 84;
+    const baseH = 58;
+    const baseR = Math.min(baseW, baseH) * 0.34;
+    const padX = 62;
+    const padY = 44;
+
+    const makeCloud = (mode) => {
+      const c = document.createElement('canvas');
+      c.width = padX * 2 * scale;
+      c.height = padY * 2 * scale;
+      const g = c.getContext('2d');
+      g.scale(scale, scale);
+      g.translate(padX, padY);
+
+      const isStorm = mode === 'stormIdle' || mode === 'stormCharge' || mode === 'stormStrike';
+      const puffs = isStorm
+        ? [
+            { x: -baseW * 0.29, y: baseH * 0.05, r: baseR * 0.88 },
+            { x: -baseW * 0.12, y: -baseH * 0.17, r: baseR * 1.04 },
+            { x: baseW * 0.15, y: -baseH * 0.14, r: baseR * 0.98 },
+            { x: baseW * 0.31, y: baseH * 0.06, r: baseR * 0.86 },
+            { x: baseW * 0.1, y: baseH * 0.17, r: baseR * 0.88 },
+            { x: -baseW * 0.14, y: baseH * 0.17, r: baseR * 0.87 },
+          ]
+        : [
+            { x: -baseW * 0.29, y: baseH * 0.05, r: baseR * 0.86 },
+            { x: -baseW * 0.13, y: -baseH * 0.17, r: baseR * 1.04 },
+            { x: baseW * 0.15, y: -baseH * 0.14, r: baseR * 0.98 },
+            { x: baseW * 0.31, y: baseH * 0.06, r: baseR * 0.84 },
+            { x: baseW * 0.11, y: baseH * 0.17, r: baseR * 0.88 },
+            { x: -baseW * 0.13, y: baseH * 0.17, r: baseR * 0.86 },
+          ];
+
+      if (isStorm) {
+        const striking = mode === 'stormStrike';
+        const charging = mode === 'stormCharge';
+        g.fillStyle = '#070b14';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x, p.y, p.r + 3.2, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = striking ? '#312e81' : '#1e293b';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x, p.y + 1.2, p.r, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = striking ? '#475569' : '#334155';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x - 1.4, p.y - 1.4, p.r * 0.88, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = striking ? '#cbd5e1' : charging ? '#94a3b8' : '#64748b';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x - 2.4, p.y - 3.4, p.r * 0.68, 0, Math.PI * 2); g.fill(); }
+        g.strokeStyle = striking ? 'rgba(254, 240, 138, 0.78)' : 'rgba(203, 213, 225, 0.45)';
+        g.lineWidth = 2.4;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.68, Math.PI * 1.12, Math.PI * 1.54);
+        g.stroke();
+      } else {
+        const warm = mode === 'warm';
+        g.fillStyle = '#0d253f';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x, p.y, p.r + 3.0, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = warm ? '#fdba74' : '#b7d8ee';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x, p.y + 1.2, p.r, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = warm ? '#ffedd5' : '#e2f2fc';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x - 0.8, p.y - 1.4, p.r * 0.92, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#ffffff';
+        for (const p of puffs) { g.beginPath(); g.arc(p.x - 1.8, p.y - 3.6, p.r * 0.78, 0, Math.PI * 2); g.fill(); }
+        g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        g.lineWidth = Math.max(2.2, baseR * 0.15);
+        g.lineCap = 'round';
+        g.beginPath();
+        g.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.72, Math.PI * 1.12, Math.PI * 1.56);
+        g.stroke();
+        g.lineWidth = Math.max(1.8, baseR * 0.11);
+        g.beginPath();
+        g.arc(puffs[2].x, puffs[2].y, puffs[2].r * 0.68, Math.PI * 1.18, Math.PI * 1.52);
+        g.stroke();
+      }
+      return c;
+    };
+
+    const haloPad = 70;
+    const haloC = document.createElement('canvas');
+    haloC.width = haloPad * 2;
+    haloC.height = haloPad * 2;
+    const hctx = haloC.getContext('2d');
+    const hg = hctx.createRadialGradient(haloPad, haloPad, 10, haloPad, haloPad, 66);
+    hg.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
+    hg.addColorStop(0.65, 'rgba(250, 204, 21, 0.2)');
+    hg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    hctx.fillStyle = hg;
+    hctx.beginPath();
+    hctx.arc(haloPad, haloPad, 66, 0, Math.PI * 2);
+    hctx.fill();
+
+    this._cloudSpriteCache = {
+      baseW,
+      baseH,
+      padX,
+      padY,
+      cool: makeCloud('cool'),
+      warm: makeCloud('warm'),
+      stormIdle: makeCloud('stormIdle'),
+      stormCharge: makeCloud('stormCharge'),
+      stormStrike: makeCloud('stormStrike'),
+      jumpHalo: haloC,
+    };
+    return this._cloudSpriteCache;
+  }
+
+  _getSunGlowCache() {
+    if (this._sunGlowCache) return this._sunGlowCache;
+    if (typeof document === 'undefined') return null;
+    const size = 128;
+    const makeGlow = (color) => {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const g = c.getContext('2d');
+      const rad = g.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+      rad.addColorStop(0, color);
+      rad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      g.fillStyle = rad;
+      g.fillRect(0, 0, size, size);
+      return c;
+    };
+    this._sunGlowCache = {
+      day: makeGlow('rgba(254, 249, 195, 0.12)'),
+      warm: makeGlow('rgba(253, 186, 116, 0.22)'),
+      twilight: makeGlow('rgba(125, 211, 252, 0.08)'),
+    };
+    return this._sunGlowCache;
   }
 
   _getGradCache(ctx) {
@@ -322,6 +480,13 @@ export class GameRenderer {
     snowyOcean.addColorStop(0, '#1e5b8c');
     snowyOcean.addColorStop(0.5, '#2b7db8');
     snowyOcean.addColorStop(1, '#164672');
+
+    const snowyAurora = ctx.createLinearGradient(0, 40, WORLD_W, WORLD_H * 0.65);
+    snowyAurora.addColorStop(0, 'rgba(52, 211, 153, 0.0)');
+    snowyAurora.addColorStop(0.32, 'rgba(52, 211, 153, 0.085)');
+    snowyAurora.addColorStop(0.58, 'rgba(125, 211, 252, 0.11)');
+    snowyAurora.addColorStop(0.82, 'rgba(167, 139, 250, 0.075)');
+    snowyAurora.addColorStop(1, 'rgba(52, 211, 153, 0.0)');
 
     const spaceNormal = ctx.createLinearGradient(0, 0, 0, WORLD_H);
     spaceNormal.addColorStop(0, '#05081d');
@@ -361,6 +526,7 @@ export class GameRenderer {
     this._gradCache = {
       ctx,
       snowyOcean,
+      snowyAurora,
       spaceNormal,
       spaceXmas,
       mwNormal,
@@ -989,37 +1155,36 @@ export class GameRenderer {
 
   drawSnowyOcean(ctx, waterOffset, islandOffset, time) {
     // Rich Arctic Winter Glacial Sea gradient (crisp wintry cobalt -> glacier blue -> deep polar indigo)
-    ctx.fillStyle = this._getGradCache(ctx).snowyOcean;
+    const gc = this._getGradCache(ctx);
+    ctx.fillStyle = gc.snowyOcean;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
     // Subtle shimmering Aurora Borealis emerald-cyan reflections rippling across the arctic water
     ctx.save();
     const auroraShift = Math.sin(time * 0.45) * 28;
-    const ag = ctx.createLinearGradient(0, 40 + auroraShift, WORLD_W, WORLD_H * 0.65);
-    ag.addColorStop(0, 'rgba(52, 211, 153, 0.0)');
-    ag.addColorStop(0.32, 'rgba(52, 211, 153, 0.085)');
-    ag.addColorStop(0.58, 'rgba(125, 211, 252, 0.11)');
-    ag.addColorStop(0.82, 'rgba(167, 139, 250, 0.075)');
-    ag.addColorStop(1, 'rgba(52, 211, 153, 0.0)');
-    ctx.fillStyle = ag;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.save();
+    ctx.translate(0, auroraShift);
+    ctx.fillStyle = gc.snowyAurora;
+    ctx.fillRect(0, -auroraShift, WORLD_W, WORLD_H);
+    ctx.restore();
 
-    // Gentle wintry wave crests
+    // Gentle wintry wave crests (batched into 1 single GPU path stroke!)
     const waveStep = 86;
     const wyStart = ((waterOffset * 0.95) % waveStep) - waveStep;
     ctx.strokeStyle = 'rgba(224, 242, 254, 0.19)';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
+    ctx.beginPath();
     for (let y = wyStart; y < WORLD_H + waveStep; y += waveStep) {
+      const rowOff = (Math.floor((y - wyStart) / waveStep) % 2) * 58;
       for (let col = 0; col < 3; col++) {
-        const x = col * 130 + ((Math.floor((y - wyStart) / waveStep) % 2) * 58) + Math.sin(time * 1.1 + col) * 6;
-        ctx.beginPath();
+        const x = col * 130 + rowOff + Math.sin(time * 1.1 + col) * 6;
         ctx.moveTo(x, y);
         ctx.quadraticCurveTo(x + 22, y - 5, x + 44, y);
         ctx.quadraticCurveTo(x + 66, y + 5, x + 88, y);
-        ctx.stroke();
       }
     }
+    ctx.stroke();
 
     // Drifting comic-book Frosted Ice Floes gliding past between the winter islands!
     const floeLoop = 1120;
@@ -1076,91 +1241,119 @@ export class GameRenderer {
 
   drawSnowfall(ctx, time, earthAlpha = 1) {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, earthAlpha);
-    // 36 gentle layered cartoon snowflakes drifting across the winter sky
-    for (let i = 0; i < 36; i++) {
+    const baseAlpha = Math.min(1, earthAlpha);
+    ctx.fillStyle = '#ffffff';
+    // Batch soft far/mid snowflakes and crisp near snowflakes (36 individual fills -> 3 batched draw calls!)
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.globalAlpha = baseAlpha * (pass === 0 ? 0.68 : 0.90);
+      ctx.beginPath();
+      for (let i = 0; i < 36; i++) {
+        const mod = i % 3;
+        const isNear = mod === 0;
+        if ((pass === 1) !== isNear) continue;
+        if (isNear && i % 6 === 0) continue; // drawn as crystal star below
+        const seed = i * 37.13 + 5.7;
+        const depth = isNear ? 1.35 : mod === 1 ? 0.95 : 0.65;
+        const speedY = 38 + depth * 34;
+        const sy = ((time * speedY + (seed * 29) % WORLD_H) % (WORLD_H + 24)) - 12;
+        const baseX = (seed * 61) % WORLD_W;
+        const sx = ((baseX + Math.sin(time * (1.2 + depth * 0.4) + seed) * (12 + depth * 8) - time * 8 * depth) % (WORLD_W + 20) + (WORLD_W + 20)) % (WORLD_W + 20) - 10;
+        const r = 1.4 + depth * 1.5;
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+    // Batch the 6 sparkling 6-spoke crystal snowflake stars into 1 stroke
+    ctx.globalAlpha = baseAlpha * 0.85;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 36; i += 6) {
       const seed = i * 37.13 + 5.7;
-      const depth = i % 3 === 0 ? 1.35 : i % 3 === 1 ? 0.95 : 0.65;
+      const depth = 1.35;
       const speedY = 38 + depth * 34;
       const sy = ((time * speedY + (seed * 29) % WORLD_H) % (WORLD_H + 24)) - 12;
-      const baseX = ((seed * 61) % WORLD_W);
+      const baseX = (seed * 61) % WORLD_W;
       const sx = ((baseX + Math.sin(time * (1.2 + depth * 0.4) + seed) * (12 + depth * 8) - time * 8 * depth) % (WORLD_W + 20) + (WORLD_W + 20)) % (WORLD_W + 20) - 10;
-      const r = 1.4 + depth * 1.5;
-
-      if (depth > 1.2 && i % 6 === 0) {
-        // Crisp tiny 6-spoke crystal snowflake star
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1.1;
-        ctx.lineCap = 'round';
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(time * 0.9 + seed);
-        for (let a = 0; a < 3; a++) {
-          const ang = (a / 3) * Math.PI;
-          const dx = Math.cos(ang) * (r + 1.4);
-          const dy = Math.sin(ang) * (r + 1.4);
-          ctx.beginPath();
-          ctx.moveTo(-dx, -dy);
-          ctx.lineTo(dx, dy);
-          ctx.stroke();
-        }
-        ctx.restore();
-      } else {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.48 + depth * 0.32).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fill();
+      const spoke = 1.4 + depth * 1.5 + 1.4;
+      const rot = time * 0.9 + seed;
+      for (let a = 0; a < 3; a++) {
+        const ang = rot + (a / 3) * Math.PI;
+        const dx = Math.cos(ang) * spoke;
+        const dy = Math.sin(ang) * spoke;
+        ctx.moveTo(sx - dx, sy - dy);
+        ctx.lineTo(sx + dx, sy + dy);
       }
     }
+    ctx.stroke();
     ctx.restore();
   }
 
   drawOcean(ctx, waterOffset, time, biome) {
-    const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    grad.addColorStop(0, lerpRgb(biome.top, biome.top, 0));
-    grad.addColorStop(0.52, lerpRgb(biome.mid, biome.mid, 0));
-    grad.addColorStop(1, lerpRgb(biome.bot, biome.bot, 0));
-    ctx.fillStyle = grad;
+    const tCol = lerpRgb(biome.top, biome.top, 0);
+    const mCol = lerpRgb(biome.mid, biome.mid, 0);
+    const bCol = lerpRgb(biome.bot, biome.bot, 0);
+    const gradKey = `${tCol}|${mCol}|${bCol}`;
+    if (this._oceanGradKey !== gradKey || !this._oceanGrad) {
+      const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+      grad.addColorStop(0, tCol);
+      grad.addColorStop(0.52, mCol);
+      grad.addColorStop(1, bCol);
+      this._oceanGradKey = gradKey;
+      this._oceanGrad = grad;
+    }
+    ctx.fillStyle = this._oceanGrad;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // Subtle deep-water ocean current bands for richness
+    // Subtle deep-water ocean current bands (batched into 1 single fill!)
     ctx.save();
     const bandY = (waterOffset * 0.45) % 240;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.beginPath();
     for (let i = -1; i < 4; i++) {
-      ctx.beginPath();
-      ctx.ellipse(WORLD_W * 0.35 + Math.sin(time * 0.4 + i) * 35, i * 240 + bandY, 190, 48, -0.18, 0, Math.PI * 2);
-      ctx.fill();
+      const ex = WORLD_W * 0.35 + Math.sin(time * 0.4 + i) * 35;
+      const ey = i * 240 + bandY;
+      ctx.moveTo(ex + 190, ey);
+      ctx.ellipse(ex, ey, 190, 48, -0.18, 0, Math.PI * 2);
     }
+    ctx.fill();
 
-    // Layered sunlight water caustics & gentle animated wave crests
+    // Layered sunlight water caustics & gentle animated wave crests (all 35 waves batched into 1 stroke!)
     ctx.strokeStyle = biome.warmth > 0.4 ? 'rgba(254, 240, 138, 0.2)' : 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     const tileH = 76;
     const offsetY = waterOffset % tileH;
-    for (let row = -1; row < Math.ceil(WORLD_H / tileH) + 1; row++) {
+    const maxRow = Math.ceil(WORLD_H / tileH) + 1;
+    ctx.beginPath();
+    for (let row = -1; row < maxRow; row++) {
       const baseY = row * tileH + offsetY;
+      const rowShift = (row % 2) * 38 - 10;
       for (let col = 0; col < 5; col++) {
-        const x = col * 84 + (row % 2) * 38 - 10;
+        const x = col * 84 + rowShift;
         const sway = Math.sin(time * 2.1 + row * 1.2 + col) * 4.5;
-        ctx.beginPath();
-        ctx.moveTo(x + sway, baseY);
-        ctx.quadraticCurveTo(x + 14 + sway, baseY - 4.5, x + 28 + sway, baseY);
-        ctx.quadraticCurveTo(x + 42 + sway, baseY + 4.5, x + 56 + sway, baseY);
-        ctx.stroke();
+        const sx = x + sway;
+        ctx.moveTo(sx, baseY);
+        ctx.quadraticCurveTo(sx + 14, baseY - 4.5, sx + 28, baseY);
+        ctx.quadraticCurveTo(sx + 42, baseY + 4.5, sx + 56, baseY);
       }
     }
+    ctx.stroke();
 
-    // Sparkling sunlit water glints (or twinkling star reflections at twilight!)
+    // Sparkling sunlit water glints (bucketed into 2 alpha passes instead of 18 state flushes!)
     ctx.fillStyle = biome.twilight > 0.45 ? 'rgba(224, 242, 254, 0.34)' : 'rgba(255, 255, 255, 0.22)';
-    for (let i = 0; i < 18; i++) {
-      const gx = ((i * 89 + 23) % (WORLD_W - 24)) + 12;
-      const gy = ((i * 127 + waterOffset * 1.12) % (WORLD_H + 40)) - 20;
-      const sparkle = Math.max(0.2, Math.sin(time * 3.8 + i * 1.7));
-      const w = 6 + sparkle * 9;
-      ctx.globalAlpha = 0.25 + sparkle * 0.55;
-      ctx.fillRect(gx - w / 2, gy, w, 2);
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.globalAlpha = pass === 0 ? 0.38 : 0.72;
+      for (let i = 0; i < 18; i++) {
+        const sparkle = Math.max(0.2, Math.sin(time * 3.8 + i * 1.7));
+        if ((sparkle > 0.55) !== (pass === 1)) continue;
+        const gx = ((i * 89 + 23) % (WORLD_W - 24)) + 12;
+        const gy = ((i * 127 + waterOffset * 1.12) % (WORLD_H + 40)) - 20;
+        const w = 6 + sparkle * 9;
+        ctx.fillRect(gx - w / 2, gy, w, 2);
+      }
     }
     ctx.restore();
   }
@@ -1492,6 +1685,10 @@ export class GameRenderer {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // Pass 1: all seagull ocean shadows in 1 batched stroke
+    ctx.strokeStyle = 'rgba(2, 44, 72, 0.14)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
     for (const f of SEAGULL_FLOCKS) {
       const baseY = ((f.y + scroll) % ISLAND_LOOP_H) - 100;
       if (baseY < -60 || baseY > WORLD_H + 60) continue;
@@ -1500,40 +1697,49 @@ export class GameRenderer {
         const gx = baseX + (i === 0 ? 0 : (i % 2 === 1 ? -1 : 1) * (10 + i * 5));
         const gy = baseY + i * 9;
         const flap = Math.sin(time * 7.5 + f.seed + i * 1.3) * 3.2;
-
-        // Soft shadow far below on the ocean
-        ctx.strokeStyle = 'rgba(2, 44, 72, 0.14)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(gx + 10 - 5, gy + 18 - flap * 0.6);
-        ctx.quadraticCurveTo(gx + 10 - 2, gy + 15, gx + 10, gy + 18);
-        ctx.quadraticCurveTo(gx + 10 + 2, gy + 15, gx + 10 + 5, gy + 18 - flap * 0.6);
-        ctx.stroke();
-
-        // Crisp white cartoon gull wings
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
+        ctx.moveTo(gx + 5, gy + 18 - flap * 0.6);
+        ctx.quadraticCurveTo(gx + 8, gy + 15, gx + 10, gy + 18);
+        ctx.quadraticCurveTo(gx + 12, gy + 15, gx + 15, gy + 18 - flap * 0.6);
+      }
+    }
+    ctx.stroke();
+    // Pass 2: all crisp white cartoon gull wings in 1 batched stroke
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const f of SEAGULL_FLOCKS) {
+      const baseY = ((f.y + scroll) % ISLAND_LOOP_H) - 100;
+      if (baseY < -60 || baseY > WORLD_H + 60) continue;
+      const baseX = ((f.x + time * f.vx) % (WORLD_W + 80) + WORLD_W + 80) % (WORLD_W + 80) - 40;
+      for (let i = 0; i < f.count; i++) {
+        const gx = baseX + (i === 0 ? 0 : (i % 2 === 1 ? -1 : 1) * (10 + i * 5));
+        const gy = baseY + i * 9;
+        const flap = Math.sin(time * 7.5 + f.seed + i * 1.3) * 3.2;
         ctx.moveTo(gx - 6, gy - flap);
         ctx.quadraticCurveTo(gx - 2.5, gy - 3, gx, gy);
         ctx.quadraticCurveTo(gx + 2.5, gy - 3, gx + 6, gy - flap);
-        ctx.stroke();
       }
     }
+    ctx.stroke();
     ctx.restore();
   }
 
   drawMistClouds(ctx, offset, biome) {
     ctx.save();
     ctx.fillStyle = biome.warmth > 0.45 ? 'rgba(254, 215, 170, 0.1)' : 'rgba(255, 255, 255, 0.1)';
+    ctx.beginPath();
     for (const m of MIST_CLOUDS) {
       const y = ((m.y + offset) % (WORLD_H + 260)) - 130;
-      ctx.beginPath();
+      ctx.moveTo(m.x + m.r, y);
       ctx.arc(m.x, y, m.r, 0, Math.PI * 2);
-      ctx.arc(m.x + m.r * 0.65, y + 6, m.r * 0.75, 0, Math.PI * 2);
-      ctx.arc(m.x - m.r * 0.6, y + 8, m.r * 0.7, 0, Math.PI * 2);
-      ctx.fill();
+      const r2 = m.r * 0.75;
+      ctx.moveTo(m.x + m.r * 0.65 + r2, y + 6);
+      ctx.arc(m.x + m.r * 0.65, y + 6, r2, 0, Math.PI * 2);
+      const r3 = m.r * 0.7;
+      ctx.moveTo(m.x - m.r * 0.6 + r3, y + 8);
+      ctx.arc(m.x - m.r * 0.6, y + 8, r3, 0, Math.PI * 2);
     }
+    ctx.fill();
     ctx.restore();
   }
 
@@ -1681,7 +1887,8 @@ export class GameRenderer {
       const drawSize = r * (isXmas ? 2.65 : 2.55);
 
       // 1. Crisp Studio Comic-Book Island Sprite
-      ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+      const drawImg = this._getDrawSprite(sprite, 240);
+      ctx.drawImage(drawImg, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
 
       // 2. Live Animated Landmark Details!
       if (isXmas) {
@@ -2332,76 +2539,23 @@ export class GameRenderer {
 
     const w = ent.w;
     const h = ent.h;
-    const r = Math.min(w, h) * 0.34;
-    const b0 = Math.sin(time * 3.4 + ent.seed) * 1.25;
-    const b1 = Math.sin(time * 3.4 + ent.seed + 1.4) * 1.45;
-    const b2 = Math.sin(time * 3.4 + ent.seed + 2.8) * 1.25;
-    const puffs = [
-      { x: -w * 0.29, y: h * 0.05 + b0 * 0.5, r: r * 0.86 + b0 * 0.4 },
-      { x: -w * 0.13, y: -h * 0.17 + b1 * 0.4, r: r * 1.04 + b1 * 0.4 },
-      { x: w * 0.15, y: -h * 0.14 + b2 * 0.4, r: r * 0.98 + b2 * 0.4 },
-      { x: w * 0.31, y: h * 0.06 + b0 * 0.5, r: r * 0.84 + b0 * 0.35 },
-      { x: w * 0.11, y: h * 0.17 - b1 * 0.3, r: r * 0.88 },
-      { x: -w * 0.13, y: h * 0.17 - b2 * 0.3, r: r * 0.86 },
-    ];
+    const warm = biome && biome.warmth > 0.5;
+    const cs = this._getCloudSpriteCache();
 
     // Golden victory halo if player just vaulted over this cloud!
-    if (ent.jumpedOver) {
-      const hg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, w * 0.78);
-      hg.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
-      hg.addColorStop(0.65, 'rgba(250, 204, 21, 0.2)');
-      hg.addColorStop(1, 'rgba(254, 240, 138, 0)');
-      ctx.fillStyle = hg;
-      ctx.beginPath();
-      ctx.arc(0, 0, w * 0.78, 0, Math.PI * 2);
-      ctx.fill();
+    if (ent.jumpedOver && cs) {
+      const hr = w * 0.78;
+      ctx.drawImage(cs.jumpHalo, -hr, -hr, hr * 2, hr * 2);
     }
 
-    const warm = biome && biome.warmth > 0.5;
-
-    // 1. Thick studio comic-book ink outline (matching the Plane Game logo ink!)
-    ctx.fillStyle = '#0d253f';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r + 3.0, 0, Math.PI * 2);
-      ctx.fill();
+    // 1-5. Crisp 2x pre-rendered comic-book sculpted cloud body (replaces 26 per-cloud circle fills with 1 fast GPU blit!)
+    if (cs) {
+      const sx = w / cs.baseW;
+      const sy = h / cs.baseH;
+      const dw = cs.padX * 2 * sx;
+      const dh = cs.padY * 2 * sy;
+      ctx.drawImage(warm ? cs.warm : cs.cool, -dw / 2, -dh / 2, dw, dh);
     }
-
-    // 2. Rich cel-shaded underside cushion band
-    ctx.fillStyle = warm ? '#fdba74' : '#b7d8ee';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y + 1.2, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 3. Soft pastel sky-tinted mid-volume
-    ctx.fillStyle = warm ? '#ffedd5' : '#e2f2fc';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x - 0.8, p.y - 1.4, p.r * 0.92, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 4. Pure bright fluffy upper cloud body
-    ctx.fillStyle = '#ffffff';
-    for (const p of puffs) {
-      ctx.beginPath();
-      ctx.arc(p.x - 1.8, p.y - 3.6, p.r * 0.78, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 5. Glossy white top highlight crescents (matching studio logo cloud sheen!)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.lineWidth = Math.max(2.2, r * 0.15);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.72, Math.PI * 1.12, Math.PI * 1.56);
-    ctx.stroke();
-    ctx.lineWidth = Math.max(1.8, r * 0.11);
-    ctx.beginPath();
-    ctx.arc(puffs[2].x, puffs[2].y, puffs[2].r * 0.68, Math.PI * 1.18, Math.PI * 1.52);
-    ctx.stroke();
 
     // Un-flip for expressive cartoon face (all 7 original SwishFish personalities + lively gameplay animations!)
     ctx.save();
@@ -3632,36 +3786,16 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 4. Sculpted Comic-Book Storm Cloud Body (matching upgraded cloud puff artistry!)
-    const puffs = [
-      { x: -w * 0.29, y: h * 0.05, r: r * 0.88 },
-      { x: -w * 0.12, y: -h * 0.17, r: r * 1.04 },
-      { x: w * 0.15, y: -h * 0.14, r: r * 0.98 },
-      { x: w * 0.31, y: h * 0.06, r: r * 0.86 },
-      { x: w * 0.1, y: h * 0.17, r: r * 0.88 },
-      { x: -w * 0.14, y: h * 0.17, r: r * 0.87 },
-    ];
-
-    // Thick comic outline (glows subtle electric tint during strike)
-    ctx.fillStyle = '#070b14';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3.2, 0, Math.PI * 2); ctx.fill(); }
-    // Deep indigo storm base
-    ctx.fillStyle = striking ? '#312e81' : '#1e293b';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x, p.y + 1.2, p.r, 0, Math.PI * 2); ctx.fill(); }
-    // Slate mid-body
-    ctx.fillStyle = striking ? '#475569' : '#334155';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 1.4, p.y - 1.4, p.r * 0.88, 0, Math.PI * 2); ctx.fill(); }
-    // Electric-lit cloud crown
-    ctx.fillStyle = striking ? '#cbd5e1' : charging ? '#94a3b8' : '#64748b';
-    for (const p of puffs) { ctx.beginPath(); ctx.arc(p.x - 2.4, p.y - 3.4, p.r * 0.68, 0, Math.PI * 2); ctx.fill(); }
-
-    // Crisp comic specular highlight arc on top-left puff
-    ctx.strokeStyle = striking ? 'rgba(254, 240, 138, 0.78)' : 'rgba(203, 213, 225, 0.45)';
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(puffs[1].x, puffs[1].y, puffs[1].r * 0.68, Math.PI * 1.12, Math.PI * 1.54);
-    ctx.stroke();
+    // 4. Sculpted Comic-Book Storm Cloud Body (pre-rendered 2x sprite — 1 fast blit instead of 25 circle fills!)
+    const cs = this._getCloudSpriteCache();
+    if (cs) {
+      const sx = w / cs.baseW;
+      const sy = h / cs.baseH;
+      const dw = cs.padX * 2 * sx;
+      const dh = cs.padY * 2 * sy;
+      const stormImg = striking ? cs.stormStrike : charging ? cs.stormCharge : cs.stormIdle;
+      ctx.drawImage(stormImg, -dw / 2, -dh / 2, dw, dh);
+    }
 
     // 5. Iconic glowing lightning-bolt eyes + wicked electric grin!
     ctx.save();
@@ -6134,19 +6268,12 @@ export class GameRenderer {
   }
 
   drawAtmosphericGlow(ctx, biome, time) {
-    ctx.save();
-    // Soft upper-left tropical sunbeam glow (shifts warm gold during sunset!)
-    const sunColor = biome.warmth > 0.35
-      ? `rgba(253, 186, 116, ${0.14 + biome.warmth * 0.14})`
-      : biome.twilight > 0.4
-      ? 'rgba(125, 211, 252, 0.08)'
-      : 'rgba(254, 249, 195, 0.12)';
-    const sg = ctx.createRadialGradient(36, 48, 8, 36, 48, 220 + Math.sin(time * 0.8) * 14);
-    sg.addColorStop(0, sunColor);
-    sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = sg;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-    ctx.restore();
+    const cache = this._getSunGlowCache();
+    if (!cache) return;
+    // Soft upper-left tropical sunbeam glow blitted only over the corner (zero full-screen radial gradient!)
+    const img = biome.warmth > 0.35 ? cache.warm : biome.twilight > 0.4 ? cache.twilight : cache.day;
+    const rad = 220 + Math.sin(time * 0.8) * 14;
+    ctx.drawImage(img, 36 - rad, 48 - rad, rad * 2, rad * 2);
   }
 
   drawParticles(ctx, particles) {

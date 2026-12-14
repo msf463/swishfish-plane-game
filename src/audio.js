@@ -69,8 +69,25 @@ export class AudioManager {
     this.classicBgmEl = null;
     this.activeSfxEls = new Set();
     this.classicCache = new Map();
+    this.sfxBuffers = new Map();
+    this.sfxLoading = new Set();
     this.unlocked = false;
     this.isSuspended = false;
+  }
+
+  _preloadClassicSfx(url) {
+    if (!url || !this.ctx || this.sfxBuffers.has(url) || this.sfxLoading.has(url)) return;
+    this.sfxLoading.add(url);
+    fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf && this.ctx ? this.ctx.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        if (decoded) this.sfxBuffers.set(url, decoded);
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.sfxLoading.delete(url);
+      });
   }
 
   unlock() {
@@ -86,6 +103,13 @@ export class AudioManager {
       this.ctx.resume().catch(() => {});
     }
     this.unlocked = true;
+    // Warm up the hottest gameplay SFX into Web Audio buffers so coin/jump sounds never spawn HTMLAudioElement decoders
+    if (this.useClassic() && this.ctx) {
+      this._preloadClassicSfx(CLASSIC_SFX.token);
+      this._preloadClassicSfx(CLASSIC_SFX.jump);
+      this._preloadClassicSfx(CLASSIC_SFX.click);
+      this._preloadClassicSfx(CLASSIC_SFX.crash);
+    }
     if (this.classicBgmEl) this.classicBgmEl.muted = false;
     if (this.currentTrack && this.storage.data.musicEnabled) {
       const classicPlaying = this.classicBgmEl && !this.classicBgmEl.paused;
@@ -225,15 +249,44 @@ export class AudioManager {
     if (!this.unlocked) this.unlock();
 
     if (this.useClassic() && CLASSIC_SFX[name]) {
+      const url = CLASSIC_SFX[name];
+      const vol = name === 'crash' || name === 'thunder' ? 0.5 : 0.4;
+
+      // Fast path: zero-allocation Web Audio AudioBuffer playback (prevents Android MediaPlayer stutters!)
+      if (this.ctx) {
+        const decoded = this.sfxBuffers.get(url);
+        if (decoded) {
+          try {
+            const src = this.ctx.createBufferSource();
+            src.buffer = decoded;
+            const gain = this.ctx.createGain();
+            gain.gain.value = vol;
+            src.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(0);
+            return;
+          } catch {
+            // fall through
+          }
+        } else {
+          this._preloadClassicSfx(url);
+        }
+      }
+
+      // Pooled fallback for first play before buffer finishes decoding (reuses 1 Audio element per SFX URL)
       try {
-        const audio = new Audio(CLASSIC_SFX[name]);
-        audio.volume = name === 'crash' || name === 'thunder' ? 0.5 : 0.4;
+        let audio = this.classicCache.get(url);
+        if (!audio) {
+          audio = new Audio(url);
+          audio.preload = 'auto';
+          this.classicCache.set(url, audio);
+        }
+        audio.muted = false;
+        audio.volume = vol;
+        audio.currentTime = 0;
         this.activeSfxEls.add(audio);
-        const cleanup = () => this.activeSfxEls.delete(audio);
-        audio.addEventListener('ended', cleanup, { once: true });
-        audio.addEventListener('error', cleanup, { once: true });
         audio.play().catch(() => {
-          cleanup();
+          this.activeSfxEls.delete(audio);
           if (!this.isSuspended && !document.hidden) this._playSynthSfx(name);
         });
         return;
