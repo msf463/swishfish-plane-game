@@ -4768,7 +4768,7 @@ export class GameRenderer {
         const dy = 14 + frac * (span - 14);
         const t = Math.min(1, Math.max(0, (dy - 22) / 260));
         const helixR = Math.pow(t, 0.78) * 38;
-        const phase = dy * 0.038 - time * 9.5 + strandOffset;
+        const phase = dy * 0.032 - time * 3.2 + strandOffset;
         const hx = p.x + Math.sin(phase) * helixR;
         const hy = p.y - dy;
         if (i === 0) ctx.moveTo(hx, hy);
@@ -4791,7 +4791,7 @@ export class GameRenderer {
       for (const ent of outerPull) {
         const dy = Math.max(22, p.y - ent.y);
         const t = Math.min(1, Math.max(0, (dy - 22) / 260));
-        const phase = dy * 0.038 - time * 9.5 + (ent.magnetStrand || 0);
+        const phase = dy * 0.032 - time * 3.2 + (ent.magnetStrand || 0);
         const tx = p.x + Math.sin(phase) * Math.pow(t, 0.78) * 38;
         ctx.beginPath();
         ctx.moveTo(ent.x, ent.y);

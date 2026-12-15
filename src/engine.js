@@ -2086,7 +2086,7 @@ export class GameEngine {
     // Compact tapering 3D double-helix funnel (~38px radius aloft, funneling cleanly to 0px at plane nose!)
     const t = Math.min(1, Math.max(0, (dy - 22) / 260));
     const helixRadius = Math.pow(t, 0.78) * 38;
-    const phase = dy * 0.038 - this.state.time * 9.5 + ent.magnetStrand;
+    const phase = dy * 0.032 - this.state.time * 3.2 + ent.magnetStrand;
     const targetX = p.x + Math.sin(phase) * helixRadius;
     ent.x += (targetX - ent.x) * Math.min(1, dt * 11.5);
     ent.magnetDepth = Math.cos(phase) * t;
