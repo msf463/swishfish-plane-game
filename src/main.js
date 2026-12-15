@@ -1,12 +1,12 @@
 // SwishFish: The Plane Game — Entrypoint
 
-import { GameStorage } from './storage.js?v=7';
+import { GameStorage } from './storage.js?v=8';
 import { AudioManager } from './audio.js?v=6';
-import { GameRenderer } from './renderer.js?v=14';
-import { GameEngine } from './engine.js?v=15';
+import { GameRenderer } from './renderer.js?v=15';
+import { GameEngine } from './engine.js?v=16';
 import { LeaderboardClient } from './leaderboard.js';
 import { CloudAccountClient } from './cloud.js?v=2';
-import { UIController } from './ui.js?v=21';
+import { UIController } from './ui.js?v=22';
 
 function boot() {
   const isStandalone =

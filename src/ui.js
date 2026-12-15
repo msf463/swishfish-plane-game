@@ -13,8 +13,8 @@ import {
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
   THEMES,
-} from './constants.js?v=6';
-import { GameRenderer } from './renderer.js?v=14';
+} from './constants.js?v=7';
+import { GameRenderer } from './renderer.js?v=15';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -1907,7 +1907,7 @@ export class UIController {
           : 'ACTIVE'
         : owned
         ? 'READY'
-        : `${svgIco('lock', 'xs')}<span>5k</span>`;
+        : `${svgIco('lock', 'xs')}<span>${c.price.toLocaleString()}</span>`;
       return `
         <button class="sf-hangar-char ${showActiveHighlight ? 'selected' : ''} ${owned ? '' : 'locked'}" data-action="selectChar" data-param="${c.id}">
           <canvas class="sf-char-preview" data-char="${c.id}" width="64" height="64"></canvas>
