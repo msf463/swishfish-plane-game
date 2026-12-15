@@ -149,9 +149,20 @@ const XMAS_TRACKS = {
   gameplay: { tempo: 166, seq: XMAS_SEQ_FULL, drums: true, energy: 1.0, leadWave: 'triangle', sparkle: 0.34 },
   menu: { tempo: 146, seq: XMAS_SEQ_FULL, drums: true, energy: 0.78, leadWave: 'triangle', sparkle: 0.42 },
   store: { tempo: 134, seq: XMAS_SEQ_CHORUS, drums: false, energy: 0.72, leadWave: 'sine', sparkle: 0.48 },
+  bonus: { tempo: 184, seq: XMAS_SEQ_CHORUS, drums: true, energy: 1.08, leadWave: 'triangle', sparkle: 0.56 },
   powerpack: { tempo: 186, seq: XMAS_SEQ_CHORUS, drums: true, energy: 1.12, leadWave: 'sawtooth', sparkle: 0.3 },
   jet: { tempo: 204, seq: XMAS_SEQ_CHORUS, drums: true, energy: 1.18, leadWave: 'sawtooth', sparkle: 0.32 },
 };
+
+// Sparkling Mario-Kart-inspired Rainbow Road arcade bonus loop (16th/8th starry major-9th chords!)
+const RAINBOW_BONUS_NOTES = [
+  N.C5, N.E5, N.G5, N.B5, N.C6, N.B5, N.G5, N.E5,
+  N.D5, N.F5, N.A5, N.C6, N.A5, N.F5, N.D5, N.F5,
+  N.E5, N.G5, N.B5, N.C6, N.B5, N.G5, N.E5, N.G5,
+  N.G5, N.A5, N.B5, N.C6, N.B5, N.A5, N.G5, N.D5,
+];
+const RAINBOW_BONUS_BASS = [N.C3, N.G2, N.F3, N.C3, N.E3, N.B2, N.G2, N.D3];
+const BONUS_COIN_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
 export class AudioManager {
   constructor(storage, { allowClassic = true } = {}) {
@@ -376,6 +387,12 @@ export class AudioManager {
       return;
     }
 
+    // Sparkling Mario-Kart-inspired Rainbow Road Bonus World soundtrack!
+    if (trackName === 'bonus') {
+      this.startRainbowBonusLoop();
+      return;
+    }
+
     if (this.useClassic() && CLASSIC_BGM[trackName]) {
       const src = CLASSIC_BGM[trackName];
       if (!this.classicBgmEl || !this.classicBgmEl.src.endsWith(src)) {
@@ -392,6 +409,73 @@ export class AudioManager {
     }
 
     this.startSynthLoop(trackName);
+  }
+
+  startRainbowBonusLoop() {
+    if (!this.ctx || this.isSuspended || document.hidden) return;
+    const bus = this._ensureMusicBus();
+    const t0 = this.ctx.currentTime;
+    bus.gain.cancelScheduledValues(t0);
+    bus.gain.setValueAtTime(1.0, t0);
+
+    this.synthStep = 0;
+    const stepSec = 60 / 176 / 2; // 176 BPM sparkling 8th-note grid
+    this.nextNoteTime = t0 + 0.04;
+
+    const scheduleStep = (idx, t) => {
+      const note = RAINBOW_BONUS_NOTES[idx % RAINBOW_BONUS_NOTES.length];
+      const bass = RAINBOW_BONUS_BASS[Math.floor(idx / 4) % RAINBOW_BONUS_BASS.length];
+      const sib = idx % 8;
+
+      // Sparkling Rainbow synth arpeggio + octave star chime
+      this._musicTone(note, 'triangle', 0.068, stepSec * 1.15, t, null, bus);
+      this._musicTone(note * 2, 'sine', 0.022, stepSec * 0.72, t, null, bus);
+
+      // Driving bouncing octave synth bass
+      if (sib % 2 === 0) {
+        const bf = sib % 4 === 0 ? bass : bass * 2;
+        this._musicTone(bf, 'triangle', 0.075, stepSec * 1.1, t, null, bus);
+      }
+
+      // Crisp arcade dance kick & shimmer hi-hat
+      if (sib === 0 || sib === 4) {
+        this._musicTone(145, 'sine', 0.1, 0.09, t, 50, bus);
+      }
+      if (sib === 2 || sib === 6) {
+        this._musicSnare(t, 0.036, bus);
+      }
+      this._musicSleighShake(t, sib % 2 === 1 ? 0.032 : 0.018, 0.045, bus);
+    };
+
+    const tick = () => {
+      if (this.isSuspended || document.hidden || !this.storage.data.musicEnabled || !this.ctx || this.ctx.state !== 'running') {
+        return;
+      }
+      const now = this.ctx.currentTime;
+      if (this.nextNoteTime < now - 0.15) this.nextNoteTime = now + 0.02;
+      while (this.nextNoteTime < now + 0.12) {
+        scheduleStep(this.synthStep, this.nextNoteTime);
+        this.synthStep++;
+        this.nextNoteTime += stepSec;
+      }
+    };
+
+    tick();
+    this.synthTimer = setInterval(tick, 25);
+  }
+
+  playBonusCoin(streak = 0) {
+    if (!this.storage.data.sfxEnabled || this.isSuspended || document.hidden) return;
+    if (!this.unlocked) this.unlock();
+    if (!this.ctx) {
+      this.playSfx('token');
+      return;
+    }
+    const now = this.ctx.currentTime;
+    const idx = Math.min(BONUS_COIN_SCALE.length - 1, Math.max(0, streak % BONUS_COIN_SCALE.length));
+    const freq = BONUS_COIN_SCALE[idx];
+    this._tone(freq, 'triangle', 0.11, 0.11, now);
+    this._tone(freq * 1.5, 'sine', 0.065, 0.14, now + 0.035);
   }
 
   startChristmasLoop(trackName) {

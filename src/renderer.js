@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=4';
+import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=5';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -166,6 +166,8 @@ export class GameRenderer {
     this._coinCache = null;
     this._cloudSpriteCache = null;
     this._sunGlowCache = null;
+    this._bonusRoadCache = null;
+    this._bonusBorderCache = null;
     this._oceanGradKey = '';
     this._oceanGrad = null;
     this._lowSpecSprites = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
@@ -515,16 +517,24 @@ export class GameRenderer {
     mwXmas.addColorStop(1, 'rgba(56, 189, 248, 0)');
 
     const bonusSkyNormal = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    bonusSkyNormal.addColorStop(0, '#0284c7');
-    bonusSkyNormal.addColorStop(0.38, '#38bdf8');
-    bonusSkyNormal.addColorStop(0.75, '#bae6fd');
-    bonusSkyNormal.addColorStop(1, '#fef08a');
+    bonusSkyNormal.addColorStop(0, '#070a26');
+    bonusSkyNormal.addColorStop(0.32, '#141148');
+    bonusSkyNormal.addColorStop(0.68, '#291566');
+    bonusSkyNormal.addColorStop(1, '#152554');
 
     const bonusSkyXmas = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    bonusSkyXmas.addColorStop(0, '#0c1b47');
-    bonusSkyXmas.addColorStop(0.35, '#0f766e');
-    bonusSkyXmas.addColorStop(0.72, '#38bdf8');
-    bonusSkyXmas.addColorStop(1, '#fef9c3');
+    bonusSkyXmas.addColorStop(0, '#040c24');
+    bonusSkyXmas.addColorStop(0.35, '#0b254a');
+    bonusSkyXmas.addColorStop(0.7, '#114b52');
+    bonusSkyXmas.addColorStop(1, '#1e1b4b');
+
+    const bonusBarRainbow = ctx.createLinearGradient(-86, 0, 86, 0);
+    bonusBarRainbow.addColorStop(0, '#ff3b6b');
+    bonusBarRainbow.addColorStop(0.22, '#fb923c');
+    bonusBarRainbow.addColorStop(0.45, '#fde047');
+    bonusBarRainbow.addColorStop(0.68, '#4ade80');
+    bonusBarRainbow.addColorStop(0.86, '#38bdf8');
+    bonusBarRainbow.addColorStop(1, '#c084fc');
 
     const makeCoinEdge = (r) => {
       const g = ctx.createLinearGradient(0, -r, 0, r);
@@ -545,6 +555,7 @@ export class GameRenderer {
       mwXmas,
       bonusSkyNormal,
       bonusSkyXmas,
+      bonusBarRainbow,
       smallCoinEdge: makeCoinEdge(14.8),
       bigCoinEdge: makeCoinEdge(19.5),
       portalCoinEdge: makeCoinEdge(23.5),
@@ -1182,91 +1193,448 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _getBonusRoadCache(isXmas = false) {
+    const key = isXmas ? 'xmas' : 'normal';
+    if (this._bonusRoadCache && this._bonusRoadCache.key === key) return this._bonusRoadCache;
+    if (typeof document === 'undefined') return null;
+
+    const scale = 2;
+    const roadW = 252; // sits centered at x = 54..306, leaving starry cosmic canyon strips on both sides!
+    const tileH = 256;
+    const c = document.createElement('canvas');
+    c.width = roadW * scale;
+    c.height = tileH * scale;
+    const g = c.getContext('2d');
+    g.scale(scale, scale);
+
+    const railW = 9;
+    const innerX = railW;
+    const innerW = roadW - railW * 2; // 234px
+
+    // 1. Deep translucent cosmic glass base beneath the Rainbow Road so gold coins pop vividly
+    g.fillStyle = isXmas ? '#0c1d38' : '#130f36';
+    g.fillRect(innerX, 0, innerW, tileH);
+
+    // 2. Seven luminous Mario-Rainbow-Road prismatic lanes!
+    const lanes = isXmas
+      ? ['#ef4444', '#f97316', '#facc15', '#22c55e', '#14b8a6', '#38bdf8', '#a855f7']
+      : ['#ff3366', '#ff851b', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
+    const laneW = innerW / lanes.length;
+    for (let i = 0; i < lanes.length; i++) {
+      const lx = innerX + i * laneW;
+      g.fillStyle = lanes[i];
+      g.globalAlpha = 0.8;
+      g.fillRect(lx, 0, laneW + 0.5, tileH);
+
+      // Glossy glass sheen strip down each lane
+      g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      g.fillRect(lx + 2, 0, laneW * 0.28, tileH);
+
+      // Subtle deeper edge bevel between lanes
+      g.fillStyle = 'rgba(13, 27, 62, 0.24)';
+      g.fillRect(lx + laneW - 1.5, 0, 1.5, tileH);
+    }
+    g.globalAlpha = 1;
+
+    // 3. Iconic Rainbow Road Frosted Crystal Checkerboard Tile Grid (seamless 32px rows)
+    const rowH = 32;
+    const rows = tileH / rowH;
+    for (let r = 0; r < rows; r++) {
+      const ry = r * rowH;
+      for (let i = 0; i < lanes.length; i++) {
+        const lx = innerX + i * laneW;
+        const alt = (r + i) % 2 === 0;
+        g.fillStyle = alt ? 'rgba(255, 255, 255, 0.15)' : 'rgba(10, 14, 42, 0.18)';
+        g.fillRect(lx, ry, laneW, rowH);
+        // Subtle diagonal glass prism facet glint
+        if (alt) {
+          g.fillStyle = 'rgba(255, 255, 255, 0.11)';
+          g.beginPath();
+          g.moveTo(lx + 3, ry + 3);
+          g.lineTo(lx + laneW * 0.58, ry + 3);
+          g.lineTo(lx + 3, ry + rowH * 0.68);
+          g.closePath();
+          g.fill();
+        }
+      }
+      // Crisp horizontal glowing glass seam line
+      g.fillStyle = 'rgba(255, 255, 255, 0.30)';
+      g.fillRect(innerX, ry, innerW, 1.3);
+    }
+
+    // 4. Center Inlaid Mario-Kart Star-Boost Chevrons (pointing UPWARD in direction of flight!)
+    const midX = roadW / 2;
+    for (let k = 0; k < 3; k++) {
+      const cy = 96 + k * 28;
+      const cw = 36 - k * 3.5;
+      g.save();
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(13, 27, 62, 0.44)';
+      g.lineWidth = 8.4;
+      g.beginPath();
+      g.moveTo(midX - cw, cy + 13);
+      g.lineTo(midX, cy - 6);
+      g.lineTo(midX + cw, cy + 13);
+      g.stroke();
+      g.strokeStyle = k === 0 ? 'rgba(254, 249, 195, 0.68)' : k === 1 ? 'rgba(186, 230, 253, 0.56)' : 'rgba(245, 208, 254, 0.48)';
+      g.lineWidth = 4.2;
+      g.stroke();
+      g.restore();
+    }
+
+    // 5. Crisp 100% Visible Comic-Book Glowing Guardrails along BOTH left & right track edges
+    const drawRail = (rx) => {
+      g.fillStyle = '#0d253f';
+      g.fillRect(rx, 0, railW, tileH);
+
+      if (isXmas) {
+        // Festive red-and-white candy-cane striped guardrails!
+        g.fillStyle = '#ffffff';
+        g.fillRect(rx + 1.8, 0, railW - 3.6, tileH);
+        g.fillStyle = '#ef4444';
+        for (let sy = -16; sy < tileH + 16; sy += 22) {
+          g.beginPath();
+          g.moveTo(rx + 1.8, sy);
+          g.lineTo(rx + railW - 1.8, sy + 7);
+          g.lineTo(rx + railW - 1.8, sy + 16);
+          g.lineTo(rx + 1.8, sy + 9);
+          g.closePath();
+          g.fill();
+        }
+      } else {
+        // Luminous golden-starlight track rail
+        const rg = g.createLinearGradient(rx + 1.8, 0, rx + railW - 1.8, 0);
+        rg.addColorStop(0, '#fef9c3');
+        rg.addColorStop(0.5, '#facc15');
+        rg.addColorStop(1, '#d97706');
+        g.fillStyle = rg;
+        g.fillRect(rx + 1.8, 0, railW - 3.6, tileH);
+      }
+
+      // Studded comic star-post mounts every 64px
+      for (let py = 32; py < tileH; py += 64) {
+        g.fillStyle = '#0d253f';
+        g.beginPath();
+        g.arc(rx + railW / 2, py, 5.8, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = isXmas ? (py % 128 === 32 ? '#4ade80' : '#facc15') : '#fef08a';
+        g.beginPath();
+        g.arc(rx + railW / 2, py, 3.8, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(rx + railW / 2 - 1.1, py - 1.1, 1.35, 0, Math.PI * 2);
+        g.fill();
+      }
+    };
+    drawRail(0);
+    drawRail(roadW - railW);
+
+    this._bonusRoadCache = { key, canvas: c, roadW, tileH };
+    return this._bonusRoadCache;
+  }
+
+  _getBonusBorderCache(isXmas = false) {
+    const key = isXmas ? 'xmas' : 'normal';
+    if (this._bonusBorderCache && this._bonusBorderCache.key === key) return this._bonusBorderCache;
+    if (typeof document === 'undefined') return null;
+
+    const scale = 2;
+    const borderW = 54;
+    const tileH = 320;
+
+    // Seamless vertical puff helper (draws at y, y - tileH, y + tileH so loop seam is 100% invisible!)
+    const drawWrappedPuffs = (g, puffs, drawFn) => {
+      for (const dy of [-tileH, 0, tileH]) {
+        for (const p of puffs) {
+          drawFn(p.x, p.y + dy, p.r, p);
+        }
+      }
+    };
+
+    const makeSide = (isRight) => {
+      const c = document.createElement('canvas');
+      c.width = borderW * scale;
+      c.height = tileH * scale;
+      const g = c.getContext('2d');
+      g.scale(scale, scale);
+
+      if (isRight) {
+        g.translate(borderW, 0);
+        g.scale(-1, 1);
+      }
+
+      // Lush varied overlapping comic cloud billows framing the starry canyon outside Rainbow Road!
+      const puffs = isRight
+        ? [
+            { x: 7, y: 18, r: 24 },
+            { x: 20, y: 44, r: 17 },
+            { x: 8, y: 74, r: 22 },
+            { x: 22, y: 106, r: 16 },
+            { x: 7, y: 138, r: 24 },
+            { x: 21, y: 168, r: 16 },
+            { x: 8, y: 196, r: 22 },
+            { x: 20, y: 228, r: 18 },
+            { x: 7, y: 260, r: 24 },
+            { x: 19, y: 292, r: 16 },
+          ]
+        : [
+            { x: 8, y: 24, r: 23 },
+            { x: 22, y: 56, r: 16 },
+            { x: 7, y: 86, r: 24 },
+            { x: 20, y: 120, r: 17 },
+            { x: 8, y: 152, r: 22 },
+            { x: 22, y: 184, r: 16 },
+            { x: 7, y: 214, r: 24 },
+            { x: 20, y: 246, r: 18 },
+            { x: 8, y: 278, r: 22 },
+            { x: 19, y: 306, r: 16 },
+          ];
+
+      // 1. Unified bold comic-book ink silhouette (#0d253f)
+      g.fillStyle = '#0d253f';
+      g.fillRect(0, 0, 10, tileH);
+      drawWrappedPuffs(g, puffs, (x, y, r) => {
+        g.beginPath();
+        g.arc(x, y, r + 2.8, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // 2. Vibrant Rainbow-Road Rim-Light Reflection along the inner cloud edge!
+      g.fillStyle = isXmas
+        ? (isRight ? '#99f6e4' : '#fecaca')
+        : (isRight ? '#a5f3fc' : '#fed7aa');
+      g.fillRect(0, 0, 10, tileH);
+      drawWrappedPuffs(g, puffs, (x, y, r) => {
+        g.beginPath();
+        g.arc(x + 1.0, y + 1.0, r, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // 3. Soft cosmic-lavender / icy-blue cloud midtone body
+      g.fillStyle = isXmas ? '#dbeafe' : '#e0e7ff';
+      g.fillRect(0, 0, 9, tileH);
+      drawWrappedPuffs(g, puffs, (x, y, r) => {
+        g.beginPath();
+        g.arc(x - 1.1, y - 0.8, r * 0.9, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // 4. Pure bright white comic cloud highlights
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 8, tileH);
+      drawWrappedPuffs(g, puffs, (x, y, r) => {
+        g.beginPath();
+        g.arc(x - 2.6, y - 2.8, r * 0.72, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // 5. Crisp curved comic-book specular strokes on prominent billows
+      g.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      g.lineWidth = 1.9;
+      g.lineCap = 'round';
+      drawWrappedPuffs(g, puffs, (x, y, r) => {
+        if (x > 16) {
+          g.beginPath();
+          g.arc(x - 1.8, y - 1.8, r * 0.56, Math.PI * 1.15, Math.PI * 1.62);
+          g.stroke();
+        }
+      });
+
+      // 6. Whimsical Comic Accents nestled into the cloud pockets (golden Mario stars + mini rainbows / holiday bulbs!)
+      const starSpots = isRight
+        ? [{ x: 13, y: 68, r: 6.4 }, { x: 14, y: 204, r: 5.8 }]
+        : [{ x: 14, y: 112, r: 6.4 }, { x: 13, y: 256, r: 5.8 }];
+      for (const st of starSpots) {
+        this.drawStar(g, st.x, st.y, 5, st.r, st.r * 0.46, '#fde047', '#0d253f');
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(st.x - 1.2, st.y - 1.4, 1.3, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      if (isXmas) {
+        const bulbCols = ['#ef4444', '#22c55e', '#facc15', '#38bdf8'];
+        for (let b = 0; b < 4; b++) {
+          const bx = 11 + (b % 2) * 7;
+          const by = 32 + b * 78;
+          g.fillStyle = '#0d253f';
+          g.beginPath(); g.arc(bx, by, 4.2, 0, Math.PI * 2); g.fill();
+          g.fillStyle = bulbCols[b];
+          g.beginPath(); g.arc(bx, by, 2.7, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath(); g.arc(bx - 0.7, by - 0.8, 0.95, 0, Math.PI * 2); g.fill();
+        }
+      } else {
+        const archY = isRight ? 138 : 178;
+        const archCols = ['#ff3b6b', '#fde047', '#38bdf8'];
+        g.save();
+        g.lineCap = 'round';
+        for (let a = 0; a < archCols.length; a++) {
+          g.strokeStyle = archCols[a];
+          g.lineWidth = 2.4;
+          g.beginPath();
+          g.arc(6, archY, 13 - a * 2.8, -Math.PI * 0.45, Math.PI * 0.45);
+          g.stroke();
+        }
+        g.restore();
+      }
+
+      return c;
+    };
+
+    // Dreamy slower parallax twilight cloud ridge tucked behind the foreground cloud border
+    const makeBackRidge = (isRight) => {
+      const c = document.createElement('canvas');
+      c.width = borderW * scale;
+      c.height = tileH * scale;
+      const g = c.getContext('2d');
+      g.scale(scale, scale);
+      if (isRight) {
+        g.translate(borderW, 0);
+        g.scale(-1, 1);
+      }
+      const backPuffs = [
+        { x: 22, y: 36, r: 24 },
+        { x: 30, y: 98, r: 20 },
+        { x: 20, y: 162, r: 26 },
+        { x: 31, y: 226, r: 19 },
+        { x: 22, y: 286, r: 23 },
+      ];
+      g.fillStyle = isXmas ? 'rgba(56, 189, 248, 0.28)' : 'rgba(129, 140, 248, 0.34)';
+      drawWrappedPuffs(g, backPuffs, (x, y, r) => {
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      });
+      g.fillStyle = isXmas ? 'rgba(186, 230, 253, 0.24)' : 'rgba(224, 231, 255, 0.26)';
+      drawWrappedPuffs(g, backPuffs, (x, y, r) => {
+        g.beginPath();
+        g.arc(x - 2.5, y - 2.5, r * 0.72, 0, Math.PI * 2);
+        g.fill();
+      });
+      return c;
+    };
+
+    this._bonusBorderCache = {
+      key,
+      borderW,
+      tileH,
+      left: makeSide(false),
+      right: makeSide(true),
+      backLeft: makeBackRidge(false),
+      backRight: makeBackRidge(true),
+    };
+    return this._bonusBorderCache;
+  }
+
   drawBonusWorld(ctx, state, bonusFactor, isXmas = false) {
     const gc = this._getGradCache(ctx);
-    const cs = this._getCloudSpriteCache();
+    const road = this._getBonusRoadCache(isXmas);
+    const border = this._getBonusBorderCache(isXmas);
     const time = state.time || 0;
     const scroll = state.bonusScroll || 0;
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, bonusFactor));
 
-    // 1. Radiant Golden Cloud Kingdom Sky (or Northern Lights Vault in Christmas Theme!)
+    // 1. Deep Starry Cosmic Rainbow Road Sky Void (visible in the canyon strips flanking Rainbow Road!)
     ctx.fillStyle = isXmas ? gc.bonusSkyXmas : gc.bonusSkyNormal;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // 2. Soft diagonal heavenly sunbeams (or Aurora shafts in Xmas) gently swaying overhead
-    ctx.save();
-    ctx.fillStyle = isXmas ? 'rgba(134, 239, 172, 0.085)' : 'rgba(254, 249, 195, 0.14)';
-    const sway = Math.sin(time * 0.65) * 18;
-    for (let i = 0; i < 4; i++) {
-      const bx = -40 + i * 112 + sway * (i % 2 === 0 ? 1 : -0.7);
+    // 2. Twinkling Multi-Color Cosmic Stars in the Starry Void Strips Flanking Rainbow Road
+    const starCols = ['#ffffff', '#fef08a', '#7dd3fc', '#f5d0fe'];
+    for (let cIdx = 0; cIdx < starCols.length; cIdx++) {
+      ctx.fillStyle = starCols[cIdx];
       ctx.beginPath();
-      ctx.moveTo(bx, 0);
-      ctx.lineTo(bx + 54, 0);
-      ctx.lineTo(bx + 158, WORLD_H);
-      ctx.lineTo(bx + 88, WORLD_H);
-      ctx.closePath();
+      for (let i = cIdx; i < 36; i += starCols.length) {
+        const isRightStrip = i % 2 === 1;
+        const sx = isRightStrip
+          ? WORLD_W - 58 + ((i * 19) % 34)
+          : 24 + ((i * 19) % 34);
+        const sy = ((i * 97 + scroll * (0.22 + (i % 3) * 0.08)) % (WORLD_H + 30)) - 15;
+        const sr = 1.0 + (i % 3) * 0.55 + Math.sin(time * 4.6 + i) * 0.35;
+        ctx.moveTo(sx + sr, sy);
+        ctx.arc(sx, sy, Math.max(0.5, sr), 0, Math.PI * 2);
+      }
       ctx.fill();
     }
-    ctx.restore();
 
-    // 3. Soft distant parallax cloud puffs gliding slowly in the deep sky behind the coins
-    if (cs) {
-      const farLoop = WORLD_H + 160;
-      const farSprite = isXmas ? cs.cool : cs.warm;
-      ctx.save();
-      ctx.globalAlpha = bonusFactor * 0.24;
-      for (let i = 0; i < 5; i++) {
-        const fx = 66 + ((i * 73) % (WORLD_W - 132));
-        const fy = ((i * 165 + scroll * 0.35) % farLoop) - 80;
-        const sc = 0.72 + (i % 3) * 0.14;
-        const dw = cs.padX * 2 * sc;
-        const dh = cs.padY * 2 * sc;
-        ctx.drawImage(farSprite, fx - dw / 2, fy - dh / 2, dw, dh);
+    // 3. Far Parallax Twilight Cloud Canyon Ridge (drifting behind Rainbow Road for 3D canyon depth!)
+    if (border) {
+      const bh = border.tileH;
+      const bw = border.borderW;
+      const backOff = (scroll * 0.45) % bh;
+      for (let y = -bh + backOff; y < WORLD_H + bh; y += bh) {
+        ctx.drawImage(border.backLeft, 6, y, bw, bh);
+        ctx.drawImage(border.backRight, WORLD_W - bw - 6, y, bw, bh);
       }
+    }
+
+    // 4. THE MARIO-STYLE PRISMATIC RAINBOW ROAD HIGHWAY (floating cleanly over the starry cloud canyon!)
+    if (road) {
+      const roadX = (WORLD_W - road.roadW) / 2; // x = 54..306
+      const th = road.tileH;
+      const off = scroll % th;
+
+      // Soft neon halo aura glowing under both edges of Rainbow Road against the starry void!
+      ctx.fillStyle = isXmas ? 'rgba(56, 189, 248, 0.22)' : 'rgba(250, 204, 21, 0.20)';
+      ctx.fillRect(roadX - 5, 0, road.roadW + 10, WORLD_H);
+
+      for (let y = -th + off; y < WORLD_H + th; y += th) {
+        ctx.drawImage(road.canvas, roadX, y, road.roadW, th);
+      }
+
+      // Animated diagonal holographic prism wave gliding across the Rainbow Road crystal tiles
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(roadX + 9, 0, road.roadW - 18, WORLD_H);
+      ctx.clip();
+      const waveY = ((time * 220) % (WORLD_H + 280)) - 140;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+      ctx.beginPath();
+      ctx.moveTo(roadX, waveY);
+      ctx.lineTo(roadX + road.roadW, waveY - 70);
+      ctx.lineTo(roadX + road.roadW, waveY - 18);
+      ctx.lineTo(roadX, waveY + 52);
+      ctx.closePath();
+      ctx.fill();
+
+      // Exhilarating Star-Power speed streaks rushing down the outer rainbow lanes
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const lx = i % 2 === 0 ? roadX + 18 + (i * 9) % 28 : roadX + road.roadW - 18 - (i * 11) % 28;
+        const ly = ((i * 137 + scroll * 1.45) % (WORLD_H + 90)) - 45;
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx, ly + 36);
+      }
+      ctx.stroke();
       ctx.restore();
-    }
 
-    // 4. Sparkling golden sky dust motes drifting downward (batched for Fire tablet perf)
-    ctx.fillStyle = isXmas ? 'rgba(224, 242, 254, 0.72)' : 'rgba(254, 249, 195, 0.75)';
-    ctx.beginPath();
-    for (let i = 0; i < 18; i++) {
-      const sx = ((i * 67 + 23) % (WORLD_W - 44)) + 22;
-      const sy = ((i * 97 + scroll * (0.55 + (i % 3) * 0.14)) % (WORLD_H + 40)) - 20;
-      const sr = 1.4 + (i % 3) * 0.65 + Math.sin(time * 4.5 + i) * 0.4;
-      ctx.moveTo(sx + sr, sy);
-      ctx.arc(sx, sy, Math.max(0.6, sr), 0, Math.PI * 2);
-    }
-    ctx.fill();
-
-    // 5. Lush rolling comic-book cloud walls flanking BOTH left & right edges (frames the treasure lane!)
-    if (cs) {
-      const bankSprite = isXmas ? cs.cool : cs.warm;
-      const spacing = 108;
-      const totalH = spacing * 8;
-      const offset = scroll % spacing;
-      for (let side = 0; side < 2; side++) {
-        const isRight = side === 1;
-        const baseX = isRight ? WORLD_W + 6 : -6;
-        for (let i = -1; i < 8; i++) {
-          const cy = i * spacing + offset + (isRight ? spacing * 0.5 : 0) - 40;
-          if (cy < -90 || cy > WORLD_H + 90) continue;
-          const idx = Math.floor((scroll / spacing) + i + side * 3);
-          const sc = 0.82 + (Math.abs(idx * 17) % 3) * 0.08;
-          const nudge = ((Math.abs(idx * 29) % 10) - 5) * 1.4;
-          const dw = cs.padX * 2 * sc;
-          const dh = cs.padY * 2 * sc;
-          ctx.drawImage(bankSprite, baseX + nudge - dw / 2, cy - dh / 2, dw, dh);
+      // Pulsing star twinkles along the 100% visible Rainbow Road guardrail posts!
+      const postSpacing = 64;
+      const postOff = (scroll + 32) % postSpacing;
+      for (let py = postOff; py < WORLD_H; py += postSpacing) {
+        const tw = 0.45 + 0.55 * Math.sin(time * 7 + py * 0.05);
+        if (tw > 0.62) {
+          this._drawSparkleTwinkle(ctx, roadX + 4.5, py, 5.4 * tw, '#fef08a');
+          this._drawSparkleTwinkle(ctx, roadX + road.roadW - 4.5, py, 5.4 * tw, '#bae6fd');
         }
       }
-      // Subtle twinkling stars tucked near the cloud edges
-      for (let i = 0; i < 4; i++) {
-        const ty = ((i * 190 + scroll * 0.9) % (totalH * 0.75)) + 30;
-        if (ty > WORLD_H) continue;
-        const tx = i % 2 === 0 ? 34 : WORLD_W - 34;
-        const tw = 0.5 + 0.5 * Math.sin(time * 5.2 + i * 1.7);
-        this._drawSparkleTwinkle(ctx, tx, ty, 5.2 * tw, '#fef08a');
+    }
+
+    // 5. Lush Multi-Layered Sculpted Rainbow-Lit Comic Cloud Canyon Borders framing both outer edges!
+    if (border) {
+      const bh = border.tileH;
+      const bw = border.borderW;
+      const fgOff = (scroll * 0.88) % bh;
+      for (let y = -bh + fgOff; y < WORLD_H + bh; y += bh) {
+        ctx.drawImage(border.left, 0, y, bw, bh);
+        ctx.drawImage(border.right, WORLD_W - bw, y, bw, bh);
       }
     }
 
@@ -1274,28 +1642,29 @@ export class GameRenderer {
   }
 
   drawBonusHudOverlay(ctx, state, isXmas = false) {
+    const gc = this._getGradCache(ctx);
     const time = state.time || 0;
     const rem = Math.max(0, state.bonusTimer || 0);
-    const dur = Math.max(1, state.bonusDuration || 13.5);
+    const dur = Math.max(1, state.bonusDuration || 14.5);
     const pct = Math.max(0, Math.min(1, rem / dur));
     const coins = state.bonusCoinsCollected || 0;
     const pts = state.bonusPointsEarned || 0;
-    const isFinale = rem <= 3.6 && rem > 0.1;
+    const isFinale = rem <= 4.6 && rem > 0.1;
 
     ctx.save();
-    ctx.translate(WORLD_W / 2, 96);
+    ctx.translate(WORLD_W / 2, 104);
 
-    const bw = 194;
+    const bw = 190;
     const bh = 46;
 
     // Outer dark comic ink shadow
-    ctx.fillStyle = 'rgba(13, 37, 63, 0.45)';
+    ctx.fillStyle = 'rgba(13, 37, 63, 0.52)';
     ctx.beginPath();
     ctx.roundRect(-bw / 2 + 2, -bh / 2 + 3, bw, bh, 14);
     ctx.fill();
 
     // Main comic pill card
-    ctx.fillStyle = isXmas ? 'rgba(127, 29, 29, 0.90)' : 'rgba(13, 37, 63, 0.88)';
+    ctx.fillStyle = isXmas ? 'rgba(127, 29, 29, 0.92)' : 'rgba(15, 18, 56, 0.92)';
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
@@ -1308,13 +1677,13 @@ export class GameRenderer {
     ctx.font = '900 11.5px "Fredoka", "Nunito", system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fde047';
-    ctx.fillText(isXmas ? 'NORTH POLE VAULT' : 'CLOUD BONUS', -bw / 2 + 11, -11);
+    ctx.fillText(isXmas ? 'NORTH POLE ROAD' : 'RAINBOW ROAD', -bw / 2 + 11, -11);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = rem <= 3 ? '#fca5a5' : '#ffffff';
+    ctx.fillStyle = rem <= 3.5 ? '#fca5a5' : '#ffffff';
     ctx.fillText(`${rem.toFixed(1)}s`, bw / 2 - 11, -11);
 
-    // Middle: Golden progress bar
+    // Middle: Prismatic Rainbow progress bar!
     const barW = bw - 22;
     const barH = 6;
     const barX = -barW / 2;
@@ -1325,7 +1694,7 @@ export class GameRenderer {
     ctx.fill();
 
     if (pct > 0.01) {
-      ctx.fillStyle = isFinale ? '#fb923c' : '#facc15';
+      ctx.fillStyle = gc.bonusBarRainbow || '#facc15';
       ctx.beginPath();
       ctx.roundRect(barX, barY, Math.max(4, barW * pct), barH, 3);
       ctx.fill();

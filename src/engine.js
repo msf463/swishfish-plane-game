@@ -12,7 +12,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=4';
+} from './constants.js?v=5';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -1420,14 +1420,18 @@ export class GameEngine {
     this.state.bonusPointsEarned = 0;
     this.state.bonusTotalSpawned = 0;
     this.state.bonusSummary = null;
+    this.bonusCoinStreak = 0;
 
     this.state.flashAlpha = 0.78;
     this.state.screenShake = 0.42;
     this.audio.playSfx('portalEnter');
-    this._spawnShockwave(p.x, p.y, '#fde047', 135);
-    this._spawnParticles(p.x, p.y, '#fde047', 22, 190);
-    this._spawnParticles(p.x, p.y, '#ffffff', 16, 165);
-    this._addPopup(WORLD_W / 2, p.y - 60, 'CLOUD BONUS WORLD!', '#fde047', 21);
+    this.audio.playMusic('bonus', true);
+    this._spawnShockwave(p.x, p.y, '#38bdf8', 145);
+    this._spawnShockwave(p.x, p.y, '#fde047', 110);
+    for (const col of ['#ff3b5c', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#c084fc']) {
+      this._spawnParticles(p.x, p.y, col, 6, 185);
+    }
+    this._addPopup(WORLD_W / 2, p.y - 60, 'RAINBOW CLOUD ROAD!', '#fde047', 20);
 
     this._spawnBonusCoinChoreography();
     this._emitHud();
@@ -1435,67 +1439,97 @@ export class GameEngine {
 
   _spawnBonusCoinChoreography() {
     const coins = [];
-    const addCoin = (x, y, isBig = false, isFinale = false) => {
+    // Use exact standard gameplay coin size (token, w=28, h=28) so coins stay crisp & proportional!
+    const addCoin = (x, y, isFinale = false) => {
       coins.push({
         id: Math.random(),
-        kind: isBig ? 'bigToken' : 'token',
-        x: Math.max(36, Math.min(WORLD_W - 36, x)),
+        kind: 'token',
+        x: Math.max(66, Math.min(WORLD_W - 66, x)),
         y,
-        w: isBig ? 42 : 34,
-        h: isBig ? 42 : 34,
-        seed: (coins.length * 0.42) % 6.28,
+        w: 28,
+        h: 28,
+        seed: (coins.length * 0.38) % 6.28,
         bonusCoin: true,
         bonusFinale: isFinale,
       });
     };
 
-    // Wave 1: Flowing Sinusoidal S-Curve Ribbon (18 coins, sweeping smoothly left-right)
-    for (let i = 0; i < 18; i++) {
-      const x = WORLD_W / 2 + Math.sin(i * 0.56) * 118;
-      const y = 135 - i * 40;
-      const isBig = i === 3 || i === 9 || i === 15;
-      addCoin(x, y, isBig, false);
+    // Wave 1: Intertwining Rainbow Double-Helix DNA Spiral (single crisp node at crossings!)
+    for (let i = 0; i < 12; i++) {
+      const y = 135 - i * 48;
+      const offset = Math.sin(i * 0.62) * 92;
+      if (Math.abs(offset) < 20) {
+        addCoin(WORLD_W / 2, y, false);
+      } else {
+        addCoin(WORLD_W / 2 + offset, y, false);
+        addCoin(WORLD_W / 2 - offset, y, false);
+      }
     }
 
-    // Wave 2: Twin Sparkling Diamonds (left vault then right vault, with Big Star Coin centers!)
-    const diamondOffsets = [
-      [0, -72, false],
-      [-34, -36, false], [34, -36, false],
-      [-64, 0, false], [0, 0, true], [64, 0, false],
-      [-34, 36, false], [34, 36, false],
-      [0, 72, false],
+    // Wave 2: Razor-Sharp 5-Point Mario Star Emblem (11 zero-overlap coins!)
+    const starCx = WORLD_W / 2;
+    const starCy = -645;
+    const outerR = 90;
+    const innerR = 45;
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? outerR : innerR;
+      addCoin(starCx + Math.cos(ang) * rad, starCy + Math.sin(ang) * rad, false);
+    }
+    addCoin(starCx, starCy, false);
+
+    // Wave 3: Twin Sweeping Rainbow Slalom Arcs (graceful left & right speed curves, 20 coins!)
+    for (let i = 0; i < 10; i++) {
+      const t = i / 9;
+      const ang = -Math.PI * 0.5 + t * Math.PI;
+      const x = WORLD_W / 2 - Math.cos(ang) * 94;
+      const y = -860 - i * 36;
+      addCoin(x, y, false);
+    }
+    for (let i = 0; i < 10; i++) {
+      const t = i / 9;
+      const ang = -Math.PI * 0.5 + t * Math.PI;
+      const x = WORLD_W / 2 + Math.cos(ang) * 94;
+      const y = -1240 - i * 36;
+      addCoin(x, y, false);
+    }
+
+    // Wave 4: Sparkling Comic Heart Emblem (12 crisp, zero-overlap coins!)
+    const heartCx = WORLD_W / 2;
+    const heartCy = -1755;
+    const heartPts = [
+      [0, 68],
+      [-32, 38], [32, 38],
+      [-62, 6], [62, 6],
+      [-78, -28], [78, -28],
+      [-64, -60], [64, -60],
+      [-30, -64], [30, -64],
+      [0, -34],
     ];
-    for (const [dx, dy, isBig] of diamondOffsets) {
-      addCoin(118 + dx, -740 + dy, isBig, false);
-    }
-    for (const [dx, dy, isBig] of diamondOffsets) {
-      addCoin(242 + dx, -1045 + dy, isBig, false);
+    for (const [hx, hy] of heartPts) {
+      addCoin(heartCx + hx, heartCy + hy, false);
     }
 
-    // Wave 3: Fast Zig-Zag Slalom Ribbon (20 coins weaving across the sky)
-    for (let i = 0; i < 20; i++) {
-      const seg = i % 8;
-      const t = seg <= 4 ? seg / 4 : (8 - seg) / 4; // 0 -> 1 -> 0 triangle wave
-      const x = 58 + t * (WORLD_W - 116);
-      const y = -1245 - i * 42;
-      const isBig = seg === 0 || seg === 4;
-      addCoin(x, y, isBig, false);
+    // Wave 5: Triple Turbo Rainbow Boost Chevrons (3 V-arrow waves, 21 coins!)
+    for (let w = 0; w < 3; w++) {
+      const baseY = -1990 - w * 185;
+      addCoin(WORLD_W / 2, baseY, false);
+      for (let k = 1; k <= 3; k++) {
+        addCoin(WORLD_W / 2 - k * 33, baseY - k * 30, false);
+        addCoin(WORLD_W / 2 + k * 33, baseY - k * 30, false);
+      }
     }
 
-    // Grand Finale: ONE HUGE SOLID BLOCK OF COINS (6 rows x 7 cols = 42 coins with Big Coin core!)
+    // Wave 6 (Grand Finale): ONE HUGE SOLID 7x7 BLOCK OF COINS (49 crisp coins neatly inside guardrails!)
     const cols = 7;
-    const rows = 6;
-    const startX = 48;
-    const stepX = (WORLD_W - 96) / (cols - 1); // 44px
-    const startY = -2215;
-    const stepY = 58;
+    const rows = 7;
+    const startX = 69;
+    const stepX = (WORLD_W - 138) / (cols - 1); // 37px
+    const startY = -2690;
+    const stepY = 42;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const isCoreBig =
-          (r === 2 && (c === 2 || c === 3 || c === 4)) ||
-          (r === 3 && (c === 2 || c === 3 || c === 4)) ||
-          ((r === 1 || r === 4) && c === 3);
-        addCoin(startX + c * stepX, startY - r * stepY, isCoreBig, true);
+        addCoin(startX + c * stepX, startY - r * stepY, true);
       }
     }
 
@@ -1504,9 +1538,9 @@ export class GameEngine {
   }
 
   _updateBonusWorld(dt) {
-    // Smooth dreamy entry blend + sky scroll
+    // Smooth dreamy entry blend + exhilarating Rainbow Road scroll speed
     this.state.bonusFactor = Math.min(1, (this.state.bonusFactor || 0) + dt * 3.4);
-    this.state.bonusScroll += 155 * dt;
+    this.state.bonusScroll += 310 * dt;
     this.state.bonusTimer = Math.max(0, this.state.bonusTimer - dt);
 
     if (this.state.flashAlpha > 0) {
@@ -1518,9 +1552,10 @@ export class GameEngine {
     this._updatePlayerVisualScale(dt);
 
     const p = this.state.player;
-    const bonusScrollSpeed = 262;
-    const grabRadius = (this.state.shrinkActive ? 26 : 38) + 22; // generous joyful scoop radius
+    const bonusScrollSpeed = 285;
+    const grabRadius = (this.state.shrinkActive ? 26 : 38) + 20;
     const mult = this.activeUtils.doubleTokens ? 2 : 1;
+    const rainbowPalette = ['#ff3b5c', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#c084fc'];
 
     let remainingCoins = 0;
     for (let i = this.state.entities.length - 1; i >= 0; i--) {
@@ -1533,25 +1568,23 @@ export class GameEngine {
       const dist = Math.hypot(dx, dy);
       if (this.state.magnetActive && ent.y > -20) {
         ent.x += dx * Math.min(1, dt * 14);
-      } else if (dist < grabRadius + 24 && ent.y < p.y + 30) {
+      } else if (dist < grabRadius + 22 && ent.y < p.y + 30) {
         ent.x += dx * Math.min(1, dt * 8);
       }
 
       if (dist < grabRadius) {
-        const isBig = ent.kind === 'bigToken';
-        const tokenGain = (isBig ? 2 : 1) * mult;
-        const ptsGain = (isBig ? 60 : 25) * mult;
+        const tokenGain = 1 * mult;
+        const ptsGain = 25 * mult;
 
         this.runTokens += tokenGain;
         this.score += ptsGain;
         this.state.bonusCoinsCollected += tokenGain;
         this.state.bonusPointsEarned += ptsGain;
-        this.audio.playSfx(isBig ? 'bigToken' : 'token');
-        this._spawnParticles(ent.x, ent.y, '#fde047', isBig ? 12 : 6, 115);
-        if (this.state.isChristmas) {
-          this._spawnParticles(ent.x, ent.y, '#e0f2fe', isBig ? 8 : 4, 90);
-        }
-        this._addPopup(ent.x, ent.y - 10, `+${ptsGain}`, '#fde047', isBig ? 21 : 17);
+        this.audio.playBonusCoin(this.bonusCoinStreak++);
+        const sparkCol = rainbowPalette[this.bonusCoinStreak % rainbowPalette.length];
+        this._spawnParticles(ent.x, ent.y, '#fde047', 5, 110);
+        this._spawnParticles(ent.x, ent.y, sparkCol, 4, 130);
+        this._addPopup(ent.x, ent.y - 10, `+${ptsGain}`, '#fde047', 16);
 
         const lifeTotal = this.storage.data.lifetimeTokens + this.runTokens;
         if (lifeTotal >= 100) this._checkAchievement('lifeTokens100');
@@ -1589,11 +1622,11 @@ export class GameEngine {
   _exitBonusWorld() {
     if (!this.state.bonusActive) return;
 
-    // Award a celebratory Vault Jackpot if player caught >= 60% of the portal coins!
+    // Award a celebratory Vault Jackpot if player caught >= 55% of the portal coins!
     const caughtRatio = this.state.bonusTotalSpawned > 0
       ? this.state.bonusCoinsCollected / (this.state.bonusTotalSpawned * (this.activeUtils.doubleTokens ? 2 : 1))
       : 0;
-    const gotJackpot = caughtRatio >= 0.6;
+    const gotJackpot = caughtRatio >= 0.55;
     if (gotJackpot) {
       this.score += 500;
       this.state.bonusPointsEarned += 500;
@@ -1622,6 +1655,7 @@ export class GameEngine {
     this.state.bonusTimer = 0;
     this.state.flashAlpha = 0.72;
     this.audio.playSfx('portalExit');
+    this.audio.playMusic(this.state.powerPackActive ? 'powerpack' : 'gameplay', true);
     this._spawnShockwave(p.x, p.y, '#fde047', 120);
     this._spawnParticles(p.x, p.y, '#fde047', 20, 170);
     this._emitHud();
@@ -2649,9 +2683,11 @@ export class GameEngine {
     const p = this.state.player;
     const activeFlight = this.mode === 'playing' || this.mode === 'tutorial' || this.mode === 'menu';
     if (activeFlight && !p.hidden) {
-      const speedMult = this.state.jetActive ? 2.8 : 1;
+      const speedMult = this.state.jetActive ? 2.8 : this.state.bonusActive ? 1.75 : 1;
       // Record wingtip / craft trail point
-      const trailColor = this.state.magnetActive
+      const trailColor = this.state.bonusActive
+        ? `hsla(${Math.floor((this.state.time * 360) % 360)}, 96%, 64%, 0.88)`
+        : this.state.magnetActive
         ? 'rgba(250, 204, 21, 0.7)'
         : this.state.powerPackActive
         ? 'rgba(74, 222, 128, 0.7)'
@@ -2669,8 +2705,8 @@ export class GameEngine {
         y: p.y + (this.state.isChristmas ? 34 : this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
         spread: (this.state.isChristmas ? 15 : this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
         color: trailColor,
-        life: this.state.isChristmas ? 0.42 : 0.34,
-        maxLife: this.state.isChristmas ? 0.42 : 0.34,
+        life: this.state.bonusActive ? 0.44 : this.state.isChristmas ? 0.42 : 0.34,
+        maxLife: this.state.bonusActive ? 0.44 : this.state.isChristmas ? 0.42 : 0.34,
         vy: 150 * speedMult,
       });
     }
