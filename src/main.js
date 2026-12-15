@@ -1,12 +1,12 @@
 // SwishFish: The Plane Game — Entrypoint
 
-import { GameStorage } from './storage.js?v=6';
+import { GameStorage } from './storage.js?v=7';
 import { AudioManager } from './audio.js?v=6';
 import { GameRenderer } from './renderer.js?v=14';
-import { GameEngine } from './engine.js?v=14';
+import { GameEngine } from './engine.js?v=15';
 import { LeaderboardClient } from './leaderboard.js';
 import { CloudAccountClient } from './cloud.js?v=2';
-import { UIController } from './ui.js?v=20';
+import { UIController } from './ui.js?v=21';
 
 function boot() {
   const isStandalone =
@@ -37,10 +37,26 @@ function boot() {
   // Auto-save wallet, upgrades, fleet, and progress to cloud whenever local state changes
   storage.onSave = () => cloud.scheduleSync();
 
+  // Track active foreground play time (paused whenever minimized/hidden so background tabs never count)
+  let activeSessionStart = document.hidden ? 0 : Date.now();
+  const commitPlayTime = (triggerCloud = false) => {
+    if (!activeSessionStart) return;
+    const now = Date.now();
+    const deltaSec = Math.floor((now - activeSessionStart) / 1000);
+    if (deltaSec > 0) {
+      storage.data.playTimeSec = (storage.data.playTimeSec || 0) + Math.min(deltaSec, 300);
+      activeSessionStart = now;
+      storage.save(triggerCloud);
+    }
+  };
+
   let ui = null;
   const engine = new GameEngine(storage, audio, renderer, {
     onHudUpdate: (h) => ui?.onHudUpdate(h),
-    onGameOver: (res) => ui?.onGameOver(res),
+    onGameOver: (res) => {
+      commitPlayTime(false);
+      ui?.onGameOver(res);
+    },
     onAchievement: (id) => ui?.onAchievement(id),
     onTutorialStep: (step, t) => ui?.onTutorialStep(step, t),
     onPauseChange: (paused) => ui?.onPauseChange(paused),
@@ -69,17 +85,27 @@ function boot() {
       .catch(() => {});
   }
 
+  // Periodic 30s heartbeat while visible so playTimeSec stays accurate even without Game Over
+  setInterval(() => {
+    if (!document.hidden && activeSessionStart) {
+      commitPlayTime(false);
+    }
+  }, 30000);
+
   // Flush cloud save, silence all audio, and auto-pause flight when minimized / switching apps
   const flushCloud = () => {
     if (cloud.isAutoSaveActive() || cloud.isSignedIn()) cloud.pushProfileNow(true);
   };
   const onEnterBackground = () => {
+    commitPlayTime(false);
+    activeSessionStart = 0;
     audio.suspendForBackground();
     if (engine.mode === 'playing') engine.pauseGame();
     flushCloud();
   };
   const onReturnForeground = () => {
     if (!document.hidden) {
+      if (!activeSessionStart) activeSessionStart = Date.now();
       audio.resumeFromBackground();
       swReg?.update?.().catch(() => {});
     }

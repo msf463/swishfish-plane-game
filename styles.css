@@ -1746,6 +1746,18 @@ html, body {
   border-radius: 999px;
 }
 
+.sf-bonus-pill {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.28), rgba(245, 158, 11, 0.22));
+  border: 1.5px solid rgba(253, 224, 71, 0.85);
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 13px;
+  border-radius: 999px;
+  letter-spacing: 0.2px;
+  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.25);
+}
+
 .sf-lb-row {
   display: flex;
   align-items: center;

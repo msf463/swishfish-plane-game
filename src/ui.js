@@ -139,6 +139,7 @@ export class UIController {
       goTitle: q('goTitle'),
       goScore: q('goScore'),
       goNewBest: q('goNewBest'),
+      goBonusPill: q('goBonusPill'),
       goRankPill: q('goRankPill'),
       goCallsignBox: q('goCallsignBox'),
       goCallsignInput: q('goCallsignInput'),
@@ -1214,6 +1215,14 @@ export class UIController {
     this.el.goBestClouds.textContent = res.bestClouds;
     this.el.goWallet.textContent = res.totalTokens.toLocaleString();
 
+    if (this.el.goBonusPill) {
+      if (res.bonusTokens > 0) {
+        this.el.goBonusPill.textContent = `★ 10,000+ PT BONUS: +${res.bonusTokens} TOKENS! ★`;
+        this.el.goBonusPill.classList.remove('sf-hidden');
+      } else {
+        this.el.goBonusPill.classList.add('sf-hidden');
+      }
+    }
     this.el.goRankPill.classList.add('sf-hidden');
     this.el.goCallsignBox.classList.add('sf-hidden');
     if (this.el.goCloudCta) {

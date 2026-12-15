@@ -168,6 +168,7 @@ export class GameEngine {
     this.singleJumpClouds = 0;
     this.hasJumpedAtAll = false;
     this.runTokens = 0;
+    this.runFlightSec = 0;
     this.passiveScoreAccum = 0;
 
     // Utilities consumed for this run
@@ -1097,6 +1098,7 @@ export class GameEngine {
     }
 
     // Live Playing Mode (or Cloud Bonus Portal World!)
+    this.runFlightSec += dt;
     if (this.state.bonusActive) {
       this._updateBonusWorld(dt);
     } else {
@@ -2619,17 +2621,20 @@ export class GameEngine {
     const d = this.storage.data;
     const isNewBestScore = this.score > d.bestScore;
     const isNewBestClouds = this.highestCloudsJumped > d.bestClouds;
+    const highScoreBonusTokens = this.score > 10000 ? 200 : 0;
+    const totalRunTokens = this.runTokens + highScoreBonusTokens;
 
     if (isNewBestScore) d.bestScore = this.score;
     if (isNewBestClouds) d.bestClouds = this.highestCloudsJumped;
-    d.tokens += this.runTokens;
-    d.lifetimeTokens += this.runTokens;
+    d.tokens += totalRunTokens;
+    d.lifetimeTokens += totalRunTokens;
+    d.flightTimeSec = Math.round((d.flightTimeSec || 0) + (this.runFlightSec || 0));
     this.storage.save();
 
     // Check single-round token achievements
-    if (this.runTokens >= 75) this._checkAchievement('roundTokens75');
-    if (this.runTokens >= 150) this._checkAchievement('roundTokens150');
-    if (this.runTokens >= 300) this._checkAchievement('roundTokens300');
+    if (totalRunTokens >= 75) this._checkAchievement('roundTokens75');
+    if (totalRunTokens >= 150) this._checkAchievement('roundTokens150');
+    if (totalRunTokens >= 300) this._checkAchievement('roundTokens300');
 
     this.cb.onGameOver?.({
       reason: this.deathReason,
@@ -2637,7 +2642,9 @@ export class GameEngine {
       inSpace: Boolean(this.state.spaceEntered || this.state.spaceFactor >= 0.45),
       score: this.score,
       clouds: this.highestCloudsJumped,
-      tokens: this.runTokens,
+      tokens: totalRunTokens,
+      bonusTokens: highScoreBonusTokens,
+      flightSec: Math.round(this.runFlightSec || 0),
       bestScore: d.bestScore,
       bestClouds: d.bestClouds,
       totalTokens: d.tokens,
