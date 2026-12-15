@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#071426" />
+  <title>SwishFish Command Center — Admin Analytics</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
+  <link rel="stylesheet" href="admin.css?v=1" />
+</head>
+<body>
+  <div class="adm-bg-glow" aria-hidden="true"></div>
+
+  <!-- 1. AUTH / LOGIN SCREEN -->
+  <section id="viewAuth" class="adm-auth-wrap">
+    <div class="adm-auth-card">
+      <div class="adm-brand-lockup">
+        <img src="assets/icons/icon-192.png" alt="SwishFish" class="adm-logo-img" />
+        <div>
+          <span class="adm-eyebrow">SWISHFISH: THE PLANE GAME</span>
+          <h1 class="adm-auth-title">Command Center</h1>
+        </div>
+      </div>
+
+      <p class="adm-auth-sub">
+        Sign in with your admin password to monitor total games played, active play &amp; flight time, daily trends, and pilot progress.
+      </p>
+
+      <form id="loginForm" class="adm-form" autocomplete="on">
+        <label class="adm-label" for="adminPasswordInput">Admin Password</label>
+        <div class="adm-pw-wrap">
+          <input
+            id="adminPasswordInput"
+            class="adm-input"
+            type="password"
+            name="password"
+            placeholder="Enter admin password"
+            autocomplete="current-password"
+            required
+          />
+          <button type="button" id="togglePwVis" class="adm-pw-eye" aria-label="Show password" title="Show / hide password">Show</button>
+        </div>
+
+        <label class="adm-check-row">
+          <input id="rememberCheck" type="checkbox" checked />
+          <span>Keep me signed in on this browser (30 days)</span>
+        </label>
+
+        <div id="authError" class="adm-alert adm-alert-error adm-hidden" role="alert"></div>
+
+        <button id="loginSubmitBtn" type="submit" class="adm-btn adm-btn-primary adm-btn-full">
+          Sign In to Dashboard
+        </button>
+      </form>
+
+      <!-- Auto-shown only if supabase/admin.sql hasn't been executed yet -->
+      <div id="setupBox" class="adm-setup-box adm-hidden">
+        <div class="adm-setup-head">
+          <strong>One-Time Database Setup Needed</strong>
+          <span class="adm-badge adm-badge-warn">SQL Required</span>
+        </div>
+        <p class="adm-setup-copy">
+          The secure admin RPCs aren’t installed in Supabase yet. Copy <code>supabase/admin.sql</code>, optionally change the initial password on line 31, and click <strong>Run</strong> in your Supabase SQL Editor.
+        </p>
+        <div class="adm-setup-actions">
+          <button type="button" id="copySqlBtn" class="adm-btn adm-btn-secondary adm-btn-sm">Copy admin.sql</button>
+          <a
+            class="adm-btn adm-btn-ghost adm-btn-sm"
+            href="https://supabase.com/dashboard/project/kwnoveidckgcykfugmrn/sql/new"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Open SQL Editor ↗</a>
+        </div>
+      </div>
+
+      <div class="adm-auth-footer">
+        <a href="./" class="adm-link">← Back to SwishFish Game</a>
+        <span class="adm-muted">Protected by Supabase bcrypt + RLS</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. MAIN ANALYTICS DASHBOARD -->
+  <div id="viewDashboard" class="adm-shell adm-hidden">
+    <header class="adm-topbar">
+      <div class="adm-topbar-left">
+        <img src="assets/icons/icon-192.png" alt="SwishFish" class="adm-top-icon" />
+        <div>
+          <div class="adm-top-title-row">
+            <h1 class="adm-top-title">SwishFish Admin</h1>
+            <span id="livePill" class="adm-live-pill">LIVE</span>
+          </div>
+          <div id="lastUpdatedLabel" class="adm-top-sub">Loading telemetry...</div>
+        </div>
+      </div>
+
+      <div class="adm-topbar-right">
+        <div class="adm-seg" role="group" aria-label="Time range">
+          <button type="button" class="adm-seg-btn" data-days="7">7D</button>
+          <button type="button" class="adm-seg-btn" data-days="14">14D</button>
+          <button type="button" class="adm-seg-btn active" data-days="30">30D</button>
+          <button type="button" class="adm-seg-btn" data-days="90">90D</button>
+        </div>
+        <button type="button" id="refreshBtn" class="adm-btn adm-btn-secondary adm-btn-sm">Refresh</button>
+        <button type="button" id="exportCsvBtn" class="adm-btn adm-btn-ghost adm-btn-sm">Export CSV</button>
+        <button type="button" id="openPwModalBtn" class="adm-btn adm-btn-ghost adm-btn-sm">Password</button>
+        <button type="button" id="logoutBtn" class="adm-btn adm-btn-danger adm-btn-sm">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="adm-main">
+      <!-- KPI ROW -->
+      <section class="adm-kpi-grid" aria-label="Key metrics">
+        <article class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Total Games Played</span>
+            <span class="adm-kpi-dot adm-dot-sky"></span>
+          </div>
+          <div id="kpiGames" class="adm-kpi-val">—</div>
+          <div id="kpiGamesSub" class="adm-kpi-sub">—</div>
+        </article>
+
+        <article class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Total Time Spent</span>
+            <span class="adm-kpi-dot adm-dot-gold"></span>
+          </div>
+          <div id="kpiTime" class="adm-kpi-val">—</div>
+          <div id="kpiTimeSub" class="adm-kpi-sub">—</div>
+        </article>
+
+        <article class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Total Pilots</span>
+            <span class="adm-kpi-dot adm-dot-emerald"></span>
+          </div>
+          <div id="kpiPilots" class="adm-kpi-val">—</div>
+          <div id="kpiPilotsSub" class="adm-kpi-sub">—</div>
+        </article>
+
+        <article class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">All-Time High Score</span>
+            <span class="adm-kpi-dot adm-dot-coral"></span>
+          </div>
+          <div id="kpiHighScore" class="adm-kpi-val">—</div>
+          <div id="kpiHighScoreSub" class="adm-kpi-sub">—</div>
+        </article>
+      </section>
+
+      <!-- ANALYTICS ROW: DAILY CHART + FLEET & ADOPTION -->
+      <section class="adm-analytics-grid">
+        <article class="adm-card adm-chart-card">
+          <div class="adm-card-head">
+            <div>
+              <h2 class="adm-card-title">Daily Activity</h2>
+              <p id="chartSubtitle" class="adm-card-sub">Games played &amp; active time per day (UTC)</p>
+            </div>
+            <div class="adm-seg adm-seg-sm" role="group" aria-label="Chart metric">
+              <button type="button" class="adm-seg-btn active" data-metric="games">Games</button>
+              <button type="button" class="adm-seg-btn" data-metric="play_min">Minutes</button>
+              <button type="button" class="adm-seg-btn" data-metric="active_pilots">Pilots</button>
+              <button type="button" class="adm-seg-btn" data-metric="lb_runs">Scores</button>
+            </div>
+          </div>
+
+          <div class="adm-chart-summary-row">
+            <div id="chartTotalChip" class="adm-chip">Total: —</div>
+            <div id="chartPeakChip" class="adm-chip">Peak Day: —</div>
+            <div id="chartAvgChip" class="adm-chip">Daily Avg: —</div>
+          </div>
+
+          <div id="chartContainer" class="adm-chart-box"></div>
+          <div id="chartHoverBar" class="adm-chart-hover">Hover or tap any bar to inspect a day</div>
+        </article>
+
+        <article class="adm-card adm-side-card">
+          <div class="adm-card-head">
+            <div>
+              <h2 class="adm-card-title">Fleet &amp; Features</h2>
+              <p class="adm-card-sub">Active aircraft &amp; milestone adoption</p>
+            </div>
+          </div>
+          <div id="fleetBars" class="adm-fleet-list"></div>
+          <div class="adm-divider"></div>
+          <div id="featurePills" class="adm-feature-grid"></div>
+        </article>
+      </section>
+
+      <!-- PILOTS DIRECTORY -->
+      <section class="adm-card adm-table-card">
+        <div class="adm-table-head">
+          <div>
+            <h2 class="adm-card-title">Pilots Directory <span id="pilotsCountBadge" class="adm-count-pill">0</span></h2>
+            <p class="adm-card-sub">Click any pilot to inspect daily play history, fleet unlocks, and upgrade tiers</p>
+          </div>
+          <div class="adm-controls-row">
+            <input id="pilotSearch" class="adm-input adm-input-sm" type="search" placeholder="Search pilot name..." />
+            <select id="pilotSort" class="adm-select" aria-label="Sort pilots">
+              <option value="updated">Sort: Last Active</option>
+              <option value="games">Sort: Games Played</option>
+              <option value="play_time">Sort: Time Spent</option>
+              <option value="flight_time">Sort: In-Flight Time</option>
+              <option value="best_score">Sort: Best Score</option>
+              <option value="tokens">Sort: Wallet Tokens</option>
+              <option value="trophies">Sort: Trophies</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="adm-filter-row" id="pilotFilterRow">
+          <button type="button" class="adm-filter-chip active" data-filter="all">All Pilots</button>
+          <button type="button" class="adm-filter-chip" data-filter="active7d">Active 7d</button>
+          <button type="button" class="adm-filter-chip" data-filter="pin">PIN Accounts</button>
+          <button type="button" class="adm-filter-chip" data-filter="xmas">Christmas Theme</button>
+          <button type="button" class="adm-filter-chip" data-filter="space">Outer Space</button>
+        </div>
+
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Pilot</th>
+                <th class="num">Games</th>
+                <th class="num">Time Spent</th>
+                <th class="num">Best Score</th>
+                <th class="num">Wallet ★</th>
+                <th>Aircraft</th>
+                <th class="num">Progress</th>
+                <th class="num">Last Active</th>
+              </tr>
+            </thead>
+            <tbody id="pilotsTableBody">
+              <tr><td colspan="8" class="adm-empty-cell">Loading pilots...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- RECENT LEADERBOARD FLIGHTS -->
+      <section class="adm-card adm-table-card">
+        <div class="adm-table-head">
+          <div>
+            <h2 class="adm-card-title">Recent Leaderboard Flights <span id="runsCountBadge" class="adm-count-pill">0</span></h2>
+            <p class="adm-card-sub">Latest submitted runs on the public SwishFish leaderboard</p>
+          </div>
+        </div>
+
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Pilot</th>
+                <th class="num">Score</th>
+                <th class="num">Clouds</th>
+                <th>Aircraft</th>
+                <th>Mode</th>
+                <th class="num">Submitted</th>
+                <th class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody id="runsTableBody">
+              <tr><td colspan="7" class="adm-empty-cell">Loading recent flights...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 3. PILOT DETAIL INSPECTOR MODAL -->
+  <div id="pilotModal" class="adm-modal-backdrop adm-hidden" role="dialog" aria-modal="true" aria-labelledby="pilotModalTitle">
+    <div class="adm-modal-sheet">
+      <div class="adm-modal-head">
+        <div>
+          <h2 id="pilotModalTitle" class="adm-modal-title">Pilot Details</h2>
+          <div id="pilotModalBadges" class="adm-badge-row"></div>
+        </div>
+        <button type="button" id="closePilotModal" class="adm-btn adm-btn-ghost adm-btn-sm">Close</button>
+      </div>
+      <div id="pilotModalBody" class="adm-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 4. CHANGE PASSWORD MODAL -->
+  <div id="passwordModal" class="adm-modal-backdrop adm-hidden" role="dialog" aria-modal="true" aria-labelledby="pwModalTitle">
+    <div class="adm-modal-sheet adm-modal-sm">
+      <div class="adm-modal-head">
+        <h2 id="pwModalTitle" class="adm-modal-title">Change Admin Password</h2>
+        <button type="button" id="closePwModal" class="adm-btn adm-btn-ghost adm-btn-sm">Close</button>
+      </div>
+      <form id="changePwForm" class="adm-form adm-modal-body">
+        <label class="adm-label" for="curPwInput">Current Password</label>
+        <input id="curPwInput" class="adm-input" type="password" required autocomplete="current-password" />
+
+        <label class="adm-label" for="newPwInput">New Password (8+ characters)</label>
+        <input id="newPwInput" class="adm-input" type="password" minlength="8" required autocomplete="new-password" />
+
+        <label class="adm-label" for="confirmPwInput">Confirm New Password</label>
+        <input id="confirmPwInput" class="adm-input" type="password" minlength="8" required autocomplete="new-password" />
+
+        <div id="changePwMsg" class="adm-alert adm-hidden" role="alert"></div>
+
+        <button id="changePwSubmit" type="submit" class="adm-btn adm-btn-primary adm-btn-full">
+          Update Password
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="admToast" class="adm-toast adm-hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/admin.js?v=1"></script>
+</body>
+</html>

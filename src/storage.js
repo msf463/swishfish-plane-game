@@ -97,6 +97,9 @@ export function createDefaultState() {
 
     // Unlocked achievements { [id]: timestamp }
     achievements: {},
+
+    // Compact rolling 45-day activity log { 'YYYY-MM-DD': { g: games, p: playSec, f: flightSec } }
+    dailyStats: {},
   };
 }
 
@@ -130,7 +133,44 @@ export class GameStorage {
       utilities: { ...def.utilities, ...(parsed.utilities || {}) },
       claimedOffers: { ...(parsed.claimedOffers || {}) },
       achievements: { ...(parsed.achievements || {}) },
+      dailyStats: this._sanitizeDailyStats(parsed.dailyStats),
     };
+  }
+
+  _sanitizeDailyStats(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    const keys = Object.keys(raw)
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+      .sort()
+      .slice(-45);
+    for (const k of keys) {
+      const entry = raw[k];
+      if (!entry || typeof entry !== 'object') continue;
+      out[k] = {
+        g: Math.max(0, Math.floor(Number(entry.g) || 0)),
+        p: Math.max(0, Math.floor(Number(entry.p) || 0)),
+        f: Math.max(0, Math.floor(Number(entry.f) || 0)),
+      };
+    }
+    return out;
+  }
+
+  recordDailyActivity({ games = 0, playSec = 0, flightSec = 0 } = {}) {
+    if (!games && !playSec && !flightSec) return;
+    const day = new Date().toISOString().slice(0, 10);
+    if (!this.data.dailyStats || typeof this.data.dailyStats !== 'object') {
+      this.data.dailyStats = {};
+    }
+    const cur = this.data.dailyStats[day] || { g: 0, p: 0, f: 0 };
+    cur.g = Math.max(0, (cur.g || 0) + Math.max(0, Math.floor(games)));
+    cur.p = Math.max(0, (cur.p || 0) + Math.max(0, Math.floor(playSec)));
+    cur.f = Math.max(0, (cur.f || 0) + Math.max(0, Math.floor(flightSec)));
+    this.data.dailyStats[day] = cur;
+    const keys = Object.keys(this.data.dailyStats).sort();
+    while (keys.length > 45) {
+      delete this.data.dailyStats[keys.shift()];
+    }
   }
 
   load() {
@@ -158,7 +198,13 @@ export class GameStorage {
     } catch {
       // Ignore storage quota errors in private contexts
     }
-    writeBackupCookie(json);
+    // Keep backup cookie compact by omitting dailyStats log
+    try {
+      const { dailyStats: _omit, ...cookiePayload } = this.data;
+      writeBackupCookie(JSON.stringify(cookiePayload));
+    } catch {
+      writeBackupCookie(json);
+    }
     if (triggerCloud && this.onSave) {
       this.onSave(this.data);
     }
@@ -171,10 +217,12 @@ export class GameStorage {
     const cld = this._hydrate(cloudRaw);
     const localIsBlank =
       loc.gamesPlayed === 0 &&
+      (loc.playTimeSec || 0) === 0 &&
       loc.tokens === 0 &&
       loc.bestScore === 0 &&
       loc.purchasesCount === 0 &&
-      Object.keys(loc.claimedOffers).length === 0;
+      Object.keys(loc.claimedOffers).length === 0 &&
+      Object.keys(loc.dailyStats || {}).length === 0;
 
     if (localIsBlank) {
       this.data = { ...cld };
@@ -215,6 +263,21 @@ export class GameStorage {
     const chosenChar = cloudNewer ? cld.selectedCharacter : loc.selectedCharacter;
     const mergedSelectedChar = chosenChar && mergedOwned[chosenChar] ? chosenChar : 'Plane';
 
+    const mergedDaily = {};
+    const allDays = new Set([
+      ...Object.keys(loc.dailyStats || {}),
+      ...Object.keys(cld.dailyStats || {}),
+    ]);
+    for (const day of Array.from(allDays).sort().slice(-45)) {
+      const a = loc.dailyStats?.[day] || { g: 0, p: 0, f: 0 };
+      const b = cld.dailyStats?.[day] || { g: 0, p: 0, f: 0 };
+      mergedDaily[day] = {
+        g: Math.max(a.g || 0, b.g || 0),
+        p: Math.max(a.p || 0, b.p || 0),
+        f: Math.max(a.f || 0, b.f || 0),
+      };
+    }
+
     this.data = {
       ...(cloudNewer ? cld : loc),
       playerId: cld.playerId || loc.playerId,
@@ -242,6 +305,7 @@ export class GameStorage {
       utilities: mergedUtils,
       claimedOffers: { ...cld.claimedOffers, ...loc.claimedOffers },
       achievements: { ...cld.achievements, ...loc.achievements },
+      dailyStats: mergedDaily,
       updatedAt: Math.max(loc.updatedAt || 0, cld.updatedAt || 0, Date.now()),
     };
 

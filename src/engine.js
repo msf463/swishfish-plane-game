@@ -522,6 +522,7 @@ export class GameEngine {
     }
 
     d.gamesPlayed = (d.gamesPlayed || 0) + 1;
+    this.storage.recordDailyActivity?.({ games: 1 });
     this.storage.save();
 
     // Auto-calibrate gyroscope neutral holding angle on takeoff
@@ -2628,7 +2629,9 @@ export class GameEngine {
     if (isNewBestClouds) d.bestClouds = this.highestCloudsJumped;
     d.tokens += totalRunTokens;
     d.lifetimeTokens += totalRunTokens;
-    d.flightTimeSec = Math.round((d.flightTimeSec || 0) + (this.runFlightSec || 0));
+    const flightSec = Math.round(this.runFlightSec || 0);
+    d.flightTimeSec = Math.round((d.flightTimeSec || 0) + flightSec);
+    this.storage.recordDailyActivity?.({ flightSec });
     this.storage.save();
 
     // Check single-round token achievements

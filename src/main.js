@@ -1,9 +1,9 @@
 // SwishFish: The Plane Game — Entrypoint
 
-import { GameStorage } from './storage.js?v=9';
+import { GameStorage } from './storage.js?v=10';
 import { AudioManager } from './audio.js?v=6';
 import { GameRenderer } from './renderer.js?v=16';
-import { GameEngine } from './engine.js?v=17';
+import { GameEngine } from './engine.js?v=18';
 import { LeaderboardClient } from './leaderboard.js';
 import { CloudAccountClient } from './cloud.js?v=2';
 import { UIController } from './ui.js?v=23';
@@ -44,7 +44,9 @@ function boot() {
     const now = Date.now();
     const deltaSec = Math.floor((now - activeSessionStart) / 1000);
     if (deltaSec > 0) {
-      storage.data.playTimeSec = (storage.data.playTimeSec || 0) + Math.min(deltaSec, 300);
+      const clamped = Math.min(deltaSec, 300);
+      storage.data.playTimeSec = (storage.data.playTimeSec || 0) + clamped;
+      storage.recordDailyActivity({ playSec: clamped });
       activeSessionStart = now;
       storage.save(triggerCloud);
     }
