@@ -162,7 +162,7 @@ export class CloudAccountClient {
   getSyncLink() {
     if (!this.deviceSecret) return '';
     const base = `${location.origin}${location.pathname}`;
-    return `${base}?sync=${encodeURIComponent(this.deviceSecret)}`;
+    return `${base}#sync=${encodeURIComponent(this.deviceSecret)}`;
   }
 
   _baseUrl() {
@@ -281,16 +281,53 @@ export class CloudAccountClient {
   async initAutoLogin() {
     if (!this.isConfigured()) return false;
 
-    // 1. Check for 1-tap Sync Link (?sync=<device_secret>) — e.g. Safari -> Home Screen transfer!
+    // 1. Check for 1-tap Sync Link (?sync=..., #sync=..., /p/..., or 404.html sessionStorage handoff)
     let importedViaLink = false;
     try {
       const url = new URL(location.href);
-      const syncParam = (url.searchParams.get('sync') || '').trim();
+      let syncParam = (url.searchParams.get('sync') || '').trim();
+      let cleanHash = url.hash || '';
+      let cleanPath = url.pathname;
+
+      // Also support #sync=<device_secret> (returns HTTP 200 and survives query-stripping launchers)
+      if (!syncParam && cleanHash) {
+        const hashParams = new URLSearchParams(cleanHash.replace(/^#/, ''));
+        const fromHash = (hashParams.get('sync') || '').trim();
+        if (fromHash) {
+          syncParam = fromHash;
+          hashParams.delete('sync');
+          const rest = hashParams.toString();
+          cleanHash = rest ? `#${rest}` : '';
+        }
+      }
+
+      // Also support clean path /p/<device_secret>
+      if (!syncParam) {
+        const m = /^\/p\/([A-Za-z0-9_-]{16,128})\/?$/.exec(url.pathname);
+        if (m) {
+          syncParam = m[1];
+          cleanPath = '/';
+        }
+      }
+
+      // Also check 404.html sessionStorage handoff
+      if (!syncParam) {
+        try {
+          const fromSs = (sessionStorage.getItem('sf_pending_sync') || '').trim();
+          if (fromSs.length >= 16 && fromSs.length <= 128) {
+            syncParam = fromSs;
+            sessionStorage.removeItem('sf_pending_sync');
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       if (syncParam.length >= 16 && syncParam.length <= 128) {
         await this._persistDeviceSecret(syncParam);
         importedViaLink = true;
         url.searchParams.delete('sync');
-        history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+        history.replaceState(null, '', cleanPath + (url.search || '') + cleanHash);
       }
     } catch {
       // ignore

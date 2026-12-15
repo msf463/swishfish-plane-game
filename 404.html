@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwishFish: The Plane Game</title>
+  <meta property="og:title" content="SwishFish: The Plane Game" />
+  <meta property="og:description" content="Soar over tropical islands, jump clouds, collect coins, and climb the Global Leaderboard!" />
+  <meta property="og:image" content="https://www.swishfish.com/assets/icons/icon-512.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=3" />
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #037eb4;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+  </style>
+  <script>
+    (function () {
+      var m = /^\/p\/([A-Za-z0-9_-]{16,128})\/?$/.exec(location.pathname);
+      if (m) {
+        var secret = m[1];
+        try { sessionStorage.setItem('sf_pending_sync', secret); } catch (e) {}
+        try { localStorage.setItem('swishfish_device_secret_v1', secret); } catch (e) {}
+        try {
+          var exp = new Date(Date.now() + 365 * 86400000).toUTCString();
+          var secure = location.protocol === 'https:' ? '; Secure' : '';
+          document.cookie = 'sf_dev_sec=' + encodeURIComponent(secret) + '; expires=' + exp + '; path=/; SameSite=Lax' + secure;
+        } catch (e) {}
+        location.replace('/#sync=' + encodeURIComponent(secret));
+        return;
+      }
+      location.replace('/');
+    })();
+  </script>
+</head>
+<body>
+  <p>Launching SwishFish…</p>
+</body>
+</html>
