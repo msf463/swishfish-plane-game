@@ -1,6 +1,6 @@
 // SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
-import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=7';
+import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=8';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 const GUEST_COOKIE_KEY = 'sf_save_bak';
@@ -72,6 +72,7 @@ export function createDefaultState() {
       Balloon: false,
       Unidentified: false,
       Pinkie: false,
+      Sleigh: false,
     },
 
     // Power-up upgrade levels (0..5)
@@ -112,12 +113,19 @@ export class GameStorage {
   _hydrate(parsed) {
     const def = createDefaultState();
     const bestScore = parsed.bestScore || 0;
+    const ownedCharacters = { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) };
+    if (parsed.christmasOwned) ownedCharacters.Sleigh = true;
+    const selectedCharacter =
+      parsed.selectedCharacter && ownedCharacters[parsed.selectedCharacter]
+        ? parsed.selectedCharacter
+        : 'Plane';
     return {
       ...def,
       ...parsed,
       playerId: parsed.playerId || def.playerId,
       spaceUnlocked: Boolean(parsed.spaceUnlocked || bestScore >= SPACE_WORLD_SCORE),
-      ownedCharacters: { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) },
+      selectedCharacter,
+      ownedCharacters,
       upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
       utilities: { ...def.utilities, ...(parsed.utilities || {}) },
       claimedOffers: { ...(parsed.claimedOffers || {}) },
@@ -180,11 +188,14 @@ export class GameStorage {
       mergedUpgrades[u.id] = Math.max(loc.upgrades[u.id] || 0, cld.upgrades[u.id] || 0);
     }
 
+    const mergedChristmasOwned = !!(loc.christmasOwned || cld.christmasOwned);
+
     const mergedOwned = {
       Plane: true,
       Balloon: !!(loc.ownedCharacters.Balloon || cld.ownedCharacters.Balloon),
       Unidentified: !!(loc.ownedCharacters.Unidentified || cld.ownedCharacters.Unidentified),
       Pinkie: !!(loc.ownedCharacters.Pinkie || cld.ownedCharacters.Pinkie),
+      Sleigh: !!(loc.ownedCharacters.Sleigh || cld.ownedCharacters.Sleigh || mergedChristmasOwned),
     };
 
     const mergedUtils = {
@@ -201,6 +212,8 @@ export class GameStorage {
       : Math.max(loc.tokens, cld.tokens);
 
     const mergedBestScore = Math.max(loc.bestScore || 0, cld.bestScore || 0);
+    const chosenChar = cloudNewer ? cld.selectedCharacter : loc.selectedCharacter;
+    const mergedSelectedChar = chosenChar && mergedOwned[chosenChar] ? chosenChar : 'Plane';
 
     this.data = {
       ...(cloudNewer ? cld : loc),
@@ -216,13 +229,14 @@ export class GameStorage {
       purchasesCount: Math.max(loc.purchasesCount || 0, cld.purchasesCount || 0),
       tutorialCompleted: !!(loc.tutorialCompleted || cld.tutorialCompleted),
       spaceUnlocked: !!(loc.spaceUnlocked || cld.spaceUnlocked || mergedBestScore >= SPACE_WORLD_SCORE),
-      christmasOwned: !!(loc.christmasOwned || cld.christmasOwned),
+      christmasOwned: mergedChristmasOwned,
       christmasEnabled: cloudNewer
-        ? !!(cld.christmasEnabled && (loc.christmasOwned || cld.christmasOwned))
-        : !!(loc.christmasEnabled && (loc.christmasOwned || cld.christmasOwned)),
+        ? !!(cld.christmasEnabled && mergedChristmasOwned)
+        : !!(loc.christmasEnabled && mergedChristmasOwned),
       autoUnlocked: !!(loc.autoUnlocked || cld.autoUnlocked),
       playedManual: !!(loc.playedManual || cld.playedManual),
       playedAuto: !!(loc.playedAuto || cld.playedAuto),
+      selectedCharacter: mergedSelectedChar,
       ownedCharacters: mergedOwned,
       upgrades: mergedUpgrades,
       utilities: mergedUtils,

@@ -13,8 +13,8 @@ import {
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
   THEMES,
-} from './constants.js?v=7';
-import { GameRenderer } from './renderer.js?v=15';
+} from './constants.js?v=8';
+import { GameRenderer } from './renderer.js?v=16';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -783,14 +783,12 @@ export class UIController {
 
     const isXmas = this.storage.isChristmasActive();
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
-    const craftName = isXmas ? "Santa's Sleigh & Reindeer" : charDef.name;
-    const craftPreviewId = isXmas ? 'Sleigh' : charDef.id;
     this.el.preflightBody.innerHTML = `
       <div class="sf-preflight-pilot">
         <canvas id="preflightCharCanvas" width="68" height="68"></canvas>
         <div>
-          <div class="sf-label-xs">${isXmas ? 'HOLIDAY CRAFT' : 'ACTIVE CRAFT'}</div>
-          <div class="sf-pilot-name">${craftName}</div>
+          <div class="sf-label-xs">${isXmas ? 'HOLIDAY FLIGHT' : 'ACTIVE CRAFT'}</div>
+          <div class="sf-pilot-name">${charDef.name}</div>
           <div class="sf-pilot-sub">${d.speedMode === SPEED_MODES.SUPER_FAST ? 'Super Fast' : 'Fast'} • ${d.controlMode === CONTROL_MODES.AUTO ? 'Auto Tilt' : 'Manual Drag'}</div>
         </div>
       </div>
@@ -800,7 +798,7 @@ export class UIController {
       <div class="sf-grid-list">${upgHtml}</div>
     `;
     const pc = this.root.querySelector('#preflightCharCanvas');
-    if (pc) GameRenderer.drawCharacterPreview(pc, craftPreviewId, 0.4);
+    if (pc) GameRenderer.drawCharacterPreview(pc, charDef.id, 0.4, isXmas);
 
     // Smooth auto-launch bar (1.4s — snappier than 2011's 3s, plus instant Launch Now button!)
     this._clearPreflightTimer();
@@ -1386,15 +1384,10 @@ export class UIController {
         GameRenderer.drawUtilityPreview(cv, cv.dataset.utility);
       }
     } else if (this.storeTab === 'characters') {
-      const xmasBanner = this.storage.isChristmasActive()
-        ? `<div class="sf-info-banner" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-             <span><b>Christmas Theme is ON:</b> You're flying <b>Santa's Sleigh &amp; Reindeer</b>! Turn it off anytime in The Hangar to fly your Fleet aircraft.</span>
-             <button class="sf-btn ghost sm" data-action="toggleChristmas" data-param="0">Turn Off</button>
-           </div>`
-        : '';
-      this.el.storeContent.innerHTML =
-        xmasBanner +
-        CHARACTERS.map((c) => {
+      const isXmas = this.storage.isChristmasActive();
+      const visibleChars = CHARACTERS.filter((c) => !c.themeUnlock || d.christmasOwned);
+      this.el.storeContent.innerHTML = visibleChars
+        .map((c) => {
           const owned = !!d.ownedCharacters[c.id];
           const equipped = d.selectedCharacter === c.id;
           const canAfford = d.tokens >= c.price;
@@ -1415,9 +1408,10 @@ export class UIController {
             </div>
           </div>
         `;
-        }).join('');
+        })
+        .join('');
       for (const cv of this.el.storeContent.querySelectorAll('.sf-char-preview')) {
-        GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
+        GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0, isXmas);
       }
     } else if (this.storeTab === 'themes') {
       this.el.storeContent.innerHTML = THEMES.map((t) => {
@@ -1448,12 +1442,12 @@ export class UIController {
             </div>
             <p class="sf-card-desc">${t.description}</p>
             <div class="sf-theme-tags">
-              <span class="sf-theme-tag">Santa's Sleigh &amp; Reindeer</span>
+              <span class="sf-theme-tag">Unlocks Santa's Sleigh</span>
+              <span class="sf-theme-tag">Festive Fleet Trim</span>
               <span class="sf-theme-tag">6 Snowy Islands</span>
-              <span class="sf-theme-tag">Holiday Hat &amp; Light Clouds</span>
+              <span class="sf-theme-tag">Holiday Outer Space</span>
               <span class="sf-theme-tag">360° Blizzard Clouds</span>
-              <span class="sf-theme-tag">Snowy Coins</span>
-              <span class="sf-theme-tag">Festive Menus</span>
+              <span class="sf-theme-tag">Jingle Bells Music</span>
             </div>
             <div class="sf-card-bot">
               <span class="sf-card-sub">${owned ? 'Toggle ON/OFF anytime in Hangar' : 'Permanent • Toggle in Hangar'}</span>
@@ -1756,11 +1750,13 @@ export class UIController {
     d.tokens -= theme.price;
     d.christmasOwned = true;
     d.christmasEnabled = true;
+    d.ownedCharacters.Sleigh = true;
+    d.selectedCharacter = 'Sleigh';
     this.audio.playSfx('sleighBell');
     this.audio.playSfx('buy');
     this._recordPurchase();
     const newTokens = d.tokens;
-    this.engine.syncThemeFromStorage?.();
+    this.engine.syncCharacterFromStorage();
     this._preloadXmasLoseScreens();
     this._updateMenuStats();
     this._renderStore();
@@ -1794,8 +1790,8 @@ export class UIController {
     if (next) this._preloadXmasLoseScreens();
     this.audio.playSfx(next ? 'sleighBell' : 'click');
     this.showToast(
-      next ? 'Christmas Theme ON' : 'Classic Tropical Theme ON',
-      next ? "Santa's Sleigh & Winter Wonderland activated!" : 'Switched back to classic tropical islands & aircraft.'
+      next ? 'Christmas Theme ON' : 'Classic Theme ON',
+      next ? 'Winter Wonderland, Holiday Space & festive craft trim ON!' : 'Switched back to classic tropical islands & soundtrack.'
     );
     if (this.currentScreen === 'hangar') this._renderHangar();
     else if (this.currentScreen === 'store') this._renderStore();
@@ -1896,26 +1892,29 @@ export class UIController {
 
     const xmasOwned = Boolean(d.christmasOwned);
     const xmasActive = this.storage.isChristmasActive();
+    const visibleChars = CHARACTERS.filter((c) => !c.themeUnlock || xmasOwned);
 
-    const charSlots = CHARACTERS.map((c) => {
-      const owned = !!d.ownedCharacters[c.id];
-      const active = d.selectedCharacter === c.id;
-      const showActiveHighlight = active && !xmasActive;
-      const badgeLabel = active
-        ? xmasActive
-          ? 'STANDBY'
-          : 'ACTIVE'
-        : owned
-        ? 'READY'
-        : `${svgIco('lock', 'xs')}<span>${c.price.toLocaleString()}</span>`;
-      return `
-        <button class="sf-hangar-char ${showActiveHighlight ? 'selected' : ''} ${owned ? '' : 'locked'}" data-action="selectChar" data-param="${c.id}">
+    const charSlots = visibleChars
+      .map((c, idx) => {
+        const owned = !!d.ownedCharacters[c.id];
+        const active = d.selectedCharacter === c.id;
+        const isOddLast = visibleChars.length % 2 === 1 && idx === visibleChars.length - 1;
+        const badgeLabel = active
+          ? 'ACTIVE'
+          : owned
+          ? 'READY'
+          : `${svgIco('lock', 'xs')}<span>${c.price.toLocaleString()}</span>`;
+        return `
+        <button class="sf-hangar-char ${active ? 'selected' : ''} ${owned ? '' : 'locked'} ${isOddLast ? 'sf-hangar-char-wide' : ''}" data-action="selectChar" data-param="${c.id}">
           <canvas class="sf-char-preview" data-char="${c.id}" width="64" height="64"></canvas>
-          <span class="sf-hc-name">${c.name}</span>
-          <span class="sf-hc-badge">${badgeLabel}</span>
+          <span class="sf-hc-meta">
+            <span class="sf-hc-name">${c.name}</span>
+            <span class="sf-hc-badge">${badgeLabel}</span>
+          </span>
         </button>
       `;
-    }).join('');
+      })
+      .join('');
 
     const cloudSignedIn = this.cloud?.isSignedIn();
     const cloudName = this.cloud?.getDisplayName() || '';
@@ -1931,7 +1930,7 @@ export class UIController {
             <canvas class="sf-char-preview sf-xmas-hangar-preview" data-char="Sleigh" width="56" height="56"></canvas>
             <div style="min-width:0">
               <div class="sf-card-title">${svgIco('tree', 'sm')}<span>Christmas Theme</span></div>
-              <div class="sf-card-sub">${xmasActive ? "Santa's Sleigh & Winter Wonderland ON" : 'Off — flying classic tropical islands'}</div>
+              <div class="sf-card-sub">${xmasActive ? 'Snowy World, Holiday Space & Festive Trim ON' : 'Off — classic tropical islands & soundtrack'}</div>
             </div>
           </div>
           <div class="sf-seg">
@@ -1972,7 +1971,7 @@ export class UIController {
       ${xmasCardHtml}
 
       <div class="sf-card">
-        <div class="sf-section-label">Select Aircraft${xmasActive ? ' <span class="sf-lvl-tag">Turn Off Christmas to Fly</span>' : ''}</div>
+        <div class="sf-section-label">Select Aircraft</div>
         <div class="sf-hangar-grid">${charSlots}</div>
       </div>
 
@@ -2060,7 +2059,7 @@ export class UIController {
     `;
 
     for (const cv of this.el.hangarContent.querySelectorAll('.sf-char-preview')) {
-      GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0);
+      GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0, xmasActive);
     }
     this.onTiltUpdate(this.engine.getTiltNormalized());
   }
@@ -2394,7 +2393,7 @@ export class UIController {
 
     const myId = this.storage.getPlayerId();
     const myName = (this.storage.data.callsign || '').toLowerCase();
-    const charIcons = { Plane: '✈️', Balloon: '🎈', Unidentified: '🛸', Pinkie: '🩷' };
+    const charIcons = { Plane: '✈️', Balloon: '🎈', Unidentified: '🛸', Pinkie: '🩷', Sleigh: '🛷' };
     const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
     const statusBanner = myName

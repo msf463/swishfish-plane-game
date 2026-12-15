@@ -20,9 +20,9 @@ export const THEMES = [
     id: 'christmas',
     name: 'Christmas Wonderland',
     price: CHRISTMAS_THEME_PRICE,
-    tagline: 'Santa Sleigh & Reindeer • Snowy World • Holiday Clouds',
+    tagline: 'Snowy World • Holiday Clouds • Unlocks Santa’s Sleigh',
     description:
-      'Transform the entire game into a comic-book Winter Wonderland! Unlocks Santa’s Sleigh & Reindeer, snowy North Pole islands, festive cloud hats & lights, Blizzard Clouds, snowy coins, and holiday menus. Toggle ON/OFF anytime in The Hangar!',
+      'Transform the entire game into a comic-book Winter Wonderland! Unlocks Santa’s Sleigh & Reindeer in your Fleet, adds snowy North Pole islands, Holiday Outer Space, festive cloud hats & Blizzard Clouds, snowy coins, Jingle Bells music, and holiday trim on every vehicle. Toggle ON/OFF anytime in The Hangar!',
   },
 ];
 
@@ -84,6 +84,19 @@ export const CHARACTERS = [
     height: 86,
     accent: '#ec4899',
     description: 'The beloved pink WISHE biplane — now with custom pink power-up finishes.',
+  },
+  {
+    id: 'Sleigh',
+    name: "Santa's Sleigh",
+    subtitle: 'Reindeer Express • Christmas Fleet',
+    price: CHRISTMAS_THEME_PRICE,
+    free: false,
+    themeUnlock: 'christmas',
+    yRatio: 0.78,
+    width: 84,
+    height: 92,
+    accent: '#dc2626',
+    description: 'Soar in Santa’s comic sleigh led by Rudolph & reindeer! Unlocked with the Christmas Theme — fly it in Winter Wonderland or classic tropical skies.',
   },
 ];
 

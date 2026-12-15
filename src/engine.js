@@ -12,7 +12,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=7';
+} from './constants.js?v=8';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -488,7 +488,7 @@ export class GameEngine {
       d.utilities.doubleTokens--;
       this.activeUtils.doubleTokens = true;
     }
-    const isUfoSpaceLaunch = !this.state.isChristmas && d.selectedCharacter === 'Unidentified';
+    const isUfoSpaceLaunch = d.selectedCharacter === 'Unidentified';
     if (!isUfoSpaceLaunch && d.utilities.fastForward > 0) {
       d.utilities.fastForward--;
       this.activeUtils.fastForward = true;
@@ -2752,10 +2752,11 @@ export class GameEngine {
         : p.isJumping
         ? 'rgba(224, 242, 254, 0.65)'
         : 'rgba(255, 255, 255, 0.32)';
+      const isSleigh = this.state.characterId === 'Sleigh';
       this.state.trails.push({
         x: p.x,
-        y: p.y + (this.state.isChristmas ? 34 : this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
-        spread: (this.state.isChristmas ? 15 : this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
+        y: p.y + (isSleigh ? 34 : this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
+        spread: (isSleigh ? 15 : this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
         color: trailColor,
         life: this.state.bonusActive ? 0.44 : this.state.isChristmas ? 0.42 : 0.34,
         maxLife: this.state.bonusActive ? 0.44 : this.state.isChristmas ? 0.42 : 0.34,
