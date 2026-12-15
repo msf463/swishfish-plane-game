@@ -200,6 +200,7 @@ export class GameEngine {
     this.jetSpawnCount = 0;
     this.powerPackSpawnCount = 0;
     this.nextPortalScore = PORTAL_FIRST_SCORE;
+    this.bonusScoreTotal = 0;
 
     // Power-up timers
     this.jetTimer = 0;
@@ -1279,8 +1280,9 @@ export class GameEngine {
   }
 
   _updatePlaying(dt) {
-    // 1. Speed progression (UIPlayScene.m:471-495)
-    const speedDiv = Math.min(37, Math.floor(this.score / 800));
+    // 1. Speed progression (UIPlayScene.m:471-495) — exclude Cloud Bonus points so exiting bonus world keeps exact pre-entry speed!
+    const speedScore = Math.max(0, this.score - (this.bonusScoreTotal || 0));
+    const speedDiv = Math.min(37, Math.floor(speedScore / 800));
     const currentNormalSpeed = this.baseSpeed + speedDiv * 20;
     this.gameSpeed = this.state.jetActive ? currentNormalSpeed * 3.5 : currentNormalSpeed;
     const pixelSpeed = this.gameSpeed * SPEED_SCALE;
@@ -1578,6 +1580,7 @@ export class GameEngine {
 
         this.runTokens += tokenGain;
         this.score += ptsGain;
+        this.bonusScoreTotal += ptsGain;
         this.state.bonusCoinsCollected += tokenGain;
         this.state.bonusPointsEarned += ptsGain;
         this.audio.playBonusCoin(this.bonusCoinStreak++);
@@ -1629,6 +1632,7 @@ export class GameEngine {
     const gotJackpot = caughtRatio >= 0.55;
     if (gotJackpot) {
       this.score += 500;
+      this.bonusScoreTotal += 500;
       this.state.bonusPointsEarned += 500;
       this._checkScoreAchievements();
     }
@@ -1651,13 +1655,17 @@ export class GameEngine {
     this._savedMainEntities = null;
     this.spawnTimer = Math.max(this.spawnTimer, 1.4);
 
+    // Grant a protective transition Shield so the player safely re-enters main flight!
+    this.state.shieldActive = true;
     this.state.bonusActive = false;
     this.state.bonusTimer = 0;
     this.state.flashAlpha = 0.72;
     this.audio.playSfx('portalExit');
     this.audio.playMusic(this.state.powerPackActive ? 'powerpack' : 'gameplay', true);
-    this._spawnShockwave(p.x, p.y, '#fde047', 120);
-    this._spawnParticles(p.x, p.y, '#fde047', 20, 170);
+    this._spawnShockwave(p.x, p.y, '#38bdf8', 130);
+    this._spawnShockwave(p.x, p.y, '#fde047', 100);
+    this._spawnParticles(p.x, p.y, '#38bdf8', 14, 160);
+    this._spawnParticles(p.x, p.y, '#fde047', 16, 170);
     this._emitHud();
 
     // Run crisp 3... 2... 1... countdown before resuming main flight!
@@ -1845,7 +1853,7 @@ export class GameEngine {
   }
 
   _nextSpawnDelay() {
-    const score = this.score;
+    const score = Math.max(0, this.score - (this.bonusScoreTotal || 0));
     const isSuper = this.storage.data.speedMode === SPEED_MODES.SUPER_FAST;
     let m = 22 - Math.min(12, Math.floor(score / 1000));
     m = Math.max(10, m);
@@ -2088,8 +2096,8 @@ export class GameEngine {
         continue;
       }
 
-      // Vertical scroll (Alien Clouds descend slightly slower; Cloud Bonus Portal drops slightly faster than tokens!)
-      const speedMult = ent.kind === 'alien' ? 0.78 : ent.kind === 'coinPortal' ? 1.24 : 1.0;
+      // Vertical scroll (Alien Clouds & Cloud Bonus Portal descend slightly slower so players can spot & react at 10k+ pts!)
+      const speedMult = ent.kind === 'alien' ? 0.78 : ent.kind === 'coinPortal' ? 0.78 : 1.0;
       ent.y += pixelSpeed * speedMult * dt;
 
       if (ent.kind === 'coinPortal') {

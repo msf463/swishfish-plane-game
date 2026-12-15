@@ -1748,7 +1748,7 @@ export class GameRenderer {
     ctx.scale(scale, scale);
 
     const bw = 264;
-    const bh = summary.jackpot ? 76 : 58;
+    const bh = summary.jackpot ? 90 : 72;
 
     // Comic drop shadow
     ctx.fillStyle = 'rgba(13, 37, 63, 0.52)';
@@ -1770,21 +1770,25 @@ export class GameRenderer {
 
     ctx.font = '900 15.5px "Fredoka", "Nunito", system-ui, sans-serif';
     ctx.fillStyle = '#fde047';
-    ctx.fillText('CLOUD BONUS COMPLETE!', 0, summary.jackpot ? -20 : -11);
+    ctx.fillText('CLOUD BONUS COMPLETE!', 0, summary.jackpot ? -27 : -18);
 
     ctx.font = '800 12.5px "Nunito", system-ui, sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.fillText(
       `+${summary.coins} COINS   •   +${summary.points.toLocaleString()} PTS`,
       0,
-      summary.jackpot ? 2 : 11
+      summary.jackpot ? -6 : 2
     );
 
     if (summary.jackpot) {
       ctx.font = '900 11.5px "Fredoka", "Nunito", system-ui, sans-serif';
       ctx.fillStyle = '#86efac';
-      ctx.fillText('★ VAULT JACKPOT +500 PTS! ★', 0, 22);
+      ctx.fillText('★ VAULT JACKPOT +500 PTS! ★', 0, 13);
     }
+
+    ctx.font = '900 11px "Fredoka", "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('SHIELD ACTIVATED FOR RE-ENTRY!', 0, summary.jackpot ? 30 : 21);
 
     ctx.restore();
   }
