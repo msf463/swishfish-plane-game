@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=3';
+import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=4';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -514,6 +514,18 @@ export class GameRenderer {
     mwXmas.addColorStop(0.72, 'rgba(244, 63, 94, 0.18)');
     mwXmas.addColorStop(1, 'rgba(56, 189, 248, 0)');
 
+    const bonusSkyNormal = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    bonusSkyNormal.addColorStop(0, '#0284c7');
+    bonusSkyNormal.addColorStop(0.38, '#38bdf8');
+    bonusSkyNormal.addColorStop(0.75, '#bae6fd');
+    bonusSkyNormal.addColorStop(1, '#fef08a');
+
+    const bonusSkyXmas = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    bonusSkyXmas.addColorStop(0, '#0c1b47');
+    bonusSkyXmas.addColorStop(0.35, '#0f766e');
+    bonusSkyXmas.addColorStop(0.72, '#38bdf8');
+    bonusSkyXmas.addColorStop(1, '#fef9c3');
+
     const makeCoinEdge = (r) => {
       const g = ctx.createLinearGradient(0, -r, 0, r);
       g.addColorStop(0, '#fef08a');
@@ -531,8 +543,11 @@ export class GameRenderer {
       spaceXmas,
       mwNormal,
       mwXmas,
+      bonusSkyNormal,
+      bonusSkyXmas,
       smallCoinEdge: makeCoinEdge(14.8),
       bigCoinEdge: makeCoinEdge(19.5),
+      portalCoinEdge: makeCoinEdge(23.5),
     };
     return this._gradCache;
   }
@@ -549,21 +564,22 @@ export class GameRenderer {
 
     const biome = getBiomePalette(state.score, state.jetActive);
     const spaceFactor = Math.max(0, Math.min(1, state.spaceFactor || 0));
+    const bonusFactor = Math.max(0, Math.min(1, state.bonusFactor || 0));
     const earthAlpha = 1 - spaceFactor;
     const isXmas = Boolean(state.isChristmas);
 
     // Lazy-load only the textures needed for the active theme & zone (saves ~65% GPU RAM on low-memory tablets)
-    if (earthAlpha > 0.01) {
+    if (bonusFactor < 0.99 && earthAlpha > 0.01) {
       if (isXmas) this._ensureXmasIslandSprites();
       else this._ensureIslandSprites();
     }
-    if (spaceFactor > 0 || (state.score || 0) >= SPACE_WORLD_SCORE - 2500) {
+    if (bonusFactor < 0.99 && (spaceFactor > 0 || (state.score || 0) >= SPACE_WORLD_SCORE - 2500)) {
       if (isXmas) this._ensureXmasSpaceSprites();
       else this._ensureSpaceSprites();
     }
 
-    // 1. Dynamic Ocean + Islands (Tropical Archipelago OR Snowy Winter Wonderland!)
-    if (earthAlpha > 0.01) {
+    // 1. Dynamic Ocean + Islands (skip completely while fully inside Cloud Bonus World for max FPS!)
+    if (bonusFactor < 0.99 && earthAlpha > 0.01) {
       if (isXmas) {
         this.drawSnowyOcean(ctx, state.waterOffset, state.islandOffset, state.time);
       } else {
@@ -580,14 +596,19 @@ export class GameRenderer {
     }
 
     // 1b. Outer Space Deep Cosmos (twinkling stars, nebulae, comic planets, comets, astronauts, satellites!)
-    if (spaceFactor > 0.01) {
+    if (bonusFactor < 0.99 && spaceFactor > 0.01) {
       this.drawSpaceWorld(ctx, state.islandOffset, state.time, spaceFactor, state.spaceWarpTimer || 0, isXmas);
     }
 
-    // 3. Cloud Shadows cast onto the ocean below (fades out cleanly in zero-G Outer Space!)
-    if (earthAlpha > 0.05) {
+    // 1c. Dreamy Golden Cloud Bonus World Backdrop (when inside Portal World!)
+    if (bonusFactor > 0.01) {
+      this.drawBonusWorld(ctx, state, bonusFactor, isXmas);
+    }
+
+    // 3. Cloud Shadows cast onto the ocean below (fades out cleanly in Outer Space or Bonus World!)
+    if (bonusFactor < 0.5 && earthAlpha > 0.05) {
       ctx.save();
-      ctx.globalAlpha = earthAlpha;
+      ctx.globalAlpha = earthAlpha * (1 - bonusFactor * 2);
       for (const ent of state.entities) {
         if (ent.kind === 'cloud' || ent.kind === 'storm' || ent.kind === 'alien') {
           this.drawEntityShadow(ctx, ent);
@@ -601,8 +622,9 @@ export class GameRenderer {
       this.drawMagnetBeams(ctx, state);
     }
 
-    // 5. Collectibles & Power-Ups + Active Alien Laser Bolts
+    // 5. Collectibles & Power-Ups + Active Alien Laser Bolts (cull offscreen pickups for 60fps on tablets)
     for (const ent of state.entities) {
+      if (ent.y < -80 || ent.y > WORLD_H + 80) continue;
       if (ent.kind === 'laser') {
         this.drawAlienLaser(ctx, ent, state.time, isXmas);
       } else if (ent.kind !== 'cloud' && ent.kind !== 'storm' && ent.kind !== 'alien') {
@@ -640,7 +662,7 @@ export class GameRenderer {
 
     // 9b. Gentle Animated Falling Snowflakes in Christmas Theme (drifting softly as starlight snow in space too!)
     if (isXmas) {
-      this.drawSnowfall(ctx, state.time, Math.max(earthAlpha, spaceFactor * 0.48));
+      this.drawSnowfall(ctx, state.time, Math.max(earthAlpha, spaceFactor * 0.48, bonusFactor * 0.65));
     }
 
     // 10. Jet Jump / Space Warp speed lines, Wind Gust vortex streaks, Subtle Sun Glare
@@ -648,16 +670,23 @@ export class GameRenderer {
       this.drawSpeedLines(ctx, state.time);
     }
     if (state.windEffectTimer > 0) this.drawWindStreaks(ctx, state.windEffectTimer, state.time);
-    if (earthAlpha > 0.05) {
+    if (bonusFactor < 0.8 && earthAlpha > 0.05) {
       ctx.save();
-      ctx.globalAlpha = earthAlpha;
+      ctx.globalAlpha = earthAlpha * (1 - bonusFactor);
       this.drawAtmosphericGlow(ctx, biome, state.time);
       ctx.restore();
     }
 
     // 10b. Dramatic Outer Space Launch Banner (non-blocking)
-    if ((state.spaceWarpTimer || 0) > 0) {
+    if (!state.bonusActive && (state.spaceWarpTimer || 0) > 0) {
       this.drawSpaceBanner(ctx, state.spaceWarpTimer, state.time, isXmas);
+    }
+
+    // 10c. Cloud Bonus World Timer Pill & Exit Summary Banner!
+    if (state.bonusActive) {
+      this.drawBonusHudOverlay(ctx, state, isXmas);
+    } else if (state.bonusSummary && state.bonusSummary.timer > 0) {
+      this.drawBonusSummaryBanner(ctx, state.bonusSummary, state.time);
     }
 
     // 11. Particles & Floating Score Popups
@@ -1149,6 +1178,244 @@ export class GameRenderer {
     ctx.font = '800 10.5px "Nunito", system-ui, sans-serif';
     ctx.fillStyle = isXmas ? '#fef9c3' : '#bae6fd';
     ctx.fillText(isXmas ? 'Dodge Santa-Hat Alien Clouds!' : 'Watch out for Alien Laser Clouds!', 0, 12);
+
+    ctx.restore();
+  }
+
+  drawBonusWorld(ctx, state, bonusFactor, isXmas = false) {
+    const gc = this._getGradCache(ctx);
+    const cs = this._getCloudSpriteCache();
+    const time = state.time || 0;
+    const scroll = state.bonusScroll || 0;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, bonusFactor));
+
+    // 1. Radiant Golden Cloud Kingdom Sky (or Northern Lights Vault in Christmas Theme!)
+    ctx.fillStyle = isXmas ? gc.bonusSkyXmas : gc.bonusSkyNormal;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. Soft diagonal heavenly sunbeams (or Aurora shafts in Xmas) gently swaying overhead
+    ctx.save();
+    ctx.fillStyle = isXmas ? 'rgba(134, 239, 172, 0.085)' : 'rgba(254, 249, 195, 0.14)';
+    const sway = Math.sin(time * 0.65) * 18;
+    for (let i = 0; i < 4; i++) {
+      const bx = -40 + i * 112 + sway * (i % 2 === 0 ? 1 : -0.7);
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + 54, 0);
+      ctx.lineTo(bx + 158, WORLD_H);
+      ctx.lineTo(bx + 88, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Soft distant parallax cloud puffs gliding slowly in the deep sky behind the coins
+    if (cs) {
+      const farLoop = WORLD_H + 160;
+      const farSprite = isXmas ? cs.cool : cs.warm;
+      ctx.save();
+      ctx.globalAlpha = bonusFactor * 0.24;
+      for (let i = 0; i < 5; i++) {
+        const fx = 66 + ((i * 73) % (WORLD_W - 132));
+        const fy = ((i * 165 + scroll * 0.35) % farLoop) - 80;
+        const sc = 0.72 + (i % 3) * 0.14;
+        const dw = cs.padX * 2 * sc;
+        const dh = cs.padY * 2 * sc;
+        ctx.drawImage(farSprite, fx - dw / 2, fy - dh / 2, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    // 4. Sparkling golden sky dust motes drifting downward (batched for Fire tablet perf)
+    ctx.fillStyle = isXmas ? 'rgba(224, 242, 254, 0.72)' : 'rgba(254, 249, 195, 0.75)';
+    ctx.beginPath();
+    for (let i = 0; i < 18; i++) {
+      const sx = ((i * 67 + 23) % (WORLD_W - 44)) + 22;
+      const sy = ((i * 97 + scroll * (0.55 + (i % 3) * 0.14)) % (WORLD_H + 40)) - 20;
+      const sr = 1.4 + (i % 3) * 0.65 + Math.sin(time * 4.5 + i) * 0.4;
+      ctx.moveTo(sx + sr, sy);
+      ctx.arc(sx, sy, Math.max(0.6, sr), 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // 5. Lush rolling comic-book cloud walls flanking BOTH left & right edges (frames the treasure lane!)
+    if (cs) {
+      const bankSprite = isXmas ? cs.cool : cs.warm;
+      const spacing = 108;
+      const totalH = spacing * 8;
+      const offset = scroll % spacing;
+      for (let side = 0; side < 2; side++) {
+        const isRight = side === 1;
+        const baseX = isRight ? WORLD_W + 6 : -6;
+        for (let i = -1; i < 8; i++) {
+          const cy = i * spacing + offset + (isRight ? spacing * 0.5 : 0) - 40;
+          if (cy < -90 || cy > WORLD_H + 90) continue;
+          const idx = Math.floor((scroll / spacing) + i + side * 3);
+          const sc = 0.82 + (Math.abs(idx * 17) % 3) * 0.08;
+          const nudge = ((Math.abs(idx * 29) % 10) - 5) * 1.4;
+          const dw = cs.padX * 2 * sc;
+          const dh = cs.padY * 2 * sc;
+          ctx.drawImage(bankSprite, baseX + nudge - dw / 2, cy - dh / 2, dw, dh);
+        }
+      }
+      // Subtle twinkling stars tucked near the cloud edges
+      for (let i = 0; i < 4; i++) {
+        const ty = ((i * 190 + scroll * 0.9) % (totalH * 0.75)) + 30;
+        if (ty > WORLD_H) continue;
+        const tx = i % 2 === 0 ? 34 : WORLD_W - 34;
+        const tw = 0.5 + 0.5 * Math.sin(time * 5.2 + i * 1.7);
+        this._drawSparkleTwinkle(ctx, tx, ty, 5.2 * tw, '#fef08a');
+      }
+    }
+
+    ctx.restore();
+  }
+
+  drawBonusHudOverlay(ctx, state, isXmas = false) {
+    const time = state.time || 0;
+    const rem = Math.max(0, state.bonusTimer || 0);
+    const dur = Math.max(1, state.bonusDuration || 13.5);
+    const pct = Math.max(0, Math.min(1, rem / dur));
+    const coins = state.bonusCoinsCollected || 0;
+    const pts = state.bonusPointsEarned || 0;
+    const isFinale = rem <= 3.6 && rem > 0.1;
+
+    ctx.save();
+    ctx.translate(WORLD_W / 2, 96);
+
+    const bw = 194;
+    const bh = 46;
+
+    // Outer dark comic ink shadow
+    ctx.fillStyle = 'rgba(13, 37, 63, 0.45)';
+    ctx.beginPath();
+    ctx.roundRect(-bw / 2 + 2, -bh / 2 + 3, bw, bh, 14);
+    ctx.fill();
+
+    // Main comic pill card
+    ctx.fillStyle = isXmas ? 'rgba(127, 29, 29, 0.90)' : 'rgba(13, 37, 63, 0.88)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top row: Title & Countdown Timer
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 11.5px "Fredoka", "Nunito", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(isXmas ? 'NORTH POLE VAULT' : 'CLOUD BONUS', -bw / 2 + 11, -11);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = rem <= 3 ? '#fca5a5' : '#ffffff';
+    ctx.fillText(`${rem.toFixed(1)}s`, bw / 2 - 11, -11);
+
+    // Middle: Golden progress bar
+    const barW = bw - 22;
+    const barH = 6;
+    const barX = -barW / 2;
+    const barY = -1;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 3);
+    ctx.fill();
+
+    if (pct > 0.01) {
+      ctx.fillStyle = isFinale ? '#fb923c' : '#facc15';
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, Math.max(4, barW * pct), barH, 3);
+      ctx.fill();
+    }
+
+    // Bottom row: Live collected tally
+    ctx.textAlign = 'center';
+    ctx.font = '800 10px "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillText(`+${coins} COINS  •  +${pts.toLocaleString()} PTS`, 0, 13.5);
+
+    // Grand Finale solid coin block callout pill!
+    if (isFinale) {
+      const pulse = 1 + Math.sin(time * 13) * 0.055;
+      ctx.save();
+      ctx.translate(0, 36);
+      ctx.scale(pulse, pulse);
+      const fw = 166;
+      const fh = 22;
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#0d253f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-fw / 2, -fh / 2, fw, fh, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '900 11px "Fredoka", "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('★ COIN BLOCK FINALE! ★', 0, 0.5);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawBonusSummaryBanner(ctx, summary, time) {
+    if (!summary || summary.timer <= 0) return;
+    const total = 2.3;
+    const elapsed = total - summary.timer;
+    let alpha = 1;
+    if (elapsed < 0.22) alpha = elapsed / 0.22;
+    else if (summary.timer < 0.45) alpha = summary.timer / 0.45;
+    const scale = elapsed < 0.28
+      ? 0.82 + (elapsed / 0.28) * 0.20
+      : 1 + Math.sin(time * 7.5) * 0.015;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(WORLD_W / 2, 178);
+    ctx.scale(scale, scale);
+
+    const bw = 264;
+    const bh = summary.jackpot ? 76 : 58;
+
+    // Comic drop shadow
+    ctx.fillStyle = 'rgba(13, 37, 63, 0.52)';
+    ctx.beginPath();
+    ctx.roundRect(-bw / 2 + 3, -bh / 2 + 4, bw, bh, 16);
+    ctx.fill();
+
+    // Comic panel fill + thick gold border
+    ctx.fillStyle = 'rgba(13, 37, 63, 0.94)';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.font = '900 15.5px "Fredoka", "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('CLOUD BONUS COMPLETE!', 0, summary.jackpot ? -20 : -11);
+
+    ctx.font = '800 12.5px "Nunito", system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(
+      `+${summary.coins} COINS   •   +${summary.points.toLocaleString()} PTS`,
+      0,
+      summary.jackpot ? 2 : 11
+    );
+
+    if (summary.jackpot) {
+      ctx.font = '900 11.5px "Fredoka", "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#86efac';
+      ctx.fillText('★ VAULT JACKPOT +500 PTS! ★', 0, 22);
+    }
 
     ctx.restore();
   }
@@ -4278,9 +4545,31 @@ export class GameRenderer {
       return { canvas: c, pad };
     };
 
+    const makePortalHalo = () => {
+      const haloR = 54;
+      const pad = haloR + 2;
+      const c = document.createElement('canvas');
+      c.width = pad * 2 * scale;
+      c.height = pad * 2 * scale;
+      const gctx = c.getContext('2d');
+      gctx.scale(scale, scale);
+      gctx.translate(pad, pad);
+      const g = gctx.createRadialGradient(0, 0, 8, 0, 0, haloR);
+      g.addColorStop(0, 'rgba(254, 249, 195, 0.82)');
+      g.addColorStop(0.36, 'rgba(250, 204, 21, 0.48)');
+      g.addColorStop(0.68, 'rgba(56, 189, 248, 0.22)');
+      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      gctx.fillStyle = g;
+      gctx.beginPath();
+      gctx.arc(0, 0, haloR, 0, Math.PI * 2);
+      gctx.fill();
+      return { canvas: c, pad };
+    };
+
     this._coinCache = {
       smallHalo: makeHalo(14.8, false),
       bigHalo: makeHalo(19.5, true),
+      portalHalo: makePortalHalo(),
       smallStar: makeFace(14.8, false, true),
       smallFish: makeFace(14.8, false, false),
       bigStar: makeFace(19.5, true, true),
@@ -4802,6 +5091,133 @@ export class GameRenderer {
         ctx.lineWidth = 3.2;
         ctx.beginPath(); ctx.moveTo(-6.8, 0.4); ctx.lineTo(-1.6, 5.6); ctx.lineTo(6.8, -6.4); ctx.stroke();
       });
+    } else if (ent.kind === 'coinPortal') {
+      const r = 23.5; // noticeably larger than normal (14.8) & big (19.5) coins!
+      const angle = time * 3.4 + ent.seed;
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      const isFrontStar = c >= 0;
+      const faceScale = Math.abs(c);
+      const halfT = 3.6;
+      const visibleFaceX = isFrontStar ? -halfT * s : halfT * s;
+      const farFaceX = -visibleFaceX;
+      const minX = Math.min(visibleFaceX, farFaceX);
+      const spanW = Math.abs(farFaceX - visibleFaceX);
+      const outR = r + 2.5;
+      const cache = this._getCoinCache();
+      const cs = this._getCloudSpriteCache();
+      const gc = this._getGradCache(ctx);
+
+      // Gentle joyful vertical float bob
+      ctx.translate(0, Math.sin(time * 4.4 + ent.seed) * 2.2);
+
+      // 1. Pulsing Radiant Golden Portal Glow + Shimmer Ring
+      const glowPulse = 1 + Math.sin(time * 5.8 + ent.seed) * 0.08;
+      if (cache && cache.portalHalo) {
+        ctx.save();
+        ctx.scale(glowPulse, glowPulse);
+        const h = cache.portalHalo;
+        ctx.drawImage(h.canvas, -h.pad, -h.pad, h.pad * 2, h.pad * 2);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${(0.46 + 0.24 * Math.sin(time * 7 + ent.seed)).toFixed(2)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 6.5 + Math.sin(time * 5.8 + ent.seed) * 2.0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Puffy Comic Cloud Flanking BOTH Left & Right Sides (gently fluttering like cloud wings!)
+      if (cs) {
+        const wingBob = Math.sin(time * 6.2 + ent.seed) * 1.9;
+        const sc = 0.45;
+        const dw = cs.padX * 2 * sc;
+        const dh = cs.padY * 2 * sc;
+        const cloudSprite = isXmas ? cs.cool : cs.cool;
+
+        // Left comic cloud
+        ctx.save();
+        ctx.translate(-27, 2.5 + wingBob);
+        ctx.rotate(-0.07 + Math.sin(time * 6.2 + ent.seed) * 0.045);
+        ctx.drawImage(cloudSprite, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+
+        // Right comic cloud (mirrored horizontally for crisp symmetry!)
+        ctx.save();
+        ctx.translate(27, 2.5 + wingBob);
+        ctx.rotate(0.07 - Math.sin(time * 6.2 + ent.seed) * 0.045);
+        ctx.scale(-1, 1);
+        ctx.drawImage(cloudSprite, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      }
+
+      // 3. Oversized 3D Spinning Gold Coin (unified comic outline + milled rim + Star/SwishFish faces)
+      ctx.fillStyle = '#0d253f';
+      const outRx = r * faceScale + 2.5;
+      ctx.beginPath();
+      ctx.ellipse(farFaceX, 0, outRx, outR, 0, 0, Math.PI * 2);
+      ctx.ellipse(visibleFaceX, 0, outRx, outR, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (spanW > 0.01) {
+        ctx.fillRect(minX, -outR, spanW, outR * 2);
+      }
+
+      ctx.fillStyle = gc.portalCoinEdge;
+      if (faceScale > 0.005) {
+        ctx.beginPath();
+        ctx.ellipse(farFaceX, 0, r * faceScale, r, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (spanW > 0.01) {
+        ctx.fillRect(minX, -r, spanW, r * 2);
+      }
+
+      const edgeAlpha = Math.min(1, Math.max(0, (spanW - 1.2) / 3.0)) * 0.65;
+      if (edgeAlpha > 0.04) {
+        ctx.strokeStyle = `rgba(254, 249, 195, ${edgeAlpha.toFixed(2)})`;
+        ctx.lineWidth = 1.2;
+        const x0 = minX + 0.5;
+        const x1 = minX + spanW - 0.5;
+        ctx.beginPath();
+        for (let k = -3; k <= 3; k++) {
+          const ry = k * (r * 0.25);
+          ctx.moveTo(x0, ry);
+          ctx.lineTo(x1, ry);
+        }
+        ctx.stroke();
+      }
+
+      if (faceScale > 0.025 && cache) {
+        const face = isFrontStar ? cache.bigStar : cache.bigFish;
+        const faceRatio = r / 19.5;
+        const scaledPad = face.pad * faceRatio;
+        ctx.save();
+        ctx.translate(visibleFaceX, 0);
+        ctx.scale(faceScale, 1);
+        ctx.drawImage(face.canvas, -scaledPad, -scaledPad, scaledPad * 2, scaledPad * 2);
+
+        const sweep = s * r * 0.85;
+        const maxR = r * 0.88;
+        if (Math.abs(sweep) < maxR) {
+          const halfH = Math.sqrt(Math.max(0, maxR * maxR - sweep * sweep)) * 0.92;
+          if (halfH > 2) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${(0.34 * faceScale).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.ellipse(sweep, 0, r * 0.16, halfH, 0.22, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 4. Orbiting & Twinkling Cartoon Star Sparkles
+      const tw1 = 0.65 + 0.35 * Math.sin(time * 6.0 + ent.seed);
+      const tw2 = 0.55 + 0.45 * Math.cos(time * 5.2 + ent.seed * 1.7);
+      this._drawSparkleTwinkle(ctx, -r * 0.72, -r * 0.82, 7.2 * tw1, '#ffffff');
+      this._drawSparkleTwinkle(ctx, r * 0.82, -r * 0.65, 5.8 * tw2, '#fef08a');
+      this._drawSparkleTwinkle(ctx, 0, r * 0.96, 5.0 * tw1, '#e0f2fe');
     }
 
     ctx.restore();

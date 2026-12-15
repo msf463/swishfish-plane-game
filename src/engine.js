@@ -5,11 +5,14 @@ import {
   WORLD_H,
   SCALE_Y,
   SPACE_WORLD_SCORE,
+  PORTAL_FIRST_SCORE,
+  PORTAL_REPEAT_STEP,
+  PORTAL_DURATION,
   SPEED_MODES,
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=3';
+} from './constants.js?v=4';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -92,6 +95,15 @@ export class GameEngine {
       spaceWarpTimer: 0,
       spaceEntered: false,
       isChristmas: false,
+      bonusActive: false,
+      bonusFactor: 0,
+      bonusTimer: 0,
+      bonusDuration: PORTAL_DURATION,
+      bonusScroll: 0,
+      bonusCoinsCollected: 0,
+      bonusPointsEarned: 0,
+      bonusTotalSpawned: 0,
+      bonusSummary: null,
     };
   }
 
@@ -119,6 +131,16 @@ export class GameEngine {
     this.state.spaceFactor = 0;
     this.state.spaceWarpTimer = 0;
     this.state.spaceEntered = false;
+    this.state.bonusActive = false;
+    this.state.bonusFactor = 0;
+    this.state.bonusTimer = 0;
+    this.state.bonusDuration = PORTAL_DURATION;
+    this.state.bonusScroll = 0;
+    this.state.bonusCoinsCollected = 0;
+    this.state.bonusPointsEarned = 0;
+    this.state.bonusTotalSpawned = 0;
+    this.state.bonusSummary = null;
+    this._savedMainEntities = null;
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('sf-in-space');
       document.documentElement.classList.toggle('sf-xmas', isXmas);
@@ -177,6 +199,7 @@ export class GameEngine {
     this.reserveSpawnCount = 0;
     this.jetSpawnCount = 0;
     this.powerPackSpawnCount = 0;
+    this.nextPortalScore = PORTAL_FIRST_SCORE;
 
     // Power-up timers
     this.jetTimer = 0;
@@ -522,6 +545,7 @@ export class GameEngine {
     this.audio.playSfx('click');
     this.cb.onPauseChange?.(false);
     this.mode = 'countdown';
+    this._countdownRate = 2;
     this.countdownTimer = 1.5;
     this.countdownStep = 3;
     this.cb.onCountdown?.(3);
@@ -882,6 +906,7 @@ export class GameEngine {
 
   triggerJump() {
     if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+    if (this.state.bonusActive) return;
     if (this.mode === 'tutorial' && this.tutorial.step !== 'jumpPractice') return;
 
     const p = this.state.player;
@@ -912,6 +937,7 @@ export class GameEngine {
 
   triggerPowerPack() {
     if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+    if (this.state.bonusActive) return;
     if (this.mode === 'tutorial' && this.tutorial.step !== 'powerPackPractice') return;
     if (this.powerPackCooldown > 0 || this.state.powerPackActive) return;
 
@@ -972,7 +998,7 @@ export class GameEngine {
   }
 
   triggerWindGust() {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.state.bonusActive) return;
     if (this.windBullets <= 0 || this.windLockTimer > 0) return;
 
     this.windBullets--;
@@ -1028,13 +1054,24 @@ export class GameEngine {
       return;
     }
     if (this.mode === 'countdown') {
+      if (this.state.flashAlpha > 0) {
+        this.state.flashAlpha = Math.max(0, this.state.flashAlpha - dt * 4.5);
+      }
+      if (!this.state.bonusActive && this.state.bonusFactor > 0) {
+        this.state.bonusFactor = Math.max(0, this.state.bonusFactor - dt * 2.8);
+      }
+      if (this.state.bonusSummary) {
+        this.state.bonusSummary.timer -= dt;
+        if (this.state.bonusSummary.timer <= 0) this.state.bonusSummary = null;
+      }
       this.countdownTimer -= dt;
-      const step = Math.ceil(this.countdownTimer * 2); // 3, 2, 1 at 0.5s intervals
+      const step = Math.ceil(this.countdownTimer * (this._countdownRate || 2));
       if (step !== this.countdownStep && step > 0) {
         this.countdownStep = step;
         this.cb.onCountdown?.(step);
       }
       if (this.countdownTimer <= 0) {
+        this._countdownRate = 2;
         this.mode = 'playing';
         this.cb.onCountdown?.(0);
       }
@@ -1049,8 +1086,12 @@ export class GameEngine {
       return;
     }
 
-    // Live Playing Mode
-    this._updatePlaying(dt);
+    // Live Playing Mode (or Cloud Bonus Portal World!)
+    if (this.state.bonusActive) {
+      this._updateBonusWorld(dt);
+    } else {
+      this._updatePlaying(dt);
+    }
   }
 
   _updateMenu(dt) {
@@ -1281,6 +1322,21 @@ export class GameEngine {
       this.spawnTimer = this._nextSpawnDelay();
     }
 
+    // 7a. Cloud Bonus Portal drop around 10,000 pts (and every 15,000 pts after on marathon runs!)
+    if (this.score >= this.nextPortalScore && !this.state.jetActive) {
+      this.nextPortalScore += PORTAL_REPEAT_STEP;
+      this._spawnCoinPortal();
+    }
+
+    // Smoothly fade residual bonus backdrop/summary if returning from Cloud Bonus World
+    if (this.state.bonusFactor > 0) {
+      this.state.bonusFactor = Math.max(0, this.state.bonusFactor - dt * 3.0);
+    }
+    if (this.state.bonusSummary) {
+      this.state.bonusSummary.timer -= dt;
+      if (this.state.bonusSummary.timer <= 0) this.state.bonusSummary = null;
+    }
+
     // 7b. Outer Space Blast-Off Transition at 15,000 pts!
     if (!this.state.spaceEntered && this.score >= SPACE_WORLD_SCORE) {
       this.state.spaceEntered = true;
@@ -1324,6 +1380,257 @@ export class GameEngine {
       this.hudSyncAccum = 0;
       this._emitHud();
     }
+  }
+
+  _spawnCoinPortal() {
+    const px = 76 + Math.random() * (WORLD_W - 152);
+    this.state.entities.push({
+      id: Math.random(),
+      kind: 'coinPortal',
+      x: px,
+      y: -52,
+      w: 76,
+      h: 52,
+      seed: Math.random() * 10,
+    });
+    this.audio.playSfx('portalSpawn');
+    this._spawnParticles(px, 16, '#fef08a', 14, 120);
+    this._addPopup(WORLD_W / 2, 128, 'CLOUD PORTAL!', '#fde047', 20);
+  }
+
+  _enterBonusWorld() {
+    if (this.state.bonusActive) return;
+
+    // Save main-world entities (excluding the portal pickup itself) so we restore cleanly on exit
+    this._savedMainEntities = this.state.entities.filter((e) => e.kind !== 'coinPortal');
+    this.state.entities = [];
+
+    const p = this.state.player;
+    p.isJumping = false;
+    p.jumpTimer = 0;
+    p.altitude = 0;
+
+    this.state.bonusActive = true;
+    this.state.bonusFactor = 0.25;
+    this.state.bonusDuration = PORTAL_DURATION;
+    this.state.bonusTimer = PORTAL_DURATION;
+    this.state.bonusScroll = 0;
+    this.state.bonusCoinsCollected = 0;
+    this.state.bonusPointsEarned = 0;
+    this.state.bonusTotalSpawned = 0;
+    this.state.bonusSummary = null;
+
+    this.state.flashAlpha = 0.78;
+    this.state.screenShake = 0.42;
+    this.audio.playSfx('portalEnter');
+    this._spawnShockwave(p.x, p.y, '#fde047', 135);
+    this._spawnParticles(p.x, p.y, '#fde047', 22, 190);
+    this._spawnParticles(p.x, p.y, '#ffffff', 16, 165);
+    this._addPopup(WORLD_W / 2, p.y - 60, 'CLOUD BONUS WORLD!', '#fde047', 21);
+
+    this._spawnBonusCoinChoreography();
+    this._emitHud();
+  }
+
+  _spawnBonusCoinChoreography() {
+    const coins = [];
+    const addCoin = (x, y, isBig = false, isFinale = false) => {
+      coins.push({
+        id: Math.random(),
+        kind: isBig ? 'bigToken' : 'token',
+        x: Math.max(36, Math.min(WORLD_W - 36, x)),
+        y,
+        w: isBig ? 42 : 34,
+        h: isBig ? 42 : 34,
+        seed: (coins.length * 0.42) % 6.28,
+        bonusCoin: true,
+        bonusFinale: isFinale,
+      });
+    };
+
+    // Wave 1: Flowing Sinusoidal S-Curve Ribbon (18 coins, sweeping smoothly left-right)
+    for (let i = 0; i < 18; i++) {
+      const x = WORLD_W / 2 + Math.sin(i * 0.56) * 118;
+      const y = 135 - i * 40;
+      const isBig = i === 3 || i === 9 || i === 15;
+      addCoin(x, y, isBig, false);
+    }
+
+    // Wave 2: Twin Sparkling Diamonds (left vault then right vault, with Big Star Coin centers!)
+    const diamondOffsets = [
+      [0, -72, false],
+      [-34, -36, false], [34, -36, false],
+      [-64, 0, false], [0, 0, true], [64, 0, false],
+      [-34, 36, false], [34, 36, false],
+      [0, 72, false],
+    ];
+    for (const [dx, dy, isBig] of diamondOffsets) {
+      addCoin(118 + dx, -740 + dy, isBig, false);
+    }
+    for (const [dx, dy, isBig] of diamondOffsets) {
+      addCoin(242 + dx, -1045 + dy, isBig, false);
+    }
+
+    // Wave 3: Fast Zig-Zag Slalom Ribbon (20 coins weaving across the sky)
+    for (let i = 0; i < 20; i++) {
+      const seg = i % 8;
+      const t = seg <= 4 ? seg / 4 : (8 - seg) / 4; // 0 -> 1 -> 0 triangle wave
+      const x = 58 + t * (WORLD_W - 116);
+      const y = -1245 - i * 42;
+      const isBig = seg === 0 || seg === 4;
+      addCoin(x, y, isBig, false);
+    }
+
+    // Grand Finale: ONE HUGE SOLID BLOCK OF COINS (6 rows x 7 cols = 42 coins with Big Coin core!)
+    const cols = 7;
+    const rows = 6;
+    const startX = 48;
+    const stepX = (WORLD_W - 96) / (cols - 1); // 44px
+    const startY = -2215;
+    const stepY = 58;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const isCoreBig =
+          (r === 2 && (c === 2 || c === 3 || c === 4)) ||
+          (r === 3 && (c === 2 || c === 3 || c === 4)) ||
+          ((r === 1 || r === 4) && c === 3);
+        addCoin(startX + c * stepX, startY - r * stepY, isCoreBig, true);
+      }
+    }
+
+    this.state.entities = coins;
+    this.state.bonusTotalSpawned = coins.length;
+  }
+
+  _updateBonusWorld(dt) {
+    // Smooth dreamy entry blend + sky scroll
+    this.state.bonusFactor = Math.min(1, (this.state.bonusFactor || 0) + dt * 3.4);
+    this.state.bonusScroll += 155 * dt;
+    this.state.bonusTimer = Math.max(0, this.state.bonusTimer - dt);
+
+    if (this.state.flashAlpha > 0) {
+      this.state.flashAlpha = Math.max(0, this.state.flashAlpha - dt * 4.5);
+    }
+
+    // Steering & visual scale remain 100% responsive (fuel & power-up timers stay frozen!)
+    this._updatePlayerSteering(dt);
+    this._updatePlayerVisualScale(dt);
+
+    const p = this.state.player;
+    const bonusScrollSpeed = 262;
+    const grabRadius = (this.state.shrinkActive ? 26 : 38) + 22; // generous joyful scoop radius
+    const mult = this.activeUtils.doubleTokens ? 2 : 1;
+
+    let remainingCoins = 0;
+    for (let i = this.state.entities.length - 1; i >= 0; i--) {
+      const ent = this.state.entities[i];
+      ent.y += bonusScrollSpeed * dt;
+
+      // Gentle magnetic tug when Magnet is active or plane is very close
+      const dx = p.x - ent.x;
+      const dy = p.y - ent.y;
+      const dist = Math.hypot(dx, dy);
+      if (this.state.magnetActive && ent.y > -20) {
+        ent.x += dx * Math.min(1, dt * 14);
+      } else if (dist < grabRadius + 24 && ent.y < p.y + 30) {
+        ent.x += dx * Math.min(1, dt * 8);
+      }
+
+      if (dist < grabRadius) {
+        const isBig = ent.kind === 'bigToken';
+        const tokenGain = (isBig ? 2 : 1) * mult;
+        const ptsGain = (isBig ? 60 : 25) * mult;
+
+        this.runTokens += tokenGain;
+        this.score += ptsGain;
+        this.state.bonusCoinsCollected += tokenGain;
+        this.state.bonusPointsEarned += ptsGain;
+        this.audio.playSfx(isBig ? 'bigToken' : 'token');
+        this._spawnParticles(ent.x, ent.y, '#fde047', isBig ? 12 : 6, 115);
+        if (this.state.isChristmas) {
+          this._spawnParticles(ent.x, ent.y, '#e0f2fe', isBig ? 8 : 4, 90);
+        }
+        this._addPopup(ent.x, ent.y - 10, `+${ptsGain}`, '#fde047', isBig ? 21 : 17);
+
+        const lifeTotal = this.storage.data.lifetimeTokens + this.runTokens;
+        if (lifeTotal >= 100) this._checkAchievement('lifeTokens100');
+        if (lifeTotal >= 500) this._checkAchievement('lifeTokens500');
+        if (lifeTotal >= 2000) this._checkAchievement('lifeTokens2000');
+        if (lifeTotal >= 5000) this._checkAchievement('lifeTokens5000');
+        if (lifeTotal >= 10000) this._checkAchievement('lifeTokens10000');
+        if (lifeTotal >= 15000) this._checkAchievement('lifeTokens15000');
+        this._checkScoreAchievements();
+
+        this.state.entities.splice(i, 1);
+        continue;
+      }
+
+      if (ent.y > WORLD_H + 60) {
+        this.state.entities.splice(i, 1);
+        continue;
+      }
+      remainingCoins++;
+    }
+
+    // Throttled HUD sync
+    this.hudSyncAccum += dt;
+    if (this.hudSyncAccum >= 0.05) {
+      this.hudSyncAccum = 0;
+      this._emitHud();
+    }
+
+    // End the Cloud Bonus World once the timer finishes OR all bonus coins have finished passing!
+    if (this.state.bonusTimer <= 0 || (remainingCoins === 0 && this.state.bonusTimer < PORTAL_DURATION - 1.5)) {
+      this._exitBonusWorld();
+    }
+  }
+
+  _exitBonusWorld() {
+    if (!this.state.bonusActive) return;
+
+    // Award a celebratory Vault Jackpot if player caught >= 60% of the portal coins!
+    const caughtRatio = this.state.bonusTotalSpawned > 0
+      ? this.state.bonusCoinsCollected / (this.state.bonusTotalSpawned * (this.activeUtils.doubleTokens ? 2 : 1))
+      : 0;
+    const gotJackpot = caughtRatio >= 0.6;
+    if (gotJackpot) {
+      this.score += 500;
+      this.state.bonusPointsEarned += 500;
+      this._checkScoreAchievements();
+    }
+
+    this.state.bonusSummary = {
+      coins: this.state.bonusCoinsCollected,
+      points: this.state.bonusPointsEarned,
+      jackpot: gotJackpot,
+      timer: 2.3,
+    };
+
+    // Restore main-world entities while clearing any clouds/hazards near the player for 100% fair re-entry!
+    const p = this.state.player;
+    const saved = Array.isArray(this._savedMainEntities) ? this._savedMainEntities : [];
+    this.state.entities = saved.filter((ent) => {
+      const isHazard = ent.kind === 'cloud' || ent.kind === 'storm' || ent.kind === 'alien' || ent.kind === 'laser';
+      if (isHazard && ent.y > p.y - 280) return false;
+      return true;
+    });
+    this._savedMainEntities = null;
+    this.spawnTimer = Math.max(this.spawnTimer, 1.4);
+
+    this.state.bonusActive = false;
+    this.state.bonusTimer = 0;
+    this.state.flashAlpha = 0.72;
+    this.audio.playSfx('portalExit');
+    this._spawnShockwave(p.x, p.y, '#fde047', 120);
+    this._spawnParticles(p.x, p.y, '#fde047', 20, 170);
+    this._emitHud();
+
+    // Run crisp 3... 2... 1... countdown before resuming main flight!
+    this.mode = 'countdown';
+    this._countdownRate = 1 / 0.6; // 0.6s per beat (1.8s total) so player sees bonus summary + prepares to fly
+    this.countdownTimer = 1.8;
+    this.countdownStep = 3;
+    this.cb.onCountdown?.(3);
   }
 
   _updatePlayerSteering(dt) {
@@ -1746,8 +2053,13 @@ export class GameEngine {
         continue;
       }
 
-      // Vertical scroll (Alien Clouds descend slightly slower while lining up laser shots!)
-      ent.y += (ent.kind === 'alien' ? pixelSpeed * 0.78 : pixelSpeed) * dt;
+      // Vertical scroll (Alien Clouds descend slightly slower; Cloud Bonus Portal drops slightly faster than tokens!)
+      const speedMult = ent.kind === 'alien' ? 0.78 : ent.kind === 'coinPortal' ? 1.24 : 1.0;
+      ent.y += pixelSpeed * speedMult * dt;
+
+      if (ent.kind === 'coinPortal') {
+        ent.x = Math.max(52, Math.min(WORLD_W - 52, ent.x + Math.sin(this.state.time * 2.6 + ent.seed) * 18 * dt));
+      }
 
       // Horizontal cloud drift (reverses every 1.0s, matching PlayScene movementCloud = 1.0s)
       if ((ent.kind === 'cloud' || ent.kind === 'storm' || ent.kind === 'alien') && ent.moveDir !== 0) {
@@ -1824,18 +2136,20 @@ export class GameEngine {
       // - During an active 360° storm lightning strike, lightning bolts deal damage on ALL 360° sides!
       // - Otherwise check while entity center is at or above plane center (matching PlayScene.m).
       const isStorm360Strike = ent.kind === 'storm' && ent.zapState === 'strike';
-      if (isStorm360Strike || ent.y <= p.y + 18) {
+      if (isStorm360Strike || ent.kind === 'coinPortal' || ent.y <= p.y + 18) {
         const entRadius = isStorm360Strike
           ? ent.w * 0.72
+          : ent.kind === 'coinPortal'
+          ? 34
           : ent.w * (ent.kind === 'reserve' ? 0.45 : 0.4);
         const effPlaneR = isStorm360Strike ? planeRadius * 0.72 : planeRadius;
         const dist = Math.hypot(p.x - ent.x, p.y - ent.y);
         if (dist < effPlaneR + entRadius) {
           const remove = this._handleCollision(ent);
+          if (this.state.bonusActive || this.mode !== 'playing') return;
           if (remove) {
             this.state.entities.splice(i, 1);
           }
-          if (this.mode !== 'playing') return;
         }
       }
     }
@@ -2047,6 +2361,12 @@ export class GameEngine {
         }
       }
       this._emitHud();
+      return true;
+    }
+
+    // Cloud Bonus Portal — collectible at any altitude so you never miss it mid-jump!
+    if (ent.kind === 'coinPortal') {
+      this._enterBonusWorld();
       return true;
     }
 

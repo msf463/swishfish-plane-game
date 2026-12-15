@@ -13,8 +13,8 @@ import {
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
   THEMES,
-} from './constants.js?v=3';
-import { GameRenderer } from './renderer.js?v=8';
+} from './constants.js?v=4';
+import { GameRenderer } from './renderer.js?v=9';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;

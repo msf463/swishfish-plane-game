@@ -463,6 +463,28 @@ export class AudioManager {
         this._tone(1760, 'sine', 0.09, 0.18, now, 880);
         this._tone(1318.5, 'triangle', 0.09, 0.26, now + 0.07, 523.25);
         break;
+      case 'portalSpawn':
+        // Bright shimmering golden chime alerting the player a Cloud Bonus Portal dropped!
+        this._tone(880, 'sine', 0.11, 0.12, now);
+        this._tone(1174.66, 'triangle', 0.11, 0.14, now + 0.06);
+        this._tone(1567.98, 'sine', 0.12, 0.22, now + 0.12);
+        break;
+      case 'portalEnter':
+        // Joyful ascending sky-portal warp arpeggio!
+        this._noise(0.14, 0.42, 1800, 'bandpass');
+        this._tone(523.25, 'triangle', 0.14, 0.12, now);
+        this._tone(659.25, 'triangle', 0.14, 0.12, now + 0.06);
+        this._tone(783.99, 'triangle', 0.14, 0.14, now + 0.12);
+        this._tone(1046.5, 'sine', 0.16, 0.22, now + 0.18);
+        this._tone(1318.51, 'sine', 0.15, 0.3, now + 0.26);
+        break;
+      case 'portalExit':
+        // Celebratory Cloud Bonus Complete fanfare!
+        this._tone(659.25, 'triangle', 0.13, 0.1, now);
+        this._tone(783.99, 'triangle', 0.14, 0.1, now + 0.08);
+        this._tone(1046.5, 'triangle', 0.15, 0.14, now + 0.16);
+        this._tone(1318.51, 'sine', 0.17, 0.34, now + 0.24);
+        break;
       default:
         this._tone(520, 'sine', 0.1, 0.08, now);
     }

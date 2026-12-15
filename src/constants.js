@@ -10,6 +10,9 @@ export const SCALE_X = WORLD_W / 320;
 export const SCALE_Y = WORLD_H / 480;
 export const TROPHY_REWARD_TOKENS = 100;
 export const SPACE_WORLD_SCORE = 15000;
+export const PORTAL_FIRST_SCORE = 10000;
+export const PORTAL_REPEAT_STEP = 15000;
+export const PORTAL_DURATION = 13.5;
 export const CHRISTMAS_THEME_PRICE = 1000;
 
 export const THEMES = [

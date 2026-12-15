@@ -1,6 +1,6 @@
 // SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
-import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=3';
+import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=4';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 const GUEST_COOKIE_KEY = 'sf_save_bak';
