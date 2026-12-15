@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=5';
+import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=6';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -6997,84 +6997,424 @@ export class GameRenderer {
   }
 
   drawUfoCraft(ctx, mode, time) {
-    let hi = '#c084fc', top = '#9333ea', rim = '#581c87';
-    if (mode === 'powerpack') { hi = '#86efac'; top = '#22c55e'; rim = '#14532d'; }
-    else if (mode === 'magnet') { hi = '#fef08a'; top = '#eab308'; rim = '#854d0e'; }
-
-    // Glowing cyan antigravity hover ring underneath saucer
-    const hg = ctx.createRadialGradient(0, 16, 4, 0, 16, 36);
-    hg.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
-    hg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.ellipse(0, 16, 36, 15, 0, 0, Math.PI * 2); ctx.fill();
-
-    // Metallic Saucer Base & Deck
-    const rg = ctx.createLinearGradient(-40, 0, 40, 22);
-    rg.addColorStop(0, rim); rg.addColorStop(0.4, hi); rg.addColorStop(0.7, top); rg.addColorStop(1, rim);
-    ctx.fillStyle = rim;
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.ellipse(0, 12, 41, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = rg;
-    ctx.beginPath(); ctx.ellipse(0, 6, 40, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    // Chasing neon rim lights
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI + 0.12;
-      const lx = Math.cos(a) * 35;
-      const ly = 11 + Math.sin(a) * 14;
-      const active = Math.floor(time * 9) % 6 === i;
-      ctx.fillStyle = active ? '#fef08a' : '#ef4444';
-      ctx.beginPath(); ctx.arc(lx, ly, active ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+    const strokeDark = '#0d253f';
+    // Mode-reactive saucer hull palette (Cosmic Violet / Emerald Power Pack / Sunburst Magnet / Blazing Jet)
+    let hi = '#e9d5ff', mid = '#a855f7', deep = '#581c87', rimMetal = '#cbd5e1', glowCol = '#38bdf8';
+    if (mode === 'powerpack') {
+      hi = '#bbf7d0'; mid = '#22c55e'; deep = '#14532d'; rimMetal = '#dcfce7'; glowCol = '#4ade80';
+    } else if (mode === 'magnet') {
+      hi = '#fef9c3'; mid = '#facc15'; deep = '#854d0e'; rimMetal = '#fef08a'; glowCol = '#fde047';
+    } else if (mode === 'jet') {
+      hi = '#fed7aa'; mid = '#f97316'; deep = '#7c2d12'; rimMetal = '#fde68a'; glowCol = '#fb923c';
     }
 
-    // Inner console & blinking control panel
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.ellipse(0, 4, 21, 10, 0, 0, Math.PI * 2); ctx.fill();
-    const btns = [[-13, 2, '#38bdf8'], [-9, 4, '#facc15'], [11, 2, '#ec4899'], [14, 5, '#4ade80']];
-    for (const [bx, by, bc] of btns) { ctx.fillStyle = bc; ctx.fillRect(bx, by, 3.5, 2.5); }
+    const hoverPulse = 1 + Math.sin(time * 9.5) * 0.07;
 
-    // Cute Green Alien Pilot with bobbing glowing antennae
-    const sway = Math.sin(time * 6) * 1.4;
-    const ag = ctx.createRadialGradient(-3, -10, 2, 0, -6, 16);
-    ag.addColorStop(0, '#86efac'); ag.addColorStop(0.6, '#22c55e'); ag.addColorStop(1, '#15803d');
-    ctx.fillStyle = ag;
-    ctx.strokeStyle = '#14532d';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(0, -6, 10.5, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#16a34a';
-    ctx.lineWidth = 2.6;
+    // 1. PULSING ANTIGRAVITY PLASMA HOVER FIELD & TWIN REAR ION THRUSTER PLUMES
+    ctx.save();
+    const hg = ctx.createRadialGradient(0, 17, 4, 0, 17, 40 * hoverPulse);
+    hg.addColorStop(0, mode === 'powerpack' ? 'rgba(74, 222, 128, 0.62)' : mode === 'magnet' ? 'rgba(250, 204, 21, 0.62)' : 'rgba(56, 189, 248, 0.62)');
+    hg.addColorStop(0.58, mode === 'jet' ? 'rgba(249, 115, 22, 0.28)' : 'rgba(168, 85, 247, 0.22)');
+    hg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = hg;
     ctx.beginPath();
-    ctx.moveTo(-5, -19); ctx.lineTo(-10 + sway, -28);
-    ctx.moveTo(5, -19); ctx.lineTo(10 + sway, -28);
-    ctx.stroke();
-    ctx.fillStyle = '#86efac';
-    ctx.beginPath();
-    ctx.arc(-10 + sway, -28, 3, 0, Math.PI * 2);
-    ctx.arc(10 + sway, -28, 3, 0, Math.PI * 2);
+    ctx.ellipse(0, 17, 40 * hoverPulse, 17 * hoverPulse, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gleaming Glass Dome with crisp specular reflection
-    const dg = ctx.createLinearGradient(-18, -36, 18, 8);
-    dg.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
-    dg.addColorStop(0.45, 'rgba(224, 242, 254, 0.14)');
-    dg.addColorStop(1, 'rgba(148, 163, 184, 0.14)');
-    ctx.fillStyle = dg;
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.lineWidth = 1.8;
+    // Shimmering elliptical antigravity warp ring beneath saucer
+    ctx.strokeStyle = glowCol;
+    ctx.globalAlpha = 0.45 + 0.22 * Math.sin(time * 11);
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.arc(0, 2, 24, Math.PI, 0, false);
-    ctx.quadraticCurveTo(24, 12, 0, 12);
-    ctx.quadraticCurveTo(-24, 12, -24, 2);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.ellipse(0, 21, 25 * hoverPulse, 7.5 * hoverPulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-    ctx.lineWidth = 2.6;
+    // 3 Rear Ion Plasma Thruster Flames (flickering neon jets roaring out the trailing underside!)
+    const jetLen = mode === 'jet' ? 22 : 12.5;
+    for (const [tx, ty, scaleT] of [[-15.5, 26.2, 0.88], [0, 28.4, 1.08], [15.5, 26.2, 0.88]]) {
+      const fl = (jetLen + Math.sin(time * 28 + tx) * 3.2) * scaleT;
+      ctx.save();
+      ctx.translate(tx, ty);
+      // Outer neon plasma cone
+      ctx.fillStyle = mode === 'jet' ? '#f97316' : glowCol;
+      ctx.beginPath();
+      ctx.moveTo(-4.8 * scaleT, 0);
+      ctx.quadraticCurveTo(0, fl * 1.15, 4.8 * scaleT, 0);
+      ctx.closePath();
+      ctx.fill();
+      // White-hot inner core
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-2.4 * scaleT, 0);
+      ctx.quadraticCurveTo(0, fl * 0.68, 2.4 * scaleT, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Sleek metallic thruster nozzle cup
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-4.6 * scaleT, -3.5, 9.2 * scaleT, 4.8, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. SCULPTED 3D COMIC-BOOK METALLIC SAUCER LOWER HULL & LANDING PODS
+    // Outer unified dark comic ink silhouette
+    ctx.fillStyle = strokeDark;
+    ctx.beginPath();
+    ctx.ellipse(0, 11.5, 43.5, 19.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rich cel-shaded metallic lower belly
+    const bellyG = ctx.createLinearGradient(-40, 2, 40, 24);
+    bellyG.addColorStop(0, deep);
+    bellyG.addColorStop(0.32, mid);
+    bellyG.addColorStop(0.68, deep);
+    bellyG.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = bellyG;
+    ctx.beginPath();
+    ctx.ellipse(0, 11.5, 40.6, 16.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft cyan antigravity bounce-light along the lower under-curve
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.52)';
+    ctx.lineWidth = 2.0;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, 18, Math.PI + 0.45, Math.PI + 1.18);
+    ctx.ellipse(0, 12.2, 34.5, 13.0, 0, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+
+    // 3. SLEEK CHROME BUMPER FLANGE RING
+    const flangeG = ctx.createLinearGradient(-42, 4, 42, 12);
+    flangeG.addColorStop(0, '#64748b');
+    flangeG.addColorStop(0.28, '#ffffff');
+    flangeG.addColorStop(0.55, rimMetal);
+    flangeG.addColorStop(0.85, '#94a3b8');
+    flangeG.addColorStop(1, '#475569');
+    ctx.fillStyle = flangeG;
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 8.0, 41.8, 16.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. SCULPTED UPPER METALLIC DECK WITH SCI-FI PANEL LINES & SIDE ENERGY VENTS
+    const deckG = ctx.createLinearGradient(-34, -8, 34, 18);
+    deckG.addColorStop(0, hi);
+    deckG.addColorStop(0.36, mid);
+    deckG.addColorStop(0.82, deep);
+    deckG.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = deckG;
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 5.2, 36.2, 13.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle sci-fi radial hull panel seams
+    ctx.strokeStyle = 'rgba(13, 37, 63, 0.35)';
+    ctx.lineWidth = 1.4;
+    for (const ang of [-2.45, -0.69, 0.52, 2.62]) {
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * 21, 5.2 + Math.sin(ang) * 8);
+      ctx.lineTo(Math.cos(ang) * 35.5, 5.2 + Math.sin(ang) * 13.2);
+      ctx.stroke();
+    }
+
+    // Twin recessed glowing plasma side-vents on port & starboard hull
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 28.5, 5.4);
+      ctx.rotate(side * 0.24);
+      ctx.fillStyle = strokeDark;
+      ctx.beginPath();
+      ctx.roundRect(-5.0, -2.5, 10.0, 5.0, 2.5);
+      ctx.fill();
+      ctx.fillStyle = glowCol;
+      ctx.beginPath();
+      ctx.roundRect(-3.5, -1.3, 7.0, 2.6, 1.3);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Crisp glossy comic-book highlight sweep on upper-left saucer bevel
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 2.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(0, 5.0, 32.0, 11.2, 0, Math.PI * 1.12, Math.PI * 1.46);
+    ctx.stroke();
+
+    // 5. 8 CHASING BEVELED NEON ENERGY RIM LIGHTS AROUND THE PERIMETER!
+    const rimColors = ['#38bdf8', '#a3e635', '#f472b6', '#fde047'];
+    const chaseHead = Math.floor(time * 11) % 8;
+    for (let i = 0; i < 8; i++) {
+      const a = 0.08 * Math.PI + (i / 7) * 0.84 * Math.PI;
+      const lx = Math.cos(a) * 36.8;
+      const ly = 9.2 + Math.sin(a) * 13.6;
+      const isLit = i === chaseHead || i === (chaseHead + 4) % 8;
+      const orbCol = isLit ? '#ffffff' : rimColors[i % rimColors.length];
+      const rOrb = isLit ? 3.8 : 2.9;
+
+      // Dark metallic bezel socket
+      ctx.fillStyle = strokeDark;
+      ctx.beginPath();
+      ctx.arc(lx, ly, rOrb + 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Colored neon emitter bulb
+      ctx.fillStyle = orbCol;
+      ctx.beginPath();
+      ctx.arc(lx, ly, rOrb, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp specular highlight pinpoint
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(lx - 0.9, ly - 1.0, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 6. HIGH-TECH ILLUMINATED COCKPIT COLLAR & HOLOGRAPHIC CONSOLE
+    // Metallic cockpit mounting ring
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 3.8, 24.4, 10.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Deep cockpit cabin interior
+    ctx.fillStyle = '#09132a';
+    ctx.beginPath();
+    ctx.ellipse(0, 3.6, 21.4, 8.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mini glowing green holographic radar screen (left console) + blinking buttons (right console)
+    ctx.fillStyle = '#064e3b';
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.arc(-13.2, 4.4, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const sweepAng = time * 4.5;
+    ctx.strokeStyle = '#86efac';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-13.2, 4.4);
+    ctx.lineTo(-13.2 + Math.cos(sweepAng) * 3.0, 4.4 + Math.sin(sweepAng) * 3.0);
+    ctx.stroke();
+
+    const consoleBtns = [
+      [10.5, 3.2, '#38bdf8'],
+      [14.2, 4.6, '#f472b6'],
+      [12.0, 6.4, '#fde047'],
+    ];
+    for (let bi = 0; bi < consoleBtns.length; bi++) {
+      const [bx, by, bc] = consoleBtns[bi];
+      ctx.fillStyle = Math.floor(time * 6 + bi) % 3 === 0 ? '#ffffff' : bc;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 7. EXPRESSIVE COMIC GREEN ALIEN PILOT INSIDE THE DOME!
+    const sway = Math.sin(time * 5.8) * 1.8;
+    const isBlinking = (time + 0.9) % 3.7 > 3.55;
+
+    // Sleek silver & cyan cosmic space-suit shoulders/collar
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 4.2, 11.4, 6.2, 0, Math.PI, Math.PI * 2);
+    ctx.lineTo(11.4, 7.6);
+    ctx.quadraticCurveTo(0, 10.6, -11.4, 7.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing cyan collar ring + tiny golden chest badge
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 2.2, 7.6, 2.4, 0, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 6.2, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Springy curved comic alien antennae (thick dark ink outline + neon-lime stem + glowing orbs!)
+    for (const side of [-1, 1]) {
+      const tipX = side * 11.2 + sway * (side === -1 ? 0.9 : 1.1);
+      const tipY = -24.5 + Math.cos(time * 5.8 + side) * 1.1;
+      const traceAnt = () => {
+        ctx.beginPath();
+        ctx.moveTo(side * 4.8, -14.8);
+        ctx.quadraticCurveTo(side * 8.2 + sway * 0.4, -20.8, tipX, tipY);
+      };
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 4.6;
+      traceAnt();
+      ctx.stroke();
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.2;
+      traceAnt();
+      ctx.stroke();
+
+      // Glowing pulsing antenna orb
+      ctx.fillStyle = strokeDark;
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#bef264';
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(tipX - 0.7, tipY - 0.8, 0.95, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Stylized Comic Pear-Shaped Alien Head (crisp cel-shaded lime-green + bold comic outline!)
+    const headG = ctx.createRadialGradient(-3.6, -12.5, 1.8, 0, -7.5, 15);
+    headG.addColorStop(0, '#d9f99d');
+    headG.addColorStop(0.45, '#4ade80');
+    headG.addColorStop(0.85, '#16a34a');
+    headG.addColorStop(1, '#15803d');
+    ctx.fillStyle = headG;
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -18.5);
+    ctx.bezierCurveTo(11.8, -18.5, 12.2, -7.2, 8.2, -1.5);
+    ctx.quadraticCurveTo(4.2, 3.2, 0, 3.2);
+    ctx.quadraticCurveTo(-4.2, 3.2, -8.2, -1.5);
+    ctx.bezierCurveTo(-12.2, -7.2, -11.8, -18.5, 0, -18.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle soft head specular gleam
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(-3.6, -13.6, 3.6, 1.9, -0.38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive Big Glossy Almond Alien Eyes (with animated comic blink + twin catchlights!)
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 4.5, -7.6);
+      ctx.rotate(side * -0.26);
+      if (isBlinking) {
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-3.2, 0.4);
+        ctx.quadraticCurveTo(0, 2.2, 3.2, 0.4);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#090d1f';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 3.4, 4.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Big glossy upper catchlight + tiny secondary sparkle
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(-0.9, -1.6, 1.35, 1.75, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.arc(1.1, 1.4, 0.75, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Confident playful comic smirk!
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 1.75;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-3.0, -0.6);
+    ctx.quadraticCurveTo(0.4, 1.4, 3.8, -1.2);
+    ctx.stroke();
+
+    // Tiny alien hands & comic control joystick right at the front of the cockpit!
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 8.5);
+    ctx.lineTo(1.2, 3.8);
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(1.2, 3.4, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    for (const [hx, hy] of [[-7.8, 6.2], [6.6, 6.0]]) {
+      ctx.fillStyle = '#4ade80';
+      ctx.strokeStyle = strokeDark;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 2.7, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 8. CRYSTAL-CLEAR SCULPTED COMIC GLASS CANOPY DOME
+    const dg = ctx.createLinearGradient(-20, -26, 20, 12);
+    dg.addColorStop(0, 'rgba(255, 255, 255, 0.44)');
+    dg.addColorStop(0.32, 'rgba(186, 230, 253, 0.16)');
+    dg.addColorStop(0.72, 'rgba(56, 189, 248, 0.08)');
+    dg.addColorStop(1, 'rgba(125, 211, 252, 0.30)');
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = strokeDark;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 1.5, 23.6, Math.PI, 0, false);
+    ctx.quadraticCurveTo(23.6, 11.4, 0, 11.4);
+    ctx.quadraticCurveTo(-23.6, 11.4, -23.6, 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner cyan glass refraction rim along lower dome curve
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.58)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-20.4, 4.8);
+    ctx.quadraticCurveTo(0, 10.6, 20.4, 4.8);
+    ctx.stroke();
+
+    // Bold dual curved comic-book glass specular reflections on upper-left dome!
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 1.2, 18.8, Math.PI * 1.12, Math.PI * 1.38);
+    ctx.stroke();
+
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 1.2, 18.8, Math.PI * 1.44, Math.PI * 1.50);
     ctx.stroke();
   }
 

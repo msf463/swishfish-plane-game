@@ -12,7 +12,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=5';
+} from './constants.js?v=6';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -487,9 +487,12 @@ export class GameEngine {
       d.utilities.doubleTokens--;
       this.activeUtils.doubleTokens = true;
     }
-    if (d.utilities.fastForward > 0) {
+    const isUfoSpaceLaunch = !this.state.isChristmas && d.selectedCharacter === 'Unidentified';
+    if (!isUfoSpaceLaunch && d.utilities.fastForward > 0) {
       d.utilities.fastForward--;
       this.activeUtils.fastForward = true;
+    }
+    if (isUfoSpaceLaunch || this.activeUtils.fastForward) {
       this.state.spaceEntered = true;
       this.state.spaceFactor = 1;
       this.state.spaceWarpTimer = 1.6;
@@ -527,7 +530,12 @@ export class GameEngine {
 
     this.mode = 'playing';
     this.audio.playMusic('gameplay', true);
-    if (this.activeUtils.fastForward) {
+    if (isUfoSpaceLaunch) {
+      this.audio.playSfx('spaceWarp');
+      this._spawnShockwave(this.state.player.x, this.state.player.y, '#c084fc', 118);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#38bdf8', 16, 155);
+      this._addPopup(this.state.player.x, this.state.player.y - 44, 'UFO ORBIT LAUNCH!', '#c084fc', 19);
+    } else if (this.activeUtils.fastForward) {
       this.audio.playSfx('spaceWarp');
       this._spawnShockwave(this.state.player.x, this.state.player.y, '#38bdf8', 110);
       this._addPopup(this.state.player.x, this.state.player.y - 44, 'FAST FORWARD!', '#38bdf8', 20);

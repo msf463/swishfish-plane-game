@@ -64,14 +64,14 @@ export const CHARACTERS = [
   {
     id: 'Unidentified',
     name: 'Unidentified',
-    subtitle: 'Alien Saucer UFO',
+    subtitle: 'Alien UFO • Starts in Outer Space!',
     price: 5000,
     free: false,
     yRatio: 0.79,
     width: 86,
     height: 74,
     accent: '#8b5cf6',
-    description: 'Out-of-this-world flying saucer with a curious green alien pilot.',
+    description: 'High-tech comic flying saucer with a green alien pilot. Automatically launches straight into Outer Space on every flight!',
   },
   {
     id: 'Pinkie',
