@@ -3,3 +3,10 @@ Thumbs.db
 node_modules/
 *.log
 .env
+*.jks
+*.keystore
+*.apk
+android/build/
+android/app/src/main/assets/www/
+android/store-kit/
+
