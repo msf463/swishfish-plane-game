@@ -30,20 +30,65 @@ cp "$REPO_ROOT/index.html" "$REPO_ROOT/styles.css" "$REPO_ROOT/manifest.json" "$
 cp -R "$REPO_ROOT/src" "$WWW_DIR/src"
 cp -R "$REPO_ROOT/assets" "$WWW_DIR/assets"
 
-# Trim redundant .png fallback duplicates where a .webp version already exists (Fire OS 6+ has native WebP)
-python3 - "$WWW_DIR/assets/art" <<'PY'
-import os, sys
-root = sys.argv[1]
+# Trim redundant .png fallback duplicates + unused web-install icons and downsample oversized offline WAVs
+python3 - "$WWW_DIR" <<'PY'
+import os, sys, wave, struct
+
+www = sys.argv[1]
+art_root = os.path.join(www, 'assets', 'art')
 removed = 0
-for dirpath, _, filenames in os.walk(root):
+for dirpath, _, filenames in os.walk(art_root):
     names = set(filenames)
     for fn in filenames:
-        if fn.endswith('.png'):
-            webp = fn[:-4] + '.webp'
-            if webp in names:
-                os.remove(os.path.join(dirpath, fn))
-                removed += 1
-print(f"    Trimmed {removed} redundant PNG fallback copies (WebP kept)")
+        if fn.endswith('.png') and (fn[:-4] + '.webp') in names:
+            os.remove(os.path.join(dirpath, fn))
+            removed += 1
+
+for unused in [
+    'assets/icons/icon-512.png',
+    'assets/icons/icon-192.png',
+    'assets/icons/apple-touch-icon.png',
+    'assets/art/title-logo.webp',
+]:
+    p = os.path.join(www, unused)
+    if os.path.exists(p):
+        os.remove(p)
+        removed += 1
+
+# Downsample huge uncompressed PCM WAVs (>250KB) in the offline bundle to crisp 22050Hz mono 16-bit WAV
+audio_dir = os.path.join(www, 'assets', 'audio')
+wav_saved = 0
+for fn in os.listdir(audio_dir):
+    if not fn.lower().endswith('.wav'):
+        continue
+    fp = os.path.join(audio_dir, fn)
+    orig_size = os.path.getsize(fp)
+    if orig_size < 250_000:
+        continue
+    try:
+        with wave.open(fp, 'rb') as w:
+            nch, sw, fr, nframes = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+            if sw != 2:
+                continue
+            raw = w.readframes(nframes)
+        samples = struct.unpack(f'<{len(raw)//2}h', raw)
+        if nch == 2:
+            mono = [(samples[i] + samples[i+1]) >> 1 for i in range(0, len(samples) - 1, 2)]
+        else:
+            mono = list(samples)
+        step = max(1, round(fr / 22050))
+        out_samples = mono[::step]
+        new_fr = max(8000, fr // step)
+        with wave.open(fp, 'wb') as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(new_fr)
+            out.writeframes(struct.pack(f'<{len(out_samples)}h', *out_samples))
+        wav_saved += orig_size - os.path.getsize(fp)
+    except Exception:
+        pass
+
+print(f"    Trimmed {removed} redundant files; saved {wav_saved // 1024} KB on offline WAVs")
 PY
 
 echo "==> Compiling Android resources with aapt2..."
