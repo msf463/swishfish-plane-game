@@ -4738,23 +4738,68 @@ export class GameRenderer {
 
   drawMagnetBeams(ctx, state) {
     const p = state.player;
-    ctx.save();
+    let maxDy = 0;
+    const outerPull = [];
+
     for (const ent of state.entities) {
-      if ((ent.kind === 'token' || ent.kind === 'bigToken') && ent.y > -20 && ent.y < WORLD_H) {
-        const dist = Math.hypot(p.x - ent.x, p.y - ent.y);
-        if (dist < 260) {
-          const g = ctx.createLinearGradient(ent.x, ent.y, p.x, p.y);
-          g.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
-          g.addColorStop(1, 'rgba(234, 179, 8, 0.12)');
-          ctx.strokeStyle = g;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(ent.x, ent.y);
-          ctx.quadraticCurveTo((ent.x + p.x) / 2 + Math.sin(state.time * 14 + ent.seed) * 14, (ent.y + p.y) / 2, p.x, p.y);
-          ctx.stroke();
+      if ((ent.kind === 'token' || ent.kind === 'bigToken') && ent.y > -20 && ent.y < p.y + 30) {
+        const dy = p.y - ent.y;
+        if (dy > maxDy) maxDy = dy;
+        if (Math.abs(ent.x - p.x) > 46 && dy < 320 && outerPull.length < 8) {
+          outerPull.push(ent);
         }
       }
     }
+
+    const span = Math.min(310, Math.max(150, maxDy + 24));
+    const time = state.time || 0;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 1. Twin intertwined rotating golden double-helix magnetic vortex ribbons leading straight into the plane!
+    const steps = 26;
+    for (let strandIdx = 0; strandIdx < 2; strandIdx++) {
+      const strandOffset = strandIdx * Math.PI;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const frac = i / steps;
+        const dy = 14 + frac * (span - 14);
+        const t = Math.min(1, Math.max(0, (dy - 22) / 260));
+        const helixR = Math.pow(t, 0.78) * 38;
+        const phase = dy * 0.038 - time * 9.5 + strandOffset;
+        const hx = p.x + Math.sin(phase) * helixR;
+        const hy = p.y - dy;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      // Soft golden outer halo
+      ctx.strokeStyle = strandIdx === 0 ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.24)';
+      ctx.lineWidth = 5.4;
+      ctx.stroke();
+      // Crisp luminous inner energy filament
+      ctx.strokeStyle = strandIdx === 0 ? 'rgba(254, 249, 195, 0.72)' : 'rgba(253, 224, 71, 0.56)';
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+    }
+
+    // 2. Subtle curved grab-arcs for faraway coins still sweeping into the spinning helix funnel
+    if (outerPull.length) {
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.38)';
+      ctx.lineWidth = 1.8;
+      for (const ent of outerPull) {
+        const dy = Math.max(22, p.y - ent.y);
+        const t = Math.min(1, Math.max(0, (dy - 22) / 260));
+        const phase = dy * 0.038 - time * 9.5 + (ent.magnetStrand || 0);
+        const tx = p.x + Math.sin(phase) * Math.pow(t, 0.78) * 38;
+        ctx.beginPath();
+        ctx.moveTo(ent.x, ent.y);
+        ctx.quadraticCurveTo((ent.x + tx) * 0.5, ent.y + 18, tx, ent.y + 24);
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -4973,8 +5018,12 @@ export class GameRenderer {
       const cache = this._getCoinCache();
       const gc = this._getGradCache(ctx);
 
-      // Gentle joyful vertical float bob
+      // Gentle joyful vertical float bob + subtle 3D depth pulse while spiraling in the Magnet Helix
       ctx.translate(0, Math.sin(time * 4.2 + ent.seed) * 1.6);
+      if (ent.magnetDepth) {
+        const depthScale = 1 + ent.magnetDepth * 0.11;
+        ctx.scale(depthScale, depthScale);
+      }
 
       // 1. Radiant warm cartoon golden aura (pre-rendered offscreen sprite — zero per-frame gradient!)
       if (cache) {

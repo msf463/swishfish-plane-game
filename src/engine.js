@@ -1569,9 +1569,12 @@ export class GameEngine {
       const dy = p.y - ent.y;
       const dist = Math.hypot(dx, dy);
       if (this.state.magnetActive && ent.y > -20) {
-        ent.x += dx * Math.min(1, dt * 14);
-      } else if (dist < grabRadius + 22 && ent.y < p.y + 30) {
-        ent.x += dx * Math.min(1, dt * 8);
+        this._applyMagnetHelix(ent, p, dt);
+      } else {
+        if (ent.magnetDepth) ent.magnetDepth = 0;
+        if (dist < grabRadius + 22 && ent.y < p.y + 30) {
+          ent.x += dx * Math.min(1, dt * 8);
+        }
       }
 
       if (dist < grabRadius) {
@@ -2065,6 +2068,30 @@ export class GameEngine {
     this.audio.playSfx('laser');
   }
 
+  _applyMagnetHelix(ent, p, dt) {
+    if (ent.magnetStrand === undefined) {
+      this._magnetStrandCount = (this._magnetStrandCount || 0) + 1;
+      ent.magnetStrand = (this._magnetStrandCount % 2) * Math.PI;
+    }
+    const dy = p.y - ent.y;
+    if (dy <= 14) {
+      // Right beside or slightly past nose -> zip directly into the plane so zero coins are missed!
+      ent.x += (p.x - ent.x) * Math.min(1, dt * 18);
+      if (dy < 0 && dy > -65) {
+        ent.y += (p.y - ent.y) * Math.min(1, dt * 14);
+      }
+      ent.magnetDepth = 0;
+      return;
+    }
+    // Compact tapering 3D double-helix funnel (~38px radius aloft, funneling cleanly to 0px at plane nose!)
+    const t = Math.min(1, Math.max(0, (dy - 22) / 260));
+    const helixRadius = Math.pow(t, 0.78) * 38;
+    const phase = dy * 0.038 - this.state.time * 9.5 + ent.magnetStrand;
+    const targetX = p.x + Math.sin(phase) * helixRadius;
+    ent.x += (targetX - ent.x) * Math.min(1, dt * 11.5);
+    ent.magnetDepth = Math.cos(phase) * t;
+  }
+
   _updateEntities(dt, pixelSpeed) {
     const p = this.state.player;
     const planeRadius = (this.state.shrinkActive ? 22 : 34);
@@ -2146,12 +2173,14 @@ export class GameEngine {
         ent.laserCharge = 0;
       }
 
-      // Coin Magnet pulls yellow tokens smoothly toward the player's X!
+      // Coin Magnet pulls yellow tokens along a compact rotating double-helix funnel toward the plane!
       if (this.state.magnetActive && (ent.kind === 'token' || ent.kind === 'bigToken') && ent.y > -20) {
-        ent.x += (p.x - ent.x) * Math.min(1, dt * 14);
+        this._applyMagnetHelix(ent, p, dt);
         if (Math.random() < 0.25) {
           this._spawnParticles(ent.x, ent.y, '#fde047', 1, 30);
         }
+      } else if (ent.magnetDepth) {
+        ent.magnetDepth = 0;
       }
 
       // Storm Cloud 3-phase synchronized lightning cycle (idle -> charge telegraph -> 360° strike!)
