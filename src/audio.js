@@ -58,14 +58,113 @@ const SYNTH_TRACKS = {
   },
 };
 
+// Full 32-bar Uptempo "Jingle Bells" arrangement in C Major (8 eighth-note steps per bar)
+const N = {
+  G2: 98.0, A2: 110.0, B2: 123.47,
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, B3: 246.94,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, A4: 440.0, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0, B5: 987.77, C6: 1046.5,
+};
+
+const XMAS_CHORDS = {
+  C: { bass1: N.C3, bass2: N.G2, notes: [N.E4, N.G4, N.C5] },
+  F: { bass1: N.F3, bass2: N.C3, notes: [N.F4, N.A4, N.C5] },
+  G7: { bass1: N.G2, bass2: N.D3, notes: [N.F4, N.G4, N.B4] },
+  D7: { bass1: N.D3, bass2: N.A2, notes: [N.Fs4, N.A4, N.C5] },
+  Dm: { bass1: N.D3, bass2: N.A2, notes: [N.F4, N.A4, N.D5] },
+};
+
+// Expand compact [freq, durationInEighthSteps] bar list into flat per-step array
+function buildXmasSequence(bars) {
+  const steps = [];
+  for (const bar of bars) {
+    let offset = 0;
+    for (const [freq, dur] of bar.m) {
+      for (let i = 0; i < dur; i++) {
+        steps.push({
+          freq: i === 0 ? freq : 0,
+          dur: i === 0 ? dur : 0,
+          chord: bar.c,
+          stepInBar: offset,
+          hey: Boolean(bar.hey && offset === 4),
+          fill: Boolean(bar.fill),
+        });
+        offset++;
+      }
+    }
+  }
+  return steps;
+}
+
+const JINGLE_CHORUS_BARS = [
+  // "Jingle bells, jingle bells, jingle all the way!"
+  { c: 'C', m: [[N.E5, 2], [N.E5, 2], [N.E5, 4]] },
+  { c: 'C', m: [[N.E5, 2], [N.E5, 2], [N.E5, 4]] },
+  { c: 'C', m: [[N.E5, 2], [N.G5, 2], [N.C5, 3], [N.D5, 1]] },
+  { c: 'C', m: [[N.E5, 6], [0, 2]] },
+  // "Oh what fun it is to ride in a one-horse open sleigh, HEY!"
+  { c: 'F', m: [[N.F5, 2], [N.F5, 2], [N.F5, 3], [N.F5, 1]] },
+  { c: 'C', m: [[N.F5, 2], [N.E5, 2], [N.E5, 2], [N.E5, 1], [N.E5, 1]] },
+  { c: 'D7', m: [[N.E5, 2], [N.D5, 2], [N.D5, 2], [N.E5, 2]] },
+  { c: 'G7', m: [[N.D5, 4], [N.G5, 4]], hey: true },
+  // "Jingle bells, jingle bells, jingle all the way!"
+  { c: 'C', m: [[N.E5, 2], [N.E5, 2], [N.E5, 4]] },
+  { c: 'C', m: [[N.E5, 2], [N.E5, 2], [N.E5, 4]] },
+  { c: 'C', m: [[N.E5, 2], [N.G5, 2], [N.C5, 3], [N.D5, 1]] },
+  { c: 'C', m: [[N.E5, 6], [0, 2]] },
+  // "Oh what fun it is to ride in a one-horse open sleigh!"
+  { c: 'F', m: [[N.F5, 2], [N.F5, 2], [N.F5, 3], [N.F5, 1]] },
+  { c: 'C', m: [[N.F5, 2], [N.E5, 2], [N.E5, 2], [N.E5, 1], [N.E5, 1]] },
+  { c: 'G7', m: [[N.G5, 2], [N.G5, 2], [N.F5, 2], [N.D5, 2]] },
+  { c: 'C', m: [[N.C5, 6], [0, 2]], fill: true },
+];
+
+const JINGLE_VERSE_BARS = [
+  // "Dashing through the snow, in a one-horse open sleigh"
+  { c: 'C', m: [[N.G4, 2], [N.E5, 2], [N.D5, 2], [N.C5, 2]] },
+  { c: 'C', m: [[N.G4, 6], [N.G4, 1], [N.G4, 1]] },
+  { c: 'C', m: [[N.G4, 2], [N.E5, 2], [N.D5, 2], [N.C5, 2]] },
+  { c: 'F', m: [[N.A4, 6], [0, 2]] },
+  // "O'er the fields we go, laughing all the way!"
+  { c: 'Dm', m: [[N.A4, 2], [N.F5, 2], [N.E5, 2], [N.D5, 2]] },
+  { c: 'G7', m: [[N.B4, 6], [0, 2]] },
+  { c: 'G7', m: [[N.G5, 2], [N.G5, 2], [N.F5, 2], [N.D5, 2]] },
+  { c: 'C', m: [[N.E5, 6], [0, 2]] },
+  // "Bells on bob-tail ring, making spirits bright"
+  { c: 'C', m: [[N.G4, 2], [N.E5, 2], [N.D5, 2], [N.C5, 2]] },
+  { c: 'C', m: [[N.G4, 6], [0, 2]] },
+  { c: 'C', m: [[N.G4, 2], [N.E5, 2], [N.D5, 2], [N.C5, 2]] },
+  { c: 'F', m: [[N.A4, 6], [0, 2]] },
+  // "What fun it is to ride and sing a sleighing song tonight!"
+  { c: 'F', m: [[N.A4, 2], [N.F5, 2], [N.E5, 2], [N.D5, 2]] },
+  { c: 'C', m: [[N.G5, 2], [N.G5, 2], [N.G5, 2], [N.G5, 1], [N.G5, 1]] },
+  { c: 'G7', m: [[N.A5, 2], [N.G5, 2], [N.F5, 2], [N.D5, 2]] },
+  { c: 'C', m: [[N.C5, 4], [0, 4]], fill: true },
+];
+
+const XMAS_SEQ_FULL = buildXmasSequence([...JINGLE_CHORUS_BARS, ...JINGLE_VERSE_BARS]);
+const XMAS_SEQ_CHORUS = buildXmasSequence(JINGLE_CHORUS_BARS);
+
+const XMAS_TRACKS = {
+  gameplay: { tempo: 166, seq: XMAS_SEQ_FULL, drums: true, energy: 1.0, leadWave: 'triangle', sparkle: 0.34 },
+  menu: { tempo: 146, seq: XMAS_SEQ_FULL, drums: true, energy: 0.78, leadWave: 'triangle', sparkle: 0.42 },
+  store: { tempo: 134, seq: XMAS_SEQ_CHORUS, drums: false, energy: 0.72, leadWave: 'sine', sparkle: 0.48 },
+  powerpack: { tempo: 186, seq: XMAS_SEQ_CHORUS, drums: true, energy: 1.12, leadWave: 'sawtooth', sparkle: 0.3 },
+  jet: { tempo: 204, seq: XMAS_SEQ_CHORUS, drums: true, energy: 1.18, leadWave: 'sawtooth', sparkle: 0.32 },
+};
+
 export class AudioManager {
   constructor(storage, { allowClassic = true } = {}) {
     this.storage = storage;
     this.allowClassic = allowClassic;
     this.ctx = null;
+    this.musicGain = null;
+    this.noiseBuffer = null;
     this.currentTrack = null;
+    this.playingChristmas = false;
     this.synthTimer = null;
     this.synthStep = 0;
+    this.nextNoteTime = 0;
     this.classicBgmEl = null;
     this.activeSfxEls = new Set();
     this.classicCache = new Map();
@@ -73,6 +172,33 @@ export class AudioManager {
     this.sfxLoading = new Set();
     this.unlocked = false;
     this.isSuspended = false;
+  }
+
+  isChristmasMusic() {
+    return Boolean(this.storage.isChristmasActive?.());
+  }
+
+  _ensureMusicBus() {
+    if (!this.ctx) return null;
+    if (!this.musicGain) {
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+      this.musicGain.connect(this.ctx.destination);
+    }
+    return this.musicGain;
+  }
+
+  _ensureNoiseBuffer() {
+    if (!this.ctx) return null;
+    if (this.noiseBuffer) return this.noiseBuffer;
+    const len = Math.floor(this.ctx.sampleRate * 0.14);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    this.noiseBuffer = buf;
+    return buf;
   }
 
   _preloadClassicSfx(url) {
@@ -125,6 +251,14 @@ export class AudioManager {
       clearInterval(this.synthTimer);
       this.synthTimer = null;
     }
+    if (this.musicGain && this.ctx) {
+      try {
+        this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.musicGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      } catch {
+        // ignore
+      }
+    }
     if (this.classicBgmEl) {
       try {
         this.classicBgmEl.muted = true;
@@ -155,11 +289,19 @@ export class AudioManager {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.musicGain && this.ctx) {
+      try {
+        this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.musicGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+      } catch {
+        // ignore
+      }
+    }
 
     if (this.classicBgmEl) this.classicBgmEl.muted = false;
     if (!this.storage.data.musicEnabled || !this.unlocked || !this.currentTrack) return;
 
-    if (this.useClassic() && CLASSIC_BGM[this.currentTrack] && this.classicBgmEl) {
+    if (!this.isChristmasMusic() && this.useClassic() && CLASSIC_BGM[this.currentTrack] && this.classicBgmEl) {
       this.classicBgmEl.play().catch(() => {
         // iOS may require next touch via unlock() to resume HTMLAudio
       });
@@ -181,10 +323,26 @@ export class AudioManager {
     }
   }
 
+  syncThemeMusic() {
+    const wantXmas = this.isChristmasMusic();
+    if (this.currentTrack && this.playingChristmas !== wantXmas) {
+      this.playMusic(this.currentTrack, true);
+    }
+  }
+
   stopMusic(clearTrack = true) {
     if (this.synthTimer) {
       clearInterval(this.synthTimer);
       this.synthTimer = null;
+    }
+    if (this.musicGain && this.ctx) {
+      try {
+        const t = this.ctx.currentTime;
+        this.musicGain.gain.cancelScheduledValues(t);
+        this.musicGain.gain.setTargetAtTime(0.0001, t, 0.015);
+      } catch {
+        // ignore
+      }
     }
     if (this.classicBgmEl) {
       try {
@@ -198,12 +356,25 @@ export class AudioManager {
   }
 
   playMusic(trackName, forceRestart = false) {
-    if (!forceRestart && this.currentTrack === trackName && (this.synthTimer || (this.classicBgmEl && !this.classicBgmEl.paused))) {
+    const isXmas = this.isChristmasMusic();
+    if (
+      !forceRestart &&
+      this.currentTrack === trackName &&
+      this.playingChristmas === isXmas &&
+      (this.synthTimer || (this.classicBgmEl && !this.classicBgmEl.paused))
+    ) {
       return;
     }
     this.stopMusic(false);
     this.currentTrack = trackName;
+    this.playingChristmas = isXmas;
     if (!this.storage.data.musicEnabled || !this.unlocked || this.isSuspended || document.hidden) return;
+
+    // Festive Uptempo Jingle Bells Band whenever Christmas Theme is active!
+    if (isXmas) {
+      this.startChristmasLoop(trackName);
+      return;
+    }
 
     if (this.useClassic() && CLASSIC_BGM[trackName]) {
       const src = CLASSIC_BGM[trackName];
@@ -223,9 +394,154 @@ export class AudioManager {
     this.startSynthLoop(trackName);
   }
 
+  startChristmasLoop(trackName) {
+    const cfg = XMAS_TRACKS[trackName] || XMAS_TRACKS.gameplay;
+    if (!this.ctx || this.isSuspended || document.hidden) return;
+    const bus = this._ensureMusicBus();
+    const t0 = this.ctx.currentTime;
+    bus.gain.cancelScheduledValues(t0);
+    bus.gain.setValueAtTime(1.0, t0);
+
+    this.synthStep = 0;
+    const stepSec = 60 / cfg.tempo / 2; // 8th-note grid
+    this.nextNoteTime = t0 + 0.04;
+
+    const scheduleStep = (step, t) => {
+      const chord = XMAS_CHORDS[step.chord] || XMAS_CHORDS.C;
+      const e = cfg.energy;
+      const sib = step.stepInBar;
+
+      // 1. Sparkling Glockenspiel / Festive Lead Melody
+      if (step.freq > 0) {
+        const noteDur = Math.max(stepSec * 0.82, step.dur * stepSec * 0.9);
+        const leadVol = (cfg.leadWave === 'sawtooth' ? 0.045 : 0.078) * e;
+        // Main melodic voice
+        this._musicTone(step.freq, cfg.leadWave, leadVol, noteDur, t, null, bus);
+        // Bright shimmering bell overtone (1 octave higher with crisp chime decay!)
+        this._musicTone(step.freq * 2, 'sine', 0.048 * cfg.sparkle * e, Math.min(0.22, noteDur * 0.65), t, null, bus);
+      }
+
+      // 2. Bouncy Oom-Pah Holiday Bass (root on beat 1, fifth on beat 3!)
+      if (sib === 0 || sib === 4) {
+        const bassFreq = sib === 0 ? chord.bass1 : chord.bass2;
+        this._musicTone(bassFreq, 'triangle', 0.088 * e, stepSec * 1.45, t, null, bus);
+        this._musicTone(bassFreq * 2, 'sine', 0.026 * e, stepSec * 0.9, t, null, bus);
+      }
+
+      // 3. Upbeat Festive Chord Chops ("Pah!" on beats 2 & 4)
+      if (sib === 2 || sib === 6) {
+        const chopDur = stepSec * 0.72;
+        for (const nf of chord.notes) {
+          this._musicTone(nf, 'triangle', 0.024 * e, chopDur, t, null, bus);
+        }
+      }
+
+      // 4. Rhythmic Crisp Sleigh Bells ("JING-a-JING-a-JING-a-JING-a!")
+      const isQuarter = sib % 2 === 0;
+      const sleighVol = (isQuarter ? 0.055 : 0.024) * e;
+      this._musicSleighShake(t, sleighVol, isQuarter ? 0.085 : 0.045, bus);
+      if (step.hey) {
+        // Extra celebratory sleigh-bell shimmer on "HEY!"
+        this._musicSleighShake(t + 0.02, 0.085 * e, 0.13, bus);
+        this._musicTone(2093, 'sine', 0.036 * e, 0.16, t, null, bus);
+        this._musicTone(3136, 'sine', 0.028 * e, 0.18, t + 0.03, null, bus);
+      }
+
+      // 5. Bouncy Arcade Drums (kick on 1 & 3, crisp snare pop on 2 & 4 + bar-end turnaround fill)
+      if (cfg.drums) {
+        if (sib === 0 || sib === 4) {
+          this._musicTone(135, 'sine', 0.11 * e, 0.095, t, 48, bus);
+        }
+        if (sib === 2 || sib === 6 || (step.fill && sib >= 5)) {
+          this._musicSnare(t, (step.fill && sib >= 5 ? 0.05 : 0.038) * e, bus);
+        }
+      }
+    };
+
+    const tick = () => {
+      if (this.isSuspended || document.hidden || !this.storage.data.musicEnabled || !this.ctx || this.ctx.state !== 'running') {
+        return;
+      }
+      const now = this.ctx.currentTime;
+      // Recover cleanly if tab paused briefly
+      if (this.nextNoteTime < now - 0.15) {
+        this.nextNoteTime = now + 0.02;
+      }
+      while (this.nextNoteTime < now + 0.12) {
+        const step = cfg.seq[this.synthStep % cfg.seq.length];
+        scheduleStep(step, this.nextNoteTime);
+        this.synthStep++;
+        this.nextNoteTime += stepSec;
+      }
+    };
+
+    tick();
+    this.synthTimer = setInterval(tick, 25);
+  }
+
+  _musicTone(freq, type, vol, dur, startTime, endFreq = null, dest = null) {
+    if (!this.ctx) return;
+    const t = startTime ?? this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+    }
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain);
+    gain.connect(dest || this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  _musicSleighShake(startTime, vol, dur, dest) {
+    const buf = this._ensureNoiseBuffer();
+    if (!this.ctx || !buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(6400, startTime);
+    filter.Q.setValueAtTime(2.6, startTime);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(vol, startTime + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest || this.ctx.destination);
+    src.start(startTime);
+    src.stop(startTime + dur + 0.01);
+  }
+
+  _musicSnare(startTime, vol, dest) {
+    const buf = this._ensureNoiseBuffer();
+    if (!this.ctx || !buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1650, startTime);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.075);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest || this.ctx.destination);
+    src.start(startTime);
+    src.stop(startTime + 0.085);
+  }
+
   startSynthLoop(trackName) {
     const track = SYNTH_TRACKS[trackName] || SYNTH_TRACKS.gameplay;
     if (!this.ctx || this.isSuspended || document.hidden) return;
+    const bus = this._ensureMusicBus();
+    bus.gain.cancelScheduledValues(this.ctx.currentTime);
+    bus.gain.setValueAtTime(1.0, this.ctx.currentTime);
     this.synthStep = 0;
     const stepMs = (60 / track.tempo / 2) * 1000;
     this.synthTimer = setInterval(() => {
@@ -235,10 +551,10 @@ export class AudioManager {
       const bass = track.bass[Math.floor(this.synthStep / 2) % track.bass.length];
 
       // Warm marimba-like lead
-      this._tone(note, 'triangle', 0.055, 0.14, now);
+      this._musicTone(note, 'triangle', 0.055, 0.14, now, null, bus);
       // Soft sub-bass on even beats
       if (this.synthStep % 2 === 0) {
-        this._tone(bass, 'sine', 0.06, 0.22, now);
+        this._musicTone(bass, 'sine', 0.06, 0.22, now, null, bus);
       }
       this.synthStep++;
     }, stepMs);

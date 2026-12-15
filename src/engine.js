@@ -393,6 +393,7 @@ export class GameEngine {
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isXmas ? '#1e5b8c' : '#119dbb');
       }
     }
+    this.audio.syncThemeMusic?.();
   }
 
   startTutorial(fromInstructions = false) {
