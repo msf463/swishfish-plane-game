@@ -1,0 +1,93 @@
+[
+  {
+    "file": "assets/refs/ref_01.webp",
+    "id": "ref_01",
+    "slide": 1,
+    "character": "Swish (Swishfish)",
+    "sheet_title": "SWISHFISH - Character Pose Sheet",
+    "style": "Hand-drawn watercolor and sepia ink storybook illustration on warm cream parchment",
+    "visual_rules": "Chunky, adorable blue-grey amphibious fish/salamander creature with soft cream belly, broad rounded hippo/manatee-like snout with two dark nostrils, expressive white eyes with small pupils and thin eyebrows, continuous ribbed dorsal fin along head/back, subtle blue-grey back mottling. Shown bipedal with short stubby arms, sturdy little legs, and tapered tail on land/caves (compare with watercolor slides 51-55 where Swish has pectoral fins and forked fish tail underwater).",
+    "poses": [
+      "Curious / Listening",
+      "Waddling / Walking",
+      "Startled!",
+      "Hurrying / Running",
+      "Peeking Over Rock",
+      "Happy Waving"
+    ],
+    "width": 2048,
+    "height": 1152
+  },
+  {
+    "file": "assets/refs/ref_02.webp",
+    "id": "ref_02",
+    "slide": 2,
+    "character": "Wishe Characters & Captain Wishe",
+    "sheet_title": "Wishe Characters (Mining & Workshop Scene)",
+    "style": "Hand-drawn watercolor and sepia ink storybook illustration on warm cream parchment",
+    "visual_rules": "Regular Wishe workers are small, sturdy dark slate-blue/charcoal penguin-monkey builders with pale cream bellies, round ears, short limbs, small tails, expressive brows, operating brass gears, golden pipes, mine carts, glowing amber/gold crystal tokens, and blueprints. Captain/Leader Wishe (upper right) is a larger warm-brown monkey-like leader with spiky hair tuft, stern brow, tooth/fang necklace, leather satchel strap, tail, and crooked wooden staff.",
+    "poses": [
+      "Workers hauling glowing gold crystals",
+      "Engineers turning gears and levers",
+      "Planners drafting blueprints on stone table",
+      "Captain Wishe commanding from rocky ledge"
+    ],
+    "width": 2048,
+    "height": 1152
+  },
+  {
+    "file": "assets/refs/ref_03.webp",
+    "id": "ref_03",
+    "slide": 3,
+    "character": "Cloud Characters",
+    "sheet_title": "CLOUD CHARACTERS - Storybook Design Sheet",
+    "style": "Hand-drawn watercolor and sepia ink storybook illustration on warm cream parchment",
+    "visual_rules": "Fluffy, painterly watercolor clouds with expressive storybook faces and delicate ink outlines: Sunny Cloud (golden yellow, rosy cheeks, radiating sunbeams), Rain Cloud (deep slate-blue, sad drooping eyes, falling raindrops), Lightning Cloud (stormy plum/lavender-grey, fierce furrowed brows, jagged yellow-gold lightning sparks), Wind Cloud (periwinkle-blue, puffed cheeks blowing swirling gusts), Joyful Cloud (iridescent pastel pink/peach/blue, sparkling eyes, laughing), Sleepy Cloud (soft pale grey resting on mist, yawning with Zzz).",
+    "poses": [
+      "Sunny Cloud (Cheerful Leader)",
+      "Rain Cloud (Gloomy Daydreamer)",
+      "Lightning Cloud (Grumpy Storm)",
+      "Wind Cloud (Breezy Whistler)",
+      "Joyful Cloud (Happy Float)",
+      "Sleepy Cloud (Napping Mist)"
+    ],
+    "width": 2048,
+    "height": 1536
+  },
+  {
+    "file": "assets/refs/ref_04.webp",
+    "id": "ref_04",
+    "slide": 4,
+    "character": "Moa Moa (Ancient Guardian of the Ocean)",
+    "sheet_title": "ANCIENT GUARDIAN: MOA MOA - Animation Pose Sheet",
+    "style": "Hand-drawn watercolor and ink storybook illustration, deep ocean indigo/teal palette",
+    "visual_rules": "Colossal ancient deep-sea dragon/leviathan with dark charcoal-slate scaled crocodilian body, pale blue-grey underbelly, four powerful webbed-claw limbs, muscular tail with glowing cyan fin blade, glowing bioluminescent turquoise/cyan eyes, dorsal spine fins, flank speckles, and four curved swept-back glowing aqua horns/antlers. Emits glowing cyan throat energy when singing/roaring. Vastly larger than Swish.",
+    "poses": [
+      "Swimming / Gliding",
+      "Guardian's Call / Ancient Song",
+      "Looming / Descending",
+      "Watchful Guardian (Resting / Coiled)",
+      "Protective Glide (Scale Reference)"
+    ],
+    "width": 2048,
+    "height": 1152
+  },
+  {
+    "file": "assets/refs/ref_05.webp",
+    "id": "ref_05",
+    "slide": 5,
+    "character": "Swishasaurus Rex (Volcanic Fire Guardian)",
+    "sheet_title": "SWISHASAURUS REX - Born from Lightning & Volcanoes - Animation Pose Sheet",
+    "style": "Hand-drawn watercolor and ink storybook illustration, volcanic charcoal and molten orange palette",
+    "visual_rules": "Massive ancient volcanic fire-dragon / amphibious T-Rex-drake (giant ancestor of Swish). Dark slate-blue skin with warm pale-gold belly, glowing molten orange lava cracks/stripes across back and shoulders, fiery glowing orange/amber dorsal ridge fin, two dark curved horns with glowing fiery orange tips plus small nose horn, fierce glowing amber eyes, four clawed limbs (prowls on all fours or rears up on hind legs), aquatic finned tail, breathes bright orange fire. Vastly larger than Swish.",
+    "poses": [
+      "Prowling / Roaming",
+      "Fire Breath!",
+      "Resting / Watchful",
+      "Territorial Roar",
+      "Gentle / Curious (Scale Reference)"
+    ],
+    "width": 2048,
+    "height": 1152
+  }
+]
