@@ -240,7 +240,7 @@ export class GameRenderer {
     for (const [slot, file] of Object.entries(map)) {
       const img = new Image();
       img.decoding = 'async';
-      img.src = `assets/art/retro/retro-${file}.webp`;
+      img.src = `assets/art/retro/retro-${file}.webp?v=2`;
       this.retroIslandSprites[slot] = img;
     }
   }
