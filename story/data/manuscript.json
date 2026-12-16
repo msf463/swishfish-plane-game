@@ -337,9 +337,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p01_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p01.webp",
     "versions": [
-      "b01_c03_p01_v0_draft.webp"
+      "b01_c03_p01_v0_draft.webp",
+      "b01_c03_p01.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -359,9 +360,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p02_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p02.webp",
     "versions": [
-      "b01_c03_p02_v0_draft.webp"
+      "b01_c03_p02_v0_draft.webp",
+      "b01_c03_p02.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -381,9 +383,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p03_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p03.webp",
     "versions": [
-      "b01_c03_p03_v0_draft.webp"
+      "b01_c03_p03_v0_draft.webp",
+      "b01_c03_p03.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -404,9 +407,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p04_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p04.webp",
     "versions": [
-      "b01_c03_p04_v0_draft.webp"
+      "b01_c03_p04_v0_draft.webp",
+      "b01_c03_p04.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -426,9 +430,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p05_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p05.webp",
     "versions": [
-      "b01_c03_p05_v0_draft.webp"
+      "b01_c03_p05_v0_draft.webp",
+      "b01_c03_p05.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -448,9 +453,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p06_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p06.webp",
     "versions": [
-      "b01_c03_p06_v0_draft.webp"
+      "b01_c03_p06_v0_draft.webp",
+      "b01_c03_p06.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -470,9 +476,10 @@
     "refs": [
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p07_v0_draft.webp",
+    "image_path": "assets/pages/b01_c03_p07.webp",
     "versions": [
-      "b01_c03_p07_v0_draft.webp"
+      "b01_c03_p07_v0_draft.webp",
+      "b01_c03_p07.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -760,9 +767,10 @@
     "outline_illustration": "A bolt pierces the ground—KABOOM! A volcano erupts.",
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Dramatic low-angle shot looking upward: A bolt pierces the ground—KABOOM! A volcano erupts. Environment & lighting: mythic primordial creation vision of roaring orange magma meeting dark ocean waves, steaming newborn islands, and radiant sky, color palette of fiery volcanic orange, billowing steam white, and glowing storm violet. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
-    "image_path": "assets/pages/b02_c02_p06_v0_draft.webp",
+    "image_path": "assets/pages/b02_c02_p06.webp",
     "versions": [
-      "b02_c02_p06_v0_draft.webp"
+      "b02_c02_p06_v0_draft.webp",
+      "b02_c02_p06.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -782,9 +790,10 @@
     "refs": [
       "assets/refs/ref_05.webp"
     ],
-    "image_path": "assets/pages/b02_c02_p07_v0_draft.webp",
+    "image_path": "assets/pages/b02_c02_p07.webp",
     "versions": [
-      "b02_c02_p07_v0_draft.webp"
+      "b02_c02_p07_v0_draft.webp",
+      "b02_c02_p07.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -804,9 +813,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p01_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p01.webp",
     "versions": [
-      "b02_c03_p01_v0_draft.webp"
+      "b02_c03_p01_v0_draft.webp",
+      "b02_c03_p01.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -824,9 +834,10 @@
     "outline_illustration": "He strains to pry open the chest; light pours out.",
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Balanced medium storybook composition: He strains to pry open the chest; light pours out. Environment & lighting: deep shadowed underwater volcanic cave lit by a radiant golden treasure chest and faint bioluminescent blue mist, color palette of cavern umber, glowing chest gold, and eerie deep-sea cyan. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
-    "image_path": "assets/pages/b02_c03_p02_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p02.webp",
     "versions": [
-      "b02_c03_p02_v0_draft.webp"
+      "b02_c03_p02_v0_draft.webp",
+      "b02_c03_p02.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -844,9 +855,10 @@
     "outline_illustration": "A token rockets out, trailing fire and bubbles into the cave.",
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Dynamic diagonal action angle with strong motion energy: A token rockets out, trailing fire and bubbles into the cave. Environment & lighting: deep shadowed underwater volcanic cave lit by a radiant golden treasure chest and faint bioluminescent blue mist, color palette of cavern umber, glowing chest gold, and eerie deep-sea cyan. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
-    "image_path": "assets/pages/b02_c03_p03_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p03.webp",
     "versions": [
-      "b02_c03_p03_v0_draft.webp"
+      "b02_c03_p03_v0_draft.webp",
+      "b02_c03_p03.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -866,9 +878,10 @@
     "refs": [
       "assets/refs/ref_04.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p04_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p04.webp",
     "versions": [
-      "b02_c03_p04_v0_draft.webp"
+      "b02_c03_p04_v0_draft.webp",
+      "b02_c03_p04.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -889,9 +902,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_04.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p05_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p05.webp",
     "versions": [
-      "b02_c03_p05_v0_draft.webp"
+      "b02_c03_p05_v0_draft.webp",
+      "b02_c03_p05.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -911,9 +925,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p06_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p06.webp",
     "versions": [
-      "b02_c03_p06_v0_draft.webp"
+      "b02_c03_p06_v0_draft.webp",
+      "b02_c03_p06.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -933,9 +948,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p07_v0_draft.webp",
+    "image_path": "assets/pages/b02_c03_p07.webp",
     "versions": [
-      "b02_c03_p07_v0_draft.webp"
+      "b02_c03_p07_v0_draft.webp",
+      "b02_c03_p07.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1255,9 +1271,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b03_c02_p07_v0_draft.webp",
+    "image_path": "assets/pages/b03_c02_p07.webp",
     "versions": [
-      "b03_c02_p07_v0_draft.webp"
+      "b03_c02_p07_v0_draft.webp",
+      "b03_c02_p07.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1277,9 +1294,10 @@
     "refs": [
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p01_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p01.webp",
     "versions": [
-      "b03_c03_p01_v0_draft.webp"
+      "b03_c03_p01_v0_draft.webp",
+      "b03_c03_p01.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1299,9 +1317,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p02_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p02.webp",
     "versions": [
-      "b03_c03_p02_v0_draft.webp"
+      "b03_c03_p02_v0_draft.webp",
+      "b03_c03_p02.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1321,9 +1340,10 @@
     "refs": [
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p03_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p03.webp",
     "versions": [
-      "b03_c03_p03_v0_draft.webp"
+      "b03_c03_p03_v0_draft.webp",
+      "b03_c03_p03.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1343,9 +1363,10 @@
     "refs": [
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p04_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p04.webp",
     "versions": [
-      "b03_c03_p04_v0_draft.webp"
+      "b03_c03_p04_v0_draft.webp",
+      "b03_c03_p04.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1365,9 +1386,10 @@
     "refs": [
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p05_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p05.webp",
     "versions": [
-      "b03_c03_p05_v0_draft.webp"
+      "b03_c03_p05_v0_draft.webp",
+      "b03_c03_p05.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1387,9 +1409,10 @@
     "refs": [
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p06_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p06.webp",
     "versions": [
-      "b03_c03_p06_v0_draft.webp"
+      "b03_c03_p06_v0_draft.webp",
+      "b03_c03_p06.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1409,9 +1432,10 @@
     "refs": [
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b03_c03_p07_v0_draft.webp",
+    "image_path": "assets/pages/b03_c03_p07.webp",
     "versions": [
-      "b03_c03_p07_v0_draft.webp"
+      "b03_c03_p07_v0_draft.webp",
+      "b03_c03_p07.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1787,8 +1811,10 @@
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Dramatic low-angle shot looking upward: Giant brass pipes in the dome ceiling hiss, spraying artificial drizzle and fake yellow heat lamps onto the cold trees. Environment & lighting: vast eerie underwater glass Biodome lit by artificial brass heat lamps, iron pipes, and bronze metallic orchards, color palette of deep abyssal teal outside glass, cold brass-bronze, misty ochre, and blinding golden forge sparks. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
     "image_path": "assets/pages/b04_c03_p03.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b04_c03_p03.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2089,8 +2115,10 @@
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Balanced medium storybook composition: Inside the dome, the coin trees are sagging with heavy gold coins, but their leaves are turning black and brittle. Environment & lighting: endless darkened flooded ocean above and a glowing industrial underwater glass metropolis with dim steam-filled corridors below, color palette of moody slate ocean, industrial copper, dim cyan glass tubes, and warm amber warning lights. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
     "image_path": "assets/pages/b05_c02_p03.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c02_p03.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2157,8 +2185,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b05_c02_p06.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c02_p06.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2177,8 +2207,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b05_c02_p07.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c02_p07.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2198,8 +2230,10 @@
       "assets/refs/ref_03.webp"
     ],
     "image_path": "assets/pages/b05_c03_p01.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p01.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2216,8 +2250,10 @@
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Balanced medium storybook composition: Mechanical pistons hammer down with rhythmic clangs, pressing pure elemental lightning into coin presses. Environment & lighting: clandestine mechanical heart of the Biodome factory filled with glowing glass cloud-cylinders, brass pistons, and red emergency valves, color palette of industrial bronze, crackling electric blue, dim steam shadows, and urgent crimson accents. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
     "image_path": "assets/pages/b05_c03_p02.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p02.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2236,8 +2272,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b05_c03_p03.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p03.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2257,8 +2295,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b05_c03_p04.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p04.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2278,8 +2318,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b05_c03_p05.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p05.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2299,8 +2341,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b05_c03_p06.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p06.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2319,8 +2363,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b05_c03_p07.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b05_c03_p07.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2491,8 +2537,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b06_c02_p01.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p01.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2511,8 +2559,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b06_c02_p02.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p02.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2531,8 +2581,10 @@
       "assets/refs/ref_05.webp"
     ],
     "image_path": "assets/pages/b06_c02_p03.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p03.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2551,8 +2603,10 @@
       "assets/refs/ref_05.webp"
     ],
     "image_path": "assets/pages/b06_c02_p04.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p04.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2571,8 +2625,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b06_c02_p05.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p05.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2592,8 +2648,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b06_c02_p06.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p06.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2610,8 +2668,10 @@
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Dramatic cinematic page-turn cliffhanger framing: Deep beneath the floor of the dome, the ground begins to buckle and glow red with heat. Environment & lighting: deep underwater canyons, glowing hydrothermal vents, molten subterranean lava tunnels, and the looming glass Biodome perimeter, color palette of abyssal teal, glowing cyan dragon light, and blazing subterranean magma orange. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
     "image_path": "assets/pages/b06_c02_p07.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c02_p07.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2631,8 +2691,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b06_c03_p01.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p01.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2651,8 +2713,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b06_c03_p02.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p02.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2671,8 +2735,10 @@
       "assets/refs/ref_05.webp"
     ],
     "image_path": "assets/pages/b06_c03_p03.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p03.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2691,8 +2757,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b06_c03_p04.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p04.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2712,8 +2780,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b06_c03_p05.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p05.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2732,8 +2802,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b06_c03_p06.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p06.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -2753,8 +2825,10 @@
       "assets/refs/ref_05.webp"
     ],
     "image_path": "assets/pages/b06_c03_p07.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b06_c03_p07.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3035,8 +3109,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b07_c02_p06.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c02_p06.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3056,8 +3132,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b07_c02_p07.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c02_p07.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3077,8 +3155,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b07_c03_p01.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p01.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3098,8 +3178,10 @@
       "assets/refs/ref_02.webp"
     ],
     "image_path": "assets/pages/b07_c03_p02.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p02.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3119,8 +3201,10 @@
       "assets/refs/ref_04.webp"
     ],
     "image_path": "assets/pages/b07_c03_p03.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p03.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3137,8 +3221,10 @@
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Balanced medium storybook composition: The chest lid closes with a gentle CLICK; streams of light and bubbles swirl through space and time. Environment & lighting: warm celebratory underwater farewell, swirling golden time-portal light, and Swish's radiant sunlit home coral reef, color palette of warm festive gold, dazzling pink and emerald reef corals, and sparkling sunlit ocean blue. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
     "image_path": "assets/pages/b07_c03_p04.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p04.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3157,8 +3243,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b07_c03_p05.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p05.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3175,8 +3263,10 @@
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Sweeping wide establishing shot: The home reef is bursting with dazzling pink and green coral, schools of laughing fish, and sunbeams dancing through crystal-clear water. Environment & lighting: warm celebratory underwater farewell, swirling golden time-portal light, and Swish's radiant sunlit home coral reef, color palette of warm festive gold, dazzling pink and emerald reef corals, and sparkling sunlit ocean blue. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
     "image_path": "assets/pages/b07_c03_p06.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p06.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   },
   {
@@ -3195,8 +3285,10 @@
       "assets/refs/ref_01.webp"
     ],
     "image_path": "assets/pages/b07_c03_p07.webp",
-    "versions": [],
-    "status": "needs_art",
+    "versions": [
+      "b07_c03_p07.webp"
+    ],
+    "status": "rough_draft",
     "notes": ""
   }
 ]
