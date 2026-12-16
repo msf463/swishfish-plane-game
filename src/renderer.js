@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=9';
+import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=10';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -617,12 +617,15 @@ export class GameRenderer {
     const isRetro = Boolean(state.isRetro);
 
     // Lazy-load only the textures needed for the active theme & zone (saves ~65% GPU RAM on low-memory tablets)
-    if (bonusFactor < 0.99 && earthAlpha > 0.01) {
+    if (
+      bonusFactor < 0.99 &&
+      (earthAlpha > 0.01 || (state.ufoReverseWorld && (state.score || 0) >= SPACE_WORLD_SCORE - 2500))
+    ) {
       if (isRetro) this._ensureRetroIslandSprites();
       else if (isXmas) this._ensureXmasIslandSprites();
       else this._ensureIslandSprites();
     }
-    if (bonusFactor < 0.99 && (spaceFactor > 0 || (state.score || 0) >= SPACE_WORLD_SCORE - 2500)) {
+    if (bonusFactor < 0.99 && (spaceFactor > 0 || (!state.ufoReverseWorld && (state.score || 0) >= SPACE_WORLD_SCORE - 2500))) {
       if (isRetro) this._ensureRetroSpaceSprites();
       else if (isXmas) this._ensureXmasSpaceSprites();
       else this._ensureSpaceSprites();
@@ -731,9 +734,9 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 10b. Dramatic Outer Space Launch Banner (non-blocking)
+    // 10b. Dramatic Outer Space Launch / UFO Planet Arrival Banner (non-blocking)
     if (!state.bonusActive && (state.spaceWarpTimer || 0) > 0) {
-      this.drawSpaceBanner(ctx, state.spaceWarpTimer, state.time, isXmas);
+      this.drawSpaceBanner(ctx, state.spaceWarpTimer, state.time, isXmas, isRetro, state.spaceBannerMode || 'space');
     }
 
     // 10c. Cloud Bonus World Timer Pill & Exit Summary Banner!
@@ -1248,38 +1251,73 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSpaceBanner(ctx, warpTimer, time, isXmas = false) {
+  drawSpaceBanner(ctx, warpTimer, time, isXmas = false, isRetro = false, bannerMode = 'space') {
     const dur = 2.8;
     const elapsed = dur - warpTimer;
     let alpha = 1;
     if (elapsed < 0.32) alpha = elapsed / 0.32;
     else if (warpTimer < 0.55) alpha = warpTimer / 0.55;
     const scale = elapsed < 0.35 ? 0.8 + (elapsed / 0.35) * 0.24 : 1 + Math.sin(time * 8) * 0.018;
+    const isPlanet = bannerMode === 'planet';
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     ctx.translate(WORLD_W / 2, 152);
     ctx.scale(scale, scale);
 
-    // Comic space badge pill (festive North Pole Orbit styling in Christmas Theme!)
-    const bw = 236;
+    // Comic / retro badge pill tailored to Outer Space Blast-Off OR UFO Planet Arrival!
+    const bw = 244;
     const bh = 52;
-    ctx.fillStyle = isXmas ? 'rgba(127, 29, 29, 0.92)' : 'rgba(13, 21, 56, 0.88)';
-    ctx.strokeStyle = isXmas ? '#fde047' : '#38bdf8';
+    if (isPlanet) {
+      ctx.fillStyle = isRetro
+        ? 'rgba(13, 32, 74, 0.94)'
+        : isXmas
+        ? 'rgba(18, 66, 94, 0.92)'
+        : 'rgba(6, 78, 92, 0.92)';
+      ctx.strokeStyle = isRetro ? '#4ade80' : isXmas ? '#bae6fd' : '#4ade80';
+    } else {
+      ctx.fillStyle = isXmas ? 'rgba(127, 29, 29, 0.92)' : 'rgba(13, 21, 56, 0.88)';
+      ctx.strokeStyle = isXmas ? '#fde047' : '#38bdf8';
+    }
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16);
+    ctx.roundRect(-bw / 2, -bh / 2, bw, bh, isRetro ? 5 : 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 17px "Fredoka", "Nunito", system-ui, sans-serif';
-    ctx.fillStyle = '#fde047';
-    ctx.fillText(isXmas ? 'NORTH POLE ORBIT!' : '🚀 OUTER SPACE!', 0, -7);
-    ctx.font = '800 10.5px "Nunito", system-ui, sans-serif';
-    ctx.fillStyle = isXmas ? '#fef9c3' : '#bae6fd';
-    ctx.fillText(isXmas ? 'Dodge Santa-Hat Alien Clouds!' : 'Watch out for Alien Laser Clouds!', 0, 12);
+    const titleFont = isRetro
+      ? '900 15.5px "Courier New", monospace'
+      : '900 17px "Fredoka", "Nunito", system-ui, sans-serif';
+    const subFont = isRetro
+      ? '800 10px "Courier New", monospace'
+      : '800 10.5px "Nunito", system-ui, sans-serif';
+
+    ctx.font = titleFont;
+    if (isPlanet) {
+      ctx.fillStyle = '#fde047';
+      const title = isRetro
+        ? '8-BIT WORLD ARRIVAL!'
+        : isXmas
+        ? 'NORTH POLE LANDING!'
+        : 'PLANET ARRIVAL!';
+      const sub = isRetro
+        ? 'UFO Descending Over Pixel Islands!'
+        : isXmas
+        ? 'UFO Descending Over Snowy Islands!'
+        : 'UFO Entering Planet Atmosphere!';
+      ctx.fillText(title, 0, -7);
+      ctx.font = subFont;
+      ctx.fillStyle = isXmas ? '#e0f2fe' : '#bbf7d0';
+      ctx.fillText(sub, 0, 12);
+    } else {
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(isXmas ? 'NORTH POLE ORBIT!' : '🚀 OUTER SPACE!', 0, -7);
+      ctx.font = subFont;
+      ctx.fillStyle = isXmas ? '#fef9c3' : '#bae6fd';
+      ctx.fillText(isXmas ? 'Dodge Santa-Hat Alien Clouds!' : 'Watch out for Alien Laser Clouds!', 0, 12);
+    }
 
     ctx.restore();
   }

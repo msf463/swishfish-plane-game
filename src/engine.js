@@ -12,7 +12,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=9';
+} from './constants.js?v=10';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -94,6 +94,9 @@ export class GameEngine {
       spaceFactor: 0,
       spaceWarpTimer: 0,
       spaceEntered: false,
+      ufoReverseWorld: false,
+      planetArrived: false,
+      spaceBannerMode: 'space',
       isChristmas: false,
       isRetro: false,
       bonusActive: false,
@@ -134,6 +137,9 @@ export class GameEngine {
     this.state.spaceFactor = 0;
     this.state.spaceWarpTimer = 0;
     this.state.spaceEntered = false;
+    this.state.ufoReverseWorld = false;
+    this.state.planetArrived = false;
+    this.state.spaceBannerMode = 'space';
     this.state.bonusActive = false;
     this.state.bonusFactor = 0;
     this.state.bonusTimer = 0;
@@ -502,6 +508,9 @@ export class GameEngine {
       this.activeUtils.fastForward = true;
     }
     if (isUfoSpaceLaunch || this.activeUtils.fastForward) {
+      this.state.ufoReverseWorld = isUfoSpaceLaunch;
+      this.state.planetArrived = false;
+      this.state.spaceBannerMode = 'space';
       this.state.spaceEntered = true;
       this.state.spaceFactor = 1;
       this.state.spaceWarpTimer = 1.6;
@@ -1359,9 +1368,32 @@ export class GameEngine {
       if (this.state.bonusSummary.timer <= 0) this.state.bonusSummary = null;
     }
 
-    // 7b. Outer Space Blast-Off Transition at 15,000 pts!
-    if (!this.state.spaceEntered && this.score >= SPACE_WORLD_SCORE) {
+    // 7b. World Transition at 15,000 pts:
+    //     - Normal aircraft: Blast off from Planet → Outer Space!
+    //     - Unidentified UFO (reverse map): Descend from Outer Space → Planet!
+    if (this.state.ufoReverseWorld && !this.state.planetArrived && this.score >= SPACE_WORLD_SCORE) {
+      this.state.planetArrived = true;
+      this.state.spaceBannerMode = 'planet';
+      if (!this.storage.data.spaceUnlocked) {
+        this.storage.data.spaceUnlocked = true;
+        this.storage.save();
+      }
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.remove('sf-in-space');
+        const oceanTint = this.state.isRetro ? '#1565c0' : this.state.isChristmas ? '#1e5b8c' : '#119dbb';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', oceanTint);
+      }
+      this.state.spaceWarpTimer = 2.8;
+      this.state.flashAlpha = 0.65;
+      this.state.screenShake = 0.52;
+      this.audio.playSfx('spaceWarp');
+      this._spawnShockwave(this.state.player.x, this.state.player.y, '#4ade80', 124);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#fde047', 18, 185);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#38bdf8', 16, 175);
+      this._addPopup(this.state.player.x, this.state.player.y - 44, 'PLANET ARRIVAL!', '#4ade80', 21);
+    } else if (!this.state.ufoReverseWorld && !this.state.spaceEntered && this.score >= SPACE_WORLD_SCORE) {
       this.state.spaceEntered = true;
+      this.state.spaceBannerMode = 'space';
       if (!this.storage.data.spaceUnlocked) {
         this.storage.data.spaceUnlocked = true;
         this.storage.save();
@@ -1386,7 +1418,11 @@ export class GameEngine {
       this._spawnParticles(this.state.player.x, this.state.player.y, '#38bdf8', 16, 175);
       this._addPopup(this.state.player.x, this.state.player.y - 44, 'BLAST OFF! ✨', '#fde047', 21);
     }
-    if (this.state.spaceEntered && this.state.spaceFactor < 1) {
+    if (this.state.ufoReverseWorld && this.state.planetArrived) {
+      if (this.state.spaceFactor > 0) {
+        this.state.spaceFactor = Math.max(0, this.state.spaceFactor - dt * 0.44);
+      }
+    } else if (this.state.spaceEntered && this.state.spaceFactor < 1) {
       this.state.spaceFactor = Math.min(1, this.state.spaceFactor + dt * 0.44);
     }
     if (this.state.spaceWarpTimer > 0) {
@@ -2616,7 +2652,7 @@ export class GameEngine {
       this.state.player.tiltAngle += dt * 6.5;
       this.state.waterOffset += 18 * dt;
       if (this.deathTimer < 0.35 && this.deathTimer + dt >= 0.35) {
-        this._spawnParticles(this.state.player.x, this.state.player.y, this.state.spaceEntered ? '#38bdf8' : '#e0f2fe', 24, 140);
+        this._spawnParticles(this.state.player.x, this.state.player.y, this.state.spaceFactor >= 0.45 ? '#38bdf8' : '#e0f2fe', 24, 140);
       }
     }
 
@@ -2647,10 +2683,14 @@ export class GameEngine {
     if (totalRunTokens >= 150) this._checkAchievement('roundTokens150');
     if (totalRunTokens >= 300) this._checkAchievement('roundTokens300');
 
+    const isCurrentlyInSpace = this.state.ufoReverseWorld
+      ? !this.state.planetArrived
+      : Boolean(this.state.spaceEntered || this.state.spaceFactor >= 0.45);
+
     this.cb.onGameOver?.({
       reason: this.deathReason,
       cause: this.deathCause || this.deathReason,
-      inSpace: Boolean(this.state.spaceEntered || this.state.spaceFactor >= 0.45),
+      inSpace: isCurrentlyInSpace,
       score: this.score,
       clouds: this.highestCloudsJumped,
       tokens: totalRunTokens,

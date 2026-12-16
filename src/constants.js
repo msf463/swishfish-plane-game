@@ -91,14 +91,14 @@ export const CHARACTERS = [
   {
     id: 'Unidentified',
     name: 'Unidentified',
-    subtitle: 'Alien UFO • Starts in Outer Space!',
+    subtitle: 'Alien UFO • Reverse Map (Space → Planet!)',
     price: 1000,
     free: false,
     yRatio: 0.79,
     width: 86,
     height: 74,
     accent: '#8b5cf6',
-    description: 'High-tech comic flying saucer with a green alien pilot. Automatically launches straight into Outer Space on every flight!',
+    description: 'High-tech comic flying saucer with a green alien pilot. Launches in Outer Space and descends over the planet at 15,000 pts!',
   },
   {
     id: 'Pinkie',

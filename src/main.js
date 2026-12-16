@@ -2,11 +2,11 @@
 
 import { GameStorage } from './storage.js?v=11';
 import { AudioManager } from './audio.js?v=7';
-import { GameRenderer } from './renderer.js?v=19';
-import { GameEngine } from './engine.js?v=19';
+import { GameRenderer } from './renderer.js?v=20';
+import { GameEngine } from './engine.js?v=20';
 import { LeaderboardClient } from './leaderboard.js';
 import { CloudAccountClient } from './cloud.js?v=3';
-import { UIController } from './ui.js?v=26';
+import { UIController } from './ui.js?v=27';
 
 function boot() {
   const isStandalone =

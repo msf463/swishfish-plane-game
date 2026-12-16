@@ -13,8 +13,8 @@ import {
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
   THEMES,
-} from './constants.js?v=9';
-import { GameRenderer } from './renderer.js?v=19';
+} from './constants.js?v=10';
+import { GameRenderer } from './renderer.js?v=20';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -1140,7 +1140,7 @@ export class UIController {
     this.currentScreen = 'gameover';
     this.lastGameOver = res;
     const isCloud = res.reason === 'cloud';
-    const inSpace = Boolean(res.inSpace || (res.score || 0) >= SPACE_WORLD_SCORE);
+    const inSpace = typeof res.inSpace === 'boolean' ? res.inSpace : (res.score || 0) >= SPACE_WORLD_SCORE;
     const isXmas = this.storage.isChristmasActive();
     const isRetro = this.storage.isRetroActive();
     const cause = res.cause || res.reason;
