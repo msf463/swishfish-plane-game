@@ -163,6 +163,164 @@ function isGhostPilotRow(p) {
   );
 }
 
+function consolidatePilots(rawPilots) {
+  const list = Array.isArray(rawPilots) ? rawPilots : [];
+  const ghosts = [];
+  const groups = new Map();
+
+  for (const p of list) {
+    if (isGhostPilotRow(p)) {
+      ghosts.push(p);
+      continue;
+    }
+    const cleanName = String(p.name || '').trim();
+    const hasRealName = cleanName.length > 0 && cleanName.toLowerCase() !== 'guest pilot';
+    const key = hasRealName
+      ? `name:${cleanName.toLowerCase()}`
+      : p.device_fp
+      ? `fp:${p.device_fp}`
+      : `id:${p.id}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+
+  const merged = [];
+  let duplicateRowsCount = 0;
+
+  for (const rows of groups.values()) {
+    if (rows.length === 1) {
+      merged.push({ ...rows[0], _mergedCount: 1, _mergedIds: [rows[0].id] });
+      continue;
+    }
+    duplicateRowsCount += rows.length - 1;
+
+    // Sort primary first: PIN-claimed > highest best_score > most games > most recently updated
+    const sorted = [...rows].sort((a, b) => {
+      if (Boolean(b.has_pin) !== Boolean(a.has_pin)) return b.has_pin ? 1 : -1;
+      const scoreDiff = (Number(b.best_score) || 0) - (Number(a.best_score) || 0);
+      if (scoreDiff !== 0) return scoreDiff;
+      const gDiff = (Number(b.games_played) || 0) - (Number(a.games_played) || 0);
+      if (gDiff !== 0) return gDiff;
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    });
+
+    const primary = sorted[0];
+    const ownedCharacters = { ...(primary.owned_characters || { Plane: true }) };
+    const upgrades = { ...(primary.upgrades || {}) };
+    const dailyStats = {};
+    let gamesPlayed = Number(primary.games_played) || 0;
+    let playTimeSec = Number(primary.play_time_sec) || 0;
+    let flightTimeSec = Number(primary.flight_time_sec) || 0;
+    let bestScore = Number(primary.best_score) || 0;
+    let bestClouds = Number(primary.best_clouds) || 0;
+    let lifetimeTokens = Number(primary.lifetime_tokens) || 0;
+    let purchasesCount = Number(primary.purchases_count) || 0;
+    let trophiesCount = Number(primary.trophies_count) || 0;
+    let christmasOwned = Boolean(primary.christmas_owned);
+    let christmasEnabled = Boolean(primary.christmas_enabled);
+    let retroOwned = Boolean(primary.retro_owned);
+    let retroEnabled = Boolean(primary.retro_enabled);
+    let spaceUnlocked = Boolean(primary.space_unlocked);
+    let tutorialCompleted = Boolean(primary.tutorial_completed);
+    let createdAt = primary.created_at;
+    let updatedAt = primary.updated_at;
+
+    const addDaily = (ds, mode = 'sum') => {
+      if (!ds || typeof ds !== 'object') return;
+      for (const [day, val] of Object.entries(ds)) {
+        if (!val || typeof val !== 'object') continue;
+        const cur = dailyStats[day] || { g: 0, p: 0, f: 0 };
+        const g = Number(val.g) || 0;
+        const pSec = Number(val.p) || 0;
+        const fSec = Number(val.f) || 0;
+        dailyStats[day] =
+          mode === 'max'
+            ? { g: Math.max(cur.g, g), p: Math.max(cur.p, pSec), f: Math.max(cur.f, fSec) }
+            : { g: cur.g + g, p: cur.p + pSec, f: cur.f + fSec };
+      }
+    };
+    addDaily(primary.daily_stats, 'sum');
+
+    for (let i = 1; i < sorted.length; i++) {
+      const r = sorted[i];
+      const rGames = Number(r.games_played) || 0;
+      const rScore = Number(r.best_score) || 0;
+      const rPlay = Number(r.play_time_sec) || 0;
+      const rFlight = Number(r.flight_time_sec) || 0;
+
+      // Avoid double-summing if a secondary row is an exact snapshot clone of the primary row
+      const looksLikeClone =
+        rGames > 0 &&
+        rScore > 0 &&
+        rGames === (Number(primary.games_played) || 0) &&
+        rScore === (Number(primary.best_score) || 0);
+
+      if (!looksLikeClone) {
+        gamesPlayed += rGames;
+        playTimeSec += rPlay;
+        flightTimeSec += rFlight;
+        purchasesCount += Number(r.purchases_count) || 0;
+        addDaily(r.daily_stats, 'sum');
+      } else {
+        playTimeSec = Math.max(playTimeSec, rPlay);
+        flightTimeSec = Math.max(flightTimeSec, rFlight);
+        addDaily(r.daily_stats, 'max');
+      }
+
+      bestScore = Math.max(bestScore, rScore);
+      bestClouds = Math.max(bestClouds, Number(r.best_clouds) || 0);
+      lifetimeTokens = Math.max(lifetimeTokens, Number(r.lifetime_tokens) || 0);
+      trophiesCount = Math.max(trophiesCount, Number(r.trophies_count) || 0);
+      christmasOwned = christmasOwned || Boolean(r.christmas_owned);
+      christmasEnabled = christmasEnabled || Boolean(r.christmas_enabled);
+      retroOwned = retroOwned || Boolean(r.retro_owned);
+      retroEnabled = retroEnabled || Boolean(r.retro_enabled);
+      spaceUnlocked = spaceUnlocked || Boolean(r.space_unlocked);
+      tutorialCompleted = tutorialCompleted || Boolean(r.tutorial_completed);
+
+      for (const [ch, owned] of Object.entries(r.owned_characters || {})) {
+        if (owned) ownedCharacters[ch] = true;
+      }
+      for (const [u, lvl] of Object.entries(r.upgrades || {})) {
+        upgrades[u] = Math.max(Number(upgrades[u]) || 0, Number(lvl) || 0);
+      }
+      if (r.created_at && (!createdAt || new Date(r.created_at) < new Date(createdAt))) {
+        createdAt = r.created_at;
+      }
+      if (r.updated_at && (!updatedAt || new Date(r.updated_at) > new Date(updatedAt))) {
+        updatedAt = r.updated_at;
+      }
+    }
+
+    merged.push({
+      ...primary,
+      games_played: gamesPlayed,
+      play_time_sec: playTimeSec,
+      flight_time_sec: flightTimeSec,
+      best_score: bestScore,
+      best_clouds: bestClouds,
+      lifetime_tokens: lifetimeTokens,
+      purchases_count: purchasesCount,
+      trophies_count: trophiesCount,
+      owned_characters: ownedCharacters,
+      upgrades,
+      daily_stats: dailyStats,
+      christmas_owned: christmasOwned,
+      christmas_enabled: christmasEnabled,
+      retro_owned: retroOwned,
+      retro_enabled: retroEnabled,
+      space_unlocked: spaceUnlocked,
+      tutorial_completed: tutorialCompleted,
+      created_at: createdAt,
+      updated_at: updatedAt,
+      _mergedCount: sorted.length,
+      _mergedIds: sorted.map((r) => r.id),
+    });
+  }
+
+  return { merged, ghosts, duplicateRowsCount };
+}
+
 class AdminPortal {
   constructor() {
     this.token = this._loadToken();
@@ -173,6 +331,8 @@ class AdminPortal {
     this.pilotSearch = '';
     this.showGhosts = false;
     this.data = null;
+    this._consolidated = { merged: [], ghosts: [], duplicateRowsCount: 0 };
+    this._renderedPilots = [];
     this.confirmDeleteId = null;
     this.confirmDeletePilotId = null;
     this.activeModalPilot = null;
@@ -341,7 +501,9 @@ class AdminPortal {
     const onPilotPick = (e) => {
       const row = e.target.closest('[data-pilot-id]');
       if (!row || !this.data) return;
-      const pilot = (this.data.pilots || []).find((p) => String(p.id) === row.dataset.pilotId);
+      const pilot =
+        (this._renderedPilots || []).find((p) => String(p.id) === row.dataset.pilotId) ||
+        (this.data.pilots || []).find((p) => String(p.id) === row.dataset.pilotId);
       if (pilot) this._openPilotModal(pilot);
     };
     this.el.pilotsTableBody.addEventListener('click', onPilotPick);
@@ -516,6 +678,7 @@ class AdminPortal {
 
   _renderAll() {
     if (!this.data) return;
+    this._consolidated = consolidatePilots(this.data.pilots || []);
     const updatedAt = this.data.generated_at ? new Date(this.data.generated_at) : new Date();
     this.el.lastUpdatedLabel.textContent = `Updated ${updatedAt.toLocaleTimeString([], {
       hour: '2-digit',
@@ -532,13 +695,23 @@ class AdminPortal {
 
   _renderKpis() {
     const s = this.data.summary || {};
-    const pilots = Array.isArray(this.data.pilots) ? this.data.pilots : [];
-    const clientGhosts = pilots.filter((p) => isGhostPilotRow(p)).length;
-    const hasServerDedupe = typeof s.ghost_guest_count === 'number';
+    const merged = this._consolidated?.merged || [];
+    const now = Date.now();
+    const cut24h = now - 86400000;
+    const cut7d = now - 7 * 86400000;
 
-    const totalPilots = hasServerDedupe
-      ? Number(s.total_pilots) || 0
-      : Math.max(0, (Number(s.total_pilots) || 0) - clientGhosts);
+    // Use consolidated unique pilots so duplicate same-name sessions (e.g. repeat "Harrison" rows) never double-count!
+    const totalPilots = merged.length > 0 ? merged.length : Number(s.total_pilots) || 0;
+    const active24h = merged.length > 0
+      ? merged.filter((p) => new Date(p.updated_at).getTime() >= cut24h).length
+      : Number(s.active_24h) || 0;
+    const active7d = merged.length > 0
+      ? merged.filter((p) => new Date(p.updated_at).getTime() >= cut7d).length
+      : Number(s.active_7d) || 0;
+    const pinPilots = merged.length > 0
+      ? merged.filter((p) => p.has_pin).length
+      : Number(s.pin_pilots) || 0;
+
     const totalGames = Number(s.total_games) || 0;
     const totalPlaySec = Number(s.total_play_sec) || 0;
     const totalFlightSec = Number(s.total_flight_sec) || 0;
@@ -556,9 +729,7 @@ class AdminPortal {
     )} · Avg: ${formatDuration(avgPlaySec)}`;
 
     this.el.kpiPilots.textContent = totalPilots.toLocaleString();
-    this.el.kpiPilotsSub.textContent = `24h: ${Number(s.active_24h) || 0} · 7d: ${
-      Number(s.active_7d) || 0
-    } · PIN: ${Number(s.pin_pilots) || 0}`;
+    this.el.kpiPilotsSub.textContent = `24h: ${active24h} · 7d: ${active7d} · PIN: ${pinPilots}`;
 
     this.el.kpiHighScore.textContent = (Number(s.top_score) || 0).toLocaleString();
     this.el.kpiHighScoreSub.textContent = `${s.top_pilot || '—'} · Avg: ${(
@@ -768,18 +939,11 @@ class AdminPortal {
   }
 
   _getFilteredPilots() {
-    const pilots = Array.isArray(this.data?.pilots) ? this.data.pilots : [];
+    const raw = Array.isArray(this.data?.pilots) ? this.data.pilots : [];
+    const base = this.showGhosts ? raw : this._consolidated?.merged || [];
     const cutoff7d = Date.now() - 7 * 86400000;
 
-    // Deduplicate same-device unnamed guests in the view unless Show Ghosts is enabled
-    const seenFp = new Set();
-    const filtered = pilots.filter((p) => {
-      const ghost = isGhostPilotRow(p);
-      if (!this.showGhosts && ghost) return false;
-      if (!this.showGhosts && !p.has_pin && p.name === 'Guest Pilot' && p.device_fp) {
-        if (seenFp.has(p.device_fp)) return false;
-        seenFp.add(p.device_fp);
-      }
+    const filtered = base.filter((p) => {
       if (this.pilotSearch && !String(p.name || '').toLowerCase().includes(this.pilotSearch)) return false;
       if (this.pilotFilter === 'active7d') {
         const ts = new Date(p.updated_at).getTime();
@@ -811,12 +975,9 @@ class AdminPortal {
 
   _updateGhostBanner() {
     if (!this.el.ghostBanner) return;
-    const pilots = Array.isArray(this.data?.pilots) ? this.data.pilots : [];
     const s = this.data?.summary || {};
-    const ghosts = typeof s.ghost_guest_count === 'number'
-      ? Number(s.ghost_guest_count) || 0
-      : pilots.filter((p) => isGhostPilotRow(p)).length;
-    const dupes = Number(s.duplicate_guest_count) || 0;
+    const ghosts = Math.max(Number(s.ghost_guest_count) || 0, this._consolidated?.ghosts?.length || 0);
+    const dupes = Math.max(Number(s.duplicate_guest_count) || 0, this._consolidated?.duplicateRowsCount || 0);
     const totalNoise = ghosts + dupes;
 
     if (totalNoise <= 0) {
@@ -825,10 +986,10 @@ class AdminPortal {
     }
 
     const parts = [];
-    if (ghosts > 0) parts.push(`${ghosts} empty 0-game guest ${ghosts === 1 ? 'visit' : 'visits'}`);
-    if (dupes > 0) parts.push(`${dupes} duplicate same-device ${dupes === 1 ? 'guest' : 'guests'}`);
-    this.el.ghostBannerText.innerHTML = `<strong>Guest Dedupe Active:</strong> Filtered ${parts.join(' &amp; ')} from pilot counts.`;
-    this.el.toggleGhostsBtn.textContent = this.showGhosts ? 'Hide Ghosts' : `Show All (${totalNoise})`;
+    if (ghosts > 0) parts.push(`${ghosts} empty 0-game ${ghosts === 1 ? 'visit' : 'visits'}`);
+    if (dupes > 0) parts.push(`${dupes} duplicate repeat ${dupes === 1 ? 'session' : 'sessions'}`);
+    this.el.ghostBannerText.innerHTML = `<strong>Auto-Dedupe Active:</strong> Combined ${parts.join(' &amp; ')} so each player counts once.`;
+    this.el.toggleGhostsBtn.textContent = this.showGhosts ? 'Combined View' : `Raw Rows (+${totalNoise})`;
     this.el.ghostBanner.classList.remove('adm-hidden');
   }
 
@@ -840,6 +1001,9 @@ class AdminPortal {
         : ghost
         ? `<span class="adm-badge adm-badge-warn">0-Game Ghost</span>`
         : `<span class="adm-badge adm-badge-guest">Guest</span>`,
+      p._mergedCount > 1
+        ? `<span class="adm-badge adm-badge-guest" title="Combined from ${p._mergedCount} repeat device sessions">×${p._mergedCount}</span>`
+        : '',
       p.christmas_owned ? `<span class="adm-badge adm-badge-xmas">${p.christmas_enabled ? '🎄 ON' : '🎄'}</span>` : '',
       p.retro_owned ? `<span class="adm-badge adm-badge-retro">${p.retro_enabled ? '🕹️ ON' : '🕹️'}</span>` : '',
       p.space_unlocked ? `<span class="adm-badge adm-badge-space">🚀</span>` : '',
@@ -849,6 +1013,7 @@ class AdminPortal {
   _renderPilotsTable() {
     this._updateGhostBanner();
     const list = this._getFilteredPilots();
+    this._renderedPilots = list;
     this.el.pilotsCountBadge.textContent = list.length.toLocaleString();
 
     if (!list.length) {

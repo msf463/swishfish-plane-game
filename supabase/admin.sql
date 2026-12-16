@@ -392,8 +392,36 @@ begin
     using ranked_dupes rd
     where s.id = rd.id and rd.rn > 1
     returning s.id
+  ),
+  -- Step 3: Deduplicate duplicate un-PINned rows sharing the same pilot name (e.g. repeat Fire sessions as "Harrison")
+  -- Keeps the PIN-claimed account (if any), or the highest-score/newest row; never deletes a PIN-claimed row!
+  ranked_named as (
+    select
+      s.id,
+      (s.pin_hash is not null and length(s.pin_hash) > 0) as has_pin,
+      row_number() over (
+        partition by lower(coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), '')))
+        order by
+          (s.pin_hash is not null and length(s.pin_hash) > 0) desc,
+          greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) desc,
+          public.sf_safe_int(s.save_data->>'gamesPlayed') desc,
+          s.updated_at desc
+      ) as rn
+    from public.swishfish_saves s
+    where coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), '')) is not null
+      and lower(coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), ''))) <> 'guest pilot'
+  ),
+  removed_named as (
+    delete from public.swishfish_saves s
+    using ranked_named rn_tbl
+    where s.id = rn_tbl.id
+      and rn_tbl.rn > 1
+      and not rn_tbl.has_pin
+    returning s.id
   )
-  select count(*)::integer into v_dupes_deleted from removed_dupes;
+  select
+    (select count(*)::integer from removed_dupes) + (select count(*)::integer from removed_named)
+  into v_dupes_deleted;
 
   return jsonb_build_object(
     'ok', true,
@@ -500,7 +528,7 @@ begin
 end;
 $$;
 
--- 8. RPC: Full Admin Analytics Dashboard Payload (with Ghost-Guest Filtering & Same-Device Deduplication)
+-- 8. RPC: Full Admin Analytics Dashboard Payload (with Ghost-Guest Filtering & Same-Name / Same-Device Deduplication)
 create or replace function public.sf_admin_dashboard(
   p_session_token text,
   p_days integer default 30
@@ -524,7 +552,7 @@ begin
     return jsonb_build_object('ok', false, 'unauthorized', true, 'error', 'Session expired. Please sign in again.');
   end if;
 
-  -- A. Summary KPIs (filters empty 0-game bounce ghosts & deduplicates repeat same-device guests)
+  -- A. Summary KPIs (filters empty 0-game bounce ghosts & deduplicates same-name + same-device repeat sessions)
   with raw_parsed as (
     select
       s.id,
@@ -568,7 +596,7 @@ begin
         and rp.flight_time_sec = 0
       ) as is_ghost,
       case
-        when rp.has_pin or rp.has_name then 'id:' || rp.id::text
+        when rp.has_name and lower(rp.pilot_name) <> 'guest pilot' then 'name:' || lower(rp.pilot_name)
         when rp.device_fp is not null then 'fp:' || rp.device_fp
         else 'id:' || rp.id::text
       end as unique_pilot_key
@@ -696,10 +724,9 @@ begin
       s.updated_at,
       s.save_data,
       case
-        when (s.pin_hash is not null and length(s.pin_hash) > 0)
-          or nullif(trim(coalesce(s.username, '')), '') is not null
-          or nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is not null
-          then 'id:' || s.id::text
+        when coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), '')) is not null
+          and lower(coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), ''))) <> 'guest pilot'
+          then 'name:' || lower(coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), '')))
         when nullif(trim(coalesce(s.save_data->>'deviceFp', '')), '') is not null
           then 'fp:' || trim(s.save_data->>'deviceFp')
         else 'id:' || s.id::text
