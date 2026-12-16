@@ -8,7 +8,7 @@
   <title>SwishFish Command Center — Admin Analytics</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="admin.css?v=1" />
+  <link rel="stylesheet" href="admin.css?v=2" />
 </head>
 <body>
   <div class="adm-bg-glow" aria-hidden="true"></div>
@@ -87,7 +87,7 @@
     <header class="adm-topbar">
       <div class="adm-topbar-left">
         <img src="assets/icons/icon-192.png" alt="SwishFish" class="adm-top-icon" />
-        <div>
+        <div class="adm-top-meta">
           <div class="adm-top-title-row">
             <h1 class="adm-top-title">SwishFish Admin</h1>
             <span id="livePill" class="adm-live-pill">LIVE</span>
@@ -97,16 +97,18 @@
       </div>
 
       <div class="adm-topbar-right">
-        <div class="adm-seg" role="group" aria-label="Time range">
+        <div class="adm-seg adm-range-seg" role="group" aria-label="Time range">
           <button type="button" class="adm-seg-btn" data-days="7">7D</button>
           <button type="button" class="adm-seg-btn" data-days="14">14D</button>
           <button type="button" class="adm-seg-btn active" data-days="30">30D</button>
           <button type="button" class="adm-seg-btn" data-days="90">90D</button>
         </div>
-        <button type="button" id="refreshBtn" class="adm-btn adm-btn-secondary adm-btn-sm">Refresh</button>
-        <button type="button" id="exportCsvBtn" class="adm-btn adm-btn-ghost adm-btn-sm">Export CSV</button>
-        <button type="button" id="openPwModalBtn" class="adm-btn adm-btn-ghost adm-btn-sm">Password</button>
-        <button type="button" id="logoutBtn" class="adm-btn adm-btn-danger adm-btn-sm">Sign Out</button>
+        <div class="adm-topbar-actions">
+          <button type="button" id="refreshBtn" class="adm-btn adm-btn-secondary adm-btn-sm">Refresh</button>
+          <button type="button" id="exportCsvBtn" class="adm-btn adm-btn-ghost adm-btn-sm">CSV</button>
+          <button type="button" id="openPwModalBtn" class="adm-btn adm-btn-ghost adm-btn-sm">Password</button>
+          <button type="button" id="logoutBtn" class="adm-btn adm-btn-danger adm-btn-sm">Sign Out</button>
+        </div>
       </div>
     </header>
 
@@ -115,7 +117,7 @@
       <section class="adm-kpi-grid" aria-label="Key metrics">
         <article class="adm-card adm-kpi-card">
           <div class="adm-kpi-head">
-            <span class="adm-kpi-label">Total Games Played</span>
+            <span class="adm-kpi-label">Games Played</span>
             <span class="adm-kpi-dot adm-dot-sky"></span>
           </div>
           <div id="kpiGames" class="adm-kpi-val">—</div>
@@ -124,7 +126,7 @@
 
         <article class="adm-card adm-kpi-card">
           <div class="adm-kpi-head">
-            <span class="adm-kpi-label">Total Time Spent</span>
+            <span class="adm-kpi-label">Time Spent</span>
             <span class="adm-kpi-dot adm-dot-gold"></span>
           </div>
           <div id="kpiTime" class="adm-kpi-val">—</div>
@@ -133,7 +135,7 @@
 
         <article class="adm-card adm-kpi-card">
           <div class="adm-kpi-head">
-            <span class="adm-kpi-label">Total Pilots</span>
+            <span class="adm-kpi-label">Unique Pilots</span>
             <span class="adm-kpi-dot adm-dot-emerald"></span>
           </div>
           <div id="kpiPilots" class="adm-kpi-val">—</div>
@@ -142,7 +144,7 @@
 
         <article class="adm-card adm-kpi-card">
           <div class="adm-kpi-head">
-            <span class="adm-kpi-label">All-Time High Score</span>
+            <span class="adm-kpi-label">High Score</span>
             <span class="adm-kpi-dot adm-dot-coral"></span>
           </div>
           <div id="kpiHighScore" class="adm-kpi-val">—</div>
@@ -158,7 +160,7 @@
               <h2 class="adm-card-title">Daily Activity</h2>
               <p id="chartSubtitle" class="adm-card-sub">Games played &amp; active time per day (UTC)</p>
             </div>
-            <div class="adm-seg adm-seg-sm" role="group" aria-label="Chart metric">
+            <div class="adm-seg adm-seg-sm adm-metric-seg" role="group" aria-label="Chart metric">
               <button type="button" class="adm-seg-btn active" data-metric="games">Games</button>
               <button type="button" class="adm-seg-btn" data-metric="play_min">Minutes</button>
               <button type="button" class="adm-seg-btn" data-metric="active_pilots">Pilots</button>
@@ -168,12 +170,12 @@
 
           <div class="adm-chart-summary-row">
             <div id="chartTotalChip" class="adm-chip">Total: —</div>
-            <div id="chartPeakChip" class="adm-chip">Peak Day: —</div>
-            <div id="chartAvgChip" class="adm-chip">Daily Avg: —</div>
+            <div id="chartPeakChip" class="adm-chip">Peak: —</div>
+            <div id="chartAvgChip" class="adm-chip">Avg: —</div>
           </div>
 
           <div id="chartContainer" class="adm-chart-box"></div>
-          <div id="chartHoverBar" class="adm-chart-hover">Hover or tap any bar to inspect a day</div>
+          <div id="chartHoverBar" class="adm-chart-hover">Tap any bar to inspect a day</div>
         </article>
 
         <article class="adm-card adm-side-card">
@@ -194,7 +196,7 @@
         <div class="adm-table-head">
           <div>
             <h2 class="adm-card-title">Pilots Directory <span id="pilotsCountBadge" class="adm-count-pill">0</span></h2>
-            <p class="adm-card-sub">Click any pilot to inspect daily play history, fleet unlocks, and upgrade tiers</p>
+            <p class="adm-card-sub">Tap any pilot to inspect play history, fleet, and upgrades</p>
           </div>
           <div class="adm-controls-row">
             <input id="pilotSearch" class="adm-input adm-input-sm" type="search" placeholder="Search pilot name..." />
@@ -210,15 +212,26 @@
           </div>
         </div>
 
+        <!-- Auto-shown when 0-game bounce ghosts or duplicate same-device guest rows are detected -->
+        <div id="ghostBanner" class="adm-dedupe-banner adm-hidden">
+          <div id="ghostBannerText" class="adm-dedupe-text"></div>
+          <div class="adm-dedupe-actions">
+            <button type="button" id="toggleGhostsBtn" class="adm-btn adm-btn-ghost adm-btn-xs">Show Ghosts</button>
+            <button type="button" id="cleanupGuestsBtn" class="adm-btn adm-btn-secondary adm-btn-xs">Clean Up DB</button>
+          </div>
+        </div>
+
         <div class="adm-filter-row" id="pilotFilterRow">
           <button type="button" class="adm-filter-chip active" data-filter="all">All Pilots</button>
           <button type="button" class="adm-filter-chip" data-filter="active7d">Active 7d</button>
           <button type="button" class="adm-filter-chip" data-filter="pin">PIN Accounts</button>
-          <button type="button" class="adm-filter-chip" data-filter="xmas">Christmas Theme</button>
+          <button type="button" class="adm-filter-chip" data-filter="xmas">Christmas</button>
+          <button type="button" class="adm-filter-chip" data-filter="retro">8-Bit Retro</button>
           <button type="button" class="adm-filter-chip" data-filter="space">Outer Space</button>
         </div>
 
-        <div class="adm-table-wrap">
+        <!-- Desktop table -->
+        <div class="adm-table-wrap adm-desktop-only">
           <table class="adm-table">
             <thead>
               <tr>
@@ -237,18 +250,21 @@
             </tbody>
           </table>
         </div>
+
+        <!-- Mobile native card list (zero sideways scroll) -->
+        <div id="pilotsCardList" class="adm-mobile-list adm-mobile-only"></div>
       </section>
 
       <!-- RECENT LEADERBOARD FLIGHTS -->
       <section class="adm-card adm-table-card">
         <div class="adm-table-head">
           <div>
-            <h2 class="adm-card-title">Recent Leaderboard Flights <span id="runsCountBadge" class="adm-count-pill">0</span></h2>
-            <p class="adm-card-sub">Latest submitted runs on the public SwishFish leaderboard</p>
+            <h2 class="adm-card-title">Recent Flights <span id="runsCountBadge" class="adm-count-pill">0</span></h2>
+            <p class="adm-card-sub">Latest submitted runs on the public leaderboard</p>
           </div>
         </div>
 
-        <div class="adm-table-wrap">
+        <div class="adm-table-wrap adm-desktop-only">
           <table class="adm-table">
             <thead>
               <tr>
@@ -266,6 +282,8 @@
             </tbody>
           </table>
         </div>
+
+        <div id="runsCardList" class="adm-mobile-list adm-mobile-only"></div>
       </section>
     </main>
   </div>
@@ -313,6 +331,6 @@
   <!-- TOAST -->
   <div id="admToast" class="adm-toast adm-hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="src/admin.js?v=1"></script>
+  <script type="module" src="src/admin.js?v=2"></script>
 </body>
 </html>

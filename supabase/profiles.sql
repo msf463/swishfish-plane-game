@@ -199,6 +199,13 @@ begin
   if found then
     -- Existing claimed username: verify PIN!
     if v_existing.pin_hash is not null and v_existing.pin_hash = extensions.crypt(v_pin, v_existing.pin_hash) then
+      -- Clean up any temporary un-PINned guest row created on this device before signing in
+      if v_secret <> v_existing.device_secret then
+        delete from public.swishfish_saves
+        where device_secret = v_secret
+          and pin_hash is null;
+      end if;
+
       return jsonb_build_object(
         'ok', true,
         'mode', 'login',

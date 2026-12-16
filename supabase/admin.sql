@@ -316,7 +316,191 @@ begin
 end;
 $$;
 
--- 8. RPC: Full Admin Analytics Dashboard Payload
+-- 7b. RPC: Delete a single Pilot Save Row (useful for pruning stray guest/test rows)
+create or replace function public.sf_admin_delete_pilot(
+  p_session_token text,
+  p_pilot_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.sf_admin_verify_session(p_session_token) then
+    return jsonb_build_object('ok', false, 'unauthorized', true, 'error', 'Session expired. Please sign in again.');
+  end if;
+
+  delete from public.swishfish_saves where id = p_pilot_id;
+  return jsonb_build_object('ok', true, 'deleted', found);
+end;
+$$;
+
+-- 7c. RPC: Clean Up Empty Ghost Guests & Duplicate Same-Device Guest Rows
+create or replace function public.sf_admin_cleanup_guests(
+  p_session_token text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_ghosts_deleted integer := 0;
+  v_dupes_deleted integer := 0;
+begin
+  if not public.sf_admin_verify_session(p_session_token) then
+    return jsonb_build_object('ok', false, 'unauthorized', true, 'error', 'Session expired. Please sign in again.');
+  end if;
+
+  -- Step 1: Delete empty 0-game bounce/pre-login ghost guest rows (no PIN, no username, zero progress)
+  with removed_ghosts as (
+    delete from public.swishfish_saves s
+    where (s.pin_hash is null or length(s.pin_hash) = 0)
+      and nullif(trim(coalesce(s.username, '')), '') is null
+      and nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is null
+      and public.sf_safe_int(s.save_data->>'gamesPlayed') = 0
+      and greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) = 0
+      and greatest(s.tokens, public.sf_safe_int(s.save_data->>'tokens')) = 0
+      and public.sf_safe_int(s.save_data->>'lifetimeTokens') = 0
+      and public.sf_safe_int(s.save_data->>'purchasesCount') = 0
+      and public.sf_safe_int(s.save_data->>'flightTimeSec') = 0
+    returning s.id
+  )
+  select count(*)::integer into v_ghosts_deleted from removed_ghosts;
+
+  -- Step 2: Deduplicate un-PINned unnamed guest rows sharing the exact same deviceFp (keep richest/newest)
+  with ranked_dupes as (
+    select
+      s.id,
+      row_number() over (
+        partition by nullif(trim(coalesce(s.save_data->>'deviceFp', '')), '')
+        order by
+          public.sf_safe_int(s.save_data->>'gamesPlayed') desc,
+          greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) desc,
+          greatest(s.tokens, public.sf_safe_int(s.save_data->>'tokens')) desc,
+          s.updated_at desc
+      ) as rn
+    from public.swishfish_saves s
+    where (s.pin_hash is null or length(s.pin_hash) = 0)
+      and nullif(trim(coalesce(s.username, '')), '') is null
+      and nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is null
+      and nullif(trim(coalesce(s.save_data->>'deviceFp', '')), '') is not null
+  ),
+  removed_dupes as (
+    delete from public.swishfish_saves s
+    using ranked_dupes rd
+    where s.id = rd.id and rd.rn > 1
+    returning s.id
+  )
+  select count(*)::integer into v_dupes_deleted from removed_dupes;
+
+  return jsonb_build_object(
+    'ok', true,
+    'ghosts_deleted', v_ghosts_deleted,
+    'dupes_deleted', v_dupes_deleted,
+    'total_deleted', v_ghosts_deleted + v_dupes_deleted
+  );
+end;
+$$;
+
+-- 7d. Upgrade sf_claim_or_login so signing into an existing PIN account auto-deletes the temporary orphan guest row
+create or replace function public.sf_claim_or_login(
+  p_username text,
+  p_pin text,
+  p_device_secret text,
+  p_save_data jsonb default '{}'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uname text := left(trim(coalesce(p_username, '')), 16);
+  v_key text := lower(v_uname);
+  v_pin text := trim(coalesce(p_pin, ''));
+  v_secret text := trim(coalesce(p_device_secret, ''));
+  v_existing public.swishfish_saves%rowtype;
+  v_now timestamptz := now();
+  v_tokens integer := greatest(0, coalesce((p_save_data->>'tokens')::integer, 0));
+  v_best_score integer := greatest(0, coalesce((p_save_data->>'bestScore')::integer, 0));
+  v_best_clouds integer := greatest(0, coalesce((p_save_data->>'bestClouds')::integer, 0));
+begin
+  if length(v_uname) < 2 or length(v_uname) > 16 then
+    return jsonb_build_object('ok', false, 'error', 'Username must be 2–16 characters.');
+  end if;
+
+  if v_pin !~ '^[0-9]{4,6}$' then
+    return jsonb_build_object('ok', false, 'error', 'PIN must be 4–6 digits (numbers only).');
+  end if;
+
+  if length(v_secret) < 16 or length(v_secret) > 128 then
+    return jsonb_build_object('ok', false, 'error', 'Invalid device token.');
+  end if;
+
+  select * into v_existing
+  from public.swishfish_saves
+  where username_key = v_key
+  limit 1;
+
+  if found then
+    if v_existing.pin_hash is not null and v_existing.pin_hash = extensions.crypt(v_pin, v_existing.pin_hash) then
+      -- Auto-remove any temporary un-PINned guest row created before signing in
+      if v_secret <> v_existing.device_secret then
+        delete from public.swishfish_saves
+        where device_secret = v_secret
+          and pin_hash is null;
+      end if;
+
+      return jsonb_build_object(
+        'ok', true,
+        'mode', 'login',
+        'device_secret', v_existing.device_secret,
+        'username', v_existing.username,
+        'has_pin', true,
+        'save_data', v_existing.save_data,
+        'updated_at', v_existing.updated_at
+      );
+    else
+      return jsonb_build_object(
+        'ok', false,
+        'error', 'That username is already taken, or the PIN is incorrect.'
+      );
+    end if;
+  end if;
+
+  insert into public.swishfish_saves (
+    device_secret, username, username_key, pin_hash,
+    tokens, best_score, best_clouds, save_data, updated_at
+  )
+  values (
+    v_secret, v_uname, v_key, extensions.crypt(v_pin, extensions.gen_salt('bf')),
+    v_tokens, v_best_score, v_best_clouds, coalesce(p_save_data, '{}'::jsonb), v_now
+  )
+  on conflict (device_secret) do update set
+    username = v_uname,
+    username_key = v_key,
+    pin_hash = extensions.crypt(v_pin, extensions.gen_salt('bf')),
+    tokens = greatest(public.swishfish_saves.tokens, v_tokens),
+    best_score = greatest(public.swishfish_saves.best_score, v_best_score),
+    best_clouds = greatest(public.swishfish_saves.best_clouds, v_best_clouds),
+    save_data = coalesce(p_save_data, '{}'::jsonb),
+    updated_at = v_now;
+
+  return jsonb_build_object(
+    'ok', true,
+    'mode', 'created',
+    'device_secret', v_secret,
+    'username', v_uname,
+    'has_pin', true,
+    'save_data', coalesce(p_save_data, '{}'::jsonb),
+    'updated_at', v_now
+  );
+end;
+$$;
+
+-- 8. RPC: Full Admin Analytics Dashboard Payload (with Ghost-Guest Filtering & Same-Device Deduplication)
 create or replace function public.sf_admin_dashboard(
   p_session_token text,
   p_days integer default 30
@@ -340,12 +524,14 @@ begin
     return jsonb_build_object('ok', false, 'unauthorized', true, 'error', 'Session expired. Please sign in again.');
   end if;
 
-  -- A. Summary KPIs
-  with saves_parsed as (
+  -- A. Summary KPIs (filters empty 0-game bounce ghosts & deduplicates repeat same-device guests)
+  with raw_parsed as (
     select
       s.id,
       coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), ''), 'Guest Pilot') as pilot_name,
+      (nullif(trim(coalesce(s.username, '')), '') is not null or nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is not null) as has_name,
       (s.pin_hash is not null and length(s.pin_hash) > 0) as has_pin,
+      nullif(trim(coalesce(s.save_data->>'deviceFp', '')), '') as device_fp,
       greatest(s.tokens, public.sf_safe_int(s.save_data->>'tokens')) as tokens,
       public.sf_safe_int(s.save_data->>'lifetimeTokens') as lifetime_tokens,
       greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) as best_score,
@@ -357,6 +543,8 @@ begin
       coalesce(nullif(s.save_data->>'selectedCharacter', ''), 'Plane') as selected_character,
       public.sf_safe_bool(s.save_data->>'christmasOwned') as christmas_owned,
       public.sf_safe_bool(s.save_data->>'christmasEnabled') as christmas_enabled,
+      public.sf_safe_bool(s.save_data->>'retroOwned') as retro_owned,
+      (coalesce(s.save_data->>'activeTheme', '') = 'retro') as retro_enabled,
       (public.sf_safe_bool(s.save_data->>'spaceUnlocked') or greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) >= 15000) as space_unlocked,
       public.sf_safe_bool(s.save_data->>'tutorialCompleted') as tutorial_completed,
       public.sf_safe_int(s.save_data->>'controlMode') as control_mode,
@@ -366,16 +554,39 @@ begin
       s.save_data
     from public.swishfish_saves s
   ),
+  classified as (
+    select
+      rp.*,
+      (
+        not rp.has_pin
+        and not rp.has_name
+        and rp.games_played = 0
+        and rp.best_score = 0
+        and rp.tokens = 0
+        and rp.lifetime_tokens = 0
+        and rp.purchases_count = 0
+        and rp.flight_time_sec = 0
+      ) as is_ghost,
+      case
+        when rp.has_pin or rp.has_name then 'id:' || rp.id::text
+        when rp.device_fp is not null then 'fp:' || rp.device_fp
+        else 'id:' || rp.id::text
+      end as unique_pilot_key
+    from raw_parsed rp
+  ),
+  real_pilots as (
+    select * from classified where not is_ghost
+  ),
   daily_flat as (
     select
       d.key as day_str,
       public.sf_safe_int(d.value->>'g') as g,
       public.sf_safe_int(d.value->>'p') as p,
       public.sf_safe_int(d.value->>'f') as f
-    from public.swishfish_saves s
+    from real_pilots rp
     cross join lateral jsonb_each(
-      case when jsonb_typeof(s.save_data->'dailyStats') = 'object'
-        then s.save_data->'dailyStats'
+      case when jsonb_typeof(rp.save_data->'dailyStats') = 'object'
+        then rp.save_data->'dailyStats'
         else '{}'::jsonb
       end
     ) as d(key, value)
@@ -383,7 +594,7 @@ begin
   ),
   top_holder as (
     select pilot_name, best_score
-    from saves_parsed
+    from real_pilots
     order by best_score desc, updated_at asc
     limit 1
   ),
@@ -394,15 +605,18 @@ begin
     from public.swishfish_scores
   )
   select jsonb_build_object(
-    'total_pilots', (select count(*)::integer from saves_parsed),
-    'pin_pilots', (select count(*) filter (where has_pin)::integer from saves_parsed),
-    'active_24h', (select count(*) filter (where updated_at >= now() - interval '24 hours')::integer from saves_parsed),
-    'active_7d', (select count(*) filter (where updated_at >= now() - interval '7 days')::integer from saves_parsed),
-    'active_30d', (select count(*) filter (where updated_at >= now() - interval '30 days')::integer from saves_parsed),
-    'new_7d', (select count(*) filter (where created_at >= now() - interval '7 days')::integer from saves_parsed),
-    'total_games', (select coalesce(sum(games_played), 0)::bigint from saves_parsed),
-    'total_play_sec', (select coalesce(sum(play_time_sec), 0)::bigint from saves_parsed),
-    'total_flight_sec', (select coalesce(sum(flight_time_sec), 0)::bigint from saves_parsed),
+    'total_pilots', (select count(distinct unique_pilot_key)::integer from real_pilots),
+    'raw_save_rows', (select count(*)::integer from classified),
+    'ghost_guest_count', (select count(*) filter (where is_ghost)::integer from classified),
+    'duplicate_guest_count', greatest(0, (select count(*)::integer - count(distinct unique_pilot_key)::integer from real_pilots)),
+    'pin_pilots', (select count(*) filter (where has_pin)::integer from real_pilots),
+    'active_24h', (select count(distinct unique_pilot_key) filter (where updated_at >= now() - interval '24 hours')::integer from real_pilots),
+    'active_7d', (select count(distinct unique_pilot_key) filter (where updated_at >= now() - interval '7 days')::integer from real_pilots),
+    'active_30d', (select count(distinct unique_pilot_key) filter (where updated_at >= now() - interval '30 days')::integer from real_pilots),
+    'new_7d', (select count(distinct unique_pilot_key) filter (where created_at >= now() - interval '7 days')::integer from real_pilots),
+    'total_games', (select coalesce(sum(games_played), 0)::bigint from real_pilots),
+    'total_play_sec', (select coalesce(sum(play_time_sec), 0)::bigint from real_pilots),
+    'total_flight_sec', (select coalesce(sum(flight_time_sec), 0)::bigint from real_pilots),
     'total_leaderboard_runs', (select total_runs from lb_stats),
     'games_today', (select coalesce(sum(g) filter (where day_str = v_today), 0)::bigint from daily_flat),
     'play_sec_today', (select coalesce(sum(p) filter (where day_str = v_today), 0)::bigint from daily_flat),
@@ -411,28 +625,46 @@ begin
     'play_sec_7d', (select coalesce(sum(p) filter (where day_str >= v_7d_start), 0)::bigint from daily_flat),
     'top_score', greatest(coalesce((select best_score from top_holder), 0), (select max_lb_score from lb_stats)),
     'top_pilot', coalesce((select pilot_name from top_holder), '—'),
-    'avg_best_score', coalesce((select round(avg(best_score))::integer from saves_parsed where best_score > 0), 0),
-    'total_tokens_held', (select coalesce(sum(tokens), 0)::bigint from saves_parsed),
-    'total_lifetime_tokens', (select coalesce(sum(lifetime_tokens), 0)::bigint from saves_parsed),
-    'total_purchases', (select coalesce(sum(purchases_count), 0)::bigint from saves_parsed),
-    'christmas_owned_count', (select count(*) filter (where christmas_owned)::integer from saves_parsed),
-    'christmas_active_count', (select count(*) filter (where christmas_owned and christmas_enabled)::integer from saves_parsed),
-    'space_unlocked_count', (select count(*) filter (where space_unlocked)::integer from saves_parsed),
-    'tutorial_completed_count', (select count(*) filter (where tutorial_completed)::integer from saves_parsed),
-    'auto_mode_count', (select count(*) filter (where control_mode = 0)::integer from saves_parsed),
-    'manual_mode_count', (select count(*) filter (where control_mode <> 0)::integer from saves_parsed),
-    'super_fast_count', (select count(*) filter (where speed_mode = 1)::integer from saves_parsed),
-    'fast_count', (select count(*) filter (where speed_mode <> 1)::integer from saves_parsed)
+    'avg_best_score', coalesce((select round(avg(best_score))::integer from real_pilots where best_score > 0), 0),
+    'total_tokens_held', (select coalesce(sum(tokens), 0)::bigint from real_pilots),
+    'total_lifetime_tokens', (select coalesce(sum(lifetime_tokens), 0)::bigint from real_pilots),
+    'total_purchases', (select coalesce(sum(purchases_count), 0)::bigint from real_pilots),
+    'christmas_owned_count', (select count(*) filter (where christmas_owned)::integer from real_pilots),
+    'christmas_active_count', (select count(*) filter (where christmas_owned and christmas_enabled)::integer from real_pilots),
+    'retro_owned_count', (select count(*) filter (where retro_owned)::integer from real_pilots),
+    'retro_active_count', (select count(*) filter (where retro_owned and retro_enabled)::integer from real_pilots),
+    'space_unlocked_count', (select count(*) filter (where space_unlocked)::integer from real_pilots),
+    'tutorial_completed_count', (select count(*) filter (where tutorial_completed)::integer from real_pilots),
+    'auto_mode_count', (select count(*) filter (where control_mode = 0)::integer from real_pilots),
+    'manual_mode_count', (select count(*) filter (where control_mode <> 0)::integer from real_pilots),
+    'super_fast_count', (select count(*) filter (where speed_mode = 1)::integer from real_pilots),
+    'fast_count', (select count(*) filter (where speed_mode <> 1)::integer from real_pilots)
   ) into v_summary;
 
-  -- B. Fleet Ownership & Active Selection Breakdown
-  with crafts(id, label) as (
+  -- B. Fleet Ownership & Active Selection Breakdown (excludes 0-game bounce ghosts)
+  with non_ghost as (
+    select s.*
+    from public.swishfish_saves s
+    where not (
+      (s.pin_hash is null or length(s.pin_hash) = 0)
+      and nullif(trim(coalesce(s.username, '')), '') is null
+      and nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is null
+      and public.sf_safe_int(s.save_data->>'gamesPlayed') = 0
+      and greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) = 0
+      and greatest(s.tokens, public.sf_safe_int(s.save_data->>'tokens')) = 0
+      and public.sf_safe_int(s.save_data->>'lifetimeTokens') = 0
+      and public.sf_safe_int(s.save_data->>'purchasesCount') = 0
+      and public.sf_safe_int(s.save_data->>'flightTimeSec') = 0
+    )
+  ),
+  crafts(id, label) as (
     values
       ('Plane', 'Wishe Plane'),
       ('Balloon', 'Balloon'),
       ('Unidentified', 'Unidentified UFO'),
       ('Pinkie', 'Pretty In Pink'),
-      ('Sleigh', 'Santa''s Sleigh')
+      ('Sleigh', 'Santa''s Sleigh'),
+      ('Dragon', 'Pixel Dragon')
   )
   select coalesce(jsonb_agg(
     jsonb_build_object(
@@ -440,23 +672,52 @@ begin
       'label', c.label,
       'selected_count', (
         select count(*)::integer
-        from public.swishfish_saves s
+        from non_ghost s
         where coalesce(nullif(s.save_data->>'selectedCharacter', ''), 'Plane') = c.id
       ),
       'owned_count', (
         select count(*)::integer
-        from public.swishfish_saves s
+        from non_ghost s
         where c.id = 'Plane'
            or public.sf_safe_bool(s.save_data->'ownedCharacters'->>c.id)
            or (c.id = 'Sleigh' and public.sf_safe_bool(s.save_data->>'christmasOwned'))
+           or (c.id = 'Dragon' and public.sf_safe_bool(s.save_data->>'retroOwned'))
       )
     )
   ), '[]'::jsonb)
   into v_fleet
   from crafts c;
 
-  -- C. Day-by-day Activity Series (last v_days UTC days)
-  with days as (
+  -- C. Day-by-day Activity Series (last v_days UTC days, deduplicated by unique_pilot_key)
+  with non_ghost_keys as (
+    select
+      s.id,
+      s.created_at,
+      s.updated_at,
+      s.save_data,
+      case
+        when (s.pin_hash is not null and length(s.pin_hash) > 0)
+          or nullif(trim(coalesce(s.username, '')), '') is not null
+          or nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is not null
+          then 'id:' || s.id::text
+        when nullif(trim(coalesce(s.save_data->>'deviceFp', '')), '') is not null
+          then 'fp:' || trim(s.save_data->>'deviceFp')
+        else 'id:' || s.id::text
+      end as unique_pilot_key
+    from public.swishfish_saves s
+    where not (
+      (s.pin_hash is null or length(s.pin_hash) = 0)
+      and nullif(trim(coalesce(s.username, '')), '') is null
+      and nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is null
+      and public.sf_safe_int(s.save_data->>'gamesPlayed') = 0
+      and greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) = 0
+      and greatest(s.tokens, public.sf_safe_int(s.save_data->>'tokens')) = 0
+      and public.sf_safe_int(s.save_data->>'lifetimeTokens') = 0
+      and public.sf_safe_int(s.save_data->>'purchasesCount') = 0
+      and public.sf_safe_int(s.save_data->>'flightTimeSec') = 0
+    )
+  ),
+  days as (
     select
       gs::date as day_date,
       to_char(gs::date, 'YYYY-MM-DD') as day_str
@@ -472,10 +733,10 @@ begin
       sum(public.sf_safe_int(d.value->>'g'))::integer as games,
       sum(public.sf_safe_int(d.value->>'p'))::integer as play_sec,
       sum(public.sf_safe_int(d.value->>'f'))::integer as flight_sec,
-      count(distinct s.id) filter (
+      count(distinct s.unique_pilot_key) filter (
         where public.sf_safe_int(d.value->>'g') > 0 or public.sf_safe_int(d.value->>'p') > 0
       )::integer as active_from_log
-    from public.swishfish_saves s
+    from non_ghost_keys s
     cross join lateral jsonb_each(
       case when jsonb_typeof(s.save_data->'dailyStats') = 'object'
         then s.save_data->'dailyStats'
@@ -488,16 +749,16 @@ begin
   saves_updated_by_day as (
     select
       to_char((updated_at at time zone 'utc')::date, 'YYYY-MM-DD') as day_str,
-      count(*)::integer as touched_pilots
-    from public.swishfish_saves
+      count(distinct unique_pilot_key)::integer as touched_pilots
+    from non_ghost_keys
     where updated_at >= now() - (v_days || ' days')::interval
     group by 1
   ),
   saves_created_by_day as (
     select
       to_char((created_at at time zone 'utc')::date, 'YYYY-MM-DD') as day_str,
-      count(*)::integer as new_pilots
-    from public.swishfish_saves
+      count(distinct unique_pilot_key)::integer as new_pilots
+    from non_ghost_keys
     where created_at >= now() - (v_days || ' days')::interval
     group by 1
   ),
@@ -529,7 +790,7 @@ begin
   left join saves_created_by_day sc on sc.day_str = dy.day_str
   left join lb_by_day lb on lb.day_str = dy.day_str;
 
-  -- D. Per-Pilot Directory (up to 300 most recently active pilots)
+  -- D. Per-Pilot Directory (up to 300 most recently active rows, flagged with is_ghost & device_fp)
   select coalesce(jsonb_agg(row_obj), '[]'::jsonb)
   into v_pilots
   from (
@@ -537,6 +798,18 @@ begin
       'id', s.id,
       'name', coalesce(nullif(trim(s.username), ''), nullif(trim(s.save_data->>'callsign'), ''), 'Guest Pilot'),
       'has_pin', (s.pin_hash is not null and length(s.pin_hash) > 0),
+      'device_fp', coalesce(s.save_data->>'deviceFp', ''),
+      'is_ghost', (
+        (s.pin_hash is null or length(s.pin_hash) = 0)
+        and nullif(trim(coalesce(s.username, '')), '') is null
+        and nullif(trim(coalesce(s.save_data->>'callsign', '')), '') is null
+        and public.sf_safe_int(s.save_data->>'gamesPlayed') = 0
+        and greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) = 0
+        and greatest(s.tokens, public.sf_safe_int(s.save_data->>'tokens')) = 0
+        and public.sf_safe_int(s.save_data->>'lifetimeTokens') = 0
+        and public.sf_safe_int(s.save_data->>'purchasesCount') = 0
+        and public.sf_safe_int(s.save_data->>'flightTimeSec') = 0
+      ),
       'games_played', public.sf_safe_int(s.save_data->>'gamesPlayed'),
       'play_time_sec', public.sf_safe_int(s.save_data->>'playTimeSec'),
       'flight_time_sec', public.sf_safe_int(s.save_data->>'flightTimeSec'),
@@ -555,6 +828,8 @@ begin
       end,
       'christmas_owned', public.sf_safe_bool(s.save_data->>'christmasOwned'),
       'christmas_enabled', (public.sf_safe_bool(s.save_data->>'christmasOwned') and public.sf_safe_bool(s.save_data->>'christmasEnabled')),
+      'retro_owned', public.sf_safe_bool(s.save_data->>'retroOwned'),
+      'retro_enabled', (public.sf_safe_bool(s.save_data->>'retroOwned') and coalesce(s.save_data->>'activeTheme', '') = 'retro'),
       'space_unlocked', (public.sf_safe_bool(s.save_data->>'spaceUnlocked') or greatest(s.best_score, public.sf_safe_int(s.save_data->>'bestScore')) >= 15000),
       'tutorial_completed', public.sf_safe_bool(s.save_data->>'tutorialCompleted'),
       'speed_mode', public.sf_safe_int(s.save_data->>'speedMode'),
@@ -604,8 +879,12 @@ begin
 end;
 $$;
 
+grant execute on function public.sf_claim_or_login(text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.sf_admin_login(text) to anon, authenticated;
 grant execute on function public.sf_admin_logout(text) to anon, authenticated;
 grant execute on function public.sf_admin_change_password(text, text, text) to anon, authenticated;
 grant execute on function public.sf_admin_delete_score(text, uuid) to anon, authenticated;
+grant execute on function public.sf_admin_delete_pilot(text, uuid) to anon, authenticated;
+grant execute on function public.sf_admin_cleanup_guests(text) to anon, authenticated;
 grant execute on function public.sf_admin_dashboard(text, integer) to anon, authenticated;
+

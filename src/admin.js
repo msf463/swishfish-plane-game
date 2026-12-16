@@ -147,6 +147,22 @@ async function callRpc(fnName, payload) {
   }
 }
 
+function isGhostPilotRow(p) {
+  if (!p) return false;
+  if (typeof p.is_ghost === 'boolean') return p.is_ghost;
+  const hasName = Boolean(p.name && p.name !== 'Guest Pilot');
+  return (
+    !p.has_pin &&
+    !hasName &&
+    (Number(p.games_played) || 0) === 0 &&
+    (Number(p.best_score) || 0) === 0 &&
+    (Number(p.tokens) || 0) === 0 &&
+    (Number(p.lifetime_tokens) || 0) === 0 &&
+    (Number(p.purchases_count) || 0) === 0 &&
+    (Number(p.flight_time_sec) || 0) === 0
+  );
+}
+
 class AdminPortal {
   constructor() {
     this.token = this._loadToken();
@@ -155,9 +171,13 @@ class AdminPortal {
     this.pilotFilter = 'all';
     this.pilotSort = 'updated';
     this.pilotSearch = '';
+    this.showGhosts = false;
     this.data = null;
     this.confirmDeleteId = null;
+    this.confirmDeletePilotId = null;
+    this.activeModalPilot = null;
     this.toastTimer = null;
+    this.resizeTimer = null;
 
     this.el = {
       viewAuth: document.getElementById('viewAuth'),
@@ -201,10 +221,16 @@ class AdminPortal {
       pilotSearch: document.getElementById('pilotSearch'),
       pilotSort: document.getElementById('pilotSort'),
       pilotFilterRow: document.getElementById('pilotFilterRow'),
+      ghostBanner: document.getElementById('ghostBanner'),
+      ghostBannerText: document.getElementById('ghostBannerText'),
+      toggleGhostsBtn: document.getElementById('toggleGhostsBtn'),
+      cleanupGuestsBtn: document.getElementById('cleanupGuestsBtn'),
       pilotsTableBody: document.getElementById('pilotsTableBody'),
+      pilotsCardList: document.getElementById('pilotsCardList'),
 
       runsCountBadge: document.getElementById('runsCountBadge'),
       runsTableBody: document.getElementById('runsTableBody'),
+      runsCardList: document.getElementById('runsCardList'),
 
       pilotModal: document.getElementById('pilotModal'),
       pilotModalTitle: document.getElementById('pilotModalTitle'),
@@ -287,6 +313,13 @@ class AdminPortal {
     this.el.openPwModalBtn.addEventListener('click', () => this._openPasswordModal());
     this.el.logoutBtn.addEventListener('click', () => this._handleLogout());
 
+    this.el.toggleGhostsBtn?.addEventListener('click', () => {
+      this.showGhosts = !this.showGhosts;
+      this._renderPilotsTable();
+    });
+
+    this.el.cleanupGuestsBtn?.addEventListener('click', () => this._handleCleanupGuests());
+
     this.el.pilotSearch.addEventListener('input', () => {
       this.pilotSearch = this.el.pilotSearch.value.trim().toLowerCase();
       this._renderPilotsTable();
@@ -305,17 +338,27 @@ class AdminPortal {
       this._renderPilotsTable();
     });
 
-    this.el.pilotsTableBody.addEventListener('click', (e) => {
+    const onPilotPick = (e) => {
       const row = e.target.closest('[data-pilot-id]');
       if (!row || !this.data) return;
       const pilot = (this.data.pilots || []).find((p) => String(p.id) === row.dataset.pilotId);
       if (pilot) this._openPilotModal(pilot);
-    });
+    };
+    this.el.pilotsTableBody.addEventListener('click', onPilotPick);
+    this.el.pilotsCardList?.addEventListener('click', onPilotPick);
 
-    this.el.runsTableBody.addEventListener('click', (e) => {
+    const onRunAction = (e) => {
       const btn = e.target.closest('[data-del-run]');
       if (!btn) return;
       this._handleDeleteRun(btn.dataset.delRun);
+    };
+    this.el.runsTableBody.addEventListener('click', onRunAction);
+    this.el.runsCardList?.addEventListener('click', onRunAction);
+
+    this.el.pilotModalBody.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-del-pilot]');
+      if (!delBtn) return;
+      this._handleDeletePilot(delBtn.dataset.delPilot);
     });
 
     this.el.closePilotModal.addEventListener('click', () => this.el.pilotModal.classList.add('adm-hidden'));
@@ -338,6 +381,12 @@ class AdminPortal {
         this.el.pilotModal.classList.add('adm-hidden');
         this.el.passwordModal.classList.add('adm-hidden');
       }
+    });
+
+    window.addEventListener('resize', () => {
+      if (!this.data) return;
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => this._renderDailyChart(), 150);
     });
   }
 
@@ -483,7 +532,13 @@ class AdminPortal {
 
   _renderKpis() {
     const s = this.data.summary || {};
-    const totalPilots = Number(s.total_pilots) || 0;
+    const pilots = Array.isArray(this.data.pilots) ? this.data.pilots : [];
+    const clientGhosts = pilots.filter((p) => isGhostPilotRow(p)).length;
+    const hasServerDedupe = typeof s.ghost_guest_count === 'number';
+
+    const totalPilots = hasServerDedupe
+      ? Number(s.total_pilots) || 0
+      : Math.max(0, (Number(s.total_pilots) || 0) - clientGhosts);
     const totalGames = Number(s.total_games) || 0;
     const totalPlaySec = Number(s.total_play_sec) || 0;
     const totalFlightSec = Number(s.total_flight_sec) || 0;
@@ -493,20 +548,20 @@ class AdminPortal {
     this.el.kpiGames.textContent = totalGames.toLocaleString();
     this.el.kpiGamesSub.textContent = `Today: ${(Number(s.games_today) || 0).toLocaleString()} · 7d: ${(
       Number(s.games_7d) || 0
-    ).toLocaleString()} · Leaderboard: ${(Number(s.total_leaderboard_runs) || 0).toLocaleString()}`;
+    ).toLocaleString()} · LB: ${(Number(s.total_leaderboard_runs) || 0).toLocaleString()}`;
 
     this.el.kpiTime.textContent = formatDuration(totalPlaySec);
-    this.el.kpiTimeSub.textContent = `In-Flight: ${formatDuration(totalFlightSec)} · Today: ${formatDuration(
+    this.el.kpiTimeSub.textContent = `Flight: ${formatDuration(totalFlightSec)} · Today: ${formatDuration(
       s.play_sec_today
-    )} · Avg: ${formatDuration(avgPlaySec)}/pilot`;
+    )} · Avg: ${formatDuration(avgPlaySec)}`;
 
     this.el.kpiPilots.textContent = totalPilots.toLocaleString();
-    this.el.kpiPilotsSub.textContent = `Active 24h: ${Number(s.active_24h) || 0} · 7d: ${
+    this.el.kpiPilotsSub.textContent = `24h: ${Number(s.active_24h) || 0} · 7d: ${
       Number(s.active_7d) || 0
-    } · PIN Saved: ${Number(s.pin_pilots) || 0}`;
+    } · PIN: ${Number(s.pin_pilots) || 0}`;
 
     this.el.kpiHighScore.textContent = (Number(s.top_score) || 0).toLocaleString();
-    this.el.kpiHighScoreSub.textContent = `Leader: ${s.top_pilot || '—'} · Avg Best: ${(
+    this.el.kpiHighScoreSub.textContent = `${s.top_pilot || '—'} · Avg: ${(
       Number(s.avg_best_score) || 0
     ).toLocaleString()} · Space: ${spacePct}%`;
   }
@@ -514,7 +569,7 @@ class AdminPortal {
   _renderDailyChart() {
     const series = Array.isArray(this.data?.daily_series) ? this.data.daily_series : [];
     const cfg = METRIC_META[this.metric] || METRIC_META.games;
-    this.el.chartSubtitle.textContent = `${cfg.label} over the last ${series.length || this.days} days (UTC)`;
+    this.el.chartSubtitle.textContent = `${cfg.label} · Last ${series.length || this.days} days (UTC)`;
 
     if (!series.length) {
       this.el.chartContainer.innerHTML = `<div class="adm-empty-cell">No daily activity recorded yet.</div>`;
@@ -534,17 +589,22 @@ class AdminPortal {
     this.el.chartPeakChip.textContent = `Peak: ${cfg.format(vals[peakIdx])} (${formatShortDay(series[peakIdx].day)})`;
     this.el.chartAvgChip.textContent = `Avg: ${cfg.format(avgVal)}/day`;
 
-    const W = 720;
-    const H = 220;
-    const padL = 42;
-    const padR = 12;
+    // Use actual container dimensions so SVG text & rounded bars stay razor-sharp on mobile (zero stretching!)
+    const rectW = Math.round(this.el.chartContainer.clientWidth || window.innerWidth - 52 || 340);
+    const isNarrow = rectW < 520;
+    const W = Math.max(280, Math.min(820, rectW));
+    const H = isNarrow ? 196 : 224;
+    const padL = isNarrow ? 34 : 42;
+    const padR = 10;
     const padT = 14;
-    const padB = 30;
+    const padB = 28;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const step = plotW / series.length;
-    const barW = Math.max(4, Math.min(28, step * 0.68));
-    const labelEvery = series.length <= 14 ? 2 : series.length <= 35 ? 5 : 14;
+    const barW = Math.max(isNarrow ? 3.5 : 4, Math.min(28, step * 0.72));
+    const maxLabels = isNarrow ? 5 : 8;
+    const labelEvery = Math.max(1, Math.ceil(series.length / maxLabels));
+    const fontSize = isNarrow ? 10 : 10.5;
 
     const gridLines = [0, 0.25, 0.5, 0.75, 1]
       .map((frac) => {
@@ -552,7 +612,7 @@ class AdminPortal {
         const tickVal = Math.round(maxVal * frac);
         return `
           <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,195,240,0.12)" stroke-dasharray="${frac === 0 ? '' : '3 4'}" />
-          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10.5" font-weight="600">${tickVal}</text>
+          <text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="${fontSize}" font-weight="600">${tickVal}</text>
         `;
       })
       .join('');
@@ -563,10 +623,12 @@ class AdminPortal {
         const h = v > 0 ? Math.max(4, (v / maxVal) * plotH) : 2;
         const x = padL + i * step + (step - barW) / 2;
         const y = padT + plotH - h;
-        const showLabel = i === 0 || i === series.length - 1 || i % labelEvery === 0;
+        const isLast = i === series.length - 1;
+        const tooCloseToLast = !isLast && series.length - 1 - i < Math.ceil(labelEvery * 0.55);
+        const showLabel = isLast || (i % labelEvery === 0 && !tooCloseToLast);
         const xCenter = padL + i * step + step / 2;
         return `
-          <g class="adm-chart-bar" data-day-idx="${i}">
+          <g class="adm-chart-bar${isLast ? ' active' : ''}" data-day-idx="${i}">
             <rect x="${(padL + i * step).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${plotH}" fill="transparent" />
             <rect
               x="${x.toFixed(1)}"
@@ -578,7 +640,7 @@ class AdminPortal {
             />
             ${
               showLabel
-                ? `<text x="${xCenter.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">${escapeHtml(
+                ? `<text x="${xCenter.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="#94a3b8" font-size="${fontSize}" font-weight="600">${escapeHtml(
                     formatShortDay(d.day)
                   )}</text>`
                 : ''
@@ -589,7 +651,7 @@ class AdminPortal {
       .join('');
 
     this.el.chartContainer.innerHTML = `
-      <svg class="adm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <svg class="adm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id="admBarGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="${cfg.colorTop}" />
@@ -601,20 +663,26 @@ class AdminPortal {
       </svg>
     `;
 
+    const barNodes = Array.from(this.el.chartContainer.querySelectorAll('[data-day-idx]'));
     const showDayInfo = (idx) => {
       const d = series[idx];
       if (!d) return;
+      barNodes.forEach((n) => n.classList.toggle('active', Number(n.dataset.dayIdx) === idx));
       this.el.chartHoverBar.innerHTML = `
         <strong>${escapeHtml(formatShortDay(d.day))} (${escapeHtml(d.day)})</strong>
-        <span>Games: <b>${Number(d.games) || 0}</b> · Play: <b>${formatDuration(d.play_sec)}</b> · Flight: <b>${formatDuration(
-          d.flight_sec
-        )}</b> · Active Pilots: <b>${Number(d.active_pilots) || 0}</b> · New: <b>+${Number(d.new_pilots) || 0}</b></span>
+        <div class="adm-hover-stats">
+          <span>Games: <b>${Number(d.games) || 0}</b></span>
+          <span>Play: <b>${formatDuration(d.play_sec)}</b></span>
+          <span>Flight: <b>${formatDuration(d.flight_sec)}</b></span>
+          <span>Pilots: <b>${Number(d.active_pilots) || 0}</b></span>
+          <span>New: <b>+${Number(d.new_pilots) || 0}</b></span>
+        </div>
       `;
     };
 
     showDayInfo(series.length - 1);
 
-    this.el.chartContainer.querySelectorAll('[data-day-idx]').forEach((node) => {
+    barNodes.forEach((node) => {
       const idx = Number(node.dataset.dayIdx);
       node.addEventListener('mouseenter', () => showDayInfo(idx));
       node.addEventListener('click', () => showDayInfo(idx));
@@ -660,6 +728,11 @@ class AdminPortal {
         sub: `${Number(s.christmas_active_count) || 0} active now`,
       },
       {
+        label: '8-Bit Retro Theme',
+        val: `${Number(s.retro_owned_count) || 0} owned`,
+        sub: `${Number(s.retro_active_count) || 0} active now`,
+      },
+      {
         label: 'Outer Space (15k+)',
         val: `${Number(s.space_unlocked_count) || 0} pilots`,
         sub: `${Math.round(((Number(s.space_unlocked_count) || 0) / totalPilots) * 100)}% unlocked`,
@@ -678,11 +751,6 @@ class AdminPortal {
         label: 'Store Purchases',
         val: (Number(s.total_purchases) || 0).toLocaleString(),
         sub: `${(Number(s.total_tokens_held) || 0).toLocaleString()} ★ in wallets`,
-      },
-      {
-        label: 'Tutorial Done',
-        val: `${Number(s.tutorial_completed_count) || 0} pilots`,
-        sub: `+${Number(s.new_7d) || 0} new in 7d`,
       },
     ];
 
@@ -703,7 +771,15 @@ class AdminPortal {
     const pilots = Array.isArray(this.data?.pilots) ? this.data.pilots : [];
     const cutoff7d = Date.now() - 7 * 86400000;
 
+    // Deduplicate same-device unnamed guests in the view unless Show Ghosts is enabled
+    const seenFp = new Set();
     const filtered = pilots.filter((p) => {
+      const ghost = isGhostPilotRow(p);
+      if (!this.showGhosts && ghost) return false;
+      if (!this.showGhosts && !p.has_pin && p.name === 'Guest Pilot' && p.device_fp) {
+        if (seenFp.has(p.device_fp)) return false;
+        seenFp.add(p.device_fp);
+      }
       if (this.pilotSearch && !String(p.name || '').toLowerCase().includes(this.pilotSearch)) return false;
       if (this.pilotFilter === 'active7d') {
         const ts = new Date(p.updated_at).getTime();
@@ -711,6 +787,8 @@ class AdminPortal {
       } else if (this.pilotFilter === 'pin' && !p.has_pin) {
         return false;
       } else if (this.pilotFilter === 'xmas' && !p.christmas_owned) {
+        return false;
+      } else if (this.pilotFilter === 'retro' && !p.retro_owned) {
         return false;
       } else if (this.pilotFilter === 'space' && !p.space_unlocked) {
         return false;
@@ -731,12 +809,53 @@ class AdminPortal {
     return filtered.sort(sorters[this.pilotSort] || sorters.updated);
   }
 
+  _updateGhostBanner() {
+    if (!this.el.ghostBanner) return;
+    const pilots = Array.isArray(this.data?.pilots) ? this.data.pilots : [];
+    const s = this.data?.summary || {};
+    const ghosts = typeof s.ghost_guest_count === 'number'
+      ? Number(s.ghost_guest_count) || 0
+      : pilots.filter((p) => isGhostPilotRow(p)).length;
+    const dupes = Number(s.duplicate_guest_count) || 0;
+    const totalNoise = ghosts + dupes;
+
+    if (totalNoise <= 0) {
+      this.el.ghostBanner.classList.add('adm-hidden');
+      return;
+    }
+
+    const parts = [];
+    if (ghosts > 0) parts.push(`${ghosts} empty 0-game guest ${ghosts === 1 ? 'visit' : 'visits'}`);
+    if (dupes > 0) parts.push(`${dupes} duplicate same-device ${dupes === 1 ? 'guest' : 'guests'}`);
+    this.el.ghostBannerText.innerHTML = `<strong>Guest Dedupe Active:</strong> Filtered ${parts.join(' &amp; ')} from pilot counts.`;
+    this.el.toggleGhostsBtn.textContent = this.showGhosts ? 'Hide Ghosts' : `Show All (${totalNoise})`;
+    this.el.ghostBanner.classList.remove('adm-hidden');
+  }
+
+  _pilotBadgesHtml(p) {
+    const ghost = isGhostPilotRow(p);
+    return [
+      p.has_pin
+        ? `<span class="adm-badge adm-badge-pin">PIN</span>`
+        : ghost
+        ? `<span class="adm-badge adm-badge-warn">0-Game Ghost</span>`
+        : `<span class="adm-badge adm-badge-guest">Guest</span>`,
+      p.christmas_owned ? `<span class="adm-badge adm-badge-xmas">${p.christmas_enabled ? '🎄 ON' : '🎄'}</span>` : '',
+      p.retro_owned ? `<span class="adm-badge adm-badge-retro">${p.retro_enabled ? '🕹️ ON' : '🕹️'}</span>` : '',
+      p.space_unlocked ? `<span class="adm-badge adm-badge-space">🚀</span>` : '',
+    ].join('');
+  }
+
   _renderPilotsTable() {
+    this._updateGhostBanner();
     const list = this._getFilteredPilots();
     this.el.pilotsCountBadge.textContent = list.length.toLocaleString();
 
     if (!list.length) {
       this.el.pilotsTableBody.innerHTML = `<tr><td colspan="8" class="adm-empty-cell">No pilots match this filter.</td></tr>`;
+      if (this.el.pilotsCardList) {
+        this.el.pilotsCardList.innerHTML = `<div class="adm-empty-cell">No pilots match this filter.</div>`;
+      }
       return;
     }
 
@@ -744,11 +863,7 @@ class AdminPortal {
       .map((p) => {
         const craft = AIRCRAFT_META[p.selected_character] || AIRCRAFT_META.Plane;
         const upgTotal = sumUpgrades(p.upgrades);
-        const badges = [
-          p.has_pin ? `<span class="adm-badge adm-badge-pin">PIN</span>` : `<span class="adm-badge adm-badge-guest">Guest</span>`,
-          p.christmas_owned ? `<span class="adm-badge adm-badge-xmas">${p.christmas_enabled ? '🎄 ON' : '🎄'}</span>` : '',
-          p.space_unlocked ? `<span class="adm-badge adm-badge-space">🚀</span>` : '',
-        ].join('');
+        const badges = this._pilotBadgesHtml(p);
 
         return `
           <tr class="adm-pilot-row" data-pilot-id="${escapeHtml(p.id)}">
@@ -784,6 +899,47 @@ class AdminPortal {
         `;
       })
       .join('');
+
+    if (this.el.pilotsCardList) {
+      this.el.pilotsCardList.innerHTML = list
+        .map((p) => {
+          const craft = AIRCRAFT_META[p.selected_character] || AIRCRAFT_META.Plane;
+          const badges = this._pilotBadgesHtml(p);
+          const ghost = isGhostPilotRow(p);
+          return `
+            <article class="adm-pilot-card${ghost ? ' is-ghost' : ''}" data-pilot-id="${escapeHtml(p.id)}">
+              <div class="adm-pilot-card-head">
+                <div class="adm-pilot-name">
+                  <span>${escapeHtml(p.name || 'Guest Pilot')}</span>
+                  ${badges}
+                </div>
+                <div class="adm-pilot-card-time">
+                  <b>${escapeHtml(formatRelativeTime(p.updated_at))}</b>
+                </div>
+              </div>
+              <div class="adm-pilot-card-grid">
+                <div class="adm-pc-stat">
+                  <span>Games</span>
+                  <strong>${(Number(p.games_played) || 0).toLocaleString()}</strong>
+                </div>
+                <div class="adm-pc-stat">
+                  <span>Time</span>
+                  <strong>${formatDuration(p.play_time_sec)}</strong>
+                </div>
+                <div class="adm-pc-stat">
+                  <span>Best</span>
+                  <strong>${(Number(p.best_score) || 0).toLocaleString()}</strong>
+                </div>
+                <div class="adm-pc-stat">
+                  <span>Craft</span>
+                  <strong>${craft.icon} ${(Number(p.tokens) || 0).toLocaleString()}★</strong>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
   }
 
   _renderRecentRuns() {
@@ -792,6 +948,9 @@ class AdminPortal {
 
     if (!runs.length) {
       this.el.runsTableBody.innerHTML = `<tr><td colspan="7" class="adm-empty-cell">No leaderboard flights submitted yet.</td></tr>`;
+      if (this.el.runsCardList) {
+        this.el.runsCardList.innerHTML = `<div class="adm-empty-cell">No leaderboard flights submitted yet.</div>`;
+      }
       return;
     }
 
@@ -816,6 +975,77 @@ class AdminPortal {
         `;
       })
       .join('');
+
+    if (this.el.runsCardList) {
+      this.el.runsCardList.innerHTML = runs
+        .map((r) => {
+          const craft = AIRCRAFT_META[r.aircraft] || { label: r.aircraft || 'Plane', icon: '✈️' };
+          const isArmed = this.confirmDeleteId === r.id;
+          return `
+            <article class="adm-run-card">
+              <div class="adm-run-card-top">
+                <div>
+                  <b>${escapeHtml(r.callsign)}</b>
+                  <span class="adm-sub-val" style="display:inline;margin-left:6px">${craft.icon} ${escapeHtml(craft.label)}</span>
+                </div>
+                <div class="adm-run-card-score">${(Number(r.score) || 0).toLocaleString()}</div>
+              </div>
+              <div class="adm-run-card-meta">
+                <span>☁️ ${(Number(r.clouds) || 0).toLocaleString()} · ${r.speed_mode === 1 ? 'Super Fast' : 'Fast'} · ${r.control_mode === 0 ? 'Auto' : 'Manual'} · ${escapeHtml(formatRelativeTime(r.created_at))}</span>
+                <button type="button" class="adm-btn adm-btn-xs ${isArmed ? 'adm-btn-danger' : 'adm-btn-ghost'}" data-del-run="${escapeHtml(r.id)}">
+                  ${isArmed ? 'Confirm' : 'Delete'}
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+  }
+
+  async _handleCleanupGuests() {
+    if (!this.el.cleanupGuestsBtn) return;
+    this.el.cleanupGuestsBtn.disabled = true;
+    this.el.cleanupGuestsBtn.textContent = 'Cleaning...';
+    const res = await callRpc('sf_admin_cleanup_guests', { p_session_token: this.token });
+    this.el.cleanupGuestsBtn.disabled = false;
+    this.el.cleanupGuestsBtn.textContent = 'Clean Up DB';
+
+    if (res.missingSql) {
+      this._showToast('Run the updated supabase/admin.sql in Supabase SQL Editor first to enable 1-tap DB cleanup.');
+      return;
+    }
+    if (!res.ok) {
+      this._showToast(res.error || 'Could not clean guest rows.');
+      return;
+    }
+    const n = Number(res.total_deleted) || 0;
+    this._showToast(n > 0 ? `Cleaned up ${n} ghost/duplicate guest ${n === 1 ? 'row' : 'rows'}!` : 'Database is already clean!');
+    await this.loadDashboard();
+  }
+
+  async _handleDeletePilot(pilotId) {
+    if (this.confirmDeletePilotId !== pilotId) {
+      this.confirmDeletePilotId = pilotId;
+      if (this.activeModalPilot) this._openPilotModal(this.activeModalPilot, true);
+      return;
+    }
+    this.confirmDeletePilotId = null;
+    const res = await callRpc('sf_admin_delete_pilot', {
+      p_session_token: this.token,
+      p_pilot_id: pilotId,
+    });
+    if (res.missingSql) {
+      this._showToast('Run the updated supabase/admin.sql in Supabase SQL Editor to enable deleting pilot rows.');
+      return;
+    }
+    if (!res.ok) {
+      this._showToast(res.error || 'Could not delete pilot row.');
+      return;
+    }
+    this.el.pilotModal.classList.add('adm-hidden');
+    this._showToast('Pilot row removed.');
+    await this.loadDashboard();
   }
 
   async _handleDeleteRun(scoreId) {
@@ -837,13 +1067,16 @@ class AdminPortal {
     await this.loadDashboard();
   }
 
-  _openPilotModal(p) {
+  _openPilotModal(p, keepConfirm = false) {
+    this.activeModalPilot = p;
+    if (!keepConfirm) this.confirmDeletePilotId = null;
     this.el.pilotModalTitle.textContent = p.name || 'Guest Pilot';
     this.el.pilotModalBadges.innerHTML = [
       p.has_pin ? `<span class="adm-badge adm-badge-pin">PIN Account</span>` : `<span class="adm-badge adm-badge-guest">Device Guest</span>`,
       p.christmas_owned ? `<span class="adm-badge adm-badge-xmas">🎄 Christmas ${p.christmas_enabled ? 'ON' : 'OFF'}</span>` : '',
-      p.space_unlocked ? `<span class="adm-badge adm-badge-space">🚀 Outer Space Unlocked</span>` : '',
-      p.tutorial_completed ? `<span class="adm-badge adm-badge-pin">✓ Tutorial Done</span>` : '',
+      p.retro_owned ? `<span class="adm-badge adm-badge-retro">🕹️ 8-Bit ${p.retro_enabled ? 'ON' : 'OFF'}</span>` : '',
+      p.space_unlocked ? `<span class="adm-badge adm-badge-space">🚀 Outer Space</span>` : '',
+      p.tutorial_completed ? `<span class="adm-badge adm-badge-pin">✓ Tutorial</span>` : '',
     ].join('');
 
     // Build 14-day personal sparkline
@@ -872,7 +1105,11 @@ class AdminPortal {
 
     const ownedFleetHtml = Object.entries(AIRCRAFT_META)
       .map(([id, meta]) => {
-        const owned = id === 'Plane' || Boolean(p.owned_characters?.[id]) || (id === 'Sleigh' && p.christmas_owned);
+        const owned =
+          id === 'Plane' ||
+          Boolean(p.owned_characters?.[id]) ||
+          (id === 'Sleigh' && p.christmas_owned) ||
+          (id === 'Dragon' && p.retro_owned);
         const active = p.selected_character === id;
         return `<span class="adm-badge ${active ? 'adm-badge-pin' : owned ? 'adm-badge-space' : 'adm-badge-guest'}">${meta.icon} ${escapeHtml(meta.label)}${
           active ? ' (Active)' : owned ? '' : ' (Locked)'
@@ -891,13 +1128,16 @@ class AdminPortal {
       `;
     }).join('');
 
+    const isDelArmed = this.confirmDeletePilotId === p.id;
+    const fpLabel = p.device_fp ? ` · Device: <b>${escapeHtml(p.device_fp)}</b>` : '';
+
     this.el.pilotModalBody.innerHTML = `
       <div class="adm-detail-grid">
         <div class="adm-detail-stat"><span>Games Played</span><strong>${(Number(p.games_played) || 0).toLocaleString()}</strong></div>
-        <div class="adm-detail-stat"><span>Active Play Time</span><strong>${formatDuration(p.play_time_sec)}</strong></div>
-        <div class="adm-detail-stat"><span>In-Flight Time</span><strong>${formatDuration(p.flight_time_sec)}</strong></div>
+        <div class="adm-detail-stat"><span>Active Play</span><strong>${formatDuration(p.play_time_sec)}</strong></div>
+        <div class="adm-detail-stat"><span>In-Flight</span><strong>${formatDuration(p.flight_time_sec)}</strong></div>
         <div class="adm-detail-stat"><span>Best Score</span><strong>${(Number(p.best_score) || 0).toLocaleString()}</strong></div>
-        <div class="adm-detail-stat"><span>Wallet / Lifetime</span><strong>${(Number(p.tokens) || 0).toLocaleString()} ★</strong></div>
+        <div class="adm-detail-stat"><span>Wallet</span><strong>${(Number(p.tokens) || 0).toLocaleString()} ★</strong></div>
         <div class="adm-detail-stat"><span>Trophies / Buys</span><strong>${Number(p.trophies_count) || 0} 🏆 · ${Number(p.purchases_count) || 0}</strong></div>
       </div>
 
@@ -922,10 +1162,17 @@ class AdminPortal {
         <h3>Profile Metadata</h3>
         <div class="adm-card-sub">
           Controls: <b>${p.control_mode === 0 ? 'Auto Tilt' : 'Manual Drag'}</b> ·
-          Speed: <b>${p.speed_mode === 1 ? 'Super Fast' : 'Fast'}</b> ·
+          Speed: <b>${p.speed_mode === 1 ? 'Super Fast' : 'Fast'}</b>${fpLabel} ·
           Joined: <b>${escapeHtml(p.created_at ? new Date(p.created_at).toLocaleString() : '—')}</b> ·
           Last Synced: <b>${escapeHtml(p.updated_at ? new Date(p.updated_at).toLocaleString() : '—')}</b>
         </div>
+      </div>
+
+      <div class="adm-modal-danger-row">
+        <span class="adm-card-sub" style="margin:0">Remove duplicate or test save record</span>
+        <button type="button" class="adm-btn adm-btn-xs ${isDelArmed ? 'adm-btn-danger' : 'adm-btn-ghost'}" data-del-pilot="${escapeHtml(p.id)}">
+          ${isDelArmed ? 'Tap Again to Delete' : 'Delete Record'}
+        </button>
       </div>
     `;
 

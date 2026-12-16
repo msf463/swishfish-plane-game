@@ -5,7 +5,7 @@ import { AudioManager } from './audio.js?v=7';
 import { GameRenderer } from './renderer.js?v=17';
 import { GameEngine } from './engine.js?v=19';
 import { LeaderboardClient } from './leaderboard.js';
-import { CloudAccountClient } from './cloud.js?v=2';
+import { CloudAccountClient } from './cloud.js?v=3';
 import { UIController } from './ui.js?v=24';
 
 function boot() {

@@ -110,12 +110,81 @@ async function idbSet(key, val) {
   });
 }
 
+const CACHE_ID_STORE = 'swishfish-identity-v1';
+const CACHE_SECRET_URL = '/__sf_device_secret__';
+
+async function cacheGetSecret() {
+  try {
+    if (typeof caches === 'undefined') return '';
+    const cache = await caches.open(CACHE_ID_STORE);
+    const res = await cache.match(CACHE_SECRET_URL);
+    if (!res) return '';
+    const txt = (await res.text()).trim();
+    return txt.length >= 16 ? txt : '';
+  } catch {
+    return '';
+  }
+}
+
+async function cacheSetSecret(secret) {
+  try {
+    if (typeof caches === 'undefined') return;
+    const cache = await caches.open(CACHE_ID_STORE);
+    if (!secret) {
+      await cache.delete(CACHE_SECRET_URL);
+    } else {
+      await cache.put(CACHE_SECRET_URL, new Response(secret, { headers: { 'Content-Type': 'text/plain' } }));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function computeDeviceFingerprint() {
+  try {
+    const sw = Math.min(screen?.width || 0, screen?.height || 0);
+    const sh = Math.max(screen?.width || 0, screen?.height || 0);
+    const dpr = Math.round((window.devicePixelRatio || 1) * 10);
+    const tz = Intl?.DateTimeFormat?.().resolvedOptions?.().timeZone || '';
+    const lang = (navigator?.language || '').toLowerCase().slice(0, 5);
+    const cores = navigator?.hardwareConcurrency || 0;
+    const touch = navigator?.maxTouchPoints || 0;
+    const ua = navigator?.userAgent || '';
+    const family = /Silk|KF[A-Z]{2,}|Amazon/i.test(ua)
+      ? 'fire'
+      : /iPhone/i.test(ua)
+      ? 'iphone'
+      : /iPad/i.test(ua)
+      ? 'ipad'
+      : /Android/i.test(ua)
+      ? 'android'
+      : /Macintosh|Mac OS/i.test(ua)
+      ? 'mac'
+      : /Windows/i.test(ua)
+      ? 'win'
+      : 'other';
+    const raw = `${family}|${sw}x${sh}@${dpr}|${tz}|${lang}|c${cores}|t${touch}`;
+    let h1 = 2166136261;
+    let h2 = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 16777619);
+      h2 = Math.imul(h2 ^ (ch + i), 2246822519);
+    }
+    return `fp_${family}_${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+  } catch {
+    return '';
+  }
+}
+
 export class CloudAccountClient {
   constructor(storage) {
     this.storage = storage;
     this.deviceSecret = this._loadDeviceSecretSync();
+    this.deviceFp = computeDeviceFingerprint();
     this.pinAccount = this._loadAccountMetaSync(); // { username, hasPin }
     this.session = this._loadLegacySessionSync(); // legacy email/password session (optional)
+    this.hasCloudRow = Boolean(this.pinAccount?.hasPin);
     this.syncTimer = null;
     this.lastSyncedAt = null;
     this.syncState = 'idle'; // 'idle' | 'syncing' | 'saved' | 'error'
@@ -199,6 +268,7 @@ export class CloudAccountClient {
       }
       deleteCookie(DEVICE_COOKIE_NAME);
       await idbSet(DEVICE_SECRET_KEY, null);
+      await cacheSetSecret('');
       return;
     }
     try {
@@ -208,6 +278,7 @@ export class CloudAccountClient {
     }
     setCookie(DEVICE_COOKIE_NAME, secret, 365);
     await idbSet(DEVICE_SECRET_KEY, secret);
+    await cacheSetSecret(secret);
   }
 
   _loadAccountMetaSync() {
@@ -333,11 +404,17 @@ export class CloudAccountClient {
       // ignore
     }
 
-    // 2. Recover device_secret from IndexedDB if iOS cleared localStorage/cookie
+    // 2. Recover device_secret from IndexedDB or CacheStorage if browser cleared localStorage/cookie
     if (!this.deviceSecret) {
       const fromIdb = await idbGet(DEVICE_SECRET_KEY);
       if (typeof fromIdb === 'string' && fromIdb.length >= 16) {
         await this._persistDeviceSecret(fromIdb);
+      }
+    }
+    if (!this.deviceSecret) {
+      const fromCache = await cacheGetSecret();
+      if (fromCache && fromCache.length >= 16) {
+        await this._persistDeviceSecret(fromCache);
       }
     }
 
@@ -345,7 +422,7 @@ export class CloudAccountClient {
     if (!this.deviceSecret) {
       await this._persistDeviceSecret(generateDeviceSecret());
     } else {
-      // Refresh all 3 persistence layers (localStorage + IndexedDB + 365-day cookie)
+      // Refresh all 4 persistence layers (localStorage + IndexedDB + CacheStorage + 365-day cookie)
       await this._persistDeviceSecret(this.deviceSecret);
     }
 
@@ -354,6 +431,7 @@ export class CloudAccountClient {
       const metaIdb = await idbGet(ACCOUNT_META_KEY);
       if (metaIdb && metaIdb.hasPin && metaIdb.username) {
         this.pinAccount = metaIdb;
+        this.hasCloudRow = true;
       }
     }
 
@@ -383,6 +461,21 @@ export class CloudAccountClient {
     return true;
   }
 
+  _hasMeaningfulProgress(d = this.storage.data) {
+    if (this.hasCloudRow || this.hasPinAccount()) return true;
+    if (!d || typeof d !== 'object') return false;
+    return Boolean(
+      (d.gamesPlayed || 0) > 0 ||
+        (d.bestScore || 0) > 0 ||
+        (d.tokens || 0) > 0 ||
+        (d.lifetimeTokens || 0) > 0 ||
+        (d.purchasesCount || 0) > 0 ||
+        (d.flightTimeSec || 0) > 0 ||
+        d.tutorialCompleted ||
+        (d.callsign && String(d.callsign).trim().length >= 2)
+    );
+  }
+
   async pullAutoSave(preferCloud = false) {
     if (!this.isConfigured() || !this.deviceSecret) return false;
     try {
@@ -394,14 +487,14 @@ export class CloudAccountClient {
       if (!res.ok) return false;
       const data = await res.json();
       if (!data || !data.found) {
-        // Brand-new device with local progress -> back it up silently right away!
-        const d = this.storage.data;
-        if (d.tokens > 0 || d.bestScore > 0 || d.gamesPlayed > 0 || d.callsign) {
+        // Only back up brand-new device once it has actual flights/tokens/username (prevents 0-game bounce ghosts!)
+        if (this._hasMeaningfulProgress(this.storage.data)) {
           await this.pushAutoSaveNow();
         }
         return true;
       }
 
+      this.hasCloudRow = true;
       if (data.has_pin && data.username) {
         await this._persistAccountMeta({ username: data.username, hasPin: true });
       }
@@ -444,7 +537,11 @@ export class CloudAccountClient {
     }
 
     try {
-      const saveSnapshot = { ...this.storage.data, callsign: username };
+      const saveSnapshot = {
+        ...this.storage.data,
+        callsign: username,
+        ...(this.deviceFp ? { deviceFp: this.deviceFp } : {}),
+      };
       const res = await fetch(`${this._baseUrl()}/rest/v1/rpc/sf_claim_or_login`, {
         method: 'POST',
         headers: this._authHeaders(),
@@ -467,6 +564,7 @@ export class CloudAccountClient {
       if (data.device_secret) {
         await this._persistDeviceSecret(data.device_secret);
       }
+      this.hasCloudRow = true;
       await this._persistAccountMeta({ username: data.username || username, hasPin: true });
 
       if (data.mode === 'login' && data.save_data && typeof data.save_data === 'object') {
@@ -492,6 +590,7 @@ export class CloudAccountClient {
     if (this.isLegacyEmailSignedIn()) {
       await this.signOutLegacy();
     }
+    this.hasCloudRow = false;
     await this._persistAccountMeta({ username: '', hasPin: false });
     await this._persistDeviceSecret(generateDeviceSecret());
     this.lastSyncedAt = null;
@@ -524,15 +623,20 @@ export class CloudAccountClient {
 
   async pushAutoSaveNow(keepalive = false) {
     if (!this.isConfigured() || !this.deviceSecret) return false;
-    this.syncState = 'syncing';
     const d = this.storage.data;
+    // Skip creating brand-new empty guest rows on menu bounces / before PIN login!
+    if (!this._hasMeaningfulProgress(d)) {
+      return false;
+    }
+    this.syncState = 'syncing';
+    const savePayload = this.deviceFp ? { ...d, deviceFp: this.deviceFp } : d;
     const payload = {
       p_device_secret: this.deviceSecret,
       p_username: this.pinAccount?.username || d.callsign || '',
       p_tokens: Math.max(0, Math.floor(d.tokens || 0)),
       p_best_score: Math.max(0, Math.floor(d.bestScore || 0)),
       p_best_clouds: Math.max(0, Math.floor(d.bestClouds || 0)),
-      p_save_data: d,
+      p_save_data: savePayload,
     };
 
     try {
@@ -543,6 +647,7 @@ export class CloudAccountClient {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
+        this.hasCloudRow = true;
         this.lastSyncedAt = new Date().toISOString();
         this.syncState = 'saved';
         return true;
