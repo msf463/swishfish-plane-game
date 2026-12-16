@@ -52,6 +52,11 @@ html, body {
     background-color: #164672;
   }
 
+  html.sf-retro,
+  html.sf-retro body {
+    background-color: #1565c0;
+  }
+
   html.sf-in-space,
   html.sf-in-space body {
     background-color: #05081d;
@@ -2051,6 +2056,10 @@ html, body {
     background-color: #1e5b8c;
   }
 
+  html.sf-retro .sf-ios-status-strip {
+    background-color: #1565c0;
+  }
+
   html.sf-in-space .sf-ios-status-strip {
     background-color: #05081d;
   }
@@ -2077,6 +2086,11 @@ html, body {
   html.sf-xmas,
   html.sf-xmas body {
     background: #1e5b8c;
+  }
+
+  html.sf-retro,
+  html.sf-retro body {
+    background: #1565c0;
   }
 
   html.sf-in-space,
@@ -2157,6 +2171,11 @@ html.sf-standalone body {
 html.sf-standalone.sf-xmas,
 html.sf-standalone.sf-xmas body {
   background: #1e5b8c;
+}
+
+html.sf-standalone.sf-retro,
+html.sf-standalone.sf-retro body {
+  background: #1565c0;
 }
 
 html.sf-standalone.sf-in-space,
@@ -2775,6 +2794,393 @@ html.sf-xmas .sf-gameover-screen.xmas-go .sf-go-badge {
   62%  { opacity: 1; transform: translate(-50%, -24px) scale(1) rotate(0deg); }
   100% { opacity: 0; transform: translate(-50%, -46px) scale(0.92) rotate(0deg); }
 }
+
+/* =========================================================================
+   8-BIT RETRO ARCADE THEME & PIXEL DRAGON UI SKIN (html.sf-retro)
+   ========================================================================= */
+
+/* Hangar World Theme row preview thumbnails (Christmas Sleigh & Pixel Dragon) */
+.sf-theme-row-preview {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.34), rgba(15, 23, 42, 0.72));
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  image-rendering: pixelated;
+}
+
+/* Store → Themes: 8-Bit Retro Arcade Feature Card */
+.sf-theme-card.sf-theme-retro {
+  background: linear-gradient(155deg, rgba(16, 26, 62, 0.94) 0%, rgba(28, 19, 68, 0.92) 55%, rgba(11, 56, 78, 0.9) 100%);
+  border: 2.5px solid #38bdf8;
+  box-shadow: 0 5px 0 #090d1f, inset 0 2px 0 rgba(125, 211, 252, 0.42);
+}
+
+.sf-theme-card.sf-theme-retro.active {
+  border-color: #4ade80;
+  box-shadow: 0 5px 0 #090d1f, 0 0 22px rgba(74, 222, 128, 0.38), inset 0 2px 0 rgba(187, 247, 208, 0.55);
+}
+
+.sf-theme-card.sf-theme-retro .sf-theme-preview {
+  image-rendering: pixelated;
+}
+
+.sf-retro-active-pill {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052e16;
+  border: 2px solid #090d1f;
+  font-family: 'Courier New', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  box-shadow: 0 2.5px 0 #090d1f;
+}
+
+/* Play / Launch / Fly Again Icon Switching when html.sf-retro is ON */
+.sf-ico-retro {
+  display: none;
+}
+
+html.sf-retro .sf-ico-normal {
+  display: none;
+}
+
+html.sf-retro .sf-ico-retro {
+  display: inline-block;
+}
+
+/* Main Menu 8-Bit Arcade Mode Ribbon Pill */
+.sf-retro-banner {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 5px 14px;
+  border-radius: 4px;
+  border: 2.5px solid #090d1f;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%);
+  color: #fde047;
+  font-family: 'Courier New', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 0 #090d1f;
+  box-shadow:
+    0 4px 0 #090d1f,
+    inset 0 2px 0 rgba(147, 197, 253, 0.55),
+    inset 0 -2px 0 rgba(15, 23, 42, 0.55);
+  pointer-events: none;
+}
+
+html.sf-retro .sf-retro-banner {
+  display: flex;
+  animation: sfXmasBannerPop 0.35s steps(4, end) both;
+}
+
+/* ---- Full 8-Bit Arcade Flavor Across Canvas, HUD, Menus & Buttons when html.sf-retro is ON ---- */
+
+html.sf-retro #gameCanvas,
+html.sf-retro .sf-char-preview,
+html.sf-retro .sf-theme-preview,
+html.sf-retro .sf-theme-row-preview {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+html.sf-retro .sf-stage {
+  background: #1d75c2;
+}
+
+html.sf-retro .sf-menu {
+  background: linear-gradient(180deg, rgba(9, 13, 31, 0) 0%, rgba(9, 13, 31, 0) 58%, rgba(9, 13, 31, 0.52) 100%);
+}
+
+/* Crisp retro monospace typography for arcade headers, chips, HUD, and buttons */
+html.sf-retro .sf-btn,
+html.sf-retro .sf-sheet-title,
+html.sf-retro .sf-stat-chip,
+html.sf-retro .sf-tab-pill,
+html.sf-retro .sf-section-label,
+html.sf-retro .sf-score-num,
+html.sf-retro .sf-mult-row,
+html.sf-retro .sf-fuel-text,
+html.sf-retro .sf-go-badge,
+html.sf-retro .sf-go-title,
+html.sf-retro .sf-go-score,
+html.sf-retro .sf-active-pill,
+html.sf-retro .sf-jump-timer,
+html.sf-retro .sf-hc-badge {
+  font-family: 'Courier New', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+/* Chunky 8-bit pixel corners & hard 1-step drop shadows */
+html.sf-retro .sf-btn,
+html.sf-retro .sf-stat-chip,
+html.sf-retro .sf-tab-pill,
+html.sf-retro .sf-card,
+html.sf-retro .sf-seg,
+html.sf-retro .sf-seg button,
+html.sf-retro .sf-input,
+html.sf-retro .sf-info-banner,
+html.sf-retro .sf-hangar-char,
+html.sf-retro .sf-score-box,
+html.sf-retro .sf-fuel-box,
+html.sf-retro .sf-active-pill,
+html.sf-retro .sf-jump-timer,
+html.sf-retro .sf-toast,
+html.sf-retro .sf-go-panel,
+html.sf-retro .sf-go-badge,
+html.sf-retro .sf-go-stat,
+html.sf-retro .sf-theme-row-preview {
+  border-radius: 4px !important;
+}
+
+/* Disable soft rounded gloss highlight; replace with crisp 2px pixel highlight bar */
+html.sf-retro .sf-btn::before {
+  top: 2px;
+  left: 3px;
+  right: 3px;
+  height: 3px;
+  border-radius: 0 !important;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* Arcade Emerald Play / Launch / Fly Again Button */
+html.sf-retro .sf-btn.play-big {
+  background: linear-gradient(180deg, #4ade80 0%, #22c55e 52%, #15803d 100%);
+  border: 3px solid #090d1f;
+  color: #ffffff;
+  text-transform: uppercase;
+  text-shadow: 0 2.5px 0 #090d1f;
+  box-shadow:
+    0 5px 0 #090d1f,
+    inset 0 -4px 0 #14532d,
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Arcade Gold Primary Button (Store / Buy / Save) */
+html.sf-retro .sf-btn.primary {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 54%, #d97706 100%);
+  border: 2.5px solid #090d1f;
+  color: #090d1f;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 4px 0 #090d1f,
+    inset 0 -3px 0 #92400e,
+    inset 0 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Arcade Cyan Secondary Button (The Hangar / Ranks) */
+html.sf-retro .sf-btn.secondary {
+  background: linear-gradient(180deg, #67e8f9 0%, #0ea5e9 52%, #0369a1 100%);
+  border: 2.5px solid #090d1f;
+  color: #ffffff;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 #090d1f;
+  box-shadow:
+    0 4px 0 #090d1f,
+    inset 0 -3px 0 #0c4a6e,
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Arcade Midnight-Indigo Ghost Buttons */
+html.sf-retro .sf-btn.ghost {
+  background: linear-gradient(180deg, #312e81 0%, #1e1b4b 58%, #131136 100%);
+  border: 2.5px solid #090d1f;
+  color: #e0e7ff;
+  text-transform: uppercase;
+  text-shadow: 0 1.5px 0 #090d1f;
+  box-shadow:
+    0 4px 0 #090d1f,
+    inset 0 -3px 0 #090d1f,
+    inset 0 2px 0 rgba(165, 180, 252, 0.35);
+}
+
+/* Top-bar & Wallet Stat Chips */
+html.sf-retro .sf-stat-chip {
+  background: #172042;
+  border: 2.5px solid #090d1f;
+  color: #fef08a;
+  box-shadow:
+    0 3px 0 #090d1f,
+    inset 0 2px 0 rgba(147, 197, 253, 0.35);
+}
+
+html.sf-retro .sf-chip-btn {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+html.sf-retro .sf-cloud-chip.signed-in {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+/* Dark 8-Bit CRT Cabinet Modal Screens with Pixel Checker Accent Trim */
+html.sf-retro .sf-modal-screen {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0 2px,
+      rgba(0, 0, 0, 0) 2px 4px
+    ),
+    linear-gradient(180deg, rgba(14, 21, 52, 0.97) 0%, rgba(9, 13, 35, 0.98) 100%);
+}
+
+html.sf-retro .sf-sheet-header {
+  position: relative;
+  padding-bottom: 12px;
+  border-bottom: 3px solid #38bdf8;
+}
+
+html.sf-retro .sf-sheet-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 4px;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #4ade80 0 8px,
+    #facc15 8px 16px,
+    #38bdf8 16px 24px,
+    #f472b6 24px 32px
+  );
+}
+
+/* Arcade Tabs & Segmented Toggles */
+html.sf-retro .sf-tab-pill {
+  background: #1e2454;
+  border: 2px solid #090d1f;
+  color: #cbd5e1;
+  box-shadow: 0 3px 0 #090d1f;
+}
+
+html.sf-retro .sf-tab-pill.active {
+  background: #38bdf8;
+  color: #090d1f;
+  font-weight: 900;
+  text-shadow: none;
+  box-shadow: 0 3px 0 #090d1f, inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+html.sf-retro .sf-seg {
+  background: #0d122b;
+  border: 2px solid #38bdf8;
+}
+
+html.sf-retro .sf-seg button.on {
+  background: #4ade80;
+  color: #052e16;
+  font-weight: 900;
+  text-shadow: none;
+}
+
+/* Pixel Cards & Banners */
+html.sf-retro .sf-card {
+  background: rgba(23, 32, 68, 0.9);
+  border: 2.5px solid #3b528c;
+  box-shadow: 0 4px 0 #090d1f, inset 0 2px 0 rgba(147, 197, 253, 0.18);
+}
+
+html.sf-retro .sf-hangar-char {
+  background: #141c3e;
+  border: 2.5px solid #3b528c;
+  box-shadow: 0 3px 0 #090d1f;
+}
+
+html.sf-retro .sf-hangar-char.selected {
+  border-color: #4ade80;
+  background: #153447;
+  box-shadow: 0 3px 0 #090d1f, 0 0 12px rgba(74, 222, 128, 0.38);
+}
+
+html.sf-retro .sf-info-banner {
+  background: rgba(56, 189, 248, 0.14);
+  border: 2px solid #38bdf8;
+  color: #e0f2fe;
+}
+
+html.sf-retro .sf-toast {
+  background: #172042;
+  border: 3px solid #fde047;
+  color: #fef08a;
+  box-shadow: 0 5px 0 #090d1f;
+}
+
+/* NES-Style Crisp Pixel Live HUD */
+html.sf-retro .sf-score-box,
+html.sf-retro .sf-fuel-box {
+  background: rgba(11, 17, 42, 0.88);
+  border: 2.5px solid #38bdf8;
+  box-shadow: 0 3px 0 #090d1f;
+}
+
+html.sf-retro .sf-fuel-fill {
+  border-radius: 0 !important;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0 8px,
+      rgba(9, 13, 31, 0.55) 8px 10px
+    ),
+    linear-gradient(180deg, #fef08a 0%, #facc15 55%, #eab308 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+html.sf-retro .sf-fuel-fill.low {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0 8px,
+      rgba(9, 13, 31, 0.55) 8px 10px
+    ),
+    linear-gradient(180deg, #fca5a5 0%, #ef4444 55%, #dc2626 100%);
+}
+
+html.sf-retro .sf-fuel-outer {
+  border-radius: 2px !important;
+  border: 2px solid #090d1f;
+  background: #090d1f;
+}
+
+/* 8-Bit Retro Game Over Screens */
+.sf-gameover-screen.retro-go {
+  image-rendering: pixelated;
+}
+
+.sf-gameover-screen.retro-go::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.08) 0 2px,
+    rgba(0, 0, 0, 0) 2px 5px
+  );
+}
+
+html.sf-retro .sf-gameover-screen.retro-go .sf-go-panel {
+  border: 3px solid #38bdf8;
+  background: rgba(11, 17, 42, 0.9);
+  box-shadow: 0 6px 0 #090d1f, inset 0 2px 0 rgba(125, 211, 252, 0.35);
+}
+
+html.sf-retro .sf-gameover-screen.retro-go .sf-go-badge {
+  background: #ef4444;
+  border: 2.5px solid #090d1f;
+  color: #fef08a;
+  text-transform: uppercase;
+  box-shadow: 0 3px 0 #090d1f;
+}
+
 
 
 

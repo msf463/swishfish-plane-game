@@ -37,7 +37,7 @@ begin
 end;
 $$;
 
--- 2. Also allow Santa's Sleigh ('Sleigh') on leaderboard score submissions
+-- 2. Also allow Santa's Sleigh ('Sleigh') & Pixel Dragon ('Dragon') on leaderboard score submissions
 do $$
 declare
   v_con text;
@@ -57,7 +57,7 @@ begin
 
   alter table public.swishfish_scores
     add constraint swishfish_scores_aircraft_check
-    check (aircraft in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh'));
+    check (aircraft in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh', 'Dragon'));
 exception when others then
   -- Safe no-op if swishfish_scores is not created yet
   null;
@@ -105,7 +105,7 @@ begin
     raise exception 'Clouds out of valid range';
   end if;
 
-  if p_aircraft not in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh') then
+  if p_aircraft not in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh', 'Dragon') then
     raise exception 'Invalid aircraft';
   end if;
 

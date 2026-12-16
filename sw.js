@@ -2,7 +2,7 @@
 // Enables full Airplane Mode gameplay (all art, islands, Outer Space, Christmas theme & iOS Range audio)
 // while keeping code/HTML Network-First so online users always receive updates immediately.
 
-const CACHE_VERSION = 'swishfish-offline-v15';
+const CACHE_VERSION = 'swishfish-offline-v16';
 
 // Core shell + JS/CSS + all active art & audio precached on install
 const CORE_PRECACHE = [
@@ -36,6 +36,8 @@ const CORE_PRECACHE = [
   './assets/art/lose-space-alien.jpg',
   './assets/art/lose-xmas-clouds.jpg',
   './assets/art/lose-xmas-fuel.jpg',
+  './assets/art/lose-retro-clouds.jpg',
+  './assets/art/lose-retro-fuel.jpg',
 ];
 
 const MEDIA_PRECACHE = [
@@ -71,6 +73,20 @@ const MEDIA_PRECACHE = [
   './assets/art/xmas/space-xmas-rocket.webp',
   './assets/art/xmas/space-xmas-satellite.webp',
   './assets/art/xmas/space-xmas-saturn.webp',
+  // 8-Bit Retro islands & 8-Bit Outer Space sprites
+  './assets/art/retro/retro-castle.webp',
+  './assets/art/retro/retro-lighthouse.webp',
+  './assets/art/retro/retro-palm.webp',
+  './assets/art/retro/retro-pyramid.webp',
+  './assets/art/retro/retro-village.webp',
+  './assets/art/retro/retro-volcano.webp',
+  './assets/art/retro/space-retro-astronaut.webp',
+  './assets/art/retro/space-retro-icegiant.webp',
+  './assets/art/retro/space-retro-mars.webp',
+  './assets/art/retro/space-retro-moon.webp',
+  './assets/art/retro/space-retro-rocket.webp',
+  './assets/art/retro/space-retro-satellite.webp',
+  './assets/art/retro/space-retro-saturn.webp',
   // Classic music & SFX audio
   './assets/audio/Menu.mp3',
   './assets/audio/StoreMusic.mp3',

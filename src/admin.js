@@ -12,6 +12,7 @@ const AIRCRAFT_META = {
   Unidentified: { label: 'Unidentified UFO', icon: '🛸', color: '#a78bfa' },
   Pinkie: { label: 'Pretty In Pink', icon: '🩷', color: '#f472b6' },
   Sleigh: { label: "Santa's Sleigh", icon: '🛷', color: '#34d399' },
+  Dragon: { label: 'Pixel Dragon', icon: '🐉', color: '#22c55e' },
 };
 
 const UPGRADE_LABELS = [

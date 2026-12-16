@@ -8,7 +8,7 @@ create table if not exists public.swishfish_scores (
   callsign text not null check (char_length(callsign) between 2 and 16),
   score integer not null check (score > 0 and score <= 5000000),
   clouds integer not null default 0 check (clouds >= 0 and clouds <= 10000),
-  aircraft text not null default 'Plane' check (aircraft in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh')),
+  aircraft text not null default 'Plane' check (aircraft in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh', 'Dragon')),
   speed_mode smallint not null default 0 check (speed_mode in (0, 1)),
   control_mode smallint not null default 1 check (control_mode in (0, 1)),
   created_at timestamptz not null default now()
@@ -70,7 +70,7 @@ begin
     raise exception 'Clouds out of valid range';
   end if;
 
-  if p_aircraft not in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh') then
+  if p_aircraft not in ('Plane', 'Balloon', 'Unidentified', 'Pinkie', 'Sleigh', 'Dragon') then
     raise exception 'Invalid aircraft';
   end if;
 

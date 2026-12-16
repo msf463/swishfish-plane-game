@@ -1,6 +1,6 @@
 // SwishFish: The Plane Game — LocalStorage + Cookie Backup + Cloud Merge Persistence Layer
 
-import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=8';
+import { POWERUP_UPGRADES, SPEED_MODES, CONTROL_MODES, TROPHY_REWARD_TOKENS, SPACE_WORLD_SCORE } from './constants.js?v=9';
 
 const STORAGE_KEY = 'swishfish_plane_game_v4';
 const GUEST_COOKIE_KEY = 'sf_save_bak';
@@ -53,6 +53,8 @@ export function createDefaultState() {
     spaceUnlocked: false,
     christmasOwned: false,
     christmasEnabled: false,
+    retroOwned: false,
+    activeTheme: 'classic', // 'classic' | 'christmas' | 'retro'
 
     // Hangar settings
     speedMode: SPEED_MODES.FAST,
@@ -73,6 +75,7 @@ export function createDefaultState() {
       Unidentified: false,
       Pinkie: false,
       Sleigh: false,
+      Dragon: false,
     },
 
     // Power-up upgrade levels (0..5)
@@ -116,17 +119,30 @@ export class GameStorage {
   _hydrate(parsed) {
     const def = createDefaultState();
     const bestScore = parsed.bestScore || 0;
+    const christmasOwned = Boolean(parsed.christmasOwned);
+    const retroOwned = Boolean(parsed.retroOwned);
     const ownedCharacters = { ...def.ownedCharacters, ...(parsed.ownedCharacters || {}) };
-    if (parsed.christmasOwned) ownedCharacters.Sleigh = true;
+    if (christmasOwned) ownedCharacters.Sleigh = true;
+    if (retroOwned) ownedCharacters.Dragon = true;
     const selectedCharacter =
       parsed.selectedCharacter && ownedCharacters[parsed.selectedCharacter]
         ? parsed.selectedCharacter
         : 'Plane';
+
+    let activeTheme = 'classic';
+    if (parsed.activeTheme === 'retro' && retroOwned) activeTheme = 'retro';
+    else if (parsed.activeTheme === 'christmas' && christmasOwned) activeTheme = 'christmas';
+    else if (!parsed.activeTheme && christmasOwned && parsed.christmasEnabled) activeTheme = 'christmas';
+
     return {
       ...def,
       ...parsed,
       playerId: parsed.playerId || def.playerId,
       spaceUnlocked: Boolean(parsed.spaceUnlocked || bestScore >= SPACE_WORLD_SCORE),
+      christmasOwned,
+      retroOwned,
+      activeTheme,
+      christmasEnabled: activeTheme === 'christmas',
       selectedCharacter,
       ownedCharacters,
       upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
@@ -237,6 +253,7 @@ export class GameStorage {
     }
 
     const mergedChristmasOwned = !!(loc.christmasOwned || cld.christmasOwned);
+    const mergedRetroOwned = !!(loc.retroOwned || cld.retroOwned);
 
     const mergedOwned = {
       Plane: true,
@@ -244,6 +261,7 @@ export class GameStorage {
       Unidentified: !!(loc.ownedCharacters.Unidentified || cld.ownedCharacters.Unidentified),
       Pinkie: !!(loc.ownedCharacters.Pinkie || cld.ownedCharacters.Pinkie),
       Sleigh: !!(loc.ownedCharacters.Sleigh || cld.ownedCharacters.Sleigh || mergedChristmasOwned),
+      Dragon: !!(loc.ownedCharacters.Dragon || cld.ownedCharacters.Dragon || mergedRetroOwned),
     };
 
     const mergedUtils = {
@@ -262,6 +280,14 @@ export class GameStorage {
     const mergedBestScore = Math.max(loc.bestScore || 0, cld.bestScore || 0);
     const chosenChar = cloudNewer ? cld.selectedCharacter : loc.selectedCharacter;
     const mergedSelectedChar = chosenChar && mergedOwned[chosenChar] ? chosenChar : 'Plane';
+
+    const preferredTheme = cloudNewer ? cld.activeTheme : loc.activeTheme;
+    const mergedTheme =
+      preferredTheme === 'retro' && mergedRetroOwned
+        ? 'retro'
+        : preferredTheme === 'christmas' && mergedChristmasOwned
+        ? 'christmas'
+        : 'classic';
 
     const mergedDaily = {};
     const allDays = new Set([
@@ -293,9 +319,9 @@ export class GameStorage {
       tutorialCompleted: !!(loc.tutorialCompleted || cld.tutorialCompleted),
       spaceUnlocked: !!(loc.spaceUnlocked || cld.spaceUnlocked || mergedBestScore >= SPACE_WORLD_SCORE),
       christmasOwned: mergedChristmasOwned,
-      christmasEnabled: cloudNewer
-        ? !!(cld.christmasEnabled && mergedChristmasOwned)
-        : !!(loc.christmasEnabled && mergedChristmasOwned),
+      retroOwned: mergedRetroOwned,
+      activeTheme: mergedTheme,
+      christmasEnabled: mergedTheme === 'christmas',
       autoUnlocked: !!(loc.autoUnlocked || cld.autoUnlocked),
       playedManual: !!(loc.playedManual || cld.playedManual),
       playedAuto: !!(loc.playedAuto || cld.playedAuto),
@@ -316,8 +342,32 @@ export class GameStorage {
     return Boolean(this.data.spaceUnlocked || (this.data.bestScore || 0) >= SPACE_WORLD_SCORE);
   }
 
+  getActiveTheme() {
+    if (this.data.activeTheme === 'retro' && this.data.retroOwned) return 'retro';
+    if (this.data.activeTheme === 'christmas' && this.data.christmasOwned) return 'christmas';
+    if (!this.data.activeTheme && this.data.christmasOwned && this.data.christmasEnabled) return 'christmas';
+    return 'classic';
+  }
+
   isChristmasActive() {
-    return Boolean(this.data.christmasOwned && this.data.christmasEnabled);
+    return this.getActiveTheme() === 'christmas';
+  }
+
+  isRetroActive() {
+    return this.getActiveTheme() === 'retro';
+  }
+
+  setActiveTheme(themeId) {
+    if (themeId === 'retro' && this.data.retroOwned) {
+      this.data.activeTheme = 'retro';
+      this.data.christmasEnabled = false;
+    } else if (themeId === 'christmas' && this.data.christmasOwned) {
+      this.data.activeTheme = 'christmas';
+      this.data.christmasEnabled = true;
+    } else {
+      this.data.activeTheme = 'classic';
+      this.data.christmasEnabled = false;
+    }
   }
 
   getPlayerId() {

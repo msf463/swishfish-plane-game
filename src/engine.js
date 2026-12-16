@@ -12,7 +12,7 @@ import {
   CONTROL_MODES,
   CHARACTERS,
   getCoinPatternCoords,
-} from './constants.js?v=8';
+} from './constants.js?v=9';
 
 const SPEED_SCALE = SCALE_Y * 0.92; // Calibrated to match original 320x480 crossing times on 360x640
 
@@ -95,6 +95,7 @@ export class GameEngine {
       spaceWarpTimer: 0,
       spaceEntered: false,
       isChristmas: false,
+      isRetro: false,
       bonusActive: false,
       bonusFactor: 0,
       bonusTimer: 0,
@@ -110,9 +111,11 @@ export class GameEngine {
   _resetRunState() {
     const d = this.storage.data;
     const isXmas = Boolean(this.storage.isChristmasActive?.());
+    const isRetro = Boolean(this.storage.isRetroActive?.());
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
     this.state.characterId = charDef.id;
     this.state.isChristmas = isXmas;
+    this.state.isRetro = isRetro;
     this.state.score = 0;
     this.state.entities = [];
     this.state.particles = [];
@@ -388,11 +391,16 @@ export class GameEngine {
 
   syncThemeFromStorage() {
     const isXmas = Boolean(this.storage.isChristmasActive?.());
+    const isRetro = Boolean(this.storage.isRetroActive?.());
     this.state.isChristmas = isXmas;
+    this.state.isRetro = isRetro;
     if (typeof document !== 'undefined') {
       document.documentElement.classList.toggle('sf-xmas', isXmas);
+      document.documentElement.classList.toggle('sf-retro', isRetro);
       if (!document.documentElement.classList.contains('sf-in-space')) {
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isXmas ? '#1e5b8c' : '#119dbb');
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute('content', isRetro ? '#1565c0' : isXmas ? '#1e5b8c' : '#119dbb');
       }
     }
     this.audio.syncThemeMusic?.();
@@ -2740,6 +2748,8 @@ export class GameEngine {
     if (activeFlight && !p.hidden) {
       const speedMult = this.state.jetActive ? 2.8 : this.state.bonusActive ? 1.75 : 1;
       // Record wingtip / craft trail point
+      const isSleigh = this.state.characterId === 'Sleigh';
+      const isDragon = this.state.characterId === 'Dragon';
       const trailColor = this.state.bonusActive
         ? `hsla(${Math.floor((this.state.time * 360) % 360)}, 96%, 64%, 0.88)`
         : this.state.magnetActive
@@ -2748,21 +2758,28 @@ export class GameEngine {
         ? 'rgba(74, 222, 128, 0.7)'
         : this.state.jetActive
         ? 'rgba(251, 146, 60, 0.78)'
+        : isDragon
+        ? p.isJumping
+          ? 'rgba(253, 224, 71, 0.86)'
+          : 'rgba(251, 146, 60, 0.65)'
         : this.state.isChristmas
         ? p.isJumping
           ? 'rgba(254, 240, 138, 0.82)'
           : 'rgba(253, 224, 71, 0.56)'
+        : this.state.isRetro
+        ? p.isJumping
+          ? 'rgba(125, 211, 252, 0.84)'
+          : 'rgba(255, 255, 255, 0.55)'
         : p.isJumping
         ? 'rgba(224, 242, 254, 0.65)'
         : 'rgba(255, 255, 255, 0.32)';
-      const isSleigh = this.state.characterId === 'Sleigh';
       this.state.trails.push({
         x: p.x,
-        y: p.y + (isSleigh ? 34 : this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
-        spread: (isSleigh ? 15 : this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
+        y: p.y + (isSleigh ? 34 : isDragon ? 32 : this.state.characterId === 'Balloon' ? 32 : 20) * p.scale,
+        spread: (isSleigh ? 15 : isDragon ? 22 : this.state.characterId === 'Plane' || this.state.characterId === 'Pinkie' ? 32 : 18) * p.scale,
         color: trailColor,
-        life: this.state.bonusActive ? 0.44 : this.state.isChristmas ? 0.42 : 0.34,
-        maxLife: this.state.bonusActive ? 0.44 : this.state.isChristmas ? 0.42 : 0.34,
+        life: this.state.bonusActive ? 0.44 : this.state.isChristmas || isDragon ? 0.42 : 0.34,
+        maxLife: this.state.bonusActive ? 0.44 : this.state.isChristmas || isDragon ? 0.42 : 0.34,
         vy: 150 * speedMult,
       });
     }

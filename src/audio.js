@@ -154,6 +154,58 @@ const XMAS_TRACKS = {
   jet: { tempo: 204, seq: XMAS_SEQ_CHORUS, drums: true, energy: 1.18, leadWave: 'sawtooth', sparkle: 0.32 },
 };
 
+// Authentic 8-Bit NES 2A03 Chiptune Score (Heroic Sky Arcade Anthem!)
+const RETRO_CHORDS = {
+  C: [N.C4, N.E4, N.G4],
+  G: [N.G3, N.B3, N.D4],
+  Am: [N.A3, N.C4, N.E4],
+  F: [N.F3, N.A3, N.C4],
+  Dm: [N.D4, N.F4, N.A4],
+  Em: [N.E4, N.G4, N.B4],
+};
+const RETRO_GAME_BARS = [
+  { chord: 'C',  bass: [N.C3, N.G2], lead: [N.E5, 0, N.G5, N.C6, N.B5, N.G5, N.E5, 0] },
+  { chord: 'G',  bass: [N.G2, N.D3], lead: [N.D5, 0, N.G5, N.B5, N.A5, N.G5, N.D5, 0] },
+  { chord: 'Am', bass: [N.A2, N.E3], lead: [N.C5, 0, N.E5, N.A5, N.G5, N.E5, N.C5, N.D5] },
+  { chord: 'F',  bass: [N.F2, N.C3], lead: [N.E5, N.F5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5], fill: true },
+  { chord: 'C',  bass: [N.C3, N.G2], lead: [N.G5, 0, N.E5, N.C5, N.D5, N.E5, N.G5, 0] },
+  { chord: 'Dm', bass: [N.D3, N.A2], lead: [N.F5, 0, N.A5, N.G5, N.F5, N.E5, N.D5, 0] },
+  { chord: 'G',  bass: [N.G2, N.D3], lead: [N.G5, N.A5, N.B5, N.C6, N.B5, N.A5, N.G5, N.F5] },
+  { chord: 'C',  bass: [N.C3, N.G2], lead: [N.E5, N.G5, N.C6, 0, N.C6, 0, 0, 0], fill: true },
+];
+const RETRO_MENU_BARS = [
+  { chord: 'C',  bass: [N.C3, N.G2], lead: [N.C5, N.E5, N.G5, 0, N.E5, N.G5, N.C6, 0] },
+  { chord: 'F',  bass: [N.F2, N.C3], lead: [N.A5, 0, N.G5, N.F5, N.E5, 0, N.C5, 0] },
+  { chord: 'Dm', bass: [N.D3, N.A2], lead: [N.D5, N.F5, N.A5, 0, N.G5, N.F5, N.E5, N.D5] },
+  { chord: 'G',  bass: [N.G2, N.D3], lead: [N.G5, 0, N.B5, 0, N.G5, N.D5, N.G5, 0], fill: true },
+];
+const buildRetroSeq = (bars) => {
+  const out = [];
+  bars.forEach((b) => {
+    for (let i = 0; i < 8; i++) {
+      out.push({
+        chord: b.chord,
+        bass: i < 4 ? b.bass[0] : b.bass[1],
+        lead: b.lead[i] || 0,
+        sib: i,
+        fill: !!b.fill,
+      });
+    }
+  });
+  return out;
+};
+const RETRO_SEQ_GAME = buildRetroSeq(RETRO_GAME_BARS);
+const RETRO_SEQ_MENU = buildRetroSeq(RETRO_MENU_BARS);
+
+const RETRO_TRACKS = {
+  gameplay: { tempo: 158, seq: RETRO_SEQ_GAME, drums: true, energy: 1.0 },
+  menu: { tempo: 138, seq: RETRO_SEQ_MENU, drums: true, energy: 0.82 },
+  store: { tempo: 128, seq: RETRO_SEQ_MENU, drums: false, energy: 0.72 },
+  bonus: { tempo: 178, seq: RETRO_SEQ_GAME, drums: true, energy: 1.12 },
+  powerpack: { tempo: 184, seq: RETRO_SEQ_GAME, drums: true, energy: 1.15 },
+  jet: { tempo: 198, seq: RETRO_SEQ_GAME, drums: true, energy: 1.2 },
+};
+
 // Sparkling Mario-Kart-inspired Rainbow Road arcade bonus loop (16th/8th starry major-9th chords!)
 const RAINBOW_BONUS_NOTES = [
   N.C5, N.E5, N.G5, N.B5, N.C6, N.B5, N.G5, N.E5,
@@ -172,7 +224,7 @@ export class AudioManager {
     this.musicGain = null;
     this.noiseBuffer = null;
     this.currentTrack = null;
-    this.playingChristmas = false;
+    this.playingTheme = 'classic';
     this.synthTimer = null;
     this.synthStep = 0;
     this.nextNoteTime = 0;
@@ -185,8 +237,18 @@ export class AudioManager {
     this.isSuspended = false;
   }
 
+  getMusicTheme() {
+    if (this.storage.isRetroActive?.()) return 'retro';
+    if (this.storage.isChristmasActive?.()) return 'christmas';
+    return 'classic';
+  }
+
   isChristmasMusic() {
-    return Boolean(this.storage.isChristmasActive?.());
+    return this.getMusicTheme() === 'christmas';
+  }
+
+  isRetroMusic() {
+    return this.getMusicTheme() === 'retro';
   }
 
   _ensureMusicBus() {
@@ -312,7 +374,7 @@ export class AudioManager {
     if (this.classicBgmEl) this.classicBgmEl.muted = false;
     if (!this.storage.data.musicEnabled || !this.unlocked || !this.currentTrack) return;
 
-    if (!this.isChristmasMusic() && this.useClassic() && CLASSIC_BGM[this.currentTrack] && this.classicBgmEl) {
+    if (this.getMusicTheme() === 'classic' && this.useClassic() && CLASSIC_BGM[this.currentTrack] && this.classicBgmEl) {
       this.classicBgmEl.play().catch(() => {
         // iOS may require next touch via unlock() to resume HTMLAudio
       });
@@ -335,8 +397,8 @@ export class AudioManager {
   }
 
   syncThemeMusic() {
-    const wantXmas = this.isChristmasMusic();
-    if (this.currentTrack && this.playingChristmas !== wantXmas) {
+    const wantTheme = this.getMusicTheme();
+    if (this.currentTrack && this.playingTheme !== wantTheme) {
       this.playMusic(this.currentTrack, true);
     }
   }
@@ -367,22 +429,28 @@ export class AudioManager {
   }
 
   playMusic(trackName, forceRestart = false) {
-    const isXmas = this.isChristmasMusic();
+    const theme = this.getMusicTheme();
     if (
       !forceRestart &&
       this.currentTrack === trackName &&
-      this.playingChristmas === isXmas &&
+      this.playingTheme === theme &&
       (this.synthTimer || (this.classicBgmEl && !this.classicBgmEl.paused))
     ) {
       return;
     }
     this.stopMusic(false);
     this.currentTrack = trackName;
-    this.playingChristmas = isXmas;
+    this.playingTheme = theme;
     if (!this.storage.data.musicEnabled || !this.unlocked || this.isSuspended || document.hidden) return;
 
+    // 8-Bit NES Chiptune Arcade Soundtrack whenever 8-Bit Retro Theme is active!
+    if (theme === 'retro') {
+      this.startRetroLoop(trackName);
+      return;
+    }
+
     // Festive Uptempo Jingle Bells Band whenever Christmas Theme is active!
-    if (isXmas) {
+    if (theme === 'christmas') {
       this.startChristmasLoop(trackName);
       return;
     }
@@ -409,6 +477,72 @@ export class AudioManager {
     }
 
     this.startSynthLoop(trackName);
+  }
+
+  startRetroLoop(trackName) {
+    if (!this.ctx || this.isSuspended || document.hidden) return;
+    const cfg = RETRO_TRACKS[trackName] || RETRO_TRACKS.gameplay;
+    const bus = this._ensureMusicBus();
+    const t0 = this.ctx.currentTime;
+    bus.gain.cancelScheduledValues(t0);
+    bus.gain.setValueAtTime(1.0, t0);
+
+    const stepSec = 60 / cfg.tempo / 2; // crisp 8th-note steps
+    this.synthStep = 0;
+    this.nextNoteTime = t0 + 0.03;
+
+    const scheduleStep = (step, t) => {
+      const e = cfg.energy;
+      const sib = step.sib;
+      const chord = RETRO_CHORDS[step.chord] || RETRO_CHORDS.C;
+
+      // 1. Classic NES Square-Wave Pulse Lead Melody
+      if (step.lead > 0) {
+        this._musicTone(step.lead, 'square', 0.046 * e, stepSec * 0.88, t, null, bus);
+      }
+
+      // 2. Authentic 16th-Note 8-Bit Chord Arpeggio Pulse Channel
+      const arpNote1 = chord[sib % 3];
+      const arpNote2 = chord[(sib + 1) % 3];
+      this._musicTone(arpNote1, 'square', 0.022 * e, stepSec * 0.44, t, null, bus);
+      this._musicTone(arpNote2, 'square', 0.018 * e, stepSec * 0.44, t + stepSec * 0.5, null, bus);
+
+      // 3. Punchy NES Triangle Wave Bassline (octave bounce on 8th notes)
+      if (sib % 2 === 0) {
+        this._musicTone(step.bass, 'triangle', 0.11 * e, stepSec * 0.92, t, null, bus);
+      } else {
+        this._musicTone(step.bass * 2, 'triangle', 0.075 * e, stepSec * 0.65, t, null, bus);
+      }
+
+      // 4. Crisp 8-Bit Noise Percussion (Kick / Snare / Hi-Hat)
+      if (cfg.drums) {
+        if (sib === 0 || sib === 4) {
+          this._musicTone(148, 'triangle', 0.12 * e, 0.075, t, 42, bus);
+        }
+        if (sib === 2 || sib === 6 || (step.fill && sib >= 5)) {
+          this._musicSnare(t, (step.fill && sib >= 5 ? 0.052 : 0.04) * e, bus);
+        } else {
+          this._musicSnare(t, 0.014 * e, bus);
+        }
+      }
+    };
+
+    const tick = () => {
+      if (this.isSuspended || document.hidden || !this.storage.data.musicEnabled || !this.ctx || this.ctx.state !== 'running') {
+        return;
+      }
+      const now = this.ctx.currentTime;
+      if (this.nextNoteTime < now - 0.15) this.nextNoteTime = now + 0.02;
+      while (this.nextNoteTime < now + 0.12) {
+        const step = cfg.seq[this.synthStep % cfg.seq.length];
+        scheduleStep(step, this.nextNoteTime);
+        this.synthStep++;
+        this.nextNoteTime += stepSec;
+      }
+    };
+
+    tick();
+    this.synthTimer = setInterval(tick, 25);
   }
 
   startRainbowBonusLoop() {
@@ -647,6 +781,11 @@ export class AudioManager {
   playSfx(name) {
     if (!this.storage.data.sfxEnabled || this.isSuspended || document.hidden) return;
     if (!this.unlocked) this.unlock();
+
+    // Pure 8-Bit NES Chiptune Arcade SFX whenever 8-Bit Retro Theme is active!
+    if (this.isRetroMusic() && this.ctx) {
+      if (this._playRetroSfx(name)) return;
+    }
 
     if (this.useClassic() && CLASSIC_SFX[name]) {
       const url = CLASSIC_SFX[name];
@@ -887,6 +1026,74 @@ export class AudioManager {
         break;
       default:
         this._tone(520, 'sine', 0.1, 0.08, now);
+    }
+  }
+
+  _playRetroSfx(name) {
+    if (!this.ctx) return false;
+    const t = this.ctx.currentTime;
+    const sq = (freq, dur, delay = 0, vol = 0.085, endFreq = null) =>
+      this._musicTone(freq, 'square', vol, dur, t + delay, endFreq, this.ctx.destination);
+    const tri = (freq, dur, delay = 0, vol = 0.1, endFreq = null) =>
+      this._musicTone(freq, 'triangle', vol, dur, t + delay, endFreq, this.ctx.destination);
+
+    switch (name) {
+      case 'token':
+        sq(987.77, 0.06, 0, 0.09);
+        sq(1318.51, 0.16, 0.055, 0.09);
+        return true;
+      case 'jump':
+        sq(240, 0.17, 0, 0.09, 680);
+        return true;
+      case 'click':
+        sq(740, 0.045, 0, 0.065);
+        return true;
+      case 'buy':
+      case 'achievement':
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => sq(f, 0.09, i * 0.065, 0.085));
+        return true;
+      case 'powerup':
+      case 'powerpack':
+      case 'magnet':
+      case 'shield':
+      case 'shrink':
+        [330, 440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => sq(f, 0.065, i * 0.045, 0.08));
+        return true;
+      case 'jet':
+      case 'spaceWarp':
+      case 'portalEnter':
+        sq(220, 0.36, 0, 0.09, 1480);
+        this._musicSnare(t + 0.04, 0.09, this.ctx.destination);
+        return true;
+      case 'wind':
+        this._musicSnare(t, 0.08, this.ctx.destination);
+        sq(620, 0.18, 0.02, 0.06, 220);
+        return true;
+      case 'fuel':
+        [440, 587.33, 880].forEach((f, i) => sq(f, 0.08, i * 0.055, 0.08));
+        return true;
+      case 'laser':
+        sq(1280, 0.12, 0, 0.075, 240);
+        return true;
+      case 'crash':
+      case 'stormZap':
+      case 'thunder':
+        this._musicSnare(t, 0.16, this.ctx.destination);
+        this._musicSnare(t + 0.09, 0.12, this.ctx.destination);
+        tri(160, 0.28, 0, 0.16, 36);
+        sq(180, 0.24, 0.02, 0.09, 48);
+        return true;
+      case 'gameOver':
+        [523.25, 493.88, 440, 392, 329.63].forEach((f, i) => sq(f, 0.13, i * 0.11, 0.085));
+        return true;
+      case 'countdown':
+        sq(523.25, 0.08, 0, 0.08);
+        return true;
+      case 'countdownGo':
+        sq(1046.5, 0.22, 0, 0.1);
+        return true;
+      default:
+        return false;
     }
   }
 }

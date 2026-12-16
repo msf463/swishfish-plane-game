@@ -13,8 +13,8 @@ import {
   TROPHY_REWARD_TOKENS,
   SPACE_WORLD_SCORE,
   THEMES,
-} from './constants.js?v=8';
-import { GameRenderer } from './renderer.js?v=16';
+} from './constants.js?v=9';
+import { GameRenderer } from './renderer.js?v=17';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -41,6 +41,7 @@ export class UIController {
     this.preflightTimer = null;
     this.lastGameOver = null;
     this._xmasArtPreloaded = false;
+    this._retroArtPreloaded = false;
     this._hudCache = {};
     this.gyroStatus =
       typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'
@@ -51,6 +52,7 @@ export class UIController {
     this._bindEvents();
     this.engine.syncThemeFromStorage?.();
     if (this.storage.isChristmasActive()) this._preloadXmasLoseScreens();
+    if (this.storage.isRetroActive()) this._preloadRetroLoseScreens();
     this.showSplash();
   }
 
@@ -58,6 +60,15 @@ export class UIController {
     if (this._xmasArtPreloaded || typeof Image === 'undefined') return;
     this._xmasArtPreloaded = true;
     for (const src of ['assets/art/lose-xmas-clouds.jpg?v=1', 'assets/art/lose-xmas-fuel.jpg?v=1']) {
+      const img = new Image();
+      img.src = src;
+    }
+  }
+
+  _preloadRetroLoseScreens() {
+    if (this._retroArtPreloaded || typeof Image === 'undefined') return;
+    this._retroArtPreloaded = true;
+    for (const src of ['assets/art/lose-retro-clouds.jpg?v=1', 'assets/art/lose-retro-fuel.jpg?v=1']) {
       const img = new Image();
       img.src = src;
     }
@@ -457,6 +468,9 @@ export class UIController {
       case 'toggleChristmas':
         this._toggleChristmasTheme(param);
         break;
+      case 'selectTheme':
+        this._selectTheme(param);
+        break;
       case 'claimOffer':
         this._claimOffer(param);
         break;
@@ -782,12 +796,13 @@ export class UIController {
     }).join('');
 
     const isXmas = this.storage.isChristmasActive();
+    const isRetro = this.storage.isRetroActive();
     const charDef = CHARACTERS.find((c) => c.id === d.selectedCharacter) || CHARACTERS[0];
     this.el.preflightBody.innerHTML = `
       <div class="sf-preflight-pilot">
         <canvas id="preflightCharCanvas" width="68" height="68"></canvas>
         <div>
-          <div class="sf-label-xs">${isXmas ? 'HOLIDAY FLIGHT' : 'ACTIVE CRAFT'}</div>
+          <div class="sf-label-xs">${isRetro ? '8-BIT FLIGHT' : isXmas ? 'HOLIDAY FLIGHT' : 'ACTIVE CRAFT'}</div>
           <div class="sf-pilot-name">${charDef.name}</div>
           <div class="sf-pilot-sub">${d.speedMode === SPEED_MODES.SUPER_FAST ? 'Super Fast' : 'Fast'} • ${d.controlMode === CONTROL_MODES.AUTO ? 'Auto Tilt' : 'Manual Drag'}</div>
         </div>
@@ -798,7 +813,7 @@ export class UIController {
       <div class="sf-grid-list">${upgHtml}</div>
     `;
     const pc = this.root.querySelector('#preflightCharCanvas');
-    if (pc) GameRenderer.drawCharacterPreview(pc, charDef.id, 0.4, isXmas);
+    if (pc) GameRenderer.drawCharacterPreview(pc, charDef.id, 0.4, isXmas, isRetro);
 
     // Smooth auto-launch bar (1.4s — snappier than 2011's 3s, plus instant Launch Now button!)
     this._clearPreflightTimer();
@@ -1127,13 +1142,14 @@ export class UIController {
     const isCloud = res.reason === 'cloud';
     const inSpace = Boolean(res.inSpace || (res.score || 0) >= SPACE_WORLD_SCORE);
     const isXmas = this.storage.isChristmasActive();
+    const isRetro = this.storage.isRetroActive();
     const cause = res.cause || res.reason;
 
     if (typeof document !== 'undefined') {
       document.documentElement.classList.toggle('sf-in-space', inSpace);
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', inSpace ? '#05081d' : isXmas ? '#1e5b8c' : '#119dbb');
+        ?.setAttribute('content', inSpace ? '#05081d' : isRetro ? '#1565c0' : isXmas ? '#1e5b8c' : '#119dbb');
     }
 
     this.el.gameover.classList.remove(
@@ -1146,7 +1162,8 @@ export class UIController {
       'space-alien',
       'xmas-go',
       'xmas-cloud',
-      'xmas-fuel'
+      'xmas-fuel',
+      'retro-go'
     );
 
     if (inSpace) {
@@ -1180,6 +1197,19 @@ export class UIController {
       this.el.gameover.style.backgroundColor = '#05081d';
       this.el.gameover.style.backgroundPosition = 'center bottom';
       this.el.gameover.style.backgroundImage = spaceBg;
+    } else if (isRetro) {
+      const retroBg = isCloud
+        ? "url('assets/art/lose-retro-clouds.jpg?v=1')"
+        : "url('assets/art/lose-retro-fuel.jpg?v=1')";
+      this.el.gameover.classList.add('retro-go', isCloud ? 'cloud' : 'fuel');
+      this.el.gameover.style.backgroundColor = '#1d75c2';
+      this.el.gameover.style.backgroundPosition = 'center center';
+      this.el.gameover.style.backgroundImage = retroBg;
+      this.el.goBadge.innerHTML = isCloud
+        ? `${svgIco('cloud', 'xs')}<span>8-BIT CRASH</span>`
+        : `${svgIco('bolt', 'xs')}<span>OUT OF FUEL</span>`;
+      this.el.goBadge.className = `sf-go-badge ${isCloud ? 'cloud' : 'fuel'}`;
+      this.el.goTitle.textContent = isCloud ? "Don't hit the clouds!" : 'Collect tokens for more fuel!';
     } else if (isXmas) {
       const xmasBg = isCloud
         ? "url('assets/art/lose-xmas-clouds.jpg?v=1')"
@@ -1385,7 +1415,13 @@ export class UIController {
       }
     } else if (this.storeTab === 'characters') {
       const isXmas = this.storage.isChristmasActive();
-      const visibleChars = CHARACTERS.filter((c) => !c.themeUnlock || d.christmasOwned);
+      const isRetro = this.storage.isRetroActive();
+      const visibleChars = CHARACTERS.filter(
+        (c) =>
+          !c.themeUnlock ||
+          (c.themeUnlock === 'christmas' && d.christmasOwned) ||
+          (c.themeUnlock === 'retro' && d.retroOwned)
+      );
       this.el.storeContent.innerHTML = visibleChars
         .map((c) => {
           const owned = !!d.ownedCharacters[c.id];
@@ -1411,53 +1447,55 @@ export class UIController {
         })
         .join('');
       for (const cv of this.el.storeContent.querySelectorAll('.sf-char-preview')) {
-        GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0, isXmas);
+        GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0.25, isXmas, isRetro);
       }
     } else if (this.storeTab === 'themes') {
+      const activeTheme = this.storage.getActiveTheme();
       this.el.storeContent.innerHTML = THEMES.map((t) => {
-        const owned = Boolean(d.christmasOwned);
-        const active = this.storage.isChristmasActive();
+        const isRetroCard = t.id === 'retro';
+        const owned = isRetroCard ? Boolean(d.retroOwned) : Boolean(d.christmasOwned);
+        const active = activeTheme === t.id;
         const canAfford = d.tokens >= t.price;
+        const previewChar = t.previewChar || (isRetroCard ? 'Dragon' : 'Sleigh');
+        const headIcon = isRetroCard ? svgIco('bolt', 'sm') : svgIco('tree', 'sm');
+        const pillIcon = isRetroCard ? svgIco('bolt', 'xs') : svgIco('snowflake', 'xs');
         const statusPill = active
-          ? `<div class="sf-stat-pill sf-xmas-active-pill">${svgIco('snowflake', 'xs')}<span>ACTIVE</span></div>`
+          ? `<div class="sf-stat-pill ${isRetroCard ? 'sf-retro-active-pill' : 'sf-xmas-active-pill'}">${pillIcon}<span>ACTIVE</span></div>`
           : owned
           ? `<div class="sf-stat-pill">Owned • OFF</div>`
           : `<div class="sf-stat-pill">Full Game Theme</div>`;
         const actionBtn = !owned
           ? `<button class="sf-btn sm ${canAfford ? 'primary' : 'disabled'}" data-action="buyTheme" data-param="${t.id}"><span>Unlock</span>${svgIco('coin', 'coin-btn')}<span>${t.price.toLocaleString()}</span></button>`
           : active
-          ? `<button class="sf-btn sm ghost" data-action="toggleChristmas" data-param="0"><span>Turn Off</span></button>`
-          : `<button class="sf-btn sm success" data-action="toggleChristmas" data-param="1">${svgIco('tree', 'xs')}<span>Turn On</span></button>`;
+          ? `<button class="sf-btn sm ghost" data-action="selectTheme" data-param="classic"><span>Turn Off</span></button>`
+          : `<button class="sf-btn sm success" data-action="selectTheme" data-param="${t.id}">${pillIcon}<span>Turn On</span></button>`;
+        const tagsHtml = (t.tags || [])
+          .map((tag) => `<span class="sf-theme-tag">${tag}</span>`)
+          .join('');
         return `
-          <div class="sf-card sf-theme-card ${active ? 'active' : ''}" data-store-item="theme:${t.id}">
+          <div class="sf-card sf-theme-card ${isRetroCard ? 'sf-theme-retro' : ''} ${active ? 'active' : ''}" data-store-item="theme:${t.id}">
             <div class="sf-theme-hero">
               <div class="sf-theme-preview-wrap">
-                <canvas class="sf-theme-preview" data-char="Sleigh" width="124" height="124"></canvas>
+                <canvas class="sf-theme-preview" data-char="${previewChar}" width="124" height="124"></canvas>
               </div>
               <div class="sf-theme-head">
-                <div class="sf-card-title">${svgIco('tree', 'sm')}<span>${t.name}</span></div>
+                <div class="sf-card-title">${headIcon}<span>${t.name}</span></div>
                 <div class="sf-card-sub">${t.tagline}</div>
                 <div style="margin-top:6px">${statusPill}</div>
               </div>
             </div>
             <p class="sf-card-desc">${t.description}</p>
-            <div class="sf-theme-tags">
-              <span class="sf-theme-tag">Unlocks Santa's Sleigh</span>
-              <span class="sf-theme-tag">Festive Fleet Trim</span>
-              <span class="sf-theme-tag">6 Snowy Islands</span>
-              <span class="sf-theme-tag">Holiday Outer Space</span>
-              <span class="sf-theme-tag">360° Blizzard Clouds</span>
-              <span class="sf-theme-tag">Jingle Bells Music</span>
-            </div>
+            <div class="sf-theme-tags">${tagsHtml}</div>
             <div class="sf-card-bot">
-              <span class="sf-card-sub">${owned ? 'Toggle ON/OFF anytime in Hangar' : 'Permanent • Toggle in Hangar'}</span>
+              <span class="sf-card-sub">${owned ? 'Switch themes anytime in Hangar' : 'Permanent • Switch in Hangar'}</span>
               ${actionBtn}
             </div>
           </div>
         `;
       }).join('');
       for (const cv of this.el.storeContent.querySelectorAll('.sf-theme-preview')) {
-        GameRenderer.drawCharacterPreview(cv, 'Sleigh', 0.4);
+        const ch = cv.dataset.char || 'Sleigh';
+        GameRenderer.drawCharacterPreview(cv, ch, 0.4, false, ch === 'Dragon');
       }
     } else if (this.storeTab === 'bonuses') {
       const readyCount = BONUS_OFFERS.filter((o) => !d.claimedOffers[o.id] && this._isOfferUnlocked(o)).length;
@@ -1739,25 +1777,36 @@ export class UIController {
 
   _buyTheme(id) {
     const theme = THEMES.find((t) => t.id === id);
-    if (!theme || theme.id !== 'christmas') return;
+    if (!theme) return;
     const d = this.storage.data;
-    if (d.christmasOwned) {
-      this._toggleChristmasTheme('1');
+    const isRetro = theme.id === 'retro';
+    const alreadyOwned = isRetro ? d.retroOwned : d.christmasOwned;
+    if (alreadyOwned) {
+      this._selectTheme(theme.id);
       return;
     }
     if (d.tokens < theme.price) return;
     const oldTokens = d.tokens;
     d.tokens -= theme.price;
-    d.christmasOwned = true;
-    d.christmasEnabled = true;
-    d.ownedCharacters.Sleigh = true;
-    d.selectedCharacter = 'Sleigh';
-    this.audio.playSfx('sleighBell');
+    if (isRetro) {
+      d.retroOwned = true;
+      d.ownedCharacters.Dragon = true;
+      d.selectedCharacter = 'Dragon';
+      this.storage.setActiveTheme('retro');
+      this._preloadRetroLoseScreens();
+      this.audio.playSfx('powerup');
+    } else {
+      d.christmasOwned = true;
+      d.ownedCharacters.Sleigh = true;
+      d.selectedCharacter = 'Sleigh';
+      this.storage.setActiveTheme('christmas');
+      this._preloadXmasLoseScreens();
+      this.audio.playSfx('sleighBell');
+    }
     this.audio.playSfx('buy');
     this._recordPurchase();
     const newTokens = d.tokens;
     this.engine.syncCharacterFromStorage();
-    this._preloadXmasLoseScreens();
     this._updateMenuStats();
     this._renderStore();
     this._playStorePurchaseFx({
@@ -1766,35 +1815,51 @@ export class UIController {
       oldTokens,
       newTokens,
       badgeText: 'UNLOCKED!',
-      festive: true,
+      festive: !isRetro,
     });
   }
 
-  _toggleChristmasTheme(forceVal) {
+  _selectTheme(themeId) {
     const d = this.storage.data;
-    if (!d.christmasOwned) {
+    if (themeId === 'christmas' && !d.christmasOwned) {
       this.audio.playSfx('click');
       this.showStore('themes');
       return;
     }
-    const next =
+    if (themeId === 'retro' && !d.retroOwned) {
+      this.audio.playSfx('click');
+      this.showStore('themes');
+      return;
+    }
+    const target = themeId === 'christmas' || themeId === 'retro' ? themeId : 'classic';
+    if (this.storage.getActiveTheme() === target) return;
+    this.storage.setActiveTheme(target);
+    this.storage.save();
+    this.engine.syncThemeFromStorage?.();
+    if (target === 'christmas') {
+      this._preloadXmasLoseScreens();
+      this.audio.playSfx('sleighBell');
+      this.showToast('Christmas Theme ON', 'Winter Wonderland, Holiday Space & festive craft trim ON!');
+    } else if (target === 'retro') {
+      this._preloadRetroLoseScreens();
+      this.audio.playSfx('powerup');
+      this.showToast('8-Bit Retro Mode ON', 'Pixel World, Arcade Space & 8-Bit Chiptune Music activated!');
+    } else {
+      this.audio.playSfx('click');
+      this.showToast('Classic Theme ON', 'Switched back to classic tropical islands & soundtrack.');
+    }
+    if (this.currentScreen === 'hangar') this._renderHangar();
+    else if (this.currentScreen === 'store') this._renderStore();
+  }
+
+  _toggleChristmasTheme(forceVal) {
+    const wantOn =
       forceVal === '1' || forceVal === true
         ? true
         : forceVal === '0' || forceVal === false
         ? false
-        : !d.christmasEnabled;
-    if (d.christmasEnabled === next) return;
-    d.christmasEnabled = next;
-    this.storage.save();
-    this.engine.syncThemeFromStorage?.();
-    if (next) this._preloadXmasLoseScreens();
-    this.audio.playSfx(next ? 'sleighBell' : 'click');
-    this.showToast(
-      next ? 'Christmas Theme ON' : 'Classic Theme ON',
-      next ? 'Winter Wonderland, Holiday Space & festive craft trim ON!' : 'Switched back to classic tropical islands & soundtrack.'
-    );
-    if (this.currentScreen === 'hangar') this._renderHangar();
-    else if (this.currentScreen === 'store') this._renderStore();
+        : !this.storage.isChristmasActive();
+    this._selectTheme(wantOn ? 'christmas' : 'classic');
   }
 
   _isOfferUnlocked(offer) {
@@ -1891,8 +1956,16 @@ export class UIController {
         : 'Move your cursor across the screen to steer';
 
     const xmasOwned = Boolean(d.christmasOwned);
-    const xmasActive = this.storage.isChristmasActive();
-    const visibleChars = CHARACTERS.filter((c) => !c.themeUnlock || xmasOwned);
+    const retroOwned = Boolean(d.retroOwned);
+    const activeTheme = this.storage.getActiveTheme();
+    const xmasActive = activeTheme === 'christmas';
+    const retroActive = activeTheme === 'retro';
+    const visibleChars = CHARACTERS.filter(
+      (c) =>
+        !c.themeUnlock ||
+        (c.themeUnlock === 'christmas' && xmasOwned) ||
+        (c.themeUnlock === 'retro' && retroOwned)
+    );
 
     const charSlots = visibleChars
       .map((c, idx) => {
@@ -1922,34 +1995,42 @@ export class UIController {
       ? `Synced everywhere as ${this._escapeHtml(cloudName || 'Pilot')}`
       : 'Auto-saving on this device — set a 4-digit PIN to sync anywhere';
 
-    const xmasCardHtml = xmasOwned
-      ? `
-      <div class="sf-card sf-xmas-hangar-card ${xmasActive ? 'active' : ''}">
-        <div class="sf-setting-row" style="padding:2px 0;border:none">
+    const themesCardHtml = `
+      <div class="sf-card sf-themes-hangar-card">
+        <div class="sf-section-label" style="margin-top:0">World Theme</div>
+        <div class="sf-setting-row">
           <div style="display:flex;align-items:center;gap:10px;min-width:0">
-            <canvas class="sf-char-preview sf-xmas-hangar-preview" data-char="Sleigh" width="56" height="56"></canvas>
+            <canvas class="sf-theme-row-preview" data-char="Sleigh" width="50" height="50"></canvas>
             <div style="min-width:0">
               <div class="sf-card-title">${svgIco('tree', 'sm')}<span>Christmas Theme</span></div>
-              <div class="sf-card-sub">${xmasActive ? 'Snowy World, Holiday Space & Festive Trim ON' : 'Off — classic tropical islands & soundtrack'}</div>
+              <div class="sf-card-sub">${xmasActive ? 'Snowy World, Holiday Space & Trim ON' : xmasOwned ? 'Owned — tap ON anytime' : "Unlocks Santa's Sleigh & Snowy World"}</div>
             </div>
           </div>
-          <div class="sf-seg">
-            <button class="${!xmasActive ? 'on' : ''}" data-action="toggleChristmas" data-param="0">OFF</button>
-            <button class="${xmasActive ? 'on' : ''}" data-action="toggleChristmas" data-param="1">ON</button>
-          </div>
+          ${
+            xmasOwned
+              ? `<div class="sf-seg">
+                  <button class="${!xmasActive ? 'on' : ''}" data-action="selectTheme" data-param="classic">OFF</button>
+                  <button class="${xmasActive ? 'on' : ''}" data-action="selectTheme" data-param="christmas">ON</button>
+                </div>`
+              : `<button class="sf-btn primary sm" data-action="store" data-param="themes">${svgIco('coin', 'coin-btn')}<span>1,000</span></button>`
+          }
         </div>
-      </div>`
-      : `
-      <div class="sf-card sf-xmas-hangar-card">
-        <div class="sf-setting-row" style="padding:2px 0;border:none">
+        <div class="sf-setting-row" style="padding-bottom:2px;border-bottom:none">
           <div style="display:flex;align-items:center;gap:10px;min-width:0">
-            <canvas class="sf-char-preview sf-xmas-hangar-preview" data-char="Sleigh" width="56" height="56"></canvas>
+            <canvas class="sf-theme-row-preview" data-char="Dragon" width="50" height="50"></canvas>
             <div style="min-width:0">
-              <div class="sf-card-title">${svgIco('tree', 'sm')}<span>Christmas Theme</span></div>
-              <div class="sf-card-sub">Unlock Santa's Sleigh &amp; Snowy World in Store</div>
+              <div class="sf-card-title">${svgIco('bolt', 'sm')}<span>8-Bit Retro Theme</span></div>
+              <div class="sf-card-sub">${retroActive ? 'Pixel World, Space Invaders & Chiptune ON' : retroOwned ? 'Owned — tap ON anytime' : 'Unlocks Pixel Dragon & 8-Bit Arcade World'}</div>
             </div>
           </div>
-          <button class="sf-btn primary sm" data-action="store" data-param="themes">${svgIco('coin', 'coin-btn')}<span>1,000</span></button>
+          ${
+            retroOwned
+              ? `<div class="sf-seg">
+                  <button class="${!retroActive ? 'on' : ''}" data-action="selectTheme" data-param="classic">OFF</button>
+                  <button class="${retroActive ? 'on' : ''}" data-action="selectTheme" data-param="retro">ON</button>
+                </div>`
+              : `<button class="sf-btn primary sm" data-action="store" data-param="themes">${svgIco('coin', 'coin-btn')}<span>1,000</span></button>`
+          }
         </div>
       </div>`;
 
@@ -1968,7 +2049,7 @@ export class UIController {
         </div>
       </div>
 
-      ${xmasCardHtml}
+      ${themesCardHtml}
 
       <div class="sf-card">
         <div class="sf-section-label">Select Aircraft</div>
@@ -2059,7 +2140,11 @@ export class UIController {
     `;
 
     for (const cv of this.el.hangarContent.querySelectorAll('.sf-char-preview')) {
-      GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0, xmasActive);
+      GameRenderer.drawCharacterPreview(cv, cv.dataset.char, 0.25, xmasActive, retroActive);
+    }
+    for (const cv of this.el.hangarContent.querySelectorAll('.sf-theme-row-preview')) {
+      const ch = cv.dataset.char || 'Sleigh';
+      GameRenderer.drawCharacterPreview(cv, ch, 0.25, false, ch === 'Dragon');
     }
     this.onTiltUpdate(this.engine.getTiltNormalized());
   }
@@ -2393,7 +2478,7 @@ export class UIController {
 
     const myId = this.storage.getPlayerId();
     const myName = (this.storage.data.callsign || '').toLowerCase();
-    const charIcons = { Plane: '✈️', Balloon: '🎈', Unidentified: '🛸', Pinkie: '🩷', Sleigh: '🛷' };
+    const charIcons = { Plane: '✈️', Balloon: '🎈', Unidentified: '🛸', Pinkie: '🩷', Sleigh: '🛷', Dragon: '🐉' };
     const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
     const statusBanner = myName

@@ -14,15 +14,42 @@ export const PORTAL_FIRST_SCORE = 10000;
 export const PORTAL_REPEAT_STEP = 15000;
 export const PORTAL_DURATION = 14.5;
 export const CHRISTMAS_THEME_PRICE = 1000;
+export const RETRO_THEME_PRICE = 1000;
 
 export const THEMES = [
   {
     id: 'christmas',
     name: 'Christmas Wonderland',
     price: CHRISTMAS_THEME_PRICE,
+    previewChar: 'Sleigh',
     tagline: 'Snowy World • Holiday Clouds • Unlocks Santa’s Sleigh',
     description:
-      'Transform the entire game into a comic-book Winter Wonderland! Unlocks Santa’s Sleigh & Reindeer in your Fleet, adds snowy North Pole islands, Holiday Outer Space, festive cloud hats & Blizzard Clouds, snowy coins, Jingle Bells music, and holiday trim on every vehicle. Toggle ON/OFF anytime in The Hangar!',
+      'Transform the entire game into a comic-book Winter Wonderland! Unlocks Santa’s Sleigh & Reindeer in your Fleet, adds snowy North Pole islands, Holiday Outer Space, festive cloud hats & Blizzard Clouds, snowy coins, Jingle Bells music, and holiday trim on every vehicle. Switch themes anytime in The Hangar!',
+    tags: [
+      "Unlocks Santa's Sleigh",
+      'Festive Fleet Trim',
+      '6 Snowy Islands',
+      'Holiday Outer Space',
+      '360° Blizzard Clouds',
+      'Jingle Bells Music',
+    ],
+  },
+  {
+    id: 'retro',
+    name: '8-Bit Retro Arcade',
+    price: RETRO_THEME_PRICE,
+    previewChar: 'Dragon',
+    tagline: 'Pixel Dragon • 8-Bit World & Space • Chiptune Music',
+    description:
+      'Warp the entire game into a genuine 1980s 8-bit arcade cabinet! Unlocks the flapping 8-Bit Pixel Dragon in your Fleet, turns every island, cloud, coin, space invader, and vehicle into crisp pixel art, and plays pure NES chiptune music & retro SFX. Switch themes anytime in The Hangar!',
+    tags: [
+      'Unlocks Pixel Dragon',
+      '8-Bit Pixel Fleet',
+      '6 Pixel Islands',
+      'Arcade Outer Space',
+      'Pixel Clouds & Coins',
+      '8-Bit Chiptune Music',
+    ],
   },
 ];
 
@@ -97,6 +124,19 @@ export const CHARACTERS = [
     height: 92,
     accent: '#dc2626',
     description: 'Soar in Santa’s comic sleigh led by Rudolph & reindeer! Unlocked with the Christmas Theme — fly it in Winter Wonderland or classic tropical skies.',
+  },
+  {
+    id: 'Dragon',
+    name: 'Pixel Dragon',
+    subtitle: '8-Bit Flying Dino • Retro Fleet',
+    price: RETRO_THEME_PRICE,
+    free: false,
+    themeUnlock: 'retro',
+    yRatio: 0.78,
+    width: 88,
+    height: 88,
+    accent: '#22c55e',
+    description: 'Soar on an authentic 8-bit emerald flying dinosaur dragon with flapping pixel wings & fiery breath! Unlocked with the 8-Bit Retro Theme — fly it in any world.',
   },
 ];
 

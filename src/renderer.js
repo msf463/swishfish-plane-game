@@ -6,7 +6,7 @@
 //  - Volumetric cel-shaded cartoon clouds with blinking & surprised jump-over reactions + dramatic lightning Storm Clouds
 //  - Glossy 3D-lit WISHE Plane, Pretty In Pink, Hot Air Balloon, and Unidentified UFO w/ wingtip contrails, shockwaves & Magnet arcs!
 
-import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=8';
+import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=9';
 
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
@@ -158,10 +158,15 @@ export class GameRenderer {
     this.spaceSprites = {};
     this.xmasIslandSprites = {};
     this.xmasSpaceSprites = {};
+    this.retroIslandSprites = {};
+    this.retroSpaceSprites = {};
     this._loadedIslands = false;
     this._loadedXmasIslands = false;
+    this._loadedRetroIslands = false;
     this._loadedSpace = false;
     this._loadedXmasSpace = false;
+    this._loadedRetroSpace = false;
+    this._retroSpriteCanvas = null;
     this._gradCache = null;
     this._coinCache = null;
     this._cloudSpriteCache = null;
@@ -221,6 +226,25 @@ export class GameRenderer {
     }
   }
 
+  _ensureRetroIslandSprites() {
+    if (this._loadedRetroIslands || typeof Image === 'undefined') return;
+    this._loadedRetroIslands = true;
+    const map = {
+      pyramid: 'pyramid',
+      village: 'village',
+      lighthouse: 'lighthouse',
+      cove: 'castle',
+      volcano: 'volcano',
+      atoll: 'palm',
+    };
+    for (const [slot, file] of Object.entries(map)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = `assets/art/retro/retro-${file}.webp`;
+      this.retroIslandSprites[slot] = img;
+    }
+  }
+
   _loadBoatSprites() {
     if (typeof Image === 'undefined') return;
     const types = ['sailboat', 'cruiser', 'pirate'];
@@ -271,6 +295,18 @@ export class GameRenderer {
       };
       img.src = `assets/art/xmas/space-xmas-${type}.webp`;
       this.xmasSpaceSprites[type] = img;
+    }
+  }
+
+  _ensureRetroSpaceSprites() {
+    if (this._loadedRetroSpace || typeof Image === 'undefined') return;
+    this._loadedRetroSpace = true;
+    const types = ['saturn', 'mars', 'icegiant', 'moon', 'astronaut', 'satellite', 'rocket'];
+    for (const type of types) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = `assets/art/retro/space-retro-${type}.webp`;
+      this.retroSpaceSprites[type] = img;
     }
   }
 
@@ -578,37 +614,44 @@ export class GameRenderer {
     const bonusFactor = Math.max(0, Math.min(1, state.bonusFactor || 0));
     const earthAlpha = 1 - spaceFactor;
     const isXmas = Boolean(state.isChristmas);
+    const isRetro = Boolean(state.isRetro);
 
     // Lazy-load only the textures needed for the active theme & zone (saves ~65% GPU RAM on low-memory tablets)
     if (bonusFactor < 0.99 && earthAlpha > 0.01) {
-      if (isXmas) this._ensureXmasIslandSprites();
+      if (isRetro) this._ensureRetroIslandSprites();
+      else if (isXmas) this._ensureXmasIslandSprites();
       else this._ensureIslandSprites();
     }
     if (bonusFactor < 0.99 && (spaceFactor > 0 || (state.score || 0) >= SPACE_WORLD_SCORE - 2500)) {
-      if (isXmas) this._ensureXmasSpaceSprites();
+      if (isRetro) this._ensureRetroSpaceSprites();
+      else if (isXmas) this._ensureXmasSpaceSprites();
       else this._ensureSpaceSprites();
     }
 
     // 1. Dynamic Ocean + Islands (skip completely while fully inside Cloud Bonus World for max FPS!)
     if (bonusFactor < 0.99 && earthAlpha > 0.01) {
-      if (isXmas) {
+      if (isRetro) {
+        this.drawRetroOcean(ctx, state.waterOffset, state.time);
+      } else if (isXmas) {
         this.drawSnowyOcean(ctx, state.waterOffset, state.islandOffset, state.time);
       } else {
         this.drawOcean(ctx, state.waterOffset, state.time, biome);
       }
       ctx.save();
       ctx.globalAlpha = earthAlpha;
-      if (!isXmas) this.drawSeaLife(ctx, state.islandOffset, state.time);
-      this.drawIslands(ctx, state.islandOffset, state.time, biome, isXmas);
-      this.drawBoats(ctx, state.islandOffset, state.time, isXmas);
-      this.drawSeagulls(ctx, state.islandOffset, state.time, isXmas);
-      this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
+      if (!isXmas && !isRetro) this.drawSeaLife(ctx, state.islandOffset, state.time);
+      this.drawIslands(ctx, state.islandOffset, state.time, biome, isXmas, isRetro);
+      this.drawBoats(ctx, state.islandOffset, state.time, isXmas, isRetro);
+      if (!isRetro) {
+        this.drawSeagulls(ctx, state.islandOffset, state.time, isXmas);
+        this.drawMistClouds(ctx, state.islandOffset * 1.45, biome);
+      }
       ctx.restore();
     }
 
     // 1b. Outer Space Deep Cosmos (twinkling stars, nebulae, comic planets, comets, astronauts, satellites!)
     if (bonusFactor < 0.99 && spaceFactor > 0.01) {
-      this.drawSpaceWorld(ctx, state.islandOffset, state.time, spaceFactor, state.spaceWarpTimer || 0, isXmas);
+      this.drawSpaceWorld(ctx, state.islandOffset, state.time, spaceFactor, state.spaceWarpTimer || 0, isXmas, isRetro);
     }
 
     // 1c. Dreamy Golden Cloud Bonus World Backdrop (when inside Portal World!)
@@ -637,9 +680,9 @@ export class GameRenderer {
     for (const ent of state.entities) {
       if (ent.y < -80 || ent.y > WORLD_H + 80) continue;
       if (ent.kind === 'laser') {
-        this.drawAlienLaser(ctx, ent, state.time, isXmas);
+        this.drawAlienLaser(ctx, ent, state.time, isXmas, isRetro);
       } else if (ent.kind !== 'cloud' && ent.kind !== 'storm' && ent.kind !== 'alien') {
-        this.drawPickup(ctx, ent, state.time, isXmas);
+        this.drawPickup(ctx, ent, state.time, isXmas, isRetro);
       }
     }
 
@@ -647,17 +690,17 @@ export class GameRenderer {
     const playerAboveClouds = state.player.isJumping || state.jetActive;
     if (playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas);
-        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas);
-        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time, isXmas);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas, isRetro);
+        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas, isRetro);
+        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time, isXmas, isRetro);
       }
     }
 
-    // 7. Wingtip Contrails / Sleigh Stardust & Expanding Shockwave Rings
-    this.drawTrails(ctx, state.trails || []);
-    this.drawShockwaves(ctx, state.shockwaves || []);
+    // 7. Wingtip Contrails / Sleigh Stardust / Pixel Embers & Expanding Shockwave Rings
+    this.drawTrails(ctx, state.trails || [], isRetro || state.characterId === 'Dragon');
+    this.drawShockwaves(ctx, state.shockwaves || [], isRetro);
 
-    // 8. Player Craft (or Santa's Sleigh & Reindeer in Christmas Theme!)
+    // 8. Player Craft
     if (!state.player.hidden) {
       this.drawPlayer(ctx, state);
     }
@@ -665,9 +708,9 @@ export class GameRenderer {
     // 9. Clouds / Storm (Blizzard) Clouds / Falling Alien Clouds above normal-altitude player
     if (!playerAboveClouds) {
       for (const ent of state.entities) {
-        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas);
-        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas);
-        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time, isXmas);
+        if (ent.kind === 'cloud') this.drawCloud(ctx, ent, state.time, biome, spaceFactor, state.player, isXmas, isRetro);
+        else if (ent.kind === 'storm') this.drawStormCloud(ctx, ent, state.time, spaceFactor, isXmas, isRetro);
+        else if (ent.kind === 'alien') this.drawAlienCloud(ctx, ent, state.time, isXmas, isRetro);
       }
     }
 
@@ -681,7 +724,7 @@ export class GameRenderer {
       this.drawSpeedLines(ctx, state.time);
     }
     if (state.windEffectTimer > 0) this.drawWindStreaks(ctx, state.windEffectTimer, state.time);
-    if (bonusFactor < 0.8 && earthAlpha > 0.05) {
+    if (!isRetro && bonusFactor < 0.8 && earthAlpha > 0.05) {
       ctx.save();
       ctx.globalAlpha = earthAlpha * (1 - bonusFactor);
       this.drawAtmosphericGlow(ctx, biome, state.time);
@@ -701,15 +744,15 @@ export class GameRenderer {
     }
 
     // 11. Particles & Floating Score Popups
-    this.drawParticles(ctx, state.particles);
-    this.drawPopups(ctx, state.popups);
+    this.drawParticles(ctx, state.particles, isRetro);
+    this.drawPopups(ctx, state.popups, isRetro);
 
-    // 12. Crash Zooming Cloud (handles normal, festive holiday, or alien cloud!)
+    // 12. Crash Zooming Cloud (handles normal, festive holiday, retro pixel, or alien cloud!)
     if (state.crashingCloud) {
       if (state.crashingCloud.kind === 'alien') {
-        this.drawAlienCloud(ctx, state.crashingCloud, state.time, isXmas);
+        this.drawAlienCloud(ctx, state.crashingCloud, state.time, isXmas, isRetro);
       } else {
-        this.drawCloud(ctx, state.crashingCloud, state.time, biome, spaceFactor, null, isXmas);
+        this.drawCloud(ctx, state.crashingCloud, state.time, biome, spaceFactor, null, isXmas, isRetro);
       }
     }
 
@@ -722,10 +765,47 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer, isXmas = false) {
+  drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer, isXmas = false, isRetro = false) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, spaceFactor);
     const gc = this._getGradCache(ctx);
+
+    if (isRetro) {
+      // Pure 1980s NES Arcade Deep-Space Black-Indigo + Crisp Pixel Starfield!
+      ctx.fillStyle = '#050819';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      // Subtle stepped 8-bit nebula scan bands
+      const bandScroll = Math.floor((islandOffset * 0.16) % 240);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+      for (let by = -240 + bandScroll; by < WORLD_H + 80; by += 120) {
+        ctx.fillRect(0, by, WORLD_W, 28);
+      }
+      const retroCols = ['#ffffff', '#38bdf8', '#fde047', '#f472b6', '#4ade80'];
+      for (let si = 0; si < SPACE_STARS.length; si++) {
+        const st = SPACE_STARS[si];
+        const sy = Math.floor((((st.y + islandOffset * st.depth) % (WORLD_H + 20)) - 10) / 2) * 2;
+        const sx = Math.floor(st.x / 2) * 2;
+        const blink = Math.sin(time * 4.2 + st.seed) > -0.35;
+        if (!blink) continue;
+        const sz = st.sparkle ? 4 : st.r > 1.3 ? 3 : 2;
+        ctx.fillStyle = retroCols[si % retroCols.length];
+        ctx.globalAlpha = spaceFactor * (st.sparkle ? 0.95 : 0.78);
+        ctx.fillRect(sx, sy, sz, sz);
+        if (st.sparkle) {
+          ctx.fillRect(sx - 2, sy + 1, 8, 2);
+          ctx.fillRect(sx + 1, sy - 2, 2, 8);
+        }
+      }
+      ctx.globalAlpha = Math.min(1, spaceFactor);
+      const objScroll = ((islandOffset * 0.72) % SPACE_LOOP_H + SPACE_LOOP_H) % SPACE_LOOP_H;
+      for (const obj of SPACE_OBJECTS) {
+        const oy = ((obj.y + objScroll) % SPACE_LOOP_H) - 120;
+        if (oy < -120 || oy > WORLD_H + 120) continue;
+        this._drawSpaceObject(ctx, obj, obj.x, oy, time, false, true);
+      }
+      ctx.restore();
+      return;
+    }
 
     // 1. Rich Comic-Book Deep Cosmos Gradient (Midnight Northern-Lights Indigo-Pine in Christmas Theme!)
     ctx.fillStyle = isXmas ? gc.spaceXmas : gc.spaceNormal;
@@ -973,10 +1053,13 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawSpaceObject(ctx, obj, x, y, time, isXmas = false) {
+  _drawSpaceObject(ctx, obj, x, y, time, isXmas = false, isRetro = false) {
+    const retroSpr = isRetro ? this.retroSpaceSprites?.[obj.kind] : null;
     const xmasSpr = isXmas ? this.xmasSpaceSprites?.[obj.kind] : null;
     const sprite =
-      xmasSpr && xmasSpr.complete && xmasSpr.naturalWidth > 0
+      retroSpr && retroSpr.complete && retroSpr.naturalWidth > 0
+        ? retroSpr
+        : xmasSpr && xmasSpr.complete && xmasSpr.naturalWidth > 0
         ? xmasSpr
         : this.spaceSprites?.[obj.kind];
     const sz = obj.size || (obj.r ? obj.r * 2.4 : 96);
@@ -985,26 +1068,34 @@ export class GameRenderer {
       ctx.save();
       let dx = 0;
       let dy = 0;
-      let angle = obj.rot || 0;
+      let angle = isRetro ? 0 : obj.rot || 0;
 
       if (obj.kind === 'astronaut') {
         dx = Math.sin(time * 0.95 + obj.seed) * 11;
         dy = Math.cos(time * 1.15 + obj.seed) * 5.5;
-        angle += Math.sin(time * 0.8 + obj.seed) * 0.22;
+        if (!isRetro) angle += Math.sin(time * 0.8 + obj.seed) * 0.22;
       } else if (obj.kind === 'satellite') {
         dy = Math.sin(time * 0.9 + obj.seed) * 4;
-        angle += Math.sin(time * 0.65 + obj.seed) * 0.16;
+        if (!isRetro) angle += Math.sin(time * 0.65 + obj.seed) * 0.16;
       } else if (obj.kind === 'rocket') {
         const dir = obj.flipX ? -1 : 1;
         dx = Math.sin(time * 0.75 + obj.seed) * 14 * dir;
         dy = Math.sin(time * 2.4 + obj.seed) * 4.5;
-        angle += Math.sin(time * 1.8 + obj.seed) * 0.06;
+        if (!isRetro) angle += Math.sin(time * 1.8 + obj.seed) * 0.06;
       } else if (isXmas && (obj.kind === 'mars' || obj.kind === 'moon')) {
         // Keep the Crystal Snowglobe & Snowman Moon gracefully upright with a gentle holiday sway!
         angle = Math.sin(time * 0.7 + obj.seed) * 0.06;
       }
 
-      ctx.translate(x + dx, y + dy);
+      ctx.translate(isRetro ? Math.round(x + dx) : x + dx, isRetro ? Math.round(y + dy) : y + dy);
+
+      if (isRetro) {
+        ctx.imageSmoothingEnabled = false;
+        if (obj.flipX) ctx.scale(-1, 1);
+        ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+        return;
+      }
 
       // Subtle atmospheric / cosmic holiday glow behind planets
       if (obj.kind === 'saturn' || obj.kind === 'mars' || obj.kind === 'icegiant' || obj.kind === 'moon') {
@@ -1931,6 +2022,38 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  drawRetroOcean(ctx, waterOffset, time) {
+    // Classic 8-Bit NES Royal-Blue Ocean (#1d75c2 matches retro pixel island edges seamlessly!)
+    ctx.fillStyle = '#1d75c2';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Subtle stepped horizontal pixel tile depth bands
+    const bandShift = Math.floor((waterOffset * 0.55) % 64);
+    ctx.fillStyle = '#1867b0';
+    for (let y = -64 + bandShift; y < WORLD_H + 64; y += 64) {
+      ctx.fillRect(0, Math.floor(y / 2) * 2, WORLD_W, 24);
+    }
+
+    // Crisp animated 8-bit pixel wave caps & foam dashes (pure integer pixel blocks!)
+    const rowGap = 48;
+    const scroll = Math.floor((waterOffset % rowGap + rowGap) % rowGap);
+    const frame = Math.floor(time * 3.5) % 2;
+    for (let row = -1; row < Math.ceil(WORLD_H / rowGap) + 1; row++) {
+      const ry = Math.floor((row * rowGap + scroll) / 2) * 2;
+      const offsetX = ((row & 1) * 44) + frame * 4;
+      for (let x = -40 + offsetX; x < WORLD_W + 40; x += 88) {
+        const px = Math.floor(x / 2) * 2;
+        // 3-pixel-stepped classic NES wave crest ("_--_")
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(px, ry + 2, 16, 4);
+        ctx.fillRect(px + 4, ry, 8, 2);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(px + 4, ry, 8, 2);
+        ctx.fillRect(px + 18, ry + 4, 4, 2);
+      }
+    }
+  }
+
   drawOcean(ctx, waterOffset, time, biome) {
     const tCol = lerpRgb(biome.top, biome.top, 0);
     const mCol = lerpRgb(biome.mid, biome.mid, 0);
@@ -2235,7 +2358,7 @@ export class GameRenderer {
     }
   }
 
-  drawBoats(ctx, islandOffset, time, isXmas = false) {
+  drawBoats(ctx, islandOffset, time, isXmas = false, isRetro = false) {
     this._updateBoats(time);
     if (!this.boats) return;
 
@@ -2245,6 +2368,41 @@ export class GameRenderer {
     for (const b of this.boats) {
       const sy = ((b.y + scroll) % ISLAND_LOOP_H) - 170;
       if (sy < -60 || sy > WORLD_H + 60) continue;
+
+      if (isRetro) {
+        // Chunky 8-bit pixel sailboat / pixel pirate ship with crisp pixel wake squares!
+        const bx = Math.round(b.x / 2) * 2;
+        const by = Math.round(sy / 2) * 2;
+        const bob = Math.floor(Math.sin(time * 4 + b.seed) * 1.5) * 2;
+        // Trailing square pixel wake dots
+        ctx.fillStyle = '#bae6fd';
+        for (let i = 0; i < b.wake.length; i += 2) {
+          const wp = b.wake[i];
+          const wy = ((wp.y + scroll) % ISLAND_LOOP_H) - 170;
+          if (Math.abs(wy - sy) > 90) continue;
+          ctx.fillRect(Math.round(wp.x / 2) * 2 - 2, Math.round(wy / 2) * 2, 3, 3);
+        }
+        ctx.save();
+        ctx.translate(bx, by + bob);
+        // Dark pixel outline hull
+        ctx.fillStyle = '#0d253f';
+        ctx.fillRect(-10, -2, 20, 8);
+        ctx.fillRect(-8, 6, 16, 2);
+        // Wooden hull pixels
+        ctx.fillStyle = b.type === 'pirate' ? '#7c2d12' : '#d97706';
+        ctx.fillRect(-8, 0, 16, 4);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-6, 0, 12, 2);
+        // Mast + Pixel Sail
+        ctx.fillStyle = '#0d253f';
+        ctx.fillRect(-2, -14, 4, 14);
+        ctx.fillStyle = b.type === 'pirate' ? '#1e293b' : '#ffffff';
+        ctx.fillRect(-8, -12, 12, 8);
+        ctx.fillStyle = b.type === 'pirate' ? '#ef4444' : '#ef4444';
+        ctx.fillRect(-2, -16, 6, 3);
+        ctx.restore();
+        continue;
+      }
 
       // 1. Curved soft white foam wake trailing behind the moving boat
       if (b.wake.length > 1) {
@@ -2383,7 +2541,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawIslands(ctx, islandOffset, time, biome, isXmas = false) {
+  drawIslands(ctx, islandOffset, time, biome, isXmas = false, isRetro = false) {
     const scroll = ((islandOffset % ISLAND_LOOP_H) + ISLAND_LOOP_H) % ISLAND_LOOP_H;
     for (const isl of ISLAND_TEMPLATES) {
       const y = ((isl.y + scroll) % ISLAND_LOOP_H) - 170;
@@ -2400,7 +2558,8 @@ export class GameRenderer {
         isl.seed || 1,
         isl.lobes || 5,
         !!isl.flipX,
-        isXmas
+        isXmas,
+        isRetro
       );
     }
   }
@@ -2515,16 +2674,26 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5, flipX = false, isXmas = false) {
-    const sprite = isXmas ? this.xmasIslandSprites?.[type] : this.islandSprites?.[type];
+  drawSingleIsland(ctx, x, y, r, type, rot, time, biome, seed = 1, lobes = 5, flipX = false, isXmas = false, isRetro = false) {
+    const sprite = isRetro
+      ? this.retroIslandSprites?.[type]
+      : isXmas
+      ? this.xmasIslandSprites?.[type]
+      : this.islandSprites?.[type];
     if (sprite && sprite.complete && sprite.naturalWidth > 0) {
       ctx.save();
-      ctx.translate(x, y);
-      // Keep cozy winter villages, snowmen, workshops, and castles upright (gentle tilt only)
-      ctx.rotate(isXmas ? rot * 0.12 : rot);
-      if (flipX && !isXmas) ctx.scale(-1, 1);
+      ctx.translate(isRetro ? Math.round(x) : x, isRetro ? Math.round(y) : y);
+      // Keep cozy winter & 8-bit retro pixel islands crisp and upright
+      ctx.rotate(isRetro ? 0 : isXmas ? rot * 0.12 : rot);
+      if (flipX && !isXmas && !isRetro) ctx.scale(-1, 1);
 
-      const drawSize = r * (isXmas ? 2.65 : 2.55);
+      const drawSize = Math.round(r * (isRetro ? 2.68 : isXmas ? 2.65 : 2.55));
+      if (isRetro) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        ctx.restore();
+        return;
+      }
 
       // 1. Crisp Studio Comic-Book Island Sprite
       const drawImg = this._getDrawSprite(sprite, 240);
@@ -3164,7 +3333,102 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawCloud(ctx, ent, time, biome, spaceFactor = 0, player = null, isXmas = false) {
+  drawRetroCloud(ctx, ent, time, spaceFactor = 0) {
+    ctx.save();
+    ctx.translate(Math.round(ent.x), Math.round(ent.y));
+    const zoom = ent.zoomScale || 1;
+    const p = Math.max(3, Math.round((ent.w / 22) * zoom));
+    const bounce = ent.jumpedOver ? Math.floor(Math.sin(time * 14 + ent.seed) * 1.5) * 2 : 0;
+    ctx.translate(0, bounce);
+
+    // Classic chunky 8-bit cloud bitmap (14x9 logical pixels centered at 0,0)
+    const rows = [
+      '....OOOOOO....',
+      '...OLLLLLLO...',
+      '.OOLLWWWWLLOO.',
+      'OLWWWWWWWWWWLO',
+      'OWWWWWWWWWWWWO',
+      'OWWWWWWWWWWWWO',
+      'OSWWWWWWWWWWWO',
+      '.OSSSSSSSSSSO.',
+      '..OOOOOOOOOO..',
+    ];
+    const ox = -7 * p;
+    const oy = -4.5 * p;
+
+    // Golden pixel victory sparkles when vaulted over!
+    if (ent.jumpedOver) {
+      ctx.fillStyle = '#fde047';
+      const f = Math.floor(time * 8 + ent.seed) % 2;
+      ctx.fillRect(ox - p * 2, oy + (f ? p : 0), p, p);
+      ctx.fillRect(-ox + p, oy + (f ? 0 : p), p, p);
+      ctx.fillRect(-p * 0.5, oy - p * 2, p, p);
+    }
+
+    // Retro cyan pixel space helmet frame in Outer Space
+    if (spaceFactor > 0.35) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.fillRect(ox - p, oy - p * 1.5, 16 * p, 11 * p);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(ox - p, oy - p * 1.5, 16 * p, p * 0.6);
+      ctx.fillRect(ox - p, oy + 9 * p, 16 * p, p * 0.6);
+      ctx.fillRect(ox - p, oy - p * 1.5, p * 0.6, 11 * p);
+      ctx.fillRect(ox + 14.4 * p, oy - p * 1.5, p * 0.6, 11 * p);
+    }
+
+    const pal = {
+      O: '#0d253f',
+      W: '#ffffff',
+      L: '#f0f9ff',
+      S: '#bae6fd',
+    };
+    for (let r = 0; r < rows.length; r++) {
+      const line = rows[r];
+      for (let c = 0; c < line.length; c++) {
+        const ch = line[c];
+        if (ch === '.') continue;
+        ctx.fillStyle = pal[ch];
+        ctx.fillRect(ox + c * p, oy + r * p, p + 0.4, p + 0.4);
+      }
+    }
+
+    // Expressive 8-bit pixel face (blinks, cheeks, and cute surprised 'O' face when jumped over!)
+    const blink = !ent.jumpedOver && ((time + (ent.seed || 0)) % 3.6 > 3.45);
+    const lookX = Math.round(Math.sin(time * 2.1 + (ent.seed || 0))) * (p * 0.35);
+    ctx.fillStyle = '#0d253f';
+    if (blink) {
+      ctx.fillRect(-3.2 * p, -0.5 * p, 2 * p, p * 0.6);
+      ctx.fillRect(1.2 * p, -0.5 * p, 2 * p, p * 0.6);
+    } else {
+      ctx.fillRect(-3 * p + lookX, -1.2 * p, p * 1.3, p * 1.6);
+      ctx.fillRect(1.7 * p + lookX, -1.2 * p, p * 1.3, p * 1.6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3 * p + lookX, -1.2 * p, p * 0.55, p * 0.55);
+      ctx.fillRect(1.7 * p + lookX, -1.2 * p, p * 0.55, p * 0.55);
+    }
+    // Rosy pixel cheeks
+    ctx.fillStyle = '#fda4af';
+    ctx.fillRect(-4.6 * p, 0.5 * p, p * 1.2, p * 0.8);
+    ctx.fillRect(3.4 * p, 0.5 * p, p * 1.2, p * 0.8);
+    // Mouth
+    ctx.fillStyle = '#0d253f';
+    if (ent.jumpedOver) {
+      ctx.fillRect(-1 * p, 0.9 * p, 2 * p, 1.8 * p);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(-0.5 * p, 1.4 * p, 1 * p, 0.9 * p);
+    } else {
+      ctx.fillRect(-1.5 * p, 1.2 * p, 3 * p, p * 0.7);
+      ctx.fillRect(-2.1 * p, 0.6 * p, p * 0.7, p * 0.7);
+      ctx.fillRect(1.4 * p, 0.6 * p, p * 0.7, p * 0.7);
+    }
+    ctx.restore();
+  }
+
+  drawCloud(ctx, ent, time, biome, spaceFactor = 0, player = null, isXmas = false, isRetro = false) {
+    if (isRetro) {
+      this.drawRetroCloud(ctx, ent, time, spaceFactor);
+      return;
+    }
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -4310,7 +4574,90 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawStormCloud(ctx, ent, time, spaceFactor = 0, isXmas = false) {
+  drawStormCloud(ctx, ent, time, spaceFactor = 0, isXmas = false, isRetro = false) {
+    if (isRetro) {
+      ctx.save();
+      ctx.translate(Math.round(ent.x), Math.round(ent.y));
+      let zapState = ent.zapState || 'idle';
+      let zapProgress = ent.zapProgress || 0;
+      if (!ent.zapState) {
+        const cycle = (time + (ent.seed || 0) * 0.37) % 2.2;
+        if (cycle < 1.05) { zapState = 'idle'; zapProgress = cycle / 1.05; }
+        else if (cycle < 1.48) { zapState = 'charge'; zapProgress = (cycle - 1.05) / 0.43; }
+        else { zapState = 'strike'; zapProgress = (cycle - 1.48) / 0.72; }
+      }
+      const charging = zapState === 'charge';
+      const striking = zapState === 'strike';
+      if (charging || striking) {
+        const vib = striking ? 3 : 2;
+        ctx.translate(Math.round(Math.sin(time * 55) * vib), Math.round(Math.cos(time * 49) * vib));
+      }
+
+      // 360-degree jagged 8-bit pixel lightning bolts!
+      if (striking) {
+        const boltCount = 8;
+        const reach = Math.max(ent.w, ent.h) * 0.85;
+        for (let bi = 0; bi < boltCount; bi++) {
+          const ang = (bi / boltCount) * Math.PI * 2 + (Math.floor(time * 16) % 2) * 0.22;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          for (let seg = 1; seg <= 6; seg++) {
+            const dist = 20 + (seg / 6) * reach;
+            const zig = ((seg + bi) % 2 === 0 ? 1 : -1) * 5;
+            const bx = Math.round((ca * dist - sa * zig) / 3) * 3;
+            const by = Math.round((sa * dist + ca * zig) / 3) * 3;
+            ctx.fillStyle = '#0d253f';
+            ctx.fillRect(bx - 4, by - 4, 10, 10);
+            ctx.fillStyle = seg % 2 === 0 ? '#ffffff' : '#fde047';
+            ctx.fillRect(bx - 2, by - 2, 6, 6);
+          }
+        }
+      } else if (charging && Math.floor(time * 14) % 2 === 0) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+        ctx.fillRect(-ent.w * 0.64, -ent.h * 0.64, ent.w * 1.28, ent.h * 1.28);
+      }
+
+      // Chunky dark pixel storm cloud silhouette
+      const p = Math.max(3.5, Math.round(ent.w / 20));
+      const rows = [
+        '....OOOOOO....',
+        '...ODDDDDDO...',
+        '.OODDMDDDMMOO.',
+        'ODMMMMMMMDDMMO',
+        'OMMMMMMMMMMMMO',
+        'ODMMMMMMMMMMDO',
+        'ODDDDDDDDDDDDO',
+        '.OODDDDDDDDOO.',
+        '..OOOOOOOOOO..',
+      ];
+      const ox = -7 * p;
+      const oy = -4.5 * p;
+      const flash = striking && Math.floor(time * 24) % 2 === 0;
+      const pal = {
+        O: '#090d1f',
+        M: flash ? '#94a3b8' : '#475569',
+        D: flash ? '#64748b' : '#1e293b',
+      };
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          const ch = rows[r][c];
+          if (ch === '.') continue;
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(ox + c * p, oy + r * p, p + 0.4, p + 0.4);
+        }
+      }
+      // Glowing angry pixel eyes & jagged lightning frown
+      ctx.fillStyle = charging || striking ? '#fde047' : '#f97316';
+      ctx.fillRect(-3.4 * p, -1.2 * p, 2.2 * p, 1.4 * p);
+      ctx.fillRect(1.2 * p, -1.2 * p, 2.2 * p, 1.4 * p);
+      ctx.fillStyle = '#090d1f';
+      ctx.fillRect(-3.6 * p, -1.8 * p, 2.6 * p, 0.7 * p);
+      ctx.fillRect(1.0 * p, -1.8 * p, 2.6 * p, 0.7 * p);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-2 * p, 1.2 * p, 4 * p, 0.9 * p);
+      ctx.restore();
+      return;
+    }
     if (isXmas) {
       this.drawBlizzardCloud(ctx, ent, time, spaceFactor);
       return;
@@ -4478,7 +4825,72 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawAlienCloud(ctx, ent, time, isXmas = false) {
+  drawAlienCloud(ctx, ent, time, isXmas = false, isRetro = false) {
+    if (isRetro) {
+      ctx.save();
+      ctx.translate(Math.round(ent.x), Math.round(ent.y));
+      const zoom = ent.zoomScale || 1;
+      const p = Math.max(4, Math.round((ent.w / 14) * zoom));
+      const frame = Math.floor(time * 4.5 + (ent.seed || 0)) % 2;
+      const charging = ent.laserState === 'charge';
+
+      // Dotted retro pixel laser sight while charging!
+      if (charging && !ent.jumpedOver) {
+        const aimAngle = ent.aimAngle ?? Math.PI / 2;
+        const ca = Math.cos(aimAngle);
+        const sa = Math.sin(aimAngle);
+        ctx.fillStyle = Math.floor(time * 20) % 2 === 0 ? '#f43f5e' : '#fde047';
+        for (let d = 24; d < 260; d += 14) {
+          ctx.fillRect(Math.round(ca * d) - 2, Math.round(sa * d) - 2, 4, 4);
+        }
+      }
+
+      // Iconic 11x8 Classic 8-Bit Space Invader Pixel Sprite (2-frame animated!)
+      const spriteA = [
+        '..G.....G..',
+        '...G...G...',
+        '..GGGGGGG..',
+        '.GGRGGGRGG.',
+        'GGGGGGGGGGG',
+        'G.GGGGGGG.G',
+        'G.G.....G.G',
+        '...GG.GG...',
+      ];
+      const spriteB = [
+        '..G.....G..',
+        'G..G...G..G',
+        'G.GGGGGGG.G',
+        'GGGRGGGRGGG',
+        'GGGGGGGGGGG',
+        '.GGGGGGGGG.',
+        '..G.....G..',
+        '.G.......G.',
+      ];
+      const rows = frame === 0 ? spriteA : spriteB;
+      const ox = -5.5 * p;
+      const oy = -4 * p;
+      // Bold dark outline pass
+      ctx.fillStyle = '#090d1f';
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] !== '.') {
+            ctx.fillRect(ox + c * p - 2, oy + r * p - 2, p + 4, p + 4);
+          }
+        }
+      }
+      // Neon lime / magenta invader pixels + blazing red eyes
+      const bodyCol = charging ? '#f472b6' : '#4ade80';
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          const ch = rows[r][c];
+          if (ch === '.') continue;
+          ctx.fillStyle = ch === 'R' ? (charging ? '#fde047' : '#ef4444') : bodyCol;
+          ctx.fillRect(ox + c * p, oy + r * p, p + 0.4, p + 0.4);
+        }
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -4674,7 +5086,21 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawAlienLaser(ctx, ent, time, isXmas = false) {
+  drawAlienLaser(ctx, ent, time, isXmas = false, isRetro = false) {
+    if (isRetro) {
+      ctx.save();
+      ctx.translate(Math.round(ent.x), Math.round(ent.y));
+      ctx.rotate(ent.angle ?? Math.PI / 2);
+      const flash = Math.floor(time * 24) % 2 === 0;
+      ctx.fillStyle = '#090d1f';
+      ctx.fillRect(-16, -6, 32, 12);
+      ctx.fillStyle = flash ? '#f43f5e' : '#38bdf8';
+      ctx.fillRect(-14, -4, 28, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-10, -2, 20, 4);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(ent.x, ent.y);
     const angle = ent.angle ?? Math.PI / 2;
@@ -4996,7 +5422,103 @@ export class GameRenderer {
     return this._coinCache;
   }
 
-  drawPickup(ctx, ent, time, isXmas = false) {
+  drawPickup(ctx, ent, time, isXmas = false, isRetro = false) {
+    if (isRetro) {
+      ctx.save();
+      const bob = Math.round(Math.sin(time * 4.5 + (ent.seed || 0)) * 2);
+      ctx.translate(Math.round(ent.x), Math.round(ent.y) + bob);
+
+      if (ent.kind === 'token' || ent.kind === 'bigToken') {
+        const isBig = ent.kind === 'bigToken';
+        const p = isBig ? 3.2 : 2.5;
+        // Classic 4-frame NES spinning coin width
+        const frame = Math.floor(time * 6.5 + (ent.seed || 0)) % 4;
+        const wScale = [1, 0.72, 0.34, 0.72][frame];
+        const rx = Math.max(1, Math.round(5 * wScale));
+        // Outer dark pixel border
+        ctx.fillStyle = '#0d253f';
+        ctx.fillRect(-(rx + 1) * p, -5 * p, (rx * 2 + 2) * p, 10 * p);
+        ctx.fillRect(-rx * p, -6 * p, rx * 2 * p, 12 * p);
+        // Gold fill
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-rx * p, -5 * p, rx * 2 * p, 10 * p);
+        ctx.fillRect(-(rx - 1) * p, -5 * p, Math.max(1, (rx - 1) * 2) * p, 10 * p);
+        // Right shadow edge & left bright highlight
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect((rx - 1) * p, -4 * p, p, 8 * p);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(-rx * p, -4 * p, p, 8 * p);
+        // Center pixel emblem bar (shows on face frames)
+        if (wScale > 0.5) {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(-0.5 * p, -3 * p, p * 1.4, 6 * p);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(-1 * p, -3 * p, p * 0.8, 5 * p);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (ent.kind === 'coinPortal') {
+        // Chunky 8-Bit Winged Golden Bonus Portal Coin!
+        const p = 3.5;
+        const flap = Math.floor(time * 8) % 2;
+        // Left & right pixel cloud wings
+        for (const side of [-1, 1]) {
+          ctx.fillStyle = '#0d253f';
+          ctx.fillRect(side * 6 * p - (side < 0 ? 4 * p : 0), (-2 + flap) * p, 4 * p, 4 * p);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(side * 6 * p - (side < 0 ? 3.5 * p : -0.5 * p), (-1.5 + flap) * p, 3 * p, 3 * p);
+        }
+        ctx.fillStyle = '#0d253f';
+        ctx.fillRect(-6 * p, -6 * p, 12 * p, 12 * p);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-5 * p, -5 * p, 10 * p, 10 * p);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(-4 * p, -4 * p, 3 * p, 3 * p);
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(-1.5 * p, -3 * p, 3 * p, 6 * p);
+        ctx.fillRect(-3 * p, -1.5 * p, 6 * p, 3 * p);
+        ctx.restore();
+        return;
+      }
+
+      // Retro NES Item-Box Pickup for all Power-Ups & Fuel!
+      const p = 3;
+      const boxMeta = {
+        fuel:      { bg: '#ef4444', fg: '#fef08a', glyph: 'F' },
+        jet:       { bg: '#f97316', fg: '#ffffff', glyph: 'J' },
+        shrink:    { bg: '#a855f7', fg: '#fef08a', glyph: 'S' },
+        wind:      { bg: '#06b6d4', fg: '#ffffff', glyph: 'W' },
+        powerpack: { bg: '#22c55e', fg: '#fef08a', glyph: 'P' },
+        shield:    { bg: '#38bdf8', fg: '#ffffff', glyph: 'D' },
+        magnet:    { bg: '#eab308', fg: '#0d253f', glyph: 'M' },
+      }[ent.kind] || { bg: '#38bdf8', fg: '#ffffff', glyph: '?' };
+      const pulse = Math.floor(time * 6 + (ent.seed || 0)) % 2;
+      // Stepped pixel border box
+      ctx.fillStyle = '#0d253f';
+      ctx.fillRect(-6 * p, -5 * p, 12 * p, 10 * p);
+      ctx.fillRect(-5 * p, -6 * p, 10 * p, 12 * p);
+      ctx.fillStyle = pulse ? '#ffffff' : '#fde047';
+      ctx.fillRect(-5 * p, -5 * p, 10 * p, 10 * p);
+      ctx.fillStyle = boxMeta.bg;
+      ctx.fillRect(-4 * p, -4 * p, 8 * p, 8 * p);
+      // Corner rivets
+      ctx.fillStyle = '#0d253f';
+      ctx.fillRect(-4 * p, -4 * p, p, p);
+      ctx.fillRect(3 * p, -4 * p, p, p);
+      ctx.fillRect(-4 * p, 3 * p, p, p);
+      ctx.fillRect(3 * p, 3 * p, p, p);
+      // Crisp arcade pixel letter / icon
+      ctx.fillStyle = boxMeta.fg;
+      ctx.font = '900 15px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(boxMeta.glyph, 0, 1);
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
@@ -5877,9 +6399,22 @@ export class GameRenderer {
     }
   }
 
-  drawTrails(ctx, trails) {
+  drawTrails(ctx, trails, pixelated = false) {
     if (trails.length < 2) return;
     ctx.save();
+    if (pixelated) {
+      for (let i = 1; i < trails.length; i += 2) {
+        const b = trails[i];
+        const alpha = Math.max(0, b.life / b.maxLife);
+        const sz = alpha > 0.55 ? 5 : 3;
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(Math.round((b.x - b.spread) / 2) * 2 - sz / 2, Math.round(b.y / 2) * 2 - sz / 2, sz, sz);
+        ctx.fillRect(Math.round((b.x + b.spread) / 2) * 2 - sz / 2, Math.round(b.y / 2) * 2 - sz / 2, sz, sz);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.lineCap = 'round';
     for (let i = 1; i < trails.length; i++) {
       const a = trails[i - 1];
@@ -5901,17 +6436,205 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawShockwaves(ctx, shockwaves) {
+  drawShockwaves(ctx, shockwaves, isRetro = false) {
     if (!shockwaves.length) return;
     ctx.save();
     for (const sw of shockwaves) {
       const alpha = Math.max(0, sw.life / sw.maxLife);
       ctx.globalAlpha = alpha * 0.7;
       ctx.strokeStyle = sw.color;
-      ctx.lineWidth = 3 * alpha + 0.8;
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.lineWidth = isRetro ? 4 : 3 * alpha + 0.8;
+      if (isRetro) {
+        const r = Math.round(sw.r / 2) * 2;
+        ctx.strokeRect(Math.round(sw.x - r), Math.round(sw.y - r), r * 2, r * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawPixelizedCraft(ctx, drawFn) {
+    // Renders any non-Dragon vehicle onto a tiny 52x52 sprite buffer and blits back nearest-neighbor
+    // so every Fleet aircraft transforms into crisp chunky 8-bit pixel art when 8-Bit Retro Theme is ON!
+    if (typeof document === 'undefined') {
+      drawFn(ctx);
+      return;
+    }
+    if (!this._retroSpriteCanvas) {
+      const cv = document.createElement('canvas');
+      cv.width = 52;
+      cv.height = 52;
+      this._retroSpriteCanvas = cv;
+    }
+    const sc = this._retroSpriteCanvas;
+    const sctx = sc.getContext('2d');
+    sctx.clearRect(0, 0, 52, 52);
+    sctx.save();
+    sctx.translate(26, 26);
+    sctx.scale(52 / 112, 52 / 112);
+    drawFn(sctx);
+    sctx.restore();
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sc, -56, -56, 112, 112);
+    ctx.restore();
+  }
+
+  drawDragonCraft(ctx, mode, time, isXmas = false) {
+    // Authentic Hand-Crafted 8-Bit Pixel Flying Dinosaur / Dragon! (Facing UPWARD -y)
+    const flapFrame = Math.floor(time * 9.5) % 4; // 0: up, 1: mid, 2: down, 3: mid
+    const wingState = flapFrame === 0 ? 0 : flapFrame === 2 ? 2 : 1;
+    const tailWag = Math.floor(time * 6.5) % 2;
+    const fireTick = Math.floor(time * 16) % 2;
+
+    // Mode-reactive 8-bit NES palettes
+    let body = '#22c55e', hi = '#4ade80', dark = '#15803d', wing = '#fb923c', wingDk = '#ea580c', horn = '#fde047';
+    if (mode === 'powerpack') {
+      const cycle = Math.floor(time * 12) % 3;
+      body = cycle === 0 ? '#22d3ee' : cycle === 1 ? '#4ade80' : '#facc15';
+      hi = '#ffffff';
+      dark = '#0284c7';
+      wing = '#a855f7';
+      wingDk = '#7e22ce';
+      horn = '#fef08a';
+    } else if (mode === 'magnet') {
+      body = '#facc15'; hi = '#fef9c3'; dark = '#ca8a04'; wing = '#fb923c'; wingDk = '#c2410c'; horn = '#ffffff';
+    } else if (mode === 'jet') {
+      body = '#ef4444'; hi = '#fca5a5'; dark = '#991b1b'; wing = '#facc15'; wingDk = '#ea580c'; horn = '#fef9c3';
+    }
+
+    const pal = {
+      O: '#0d253f',
+      G: body,
+      L: hi,
+      D: dark,
+      W: wing,
+      V: wingDk,
+      H: horn,
+      E: '#ffffff',
+      K: '#090d1f',
+      R: '#ef4444',
+      F: '#facc15',
+      S: '#cbd5e1',
+      B: '#38bdf8',
+    };
+
+    // 26x26 top-down pixel dragon sprite (3 wing flap postures!)
+    const wingRows =
+      wingState === 0
+        ? [
+            '....OOO..OOGGGGOO..OOO....',
+            '...OHWWOOOGGGGGGOOOWWHO...',
+            '..OOWWWWWOGGSHGGOOWWWWOO..',
+            '.OOGWWWWWWGGSHGGWWWWWWGOO.',
+            '.OOGDWWVVWGGSHGGWVVWWDGOO.',
+            '..OODDVVVVOGGHGGOVVVVDDO..',
+            '...OODVVVVOGGDGGOVVVVDO...',
+            '....OOODVVOGGGGGOVVDOOO...',
+            '.......OO.OGGGGG.OO.......',
+          ]
+        : wingState === 2
+        ? [
+            '.........OOGGGGOO.........',
+            '........OOGGGGGGOO........',
+            '....OOOOOGGGSHGGGGOOOO....',
+            '..OOGGGGOGGGSHGGGOGGGGOO..',
+            '.OHGWWWWGGGGSHGGGGWWWWGHO.',
+            'OOWWWWWWWGGGSHGGGWWWWWWWOO',
+            'OOVVVWWWWOGGGHGGOWWWWVVVOO',
+            '.OODVVVVVOGGGDGGOVVVVVDDO.',
+            '..OOODDDV.OGGGGG.VDDDOOO..',
+          ]
+        : [
+            '.........OOGGGGOO.........',
+            '...OOOO.OOGGGGGGOO.OOOO...',
+            '.OOHWWWOOGGGSHGGGOOWWWHOO.',
+            'OOGWWWWWWGGGSHGGGWWWWWWGOO',
+            'OOGDWWWWWWGGSHGGWWWWWWGDGO',
+            '.OODVVVVVWGGGHGGWVVVVVDDO.',
+            '..OODVVVVOGGGDGGOVVVVDDO..',
+            '....OOODD.OGGGGG.DDOOO....',
+            '..........OGGGGG..........',
+          ];
+
+    const headRows = [
+      '...........OOOO...........',
+      '..........OLGGLO..........',
+      '.........ORLGGRO..........',
+      '.........OGGGGGGO.........',
+      '........OEKOLLOKEO........',
+      '........OEEGGGEEO.........',
+      '.......OHOGGGGGGOHO.......',
+      '........OODGGGGDOO........',
+    ];
+
+    const tailRows =
+      tailWag === 0
+        ? [
+            '..........OGGHGO..........',
+            '...........OGGO...........',
+            '...........OGHO...........',
+            '............OGGO..........',
+            '............OGHO..........',
+            '.............OGFO.........',
+            '.............OOO..........',
+          ]
+        : [
+            '..........OGGHGO..........',
+            '...........OGGO...........',
+            '..........OHGO............',
+            '.........OGGO.............',
+            '.........OHGO.............',
+            '........OFGO..............',
+            '.........OOO..............',
+          ];
+
+    const rows = [...headRows, ...wingRows, ...tailRows];
+    const p = 3.45;
+    const ox = -13 * p;
+    const oy = -12 * p;
+
+    // Flickering 8-bit pixel nostril fire puffs in front of snout!
+    ctx.save();
+    if (mode === 'jet' || fireTick === 0) {
+      const fl = mode === 'jet' ? 5 : 2;
+      for (const fx of [-2.2 * p, 1.4 * p]) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(fx, oy - fl * p, p * 1.1, fl * p);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(fx + 0.2 * p, oy - (fl - 1) * p, p * 0.7, Math.max(p, (fl - 1) * p));
+      }
+    }
+
+    for (let r = 0; r < rows.length; r++) {
+      const line = rows[r];
+      for (let c = 0; c < line.length; c++) {
+        const ch = line[c];
+        if (ch === '.') continue;
+        ctx.fillStyle = pal[ch] || body;
+        ctx.fillRect(ox + c * p, oy + r * p, p + 0.35, p + 0.35);
+      }
+    }
+
+    // Tiny cute 8-bit SwishFish pilot goggles peeking on dragon's back!
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-1.5 * p, -1.2 * p, 1.2 * p, 1.0 * p);
+    ctx.fillRect(0.3 * p, -1.2 * p, 1.2 * p, 1.0 * p);
+
+    // Tiny festive pixel Santa hat if flying the Pixel Dragon in Christmas Theme!
+    if (isXmas) {
+      ctx.fillStyle = '#0d253f';
+      ctx.fillRect(-3 * p, oy + 5 * p, 6 * p, 2 * p);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-2.5 * p, oy + 5.2 * p, 5 * p, 1.4 * p);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-2 * p, oy + 6.6 * p, 4 * p, 2.2 * p);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-0.8 * p, oy + 8.6 * p, 1.6 * p, 1.5 * p);
     }
     ctx.restore();
   }
@@ -5922,6 +6645,7 @@ export class GameRenderer {
     const altitude = p.altitude || 0;
     const visualScale = p.scale || 1;
     const earthAlpha = 1 - Math.max(0, Math.min(1, state.spaceFactor || 0));
+    const isRetro = Boolean(state.isRetro);
 
     // 1. Dynamic Ocean Shadow (separates & softens during jump; fades cleanly away in zero-G Outer Space!)
     if (earthAlpha > 0.05) {
@@ -5932,25 +6656,40 @@ export class GameRenderer {
       ctx.translate(p.x + shadowOffX, p.y + shadowOffY);
       ctx.scale(shadowScale, shadowScale);
       ctx.fillStyle = `rgba(2, 44, 72, ${((0.28 - altitude * 0.12) * earthAlpha).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 34, 24, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (isRetro) {
+        ctx.fillRect(-30, -18, 60, 36);
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 34, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
     ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.tiltAngle || 0);
+    ctx.translate(isRetro ? Math.round(p.x) : p.x, isRetro ? Math.round(p.y) : p.y);
+    ctx.rotate(isRetro ? Math.round((p.tiltAngle || 0) * 8) / 8 : p.tiltAngle || 0);
     ctx.scale(visualScale, visualScale);
 
     const isXmas = Boolean(state.isChristmas);
     const isSleigh = charId === 'Sleigh';
+    const isDragon = charId === 'Dragon';
 
     // 2. Active Power Auras (Magnet / Power Pack / Jet)
     if (state.magnetActive) {
       const pulse = 1 + Math.sin(state.time * 12) * 0.08;
       ctx.save();
-      if (isXmas) {
+      if (isRetro) {
+        const s = Math.round(52 * pulse);
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+        ctx.strokeStyle = Math.floor(state.time * 10) % 2 ? '#fde047' : '#facc15';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+        ctx.setLineDash([]);
+      } else if (isXmas) {
         // Christmas Magnet Aura: Blazing Golden Ring + Orbiting Twinkling Christmas Lights!
         const cy = isSleigh ? -5 : 0;
         const ringR = 57;
@@ -5995,7 +6734,17 @@ export class GameRenderer {
     } else if (state.powerPackActive) {
       const pulse = 1 + Math.sin(state.time * 11) * 0.065;
       ctx.save();
-      if (isXmas) {
+      if (isRetro) {
+        const s = Math.round(52 * pulse);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.24)';
+        ctx.fillRect(-s, -s, s * 2, s * 2);
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+        ctx.strokeStyle = Math.floor(state.time * 12) % 2 ? '#4ade80' : '#fde047';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+      } else if (isXmas) {
         // Christmas Power Pack Aura: Ultra-Bright Neon Emerald Shield Ring + Orbiting Twinkling Christmas Lights!
         const cy = isSleigh ? -5 : 0;
         const ringR = 57;
@@ -6058,26 +6807,35 @@ export class GameRenderer {
     if (state.jetActive) {
       const fl = 20 + Math.sin(state.time * 52) * 10;
       for (const fx of [-11, 11]) {
-        const fg = ctx.createLinearGradient(fx, 32, fx, 36 + fl + 18);
-        fg.addColorStop(0, '#ffffff');
-        fg.addColorStop(0.28, '#38bdf8');
-        fg.addColorStop(0.6, '#f97316');
-        fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.moveTo(fx - 7, 32);
-        ctx.lineTo(fx, 36 + fl + 18);
-        ctx.lineTo(fx + 7, 32);
-        ctx.closePath();
-        ctx.fill();
+        if (isRetro) {
+          ctx.fillStyle = '#f97316';
+          ctx.fillRect(fx - 6, 32, 12, fl + 10);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(fx - 3, 32, 6, fl);
+        } else {
+          const fg = ctx.createLinearGradient(fx, 32, fx, 36 + fl + 18);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.28, '#38bdf8');
+          fg.addColorStop(0.6, '#f97316');
+          fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.moveTo(fx - 7, 32);
+          ctx.lineTo(fx, 36 + fl + 18);
+          ctx.lineTo(fx + 7, 32);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
-      // Translucent Mach cone over nose
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-42, -8);
-      ctx.quadraticCurveTo(0, -56, 42, -8);
-      ctx.stroke();
+      if (!isRetro) {
+        // Translucent Mach cone over nose
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-42, -8);
+        ctx.quadraticCurveTo(0, -56, 42, -8);
+        ctx.stroke();
+      }
     }
 
     const mode = state.magnetActive
@@ -6088,33 +6846,53 @@ export class GameRenderer {
       ? 'jet'
       : 'normal';
 
-    if (isSleigh) this.drawSleighCraft(ctx, mode, state.time);
-    else if (charId === 'Balloon') this.drawBalloonCraft(ctx, mode, state.time, isXmas);
-    else if (charId === 'Unidentified') this.drawUfoCraft(ctx, mode, state.time, isXmas);
-    else this.drawBiplaneCraft(ctx, charId === 'Pinkie', mode, state.time, isXmas);
+    if (isDragon) {
+      this.drawDragonCraft(ctx, mode, state.time, isXmas);
+    } else if (isRetro) {
+      // Crisp 8-Bit pixelated version of any Fleet vehicle when 8-Bit Retro Theme is ON!
+      this._drawPixelizedCraft(ctx, (c2) => {
+        if (isSleigh) this.drawSleighCraft(c2, mode, state.time);
+        else if (charId === 'Balloon') this.drawBalloonCraft(c2, mode, state.time, false);
+        else if (charId === 'Unidentified') this.drawUfoCraft(c2, mode, state.time, false);
+        else this.drawBiplaneCraft(c2, charId === 'Pinkie', mode, state.time, false);
+      });
+    } else {
+      if (isSleigh) this.drawSleighCraft(ctx, mode, state.time);
+      else if (charId === 'Balloon') this.drawBalloonCraft(ctx, mode, state.time, isXmas);
+      else if (charId === 'Unidentified') this.drawUfoCraft(ctx, mode, state.time, isXmas);
+      else this.drawBiplaneCraft(ctx, charId === 'Pinkie', mode, state.time, isXmas);
+    }
 
     // Cute Glass Fishbowl Space Helmet over SwishFish's head while flying in Outer Space!
     const sf = state.spaceFactor || 0;
-    if (sf > 0.35 && charId !== 'Unidentified') {
+    if (sf > 0.35 && charId !== 'Unidentified' && !isDragon) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (sf - 0.35) / 0.45);
       const hy = isSleigh ? 11 : charId === 'Balloon' ? 22 : 3;
       const hr = charId === 'Balloon' ? 11.5 : 13.5;
-      const hg = ctx.createRadialGradient(-3.5, hy - 4, 1.5, 0, hy, hr);
-      hg.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
-      hg.addColorStop(0.7, 'rgba(125, 211, 252, 0.12)');
-      hg.addColorStop(1, 'rgba(56, 189, 248, 0.46)');
-      ctx.fillStyle = hg;
-      ctx.strokeStyle = '#0d253f';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.88)';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.arc(0, hy, hr - 1.5, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
-      ctx.lineWidth = 2.0;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(0, hy, hr - 3.4, Math.PI * 1.12, Math.PI * 1.48); ctx.stroke();
+      if (isRetro) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
+        ctx.fillRect(-hr, hy - hr, hr * 2, hr * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(-hr, hy - hr, hr * 2, hr * 2);
+      } else {
+        const hg = ctx.createRadialGradient(-3.5, hy - 4, 1.5, 0, hy, hr);
+        hg.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
+        hg.addColorStop(0.7, 'rgba(125, 211, 252, 0.12)');
+        hg.addColorStop(1, 'rgba(56, 189, 248, 0.46)');
+        ctx.fillStyle = hg;
+        ctx.strokeStyle = '#0d253f';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.88)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, hy, hr - 1.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, hy, hr - 3.4, Math.PI * 1.12, Math.PI * 1.48); ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -7771,29 +8549,36 @@ export class GameRenderer {
     ctx.drawImage(img, 36 - rad, 48 - rad, rad * 2, rad * 2);
   }
 
-  drawParticles(ctx, particles) {
+  drawParticles(ctx, particles, isRetro = false) {
     ctx.save();
     for (const pt of particles) {
       const a = Math.max(0, pt.life / pt.maxLife);
       ctx.globalAlpha = a;
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
-      ctx.fill();
+      if (isRetro) {
+        const s = Math.max(3, Math.round(pt.size * (0.6 + 0.6 * a) * 1.6));
+        ctx.fillRect(Math.round(pt.x - s / 2), Math.round(pt.y - s / 2), s, s);
+      } else {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
 
-  drawPopups(ctx, popups) {
+  drawPopups(ctx, popups, isRetro = false) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const pop of popups) {
       const a = Math.max(0, Math.min(1, pop.life / pop.maxLife));
       ctx.globalAlpha = a;
-      ctx.font = `900 ${pop.size || 20}px system-ui, -apple-system, sans-serif`;
+      ctx.font = isRetro
+        ? `900 ${pop.size || 20}px "Courier New", ui-monospace, monospace`
+        : `900 ${pop.size || 20}px system-ui, -apple-system, sans-serif`;
       ctx.lineWidth = 4.2;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
       ctx.strokeText(pop.text, pop.x, pop.y);
       ctx.fillStyle = pop.color || '#fde047';
       ctx.fillText(pop.text, pop.x, pop.y);
@@ -7801,20 +8586,31 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  static drawCharacterPreview(canvas, charId, time = 0, isXmas = false) {
+  static drawCharacterPreview(canvas, charId, time = 0, isXmas = false, isRetro = false) {
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     ctx.save();
     ctx.translate(w / 2, h / 2 + (charId === 'Sleigh' ? 4 : isXmas && charId === 'Balloon' ? 6 : 2));
-    const scale = Math.min(w, h) / (charId === 'Sleigh' ? 116 : isXmas && charId === 'Balloon' ? 118 : 108);
+    const scale = Math.min(w, h) / (charId === 'Sleigh' ? 116 : charId === 'Dragon' ? 106 : isXmas && charId === 'Balloon' ? 118 : 108);
     ctx.scale(scale, scale);
     const dummy = GameRenderer.prototype;
-    if (charId === 'Sleigh') dummy.drawSleighCraft.call(dummy, ctx, 'normal', time);
-    else if (charId === 'Balloon') dummy.drawBalloonCraft.call(dummy, ctx, 'normal', time, isXmas);
-    else if (charId === 'Unidentified') dummy.drawUfoCraft.call(dummy, ctx, 'normal', time, isXmas);
-    else dummy.drawBiplaneCraft.call(dummy, ctx, charId === 'Pinkie', 'normal', time, isXmas);
+    if (charId === 'Dragon') {
+      dummy.drawDragonCraft.call(dummy, ctx, 'normal', time, isXmas);
+    } else if (isRetro) {
+      dummy._drawPixelizedCraft.call(dummy, ctx, (c2) => {
+        if (charId === 'Sleigh') dummy.drawSleighCraft.call(dummy, c2, 'normal', time);
+        else if (charId === 'Balloon') dummy.drawBalloonCraft.call(dummy, c2, 'normal', time, false);
+        else if (charId === 'Unidentified') dummy.drawUfoCraft.call(dummy, c2, 'normal', time, false);
+        else dummy.drawBiplaneCraft.call(dummy, c2, charId === 'Pinkie', 'normal', time, false);
+      });
+    } else {
+      if (charId === 'Sleigh') dummy.drawSleighCraft.call(dummy, ctx, 'normal', time);
+      else if (charId === 'Balloon') dummy.drawBalloonCraft.call(dummy, ctx, 'normal', time, isXmas);
+      else if (charId === 'Unidentified') dummy.drawUfoCraft.call(dummy, ctx, 'normal', time, isXmas);
+      else dummy.drawBiplaneCraft.call(dummy, ctx, charId === 'Pinkie', 'normal', time, isXmas);
+    }
     ctx.restore();
   }
 
