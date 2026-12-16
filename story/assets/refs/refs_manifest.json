@@ -4,19 +4,19 @@
     "id": "ref_01",
     "slide": 1,
     "character": "Swish (Swishfish)",
-    "sheet_title": "SWISHFISH - Character Pose Sheet",
+    "sheet_title": "SWISHFISH - Character Pose Sheet (Adventurer Form)",
     "style": "Hand-drawn watercolor and sepia ink storybook illustration on warm cream parchment",
-    "visual_rules": "Chunky, adorable blue-grey amphibious fish/salamander creature with soft cream belly, broad rounded hippo/manatee-like snout with two dark nostrils, expressive white eyes with small pupils and thin eyebrows, continuous ribbed dorsal fin along head/back, subtle blue-grey back mottling. Shown bipedal with short stubby arms, sturdy little legs, and tapered tail on land/caves (compare with watercolor slides 51-55 where Swish has pectoral fins and forked fish tail underwater).",
+    "visual_rules": "Chunky, brave, adorable slate-blue-grey amphibious salamander-fish adventurer with soft cream belly, broad rounded pinkish-cream hippo-like snout with two dark nostrils, expressive white eyes with small dark pupils and expressive brows, ribbed crest-like dorsal fin starting on the crown and running down his back, darker blue-grey back mottling, sturdy arms with webbed hands, sturdy little legs with webbed feet, and a smooth tapered tail (strictly match Adventurer Form ref_01.png).",
     "poses": [
-      "Curious / Listening",
-      "Waddling / Walking",
+      "Brave & Alert",
+      "Walking / Waddling",
       "Startled!",
+      "Inquisitive at the Chest",
       "Hurrying / Running",
-      "Peeking Over Rock",
-      "Happy Waving"
+      "Curious Sitting"
     ],
-    "width": 2048,
-    "height": 1152
+    "width": 2000,
+    "height": 1125
   },
   {
     "file": "assets/refs/ref_02.webp",

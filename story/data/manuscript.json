@@ -14,10 +14,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p01.webp",
+    "image_path": "assets/pages/b01_c01_p01_v2.webp",
     "versions": [
       "b01_c01_p01_v0_draft.webp",
-      "b01_c01_p01.webp"
+      "b01_c01_p01.webp",
+      "b01_c01_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -37,10 +38,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p02.webp",
+    "image_path": "assets/pages/b01_c01_p02_v2.webp",
     "versions": [
       "b01_c01_p02_v0_draft.webp",
-      "b01_c01_p02.webp"
+      "b01_c01_p02.webp",
+      "b01_c01_p02_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -60,10 +62,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p03.webp",
+    "image_path": "assets/pages/b01_c01_p03_v2.webp",
     "versions": [
       "b01_c01_p03_v0_draft.webp",
-      "b01_c01_p03.webp"
+      "b01_c01_p03.webp",
+      "b01_c01_p03_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -83,10 +86,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p04.webp",
+    "image_path": "assets/pages/b01_c01_p04_v2.webp",
     "versions": [
       "b01_c01_p04_v0_draft.webp",
-      "b01_c01_p04.webp"
+      "b01_c01_p04.webp",
+      "b01_c01_p04_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -106,10 +110,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p05.webp",
+    "image_path": "assets/pages/b01_c01_p05_v2.webp",
     "versions": [
       "b01_c01_p05_v0_draft.webp",
-      "b01_c01_p05.webp"
+      "b01_c01_p05.webp",
+      "b01_c01_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -129,10 +134,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p06.webp",
+    "image_path": "assets/pages/b01_c01_p06_v2.webp",
     "versions": [
       "b01_c01_p06_v0_draft.webp",
-      "b01_c01_p06.webp"
+      "b01_c01_p06.webp",
+      "b01_c01_p06_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -152,10 +158,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c01_p07.webp",
+    "image_path": "assets/pages/b01_c01_p07_v2.webp",
     "versions": [
       "b01_c01_p07_v0_draft.webp",
-      "b01_c01_p07.webp"
+      "b01_c01_p07.webp",
+      "b01_c01_p07_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -175,10 +182,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c02_p01.webp",
+    "image_path": "assets/pages/b01_c02_p01_v2.webp",
     "versions": [
       "b01_c02_p01_v0_draft.webp",
-      "b01_c02_p01.webp"
+      "b01_c02_p01.webp",
+      "b01_c02_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -198,10 +206,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c02_p02.webp",
+    "image_path": "assets/pages/b01_c02_p02_v2.webp",
     "versions": [
       "b01_c02_p02_v0_draft.webp",
-      "b01_c02_p02.webp"
+      "b01_c02_p02.webp",
+      "b01_c02_p02_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -245,10 +254,11 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_04.webp"
     ],
-    "image_path": "assets/pages/b01_c02_p04.webp",
+    "image_path": "assets/pages/b01_c02_p04_v2.webp",
     "versions": [
       "b01_c02_p04_v0_draft.webp",
-      "b01_c02_p04.webp"
+      "b01_c02_p04.webp",
+      "b01_c02_p04_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -268,10 +278,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c02_p05.webp",
+    "image_path": "assets/pages/b01_c02_p05_v2.webp",
     "versions": [
       "b01_c02_p05_v0_draft.webp",
-      "b01_c02_p05.webp"
+      "b01_c02_p05.webp",
+      "b01_c02_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -291,10 +302,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c02_p06.webp",
+    "image_path": "assets/pages/b01_c02_p06_v2.webp",
     "versions": [
       "b01_c02_p06_v0_draft.webp",
-      "b01_c02_p06.webp"
+      "b01_c02_p06.webp",
+      "b01_c02_p06_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -314,10 +326,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c02_p07.webp",
+    "image_path": "assets/pages/b01_c02_p07_v2.webp",
     "versions": [
       "b01_c02_p07_v0_draft.webp",
-      "b01_c02_p07.webp"
+      "b01_c02_p07.webp",
+      "b01_c02_p07_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -337,10 +350,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p01.webp",
+    "image_path": "assets/pages/b01_c03_p01_v2.webp",
     "versions": [
       "b01_c03_p01_v0_draft.webp",
-      "b01_c03_p01.webp"
+      "b01_c03_p01.webp",
+      "b01_c03_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -360,10 +374,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p02.webp",
+    "image_path": "assets/pages/b01_c03_p02_v2.webp",
     "versions": [
       "b01_c03_p02_v0_draft.webp",
-      "b01_c03_p02.webp"
+      "b01_c03_p02.webp",
+      "b01_c03_p02_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -383,10 +398,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p03.webp",
+    "image_path": "assets/pages/b01_c03_p03_v2.webp",
     "versions": [
       "b01_c03_p03_v0_draft.webp",
-      "b01_c03_p03.webp"
+      "b01_c03_p03.webp",
+      "b01_c03_p03_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -407,10 +423,11 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p04.webp",
+    "image_path": "assets/pages/b01_c03_p04_v2.webp",
     "versions": [
       "b01_c03_p04_v0_draft.webp",
-      "b01_c03_p04.webp"
+      "b01_c03_p04.webp",
+      "b01_c03_p04_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -430,10 +447,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p05.webp",
+    "image_path": "assets/pages/b01_c03_p05_v2.webp",
     "versions": [
       "b01_c03_p05_v0_draft.webp",
-      "b01_c03_p05.webp"
+      "b01_c03_p05.webp",
+      "b01_c03_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -453,10 +471,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p06.webp",
+    "image_path": "assets/pages/b01_c03_p06_v2.webp",
     "versions": [
       "b01_c03_p06_v0_draft.webp",
-      "b01_c03_p06.webp"
+      "b01_c03_p06.webp",
+      "b01_c03_p06_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -476,10 +495,11 @@
     "refs": [
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b01_c03_p07.webp",
+    "image_path": "assets/pages/b01_c03_p07_v2.webp",
     "versions": [
       "b01_c03_p07_v0_draft.webp",
-      "b01_c03_p07.webp"
+      "b01_c03_p07.webp",
+      "b01_c03_p07_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -499,10 +519,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c01_p01.webp",
+    "image_path": "assets/pages/b02_c01_p01_v2.webp",
     "versions": [
       "b02_c01_p01_v0_draft.webp",
-      "b02_c01_p01.webp"
+      "b02_c01_p01.webp",
+      "b02_c01_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -543,10 +564,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c01_p03.webp",
+    "image_path": "assets/pages/b02_c01_p03_v2.webp",
     "versions": [
       "b02_c01_p03_v0_draft.webp",
-      "b02_c01_p03.webp"
+      "b02_c01_p03.webp",
+      "b02_c01_p03_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -566,10 +588,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c01_p04.webp",
+    "image_path": "assets/pages/b02_c01_p04_v2.webp",
     "versions": [
       "b02_c01_p04_v0_draft.webp",
-      "b02_c01_p04.webp"
+      "b02_c01_p04.webp",
+      "b02_c01_p04_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -589,10 +612,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c01_p05.webp",
+    "image_path": "assets/pages/b02_c01_p05_v2.webp",
     "versions": [
       "b02_c01_p05_v0_draft.webp",
-      "b02_c01_p05.webp"
+      "b02_c01_p05.webp",
+      "b02_c01_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -633,10 +657,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c01_p07.webp",
+    "image_path": "assets/pages/b02_c01_p07_v2.webp",
     "versions": [
       "b02_c01_p07_v0_draft.webp",
-      "b02_c01_p07.webp"
+      "b02_c01_p07.webp",
+      "b02_c01_p07_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -813,10 +838,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p01.webp",
+    "image_path": "assets/pages/b02_c03_p01_v2.webp",
     "versions": [
       "b02_c03_p01_v0_draft.webp",
-      "b02_c03_p01.webp"
+      "b02_c03_p01.webp",
+      "b02_c03_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -834,10 +860,11 @@
     "outline_illustration": "He strains to pry open the chest; light pours out.",
     "visual_prompt": "Hand-drawn children's picture book illustration in warm watercolor washes and crisp sepia-ink linework on lightly textured cream parchment paper, rich storybook lighting, expressive characters, no text or speech bubbles. Balanced medium storybook composition: He strains to pry open the chest; light pours out. Environment & lighting: deep shadowed underwater volcanic cave lit by a radiant golden treasure chest and faint bioluminescent blue mist, color palette of cavern umber, glowing chest gold, and eerie deep-sea cyan. Pure atmospheric storybook environment spread matching the watercolor-and-ink style of assets/refs/.",
     "refs": [],
-    "image_path": "assets/pages/b02_c03_p02.webp",
+    "image_path": "assets/pages/b02_c03_p02_v2.webp",
     "versions": [
       "b02_c03_p02_v0_draft.webp",
-      "b02_c03_p02.webp"
+      "b02_c03_p02.webp",
+      "b02_c03_p02_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -902,10 +929,11 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_04.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p05.webp",
+    "image_path": "assets/pages/b02_c03_p05_v2.webp",
     "versions": [
       "b02_c03_p05_v0_draft.webp",
-      "b02_c03_p05.webp"
+      "b02_c03_p05.webp",
+      "b02_c03_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -925,10 +953,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p06.webp",
+    "image_path": "assets/pages/b02_c03_p06_v2.webp",
     "versions": [
       "b02_c03_p06_v0_draft.webp",
-      "b02_c03_p06.webp"
+      "b02_c03_p06.webp",
+      "b02_c03_p06_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -948,10 +977,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b02_c03_p07.webp",
+    "image_path": "assets/pages/b02_c03_p07_v2.webp",
     "versions": [
       "b02_c03_p07_v0_draft.webp",
-      "b02_c03_p07.webp"
+      "b02_c03_p07.webp",
+      "b02_c03_p07_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
