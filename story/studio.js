@@ -20,7 +20,8 @@ const state = {
   books: [],
   refs: [],
   byStatus: {},
-  view: 'grid', // Opens directly in Studio Chapter Grid (7)
+  view: 'grid', // 'grid' | 'scroll' | 'spread' | 'focus' (opens in Studio Grid)
+  gridScope: 'chapter', // 'chapter' (7) | 'book' (21) | 'all' (147)
   book: 1,
   chapter: 1,
   statusFilter: 'all',
@@ -38,6 +39,7 @@ const state = {
 const saveTimers = new Map();
 
 const $ = (sel) => document.querySelector(sel);
+const isMobileLayout = () => window.matchMedia('(max-width: 900px)').matches;
 const escapeHtml = (str) =>
   String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -56,8 +58,32 @@ function showToast(msg) {
 
 function setSaveIndicator(mode, text) {
   const el = $('#save-indicator');
+  if (!el) return;
   el.className = `save-indicator ${mode || ''}`;
   el.textContent = text;
+}
+
+// =========================================================================
+// Mobile Drawer Helpers
+// =========================================================================
+function openDrawer() {
+  $('#studio-sidebar').classList.add('drawer-open');
+  $('#drawer-backdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDrawer() {
+  $('#studio-sidebar').classList.remove('drawer-open');
+  $('#drawer-backdrop').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function scrollToTop() {
+  if (isMobileLayout()) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    $('#workspace')?.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 // =========================================================================
@@ -139,12 +165,12 @@ function updateAuthUi() {
   const logoutBtn = $('#btn-auth-logout');
   if (state.isAdmin) {
     btn.classList.add('unlocked');
-    btn.textContent = '🔓 Admin Live Edit';
+    btn.textContent = isMobileLayout() ? '🔓 Edit' : '🔓 Admin Live Edit';
     btn.title = 'Signed in to Supabase — all edits & uploads auto-save live';
     if (logoutBtn) logoutBtn.style.display = 'inline-flex';
   } else {
     btn.classList.remove('unlocked');
-    btn.textContent = '🔒 Sign In to Edit';
+    btn.textContent = isMobileLayout() ? '🔒 Edit' : '🔒 Sign In to Edit';
     btn.title = 'Sign in with your SwishFish Admin password to unlock live editing';
     if (logoutBtn) logoutBtn.style.display = 'none';
   }
@@ -170,7 +196,7 @@ function requireAdmin(actionLabel = 'save changes') {
 }
 
 // =========================================================================
-// Asset Path & Version Helpers (supports both relative WebP & Supabase URLs)
+// Asset Path & Version Helpers
 // =========================================================================
 function isRemoteUrl(val) {
   return typeof val === 'string' && /^https?:\/\//i.test(val);
@@ -258,7 +284,7 @@ async function loadStudioData() {
   setSaveIndicator('saving', 'Loading…');
   try {
     const [refsRes, sbRes] = await Promise.all([
-      fetch('./assets/refs/refs_manifest.json?v=1').catch(() => null),
+      fetch('./assets/refs/refs_manifest.json?v=2').catch(() => null),
       fetch(`${SUPABASE_CONFIG.url}/rest/v1/swishfish_story_pages?select=*&order=global_page.asc`, {
         headers: sbHeaders(),
       }).catch(() => null),
@@ -278,7 +304,7 @@ async function loadStudioData() {
     }
 
     if (!pages) {
-      const fallbackRes = await fetch('./data/manuscript.json?v=1');
+      const fallbackRes = await fetch('./data/manuscript.json?v=2');
       if (!fallbackRes.ok) throw new Error('Could not load manuscript data');
       pages = await fallbackRes.json();
       state.dataSource = 'static';
@@ -303,7 +329,7 @@ async function loadStudioData() {
 async function patchPage(pageId, patch, immediateToast = false) {
   if (!requireAdmin('save changes')) return null;
 
-  setSaveIndicator('saving', 'Saving to Cloud…');
+  setSaveIndicator('saving', 'Saving…');
   try {
     const res = await callRpc('sf_story_update_page', {
       p_session_token: state.adminToken,
@@ -322,7 +348,7 @@ async function patchPage(pageId, patch, immediateToast = false) {
     const idx = state.pages.findIndex((p) => p.id === pageId);
     if (idx >= 0 && res.page) state.pages[idx] = res.page;
     recomputeStatusCounts();
-    setSaveIndicator('saved', 'Saved to Cloud ✓');
+    setSaveIndicator('saved', 'Saved ✓');
     if (immediateToast) showToast(`Saved ${pageId} to Supabase`);
     renderSidebarProgress();
     renderFilterPillCounts();
@@ -357,7 +383,7 @@ function schedulePatch(pageId, field, value) {
 async function uploadImageForPage(pageId, file) {
   if (!requireAdmin('upload new artwork versions')) return;
   if (!file || !file.type.startsWith('image/')) {
-    showToast('Please drop a PNG, JPG, or WebP image file.');
+    showToast('Please select a PNG, JPG, or WebP image file.');
     return;
   }
 
@@ -368,7 +394,7 @@ async function uploadImageForPage(pageId, file) {
   const filename = nextUploadFilename(page, ext);
   const objectPath = `pages/${filename}`;
 
-  setSaveIndicator('saving', `Uploading ${filename}…`);
+  setSaveIndicator('saving', `Uploading…`);
   showToast(`Uploading ${filename} to Supabase Storage…`);
 
   try {
@@ -394,10 +420,7 @@ async function uploadImageForPage(pageId, file) {
 
     const publicUrl = `${STORAGE_PUBLIC_PREFIX}${objectPath}`;
     const newVersions = Array.from(new Set([...(page.versions || []), publicUrl]));
-    const patch = {
-      versions: newVersions,
-      image_path: publicUrl,
-    };
+    const patch = { versions: newVersions, image_path: publicUrl };
     if (page.status === 'needs_art') patch.status = 'rough_draft';
 
     const updated = await patchPage(pageId, patch);
@@ -421,6 +444,39 @@ function recomputeStatusCounts() {
 }
 
 // =========================================================================
+// Touch Swipe Helper (Spread & Focus Views)
+// =========================================================================
+function attachSwipeHandler(el, onSwipeLeft, onSwipeRight) {
+  let startX = 0;
+  let startY = 0;
+  el.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+  el.addEventListener(
+    'touchend',
+    (e) => {
+      if (!startX && !startY) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      startX = 0;
+      startY = 0;
+      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) onSwipeLeft();
+        else onSwipeRight();
+      }
+    },
+    { passive: true }
+  );
+}
+
+// =========================================================================
 // Filtering & View Rendering
 // =========================================================================
 function getVisiblePages() {
@@ -429,8 +485,14 @@ function getVisiblePages() {
 
   return state.pages.filter((p) => {
     if (!isFilteringGlobally) {
-      if (state.view === 'grid') return p.book === state.book && p.chapter === state.chapter;
-      if (state.view === 'spread') return p.book === state.book;
+      if (state.view === 'grid') {
+        if (state.gridScope === 'chapter') return p.book === state.book && p.chapter === state.chapter;
+        if (state.gridScope === 'book') return p.book === state.book;
+        return true; // 'all' (147)
+      }
+      if (state.view === 'scroll' || state.view === 'spread') {
+        return p.book === state.book;
+      }
     }
     if (state.statusFilter !== 'all' && p.status !== state.statusFilter) return false;
     if (q) {
@@ -442,8 +504,10 @@ function getVisiblePages() {
 }
 
 function renderAll() {
+  updateAuthUi();
   renderSidebarProgress();
   renderBookTree();
+  renderMobileBookSelect();
   renderHeaderAndFilters();
   renderWorkspace();
 }
@@ -460,6 +524,17 @@ function renderSidebarProgress() {
   $('#seg-locked').style.width = `${(locked / total) * 100}%`;
   $('#seg-refining').style.width = `${(refining / total) * 100}%`;
   $('#seg-rough').style.width = `${(rough / total) * 100}%`;
+}
+
+function renderMobileBookSelect() {
+  const sel = $('#mobile-book-select');
+  if (!sel) return;
+  sel.innerHTML = state.books
+    .map(
+      (bk) =>
+        `<option value="${bk.book}" ${bk.book === state.book ? 'selected' : ''}>Book ${bk.book}: ${escapeHtml(bk.title)}</option>`
+    )
+    .join('');
 }
 
 function renderBookTree() {
@@ -500,12 +575,7 @@ function renderBookTree() {
       if (state.expandedBooks.has(b) && state.book === b) {
         state.expandedBooks.delete(b);
       } else {
-        state.expandedBooks.add(b);
-        state.book = b;
-        state.chapter = 1;
-        state.spreadIndex = 0;
-        const first = state.pages.find((p) => p.book === b && p.chapter === 1);
-        if (first) state.focusPageId = first.id;
+        selectBook(b, 1, false);
       }
       renderAll();
     });
@@ -513,20 +583,32 @@ function renderBookTree() {
 
   nav.querySelectorAll('[data-chapter]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.book = Number(btn.dataset.book);
-      state.chapter = Number(btn.dataset.chapter);
-      state.statusFilter = 'all';
-      state.search = '';
-      $('#search-input').value = '';
-      const first = state.pages.find((p) => p.book === state.book && p.chapter === state.chapter);
-      if (first) {
-        state.focusPageId = first.id;
-        const bkPages = state.pages.filter((p) => p.book === state.book);
-        state.spreadIndex = Math.max(0, Math.floor(bkPages.findIndex((p) => p.id === first.id) / 2));
-      }
-      renderAll();
+      selectBook(Number(btn.dataset.book), Number(btn.dataset.chapter), true);
+      if (isMobileLayout()) closeDrawer();
     });
   });
+}
+
+function selectBook(bookNum, chapterNum = 1, scrollTopAfter = true) {
+  state.book = bookNum;
+  state.chapter = chapterNum;
+  state.expandedBooks.add(bookNum);
+  state.statusFilter = 'all';
+  state.search = '';
+  $('#search-input').value = '';
+  const first = state.pages.find((p) => p.book === bookNum && p.chapter === chapterNum);
+  if (first) {
+    state.focusPageId = first.id;
+    const bkPages = state.pages.filter((p) => p.book === bookNum);
+    state.spreadIndex = Math.max(0, Math.floor(bkPages.findIndex((p) => p.id === first.id) / 2));
+  }
+  renderAll();
+  if (state.view === 'scroll' && chapterNum > 1) {
+    const anchor = document.getElementById(`scroll-ch-${bookNum}-${chapterNum}`);
+    if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (scrollTopAfter) {
+    scrollToTop();
+  }
 }
 
 function renderFilterPillCounts() {
@@ -544,6 +626,16 @@ function renderHeaderAndFilters() {
   document.querySelectorAll('.view-tab').forEach((t) => {
     t.classList.toggle('active', t.dataset.view === state.view);
   });
+
+  const scopeWrap = $('#grid-scope-switcher');
+  if (scopeWrap) {
+    const showScope = state.view === 'grid' && state.statusFilter === 'all' && !state.search.trim();
+    scopeWrap.classList.toggle('hidden', !showScope);
+    scopeWrap.querySelectorAll('.scope-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.scope === state.gridScope);
+    });
+  }
+
   renderFilterPillCounts();
 
   const q = state.search.trim();
@@ -556,25 +648,35 @@ function renderHeaderAndFilters() {
 
   const bk = state.books.find((b) => b.book === state.book);
   const ch = bk?.chapters.find((c) => c.chapter === state.chapter);
-  if (state.view === 'spread') {
+  if (state.view === 'scroll') {
     $('#location-heading').textContent = `Book ${state.book}: ${bk?.title || ''}`;
-    $('#location-sub').textContent = `Two-Page Spread Reader · Pages ${(state.book - 1) * 21 + 1}–${state.book * 21} (Use ← / → arrows)`;
+    $('#location-sub').textContent = `Full-Book Scroll · Pages ${(state.book - 1) * 21 + 1}–${state.book * 21}`;
+  } else if (state.view === 'spread') {
+    $('#location-heading').textContent = `Book ${state.book}: ${bk?.title || ''}`;
+    $('#location-sub').textContent = `Two-Page Spread · Pages ${(state.book - 1) * 21 + 1}–${state.book * 21}`;
   } else if (state.view === 'focus') {
     const p = state.pages.find((x) => x.id === state.focusPageId);
     $('#location-heading').textContent = p
-      ? `Page ${p.global_page} · ${p.id} (Book ${p.book}, Ch ${p.chapter}: ${p.chapter_title})`
+      ? `Page ${p.global_page} · ${p.id}`
       : 'Single Page Focus';
-    $('#location-sub').textContent = 'Focus & Iteration Studio';
+    $('#location-sub').textContent = p ? `Book ${p.book}, Ch ${p.chapter}: ${p.chapter_title}` : 'Focus Studio';
+  } else if (state.gridScope === 'book') {
+    $('#location-heading').textContent = `Book ${state.book}: ${bk?.title || ''}`;
+    $('#location-sub').textContent = `All 21 Pages · Chapters ${(state.book - 1) * 3 + 1}–${state.book * 3}`;
+  } else if (state.gridScope === 'all') {
+    $('#location-heading').textContent = 'Complete Series · Books 1–7';
+    $('#location-sub').textContent = 'All 147 Pages';
   } else {
     const startPg = (state.book - 1) * 21 + (state.chapter - 1) * 7 + 1;
     $('#location-heading').textContent = `Book ${state.book} · Ch ${ch?.series_chapter || state.chapter}: ${ch?.title || ''}`;
-    $('#location-sub').textContent = `Pages ${startPg}–${startPg + 6} · 7-Page Storyboard Grid`;
+    $('#location-sub').textContent = `Pages ${startPg}–${startPg + 6}`;
   }
 }
 
 function renderWorkspace() {
   const ws = $('#workspace');
   if (state.view === 'grid') renderGridView(ws);
+  else if (state.view === 'scroll') renderScrollView(ws);
   else if (state.view === 'spread') renderSpreadView(ws);
   else renderFocusView(ws);
 }
@@ -593,6 +695,9 @@ function attachDropHandlers(el, pageId) {
   });
 }
 
+// =========================================================================
+// 1. GRID VIEW (Chapter 7 / Whole Book 21 / All 147)
+// =========================================================================
 function renderGridView(container) {
   const pages = getVisiblePages();
   if (!pages.length) {
@@ -600,7 +705,32 @@ function renderGridView(container) {
     return;
   }
 
-  container.innerHTML = `<div class="chapter-grid">${pages.map(renderPageCardHtml).join('')}</div>`;
+  const isMultiChapter =
+    (state.statusFilter === 'all' && !state.search.trim() && state.gridScope !== 'chapter');
+
+  if (isMultiChapter) {
+    // Group cleanly by book + chapter with clear sticky-style section headers
+    const groups = new Map();
+    for (const p of pages) {
+      const k = `${p.book}-${p.chapter}`;
+      if (!groups.has(k)) groups.set(k, { meta: p, pages: [] });
+      groups.get(k).pages.push(p);
+    }
+    container.innerHTML = Array.from(groups.values())
+      .map(
+        ({ meta, pages: grp }) => `
+        <section class="grid-section-wrap">
+          <div class="grid-chapter-banner">
+            <h3>Book ${meta.book} · Chapter ${meta.series_chapter}: ${escapeHtml(meta.chapter_title)}</h3>
+            <span>Pages ${grp[0].global_page}–${grp[grp.length - 1].global_page}</span>
+          </div>
+          <div class="chapter-grid">${grp.map(renderPageCardHtml).join('')}</div>
+        </section>`
+      )
+      .join('');
+  } else {
+    container.innerHTML = `<div class="chapter-grid">${pages.map(renderPageCardHtml).join('')}</div>`;
+  }
 
   container.querySelectorAll('.page-card').forEach((card) => {
     const pid = card.dataset.pageId;
@@ -615,6 +745,7 @@ function renderGridView(container) {
       }
       state.view = 'focus';
       renderAll();
+      scrollToTop();
     });
 
     card.querySelector('.status-select').addEventListener('change', async (e) => {
@@ -693,11 +824,11 @@ function renderPageCardHtml(p) {
         </select>
       </div>
 
-      <div class="art-frame" title="Click to open Single Page Focus · Drop PNG/JPG/WebP to upload a new version">
+      <div class="art-frame" title="Tap to open Single Page Focus · Drop image to upload">
         ${
           hasImg
             ? `<img src="${resolveAssetUrl(p.image_path)}" alt="Illustration for ${p.id}" loading="lazy" />`
-            : `<div class="art-placeholder"><strong>Queued for Next Art Batch</strong><span>Drop a PNG/JPG here to upload now</span></div>`
+            : `<div class="art-placeholder"><strong>Queued for Next Art Batch</strong><span>Tap Swap or drop an image to upload</span></div>`
         }
         <div class="drop-hint">Drop image to upload to Supabase Storage</div>
       </div>
@@ -722,6 +853,115 @@ function renderPageCardHtml(p) {
     </article>`;
 }
 
+// =========================================================================
+// 2. FULL-BOOK CONTINUOUS SCROLL VIEW (All 21 Pages Vertically!)
+// =========================================================================
+function renderScrollView(container) {
+  const pages = getVisiblePages();
+  if (!pages.length) {
+    container.innerHTML = `<div style="text-align:center; padding:64px 20px; color:var(--ink-secondary);">No pages match the current filter.</div>`;
+    return;
+  }
+
+  const isFiltered = state.statusFilter !== 'all' || state.search.trim().length > 0;
+  const bk = state.books.find((b) => b.book === state.book);
+
+  let html = `<div class="book-scroll-wrap">`;
+
+  if (!isFiltered && bk) {
+    const jumpPills = bk.chapters
+      .map(
+        (ch) =>
+          `<button class="mini-btn" data-jump-ch="scroll-ch-${bk.book}-${ch.chapter}" type="button">Ch ${ch.series_chapter}: ${escapeHtml(ch.title)}</button>`
+      )
+      .join('');
+    html += `
+      <div class="book-scroll-cover">
+        <div class="book-scroll-eyebrow">SwishFish Adventures · Book ${bk.book} of 7</div>
+        <h2>${escapeHtml(bk.title)}</h2>
+        <p>Pages ${(bk.book - 1) * 21 + 1}–${bk.book * 21} · Scroll smoothly through the entire book</p>
+        <div class="chapter-jump-pills">${jumpPills}</div>
+      </div>`;
+  }
+
+  let lastChapterKey = '';
+  for (const p of pages) {
+    const chKey = `${p.book}-${p.chapter}`;
+    if (chKey !== lastChapterKey) {
+      lastChapterKey = chKey;
+      html += `
+        <div id="scroll-ch-${p.book}-${p.chapter}" class="scroll-chapter-divider">
+          <span>Chapter ${p.series_chapter}: ${escapeHtml(p.chapter_title)}</span>
+        </div>`;
+    }
+
+    const hasImg = hasRenderableImage(p);
+    html += `
+      <article class="scroll-page-block">
+        <div class="scroll-page-art" data-open-focus="${p.id}" title="Tap to edit or swap art">
+          ${
+            hasImg
+              ? `<img src="${resolveAssetUrl(p.image_path)}" alt="Page ${p.global_page}" loading="lazy" />`
+              : `<div class="art-placeholder"><strong>Queued for Next Watercolor Batch</strong><span>${p.id} · Page ${p.global_page}</span></div>`
+          }
+        </div>
+        <div class="scroll-page-body">
+          <p class="scroll-page-narrative">${escapeHtml(p.narrative_text)}</p>
+          <div class="scroll-page-footer">
+            <span>Page ${p.global_page} · <span class="page-id-tag">${p.id}</span></span>
+            <button class="mini-btn" data-open-focus="${p.id}" type="button">Edit Page</button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  if (!isFiltered) {
+    const prevBook = state.book > 1 ? state.book - 1 : null;
+    const nextBook = state.book < 7 ? state.book + 1 : null;
+    html += `
+      <div class="book-scroll-end-nav">
+        <button id="scroll-prev-book" class="icon-btn" type="button" ${prevBook ? '' : 'disabled'}>
+          ${prevBook ? `← Book ${prevBook}` : 'Start of Series'}
+        </button>
+        <button id="scroll-top-btn" class="icon-btn" type="button">↑ Top</button>
+        <button id="scroll-next-book" class="icon-btn primary" type="button" ${nextBook ? '' : 'disabled'}>
+          ${nextBook ? `Read Book ${nextBook} →` : 'End of Series'}
+        </button>
+      </div>`;
+  }
+
+  html += `</div>`;
+  container.innerHTML = html;
+
+  container.querySelectorAll('[data-jump-ch]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById(btn.dataset.jumpCh)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  container.querySelectorAll('[data-open-focus]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const pid = el.dataset.openFocus;
+      const p = state.pages.find((x) => x.id === pid);
+      if (p) {
+        state.focusPageId = pid;
+        state.book = p.book;
+        state.chapter = p.chapter;
+      }
+      state.view = 'focus';
+      renderAll();
+      scrollToTop();
+    });
+  });
+
+  $('#scroll-prev-book')?.addEventListener('click', () => state.book > 1 && selectBook(state.book - 1, 1, true));
+  $('#scroll-next-book')?.addEventListener('click', () => state.book < 7 && selectBook(state.book + 1, 1, true));
+  $('#scroll-top-btn')?.addEventListener('click', scrollToTop);
+}
+
+// =========================================================================
+// 3. TWO-PAGE SPREAD READER (with Swipe Support!)
+// =========================================================================
 function renderSpreadView(container) {
   const pages = getVisiblePages();
   if (!pages.length) {
@@ -736,7 +976,7 @@ function renderSpreadView(container) {
 
   const leafHtml = (p, side) => {
     if (!p) {
-      return `<div class="spread-leaf empty-leaf"><div><p style="font-family:var(--font-serif); font-size:20px; margin:0 0 6px;">End of Book ${state.book}</p><p style="margin:0; font-size:13px;">Choose the next book in the sidebar to continue reading.</p></div></div>`;
+      return `<div class="spread-leaf empty-leaf"><div><p style="font-family:var(--font-serif); font-size:20px; margin:0 0 6px;">End of Book ${state.book}</p><p style="margin:0; font-size:13px;">Choose the next book to continue reading.</p></div></div>`;
     }
     const hasImg = hasRenderableImage(p);
     return `
@@ -745,7 +985,7 @@ function renderSpreadView(container) {
           <span>Book ${p.book} · Ch ${p.series_chapter}: ${escapeHtml(p.chapter_title)}</span>
           <span class="page-id-tag">${p.id}</span>
         </div>
-        <div class="spread-art" data-open-focus="${p.id}" title="Click to inspect & edit this page">
+        <div class="spread-art" data-open-focus="${p.id}" title="Tap to inspect & edit this page">
           ${
             hasImg
               ? `<img src="${resolveAssetUrl(p.image_path)}" alt="Page ${p.global_page}" />`
@@ -762,38 +1002,49 @@ function renderSpreadView(container) {
 
   container.innerHTML = `
     <div class="spread-container">
-      <div class="book-spread">
+      <div id="book-spread-card" class="book-spread">
         ${leafHtml(leftPage, 'left')}
         ${leafHtml(rightPage, 'right')}
       </div>
       <div class="spread-nav">
-        <button id="btn-spread-prev" class="icon-btn" type="button" ${state.spreadIndex === 0 ? 'disabled' : ''}>← Previous Spread</button>
-        <span class="spread-nav-info">Spread ${state.spreadIndex + 1} of ${totalSpreads} · Pages ${leftPage.global_page}${rightPage ? `–${rightPage.global_page}` : ''}</span>
-        <button id="btn-spread-next" class="icon-btn" type="button" ${state.spreadIndex >= totalSpreads - 1 ? 'disabled' : ''}>Next Spread →</button>
+        <button id="btn-spread-prev" class="icon-btn" type="button" ${state.spreadIndex === 0 ? 'disabled' : ''}>← Prev</button>
+        <span class="spread-nav-info">Spread ${state.spreadIndex + 1}/${totalSpreads} · Pg ${leftPage.global_page}${rightPage ? `–${rightPage.global_page}` : ''}</span>
+        <button id="btn-spread-next" class="icon-btn" type="button" ${state.spreadIndex >= totalSpreads - 1 ? 'disabled' : ''}>Next →</button>
       </div>
     </div>`;
 
-  $('#btn-spread-prev').addEventListener('click', () => {
+  const goPrev = () => {
     if (state.spreadIndex > 0) {
       state.spreadIndex--;
       renderWorkspace();
+      scrollToTop();
     }
-  });
-  $('#btn-spread-next').addEventListener('click', () => {
+  };
+  const goNext = () => {
     if (state.spreadIndex < totalSpreads - 1) {
       state.spreadIndex++;
       renderWorkspace();
+      scrollToTop();
     }
-  });
+  };
+
+  $('#btn-spread-prev').addEventListener('click', goPrev);
+  $('#btn-spread-next').addEventListener('click', goNext);
+  attachSwipeHandler($('#book-spread-card'), goNext, goPrev);
+
   container.querySelectorAll('[data-open-focus]').forEach((el) => {
     el.addEventListener('click', () => {
       state.focusPageId = el.dataset.openFocus;
       state.view = 'focus';
       renderAll();
+      scrollToTop();
     });
   });
 }
 
+// =========================================================================
+// 4. SINGLE PAGE FOCUS VIEW (with Swipe Support!)
+// =========================================================================
 function renderFocusView(container) {
   const idx = state.pages.findIndex((p) => p.id === state.focusPageId);
   const p = state.pages[idx >= 0 ? idx : 0];
@@ -845,17 +1096,17 @@ function renderFocusView(container) {
           ${
             hasImg
               ? `<img src="${resolveAssetUrl(p.image_path)}" alt="Illustration for ${p.id}" />`
-              : `<div class="art-placeholder"><strong>Queued for Next Art Batch</strong><span>Drag &amp; drop a PNG/JPG/WebP here to upload now</span></div>`
+              : `<div class="art-placeholder"><strong>Queued for Next Art Batch</strong><span>Tap Upload or drop an image here</span></div>`
           }
           <div class="drop-hint">Drop image to upload as next version in Supabase</div>
         </div>
 
         <div class="focus-art-toolbar">
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <select id="focus-version-select" class="version-select" style="max-width:220px;" ${versions.length ? '' : 'disabled'}>
+            <select id="focus-version-select" class="version-select" style="max-width:210px;" ${versions.length ? '' : 'disabled'}>
               ${versionOptions || `<option value="">No versions yet</option>`}
             </select>
-            <button id="focus-upload-btn" class="icon-btn primary" type="button">↑ Upload / Swap Image</button>
+            <button id="focus-upload-btn" class="icon-btn primary" type="button">↑ Upload / Swap</button>
           </div>
           <button id="focus-copy-prompt" class="icon-btn" type="button">Copy Prompt</button>
         </div>
@@ -867,28 +1118,26 @@ function renderFocusView(container) {
         <div class="focus-header-row">
           <div>
             <span class="page-id-tag" style="font-size:13px;">${p.id}</span>
-            <span class="page-num-sub">Global Page ${p.global_page} / 147</span>
+            <span class="page-num-sub">Page ${p.global_page} / 147</span>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <select id="focus-status" class="status-select ${p.status}">${statusOptions}</select>
-            <button id="focus-prev" class="icon-btn" type="button" ${prevPage ? '' : 'disabled'} title="Previous page (←)">←</button>
-            <button id="focus-next" class="icon-btn" type="button" ${nextPage ? '' : 'disabled'} title="Next page (→)">→</button>
+            <button id="focus-prev" class="icon-btn" type="button" ${prevPage ? '' : 'disabled'} title="Previous page">←</button>
+            <button id="focus-next" class="icon-btn" type="button" ${nextPage ? '' : 'disabled'} title="Next page">→</button>
           </div>
         </div>
 
         <div class="field-group">
           <label class="field-label" for="edit-narrative">
             <span>Read-Aloud Narrative Text</span>
-            <span style="font-weight:400; text-transform:none;">${state.isAdmin ? 'Auto-saves to Supabase' : 'Sign in to save'}</span>
+            <span style="font-weight:400; text-transform:none;">${state.isAdmin ? 'Auto-saves' : 'Sign in to save'}</span>
           </label>
           <textarea id="edit-narrative" class="field-textarea serif" rows="3">${escapeHtml(p.narrative_text)}</textarea>
         </div>
 
         <div class="field-group">
-          <label class="field-label" for="edit-prompt">
-            <span>Visual Generation Prompt</span>
-          </label>
-          <textarea id="edit-prompt" class="field-textarea" rows="6">${escapeHtml(p.visual_prompt)}</textarea>
+          <label class="field-label" for="edit-prompt"><span>Visual Generation Prompt</span></label>
+          <textarea id="edit-prompt" class="field-textarea" rows="5">${escapeHtml(p.visual_prompt)}</textarea>
         </div>
 
         <div class="field-group">
@@ -903,7 +1152,13 @@ function renderFocusView(container) {
       </div>
     </div>`;
 
-  attachDropHandlers($('#focus-dropzone'), p.id);
+  const stage = $('#focus-dropzone');
+  attachDropHandlers(stage, p.id);
+  attachSwipeHandler(
+    stage,
+    () => nextPage && navigateToFocusPage(nextPage),
+    () => prevPage && navigateToFocusPage(prevPage)
+  );
 
   $('#focus-status').addEventListener('change', async (e) => {
     const prev = p.status;
@@ -971,27 +1226,24 @@ function navigateToFocusPage(targetPage) {
   state.chapter = targetPage.chapter;
   state.expandedBooks.add(targetPage.book);
   renderAll();
+  scrollToTop();
 }
 
 function stepChapter(delta) {
+  if (state.view === 'scroll' || (state.view === 'grid' && state.gridScope === 'book')) {
+    const nextBook = Math.max(1, Math.min(7, state.book + delta));
+    selectBook(nextBook, 1, true);
+    return;
+  }
   const currentSeriesCh = (state.book - 1) * 3 + state.chapter;
   const nextSeriesCh = Math.max(1, Math.min(21, currentSeriesCh + delta));
-  state.book = Math.floor((nextSeriesCh - 1) / 3) + 1;
-  state.chapter = ((nextSeriesCh - 1) % 3) + 1;
-  state.expandedBooks.add(state.book);
-  state.statusFilter = 'all';
-  state.search = '';
-  $('#search-input').value = '';
-  const first = state.pages.find((p) => p.book === state.book && p.chapter === state.chapter);
-  if (first) {
-    state.focusPageId = first.id;
-    const bkPages = state.pages.filter((p) => p.book === state.book);
-    state.spreadIndex = Math.max(0, Math.floor(bkPages.findIndex((p) => p.id === first.id) / 2));
-  }
-  renderAll();
+  const nb = Math.floor((nextSeriesCh - 1) / 3) + 1;
+  const nc = ((nextSeriesCh - 1) % 3) + 1;
+  selectBook(nb, nc, true);
 }
 
 function openRefsModal() {
+  if (isMobileLayout()) closeDrawer();
   const body = $('#refs-modal-body');
   body.innerHTML = state.refs
     .map(
@@ -1009,6 +1261,7 @@ function openRefsModal() {
 }
 
 function exportManuscriptJson() {
+  if (isMobileLayout()) closeDrawer();
   const blob = new Blob([JSON.stringify(state.pages, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1019,6 +1272,7 @@ function exportManuscriptJson() {
 }
 
 function triggerPrint(scope) {
+  if (isMobileLayout()) closeDrawer();
   const printRoot = $('#print-root');
   const pages = scope === 'book' ? state.pages.filter((p) => p.book === state.book) : state.pages;
   const bk = state.books.find((b) => b.book === state.book);
@@ -1064,18 +1318,40 @@ function triggerPrint(scope) {
 }
 
 // =========================================================================
-// Global Events & Auth Modal
+// Global Events & Scroll Tracking
 // =========================================================================
 function bindGlobalEvents() {
   $('#btn-toggle-sidebar').addEventListener('click', () => {
-    $('#studio-shell').classList.toggle('sidebar-collapsed');
+    if (isMobileLayout()) {
+      if ($('#studio-sidebar').classList.contains('drawer-open')) closeDrawer();
+      else openDrawer();
+    } else {
+      $('#studio-shell').classList.toggle('sidebar-collapsed');
+    }
+  });
+
+  $('#btn-close-sidebar')?.addEventListener('click', closeDrawer);
+  $('#drawer-backdrop')?.addEventListener('click', closeDrawer);
+
+  $('#mobile-book-select')?.addEventListener('change', (e) => {
+    selectBook(Number(e.target.value), 1, true);
   });
 
   document.querySelectorAll('.view-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       state.view = tab.dataset.view;
       renderAll();
+      scrollToTop();
     });
+  });
+
+  $('#grid-scope-switcher')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.scope-btn');
+    if (!btn) return;
+    state.gridScope = btn.dataset.scope;
+    renderHeaderAndFilters();
+    renderWorkspace();
+    scrollToTop();
   });
 
   $('#status-filter-pills').addEventListener('click', (e) => {
@@ -1160,6 +1436,21 @@ function bindGlobalEvents() {
     e.target.value = '';
   });
 
+  // Back-to-top button visibility (works on both mobile window scroll and desktop workspace scroll)
+  const backBtn = $('#btn-back-top');
+  const syncBackBtn = () => {
+    const y = isMobileLayout() ? window.scrollY : ($('#workspace')?.scrollTop || 0);
+    backBtn.classList.toggle('visible', y > 420);
+  };
+  window.addEventListener('scroll', syncBackBtn, { passive: true });
+  $('#workspace')?.addEventListener('scroll', syncBackBtn, { passive: true });
+  backBtn.addEventListener('click', scrollToTop);
+
+  window.addEventListener('resize', () => {
+    if (!isMobileLayout()) closeDrawer();
+    updateAuthUi();
+  });
+
   window.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
@@ -1167,12 +1458,16 @@ function bindGlobalEvents() {
       state.view = 'grid';
       renderAll();
     } else if (e.key === '2') {
-      state.view = 'spread';
+      state.view = 'scroll';
       renderAll();
     } else if (e.key === '3') {
+      state.view = 'spread';
+      renderAll();
+    } else if (e.key === '4') {
       state.view = 'focus';
       renderAll();
     } else if (e.key === 'Escape') {
+      closeDrawer();
       $('#refs-modal').classList.remove('open');
       $('#auth-modal').classList.remove('open');
     } else if (e.key === 'ArrowRight') {
