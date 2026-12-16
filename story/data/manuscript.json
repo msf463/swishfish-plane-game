@@ -1001,10 +1001,11 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b03_c01_p01.webp",
+    "image_path": "assets/pages/b03_c01_p01_v2.webp",
     "versions": [
       "b03_c01_p01_v0_draft.webp",
-      "b03_c01_p01.webp"
+      "b03_c01_p01.webp",
+      "b03_c01_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1530,9 +1531,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b04_c01_p03.webp",
+    "image_path": "assets/pages/b04_c01_p03_v2.webp",
     "versions": [
-      "b04_c01_p03.webp"
+      "b04_c01_p03.webp",
+      "b04_c01_p03_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -1575,9 +1577,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b04_c01_p05.webp",
+    "image_path": "assets/pages/b04_c01_p05_v2.webp",
     "versions": [
-      "b04_c01_p05.webp"
+      "b04_c01_p05.webp",
+      "b04_c01_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2168,9 +2171,10 @@
       "assets/refs/ref_02.webp",
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b05_c02_p04.webp",
+    "image_path": "assets/pages/b05_c02_p04_v2.webp",
     "versions": [
-      "b05_c02_p04.webp"
+      "b05_c02_p04.webp",
+      "b05_c02_p04_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2191,9 +2195,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_03.webp"
     ],
-    "image_path": "assets/pages/b05_c02_p05.webp",
+    "image_path": "assets/pages/b05_c02_p05_v2.webp",
     "versions": [
-      "b05_c02_p05.webp"
+      "b05_c02_p05.webp",
+      "b05_c02_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2214,9 +2219,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b05_c02_p06.webp",
+    "image_path": "assets/pages/b05_c02_p06_v2.webp",
     "versions": [
-      "b05_c02_p06.webp"
+      "b05_c02_p06.webp",
+      "b05_c02_p06_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2720,9 +2726,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_04.webp"
     ],
-    "image_path": "assets/pages/b06_c03_p01.webp",
+    "image_path": "assets/pages/b06_c03_p01_v2.webp",
     "versions": [
-      "b06_c03_p01.webp"
+      "b06_c03_p01.webp",
+      "b06_c03_p01_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2786,9 +2793,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b06_c03_p04.webp",
+    "image_path": "assets/pages/b06_c03_p04_v2.webp",
     "versions": [
-      "b06_c03_p04.webp"
+      "b06_c03_p04.webp",
+      "b06_c03_p04_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2809,9 +2817,10 @@
       "assets/refs/ref_01.webp",
       "assets/refs/ref_02.webp"
     ],
-    "image_path": "assets/pages/b06_c03_p05.webp",
+    "image_path": "assets/pages/b06_c03_p05_v2.webp",
     "versions": [
-      "b06_c03_p05.webp"
+      "b06_c03_p05.webp",
+      "b06_c03_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2831,9 +2840,10 @@
     "refs": [
       "assets/refs/ref_01.webp"
     ],
-    "image_path": "assets/pages/b06_c03_p06.webp",
+    "image_path": "assets/pages/b06_c03_p06_v2.webp",
     "versions": [
-      "b06_c03_p06.webp"
+      "b06_c03_p06.webp",
+      "b06_c03_p06_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
@@ -2963,9 +2973,10 @@
       "assets/refs/ref_02.webp",
       "assets/refs/ref_05.webp"
     ],
-    "image_path": "assets/pages/b07_c01_p05.webp",
+    "image_path": "assets/pages/b07_c01_p05_v2.webp",
     "versions": [
-      "b07_c01_p05.webp"
+      "b07_c01_p05.webp",
+      "b07_c01_p05_v2.webp"
     ],
     "status": "rough_draft",
     "notes": ""
