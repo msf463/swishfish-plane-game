@@ -5422,100 +5422,77 @@ export class GameRenderer {
     return this._coinCache;
   }
 
+  _drawPixelizedPickup(ctx, ent, time, isXmas = false) {
+    // Renders the normal game's exact coins (Star + SwishFish sides!) and iconic comic power-ups
+    // onto a crisp low-res pixel sprite buffer and blits nearest-neighbor so everything looks like
+    // the normal game, authentically transformed into chunky 8-bit pixel art!
+    if (typeof document === 'undefined') {
+      this.drawPickup(ctx, ent, time, isXmas, false);
+      return;
+    }
+
+    const isPortal = ent.kind === 'coinPortal';
+    const isCoin = ent.kind === 'token' || ent.kind === 'bigToken';
+    const isBigCoin = ent.kind === 'bigToken';
+
+    let bufW, bufH, worldW, worldH, cacheKey;
+    if (isPortal) {
+      bufW = 52;
+      bufH = 38;
+      worldW = 128;
+      worldH = 94;
+      cacheKey = '_retroPortalCanvas';
+    } else if (isCoin) {
+      bufW = isBigCoin ? 34 : 30;
+      bufH = isBigCoin ? 34 : 30;
+      worldW = isBigCoin ? 80 : 68;
+      worldH = isBigCoin ? 80 : 68;
+      cacheKey = isBigCoin ? '_retroBigCoinCanvas' : '_retroCoinCanvas';
+    } else {
+      bufW = 34;
+      bufH = 34;
+      worldW = 80;
+      worldH = 80;
+      cacheKey = '_retroPickupCanvas';
+    }
+
+    if (!this[cacheKey]) {
+      const cv = document.createElement('canvas');
+      cv.width = bufW;
+      cv.height = bufH;
+      this[cacheKey] = cv;
+    }
+    const sc = this[cacheKey];
+    const sctx = sc.getContext('2d');
+    sctx.clearRect(0, 0, bufW, bufH);
+    sctx.save();
+    sctx.translate(bufW * 0.5, bufH * 0.5);
+    sctx.scale(bufW / worldW, bufH / worldH);
+    // Reuse a lightweight scratch object at origin so zero allocations per frame
+    const scratch = this._retroPickupScratch || (this._retroPickupScratch = {});
+    scratch.kind = ent.kind;
+    scratch.x = 0;
+    scratch.y = 0;
+    scratch.seed = ent.seed || 0;
+    scratch.magnetDepth = ent.magnetDepth || 0;
+    this.drawPickup(sctx, scratch, time, isXmas, false);
+    sctx.restore();
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sc,
+      Math.round(ent.x - worldW * 0.5),
+      Math.round(ent.y - worldH * 0.5),
+      worldW,
+      worldH
+    );
+    ctx.restore();
+  }
+
   drawPickup(ctx, ent, time, isXmas = false, isRetro = false) {
     if (isRetro) {
-      ctx.save();
-      const bob = Math.round(Math.sin(time * 4.5 + (ent.seed || 0)) * 2);
-      ctx.translate(Math.round(ent.x), Math.round(ent.y) + bob);
-
-      if (ent.kind === 'token' || ent.kind === 'bigToken') {
-        const isBig = ent.kind === 'bigToken';
-        const p = isBig ? 3.2 : 2.5;
-        // Classic 4-frame NES spinning coin width
-        const frame = Math.floor(time * 6.5 + (ent.seed || 0)) % 4;
-        const wScale = [1, 0.72, 0.34, 0.72][frame];
-        const rx = Math.max(1, Math.round(5 * wScale));
-        // Outer dark pixel border
-        ctx.fillStyle = '#0d253f';
-        ctx.fillRect(-(rx + 1) * p, -5 * p, (rx * 2 + 2) * p, 10 * p);
-        ctx.fillRect(-rx * p, -6 * p, rx * 2 * p, 12 * p);
-        // Gold fill
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-rx * p, -5 * p, rx * 2 * p, 10 * p);
-        ctx.fillRect(-(rx - 1) * p, -5 * p, Math.max(1, (rx - 1) * 2) * p, 10 * p);
-        // Right shadow edge & left bright highlight
-        ctx.fillStyle = '#ca8a04';
-        ctx.fillRect((rx - 1) * p, -4 * p, p, 8 * p);
-        ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(-rx * p, -4 * p, p, 8 * p);
-        // Center pixel emblem bar (shows on face frames)
-        if (wScale > 0.5) {
-          ctx.fillStyle = '#92400e';
-          ctx.fillRect(-0.5 * p, -3 * p, p * 1.4, 6 * p);
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(-1 * p, -3 * p, p * 0.8, 5 * p);
-        }
-        ctx.restore();
-        return;
-      }
-
-      if (ent.kind === 'coinPortal') {
-        // Chunky 8-Bit Winged Golden Bonus Portal Coin!
-        const p = 3.5;
-        const flap = Math.floor(time * 8) % 2;
-        // Left & right pixel cloud wings
-        for (const side of [-1, 1]) {
-          ctx.fillStyle = '#0d253f';
-          ctx.fillRect(side * 6 * p - (side < 0 ? 4 * p : 0), (-2 + flap) * p, 4 * p, 4 * p);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(side * 6 * p - (side < 0 ? 3.5 * p : -0.5 * p), (-1.5 + flap) * p, 3 * p, 3 * p);
-        }
-        ctx.fillStyle = '#0d253f';
-        ctx.fillRect(-6 * p, -6 * p, 12 * p, 12 * p);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-5 * p, -5 * p, 10 * p, 10 * p);
-        ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(-4 * p, -4 * p, 3 * p, 3 * p);
-        ctx.fillStyle = '#ea580c';
-        ctx.fillRect(-1.5 * p, -3 * p, 3 * p, 6 * p);
-        ctx.fillRect(-3 * p, -1.5 * p, 6 * p, 3 * p);
-        ctx.restore();
-        return;
-      }
-
-      // Retro NES Item-Box Pickup for all Power-Ups & Fuel!
-      const p = 3;
-      const boxMeta = {
-        fuel:      { bg: '#ef4444', fg: '#fef08a', glyph: 'F' },
-        jet:       { bg: '#f97316', fg: '#ffffff', glyph: 'J' },
-        shrink:    { bg: '#a855f7', fg: '#fef08a', glyph: 'S' },
-        wind:      { bg: '#06b6d4', fg: '#ffffff', glyph: 'W' },
-        powerpack: { bg: '#22c55e', fg: '#fef08a', glyph: 'P' },
-        shield:    { bg: '#38bdf8', fg: '#ffffff', glyph: 'D' },
-        magnet:    { bg: '#eab308', fg: '#0d253f', glyph: 'M' },
-      }[ent.kind] || { bg: '#38bdf8', fg: '#ffffff', glyph: '?' };
-      const pulse = Math.floor(time * 6 + (ent.seed || 0)) % 2;
-      // Stepped pixel border box
-      ctx.fillStyle = '#0d253f';
-      ctx.fillRect(-6 * p, -5 * p, 12 * p, 10 * p);
-      ctx.fillRect(-5 * p, -6 * p, 10 * p, 12 * p);
-      ctx.fillStyle = pulse ? '#ffffff' : '#fde047';
-      ctx.fillRect(-5 * p, -5 * p, 10 * p, 10 * p);
-      ctx.fillStyle = boxMeta.bg;
-      ctx.fillRect(-4 * p, -4 * p, 8 * p, 8 * p);
-      // Corner rivets
-      ctx.fillStyle = '#0d253f';
-      ctx.fillRect(-4 * p, -4 * p, p, p);
-      ctx.fillRect(3 * p, -4 * p, p, p);
-      ctx.fillRect(-4 * p, 3 * p, p, p);
-      ctx.fillRect(3 * p, 3 * p, p, p);
-      // Crisp arcade pixel letter / icon
-      ctx.fillStyle = boxMeta.fg;
-      ctx.font = '900 15px "Courier New", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(boxMeta.glyph, 0, 1);
-      ctx.restore();
+      this._drawPixelizedPickup(ctx, ent, time, isXmas);
       return;
     }
 

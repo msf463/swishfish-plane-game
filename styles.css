@@ -3152,6 +3152,7 @@ html.sf-retro .sf-fuel-outer {
 /* 8-Bit Retro Game Over Screens */
 .sf-gameover-screen.retro-go {
   image-rendering: pixelated;
+  background-position: center top;
 }
 
 .sf-gameover-screen.retro-go::before {

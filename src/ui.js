@@ -14,7 +14,7 @@ import {
   SPACE_WORLD_SCORE,
   THEMES,
 } from './constants.js?v=9';
-import { GameRenderer } from './renderer.js?v=17';
+import { GameRenderer } from './renderer.js?v=18';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -68,7 +68,7 @@ export class UIController {
   _preloadRetroLoseScreens() {
     if (this._retroArtPreloaded || typeof Image === 'undefined') return;
     this._retroArtPreloaded = true;
-    for (const src of ['assets/art/lose-retro-clouds.jpg?v=1', 'assets/art/lose-retro-fuel.jpg?v=1']) {
+    for (const src of ['assets/art/lose-retro-clouds.jpg?v=2', 'assets/art/lose-retro-fuel.jpg?v=2']) {
       const img = new Image();
       img.src = src;
     }
@@ -1199,11 +1199,11 @@ export class UIController {
       this.el.gameover.style.backgroundImage = spaceBg;
     } else if (isRetro) {
       const retroBg = isCloud
-        ? "url('assets/art/lose-retro-clouds.jpg?v=1')"
-        : "url('assets/art/lose-retro-fuel.jpg?v=1')";
+        ? "url('assets/art/lose-retro-clouds.jpg?v=2')"
+        : "url('assets/art/lose-retro-fuel.jpg?v=2')";
       this.el.gameover.classList.add('retro-go', isCloud ? 'cloud' : 'fuel');
       this.el.gameover.style.backgroundColor = '#1d75c2';
-      this.el.gameover.style.backgroundPosition = 'center center';
+      this.el.gameover.style.backgroundPosition = 'center top';
       this.el.gameover.style.backgroundImage = retroBg;
       this.el.goBadge.innerHTML = isCloud
         ? `${svgIco('cloud', 'xs')}<span>8-BIT CRASH</span>`
