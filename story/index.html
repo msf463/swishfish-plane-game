@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6f2e9" />
   <title>SwishFish Adventures — Book Studio &amp; Storyboard Manager</title>
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=3" />
@@ -10,15 +11,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./studio.css?v=1" />
+  <link rel="stylesheet" href="./studio.css?v=2" />
 </head>
 <body>
+  <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
   <div id="studio-shell" class="studio-shell">
-    <!-- Left Navigation Sidebar -->
-    <aside class="sidebar" aria-label="Book and Chapter Navigation">
+    <!-- Left Navigation Sidebar (Slide-over Drawer on Mobile) -->
+    <aside id="studio-sidebar" class="sidebar" aria-label="Book and Chapter Navigation">
       <div class="brand-header">
-        <h1 class="brand-title">SwishFish Studio</h1>
-        <p class="brand-subtitle">7 Books · 21 Chapters · 147 Pages</p>
+        <div class="brand-top-row">
+          <div>
+            <h1 class="brand-title">SwishFish Studio</h1>
+            <p class="brand-subtitle">7 Books · 21 Chapters · 147 Pages</p>
+          </div>
+          <button id="btn-close-sidebar" class="icon-btn mobile-only-close" type="button" aria-label="Close menu">✕</button>
+        </div>
         <div class="series-progress">
           <div class="progress-row">
             <span id="progress-label">Loading series…</span>
@@ -61,38 +69,52 @@
     <main class="studio-main">
       <!-- Top Action Toolbar -->
       <header class="topbar">
-        <div class="topbar-left">
-          <button id="btn-toggle-sidebar" class="icon-btn" type="button" title="Toggle sidebar">
+        <div class="topbar-row-primary">
+          <button id="btn-toggle-sidebar" class="icon-btn" type="button" aria-label="Open books menu" title="Toggle sidebar">
             ☰
           </button>
-          <div class="view-switcher" role="tablist" aria-label="View Modes">
-            <button id="tab-grid" class="view-tab active" role="tab" data-view="grid" type="button">
-              Chapter Grid (7)
+
+          <select id="mobile-book-select" class="mobile-book-select" aria-label="Jump to Book"></select>
+
+          <div class="view-switcher desktop-views" role="tablist" aria-label="View Modes">
+            <button id="tab-grid" class="view-tab active" role="tab" data-view="grid" type="button">Grid</button>
+            <button id="tab-scroll" class="view-tab" role="tab" data-view="scroll" type="button">Book Scroll</button>
+            <button id="tab-spread" class="view-tab" role="tab" data-view="spread" type="button">Spread</button>
+            <button id="tab-focus" class="view-tab" role="tab" data-view="focus" type="button">Focus</button>
+          </div>
+
+          <div class="topbar-right">
+            <span id="save-indicator" class="save-indicator">Syncing…</span>
+            <button id="btn-auth-toggle" class="icon-btn auth-pill" type="button" title="Sign in with your SwishFish Admin password to save live edits to Supabase">
+              🔒 Sign In
             </button>
-            <button id="tab-spread" class="view-tab" role="tab" data-view="spread" type="button">
-              Two-Page Spread
-            </button>
-            <button id="tab-focus" class="view-tab" role="tab" data-view="focus" type="button">
-              Single Page Focus
-            </button>
+            <button id="btn-prev-chapter" class="icon-btn desktop-only-nav" type="button" title="Previous Chapter">← Prev</button>
+            <button id="btn-next-chapter" class="icon-btn desktop-only-nav" type="button" title="Next Chapter">Next →</button>
           </div>
         </div>
 
-        <div class="topbar-right">
-          <span id="save-indicator" class="save-indicator">Syncing…</span>
-          <button id="btn-auth-toggle" class="icon-btn auth-pill" type="button" title="Sign in with your SwishFish Admin password to save live edits to Supabase">
-            🔒 Sign In to Edit
-          </button>
-          <button id="btn-prev-chapter" class="icon-btn" type="button" title="Previous Chapter">← Prev Ch</button>
-          <button id="btn-next-chapter" class="icon-btn" type="button" title="Next Chapter">Next Ch →</button>
+        <!-- Mobile-friendly View Switcher Row -->
+        <div class="view-switcher mobile-views" role="tablist" aria-label="View Modes">
+          <button class="view-tab active" role="tab" data-view="grid" type="button">Grid</button>
+          <button class="view-tab" role="tab" data-view="scroll" type="button">Book Scroll</button>
+          <button class="view-tab" role="tab" data-view="spread" type="button">Spread</button>
+          <button class="view-tab" role="tab" data-view="focus" type="button">Focus</button>
         </div>
       </header>
 
-      <!-- Context & Status Filter Bar -->
+      <!-- Context, Scope & Status Filter Bar -->
       <section class="filterbar" aria-label="Filtering and Search">
-        <div class="location-crumb">
-          <h2 id="location-heading">Book 1 · Chapter 1: Go Swish!</h2>
-          <span id="location-sub" class="crumb-sub">Pages 1–7</span>
+        <div class="filterbar-top">
+          <div class="location-crumb">
+            <h2 id="location-heading">Book 1 · Chapter 1: Go Swish!</h2>
+            <span id="location-sub" class="crumb-sub">Pages 1–7</span>
+          </div>
+
+          <div id="grid-scope-switcher" class="scope-switcher" role="group" aria-label="Grid Scope">
+            <button class="scope-btn active" data-scope="chapter" type="button">Chapter (7)</button>
+            <button class="scope-btn" data-scope="book" type="button">Whole Book (21)</button>
+            <button class="scope-btn" data-scope="all" type="button">All 147</button>
+          </div>
         </div>
 
         <div class="filter-controls">
@@ -111,6 +133,9 @@
       <div id="workspace" class="workspace-scroll"></div>
     </main>
   </div>
+
+  <!-- Back to Top Button (for long Book Scroll & Whole Book views) -->
+  <button id="btn-back-top" class="back-top-btn" type="button" aria-label="Back to top" title="Back to top">↑ Top</button>
 
   <!-- Locked Character Reference Sheets Modal -->
   <div id="refs-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="refs-modal-title">
@@ -136,9 +161,9 @@
         </p>
         <div class="field-group">
           <label class="field-label" for="auth-password">Admin Password</label>
-          <input id="auth-password" class="search-input" style="width:100%; padding:9px 11px;" type="password" autocomplete="current-password" placeholder="Enter admin password" required />
+          <input id="auth-password" class="search-input" style="width:100%; padding:10px 12px;" type="password" autocomplete="current-password" placeholder="Enter admin password" required />
         </div>
-        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-secondary); cursor:pointer;">
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-secondary); cursor:pointer;">
           <input id="auth-remember" type="checkbox" checked />
           Keep me signed in on this browser (30 days)
         </label>
@@ -160,6 +185,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./studio.js?v=1"></script>
+  <script type="module" src="./studio.js?v=2"></script>
 </body>
 </html>
