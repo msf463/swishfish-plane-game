@@ -7,6 +7,7 @@ const SESSION_LS_KEY = 'swishfish_admin_session_v1';
 const SESSION_SS_KEY = 'swishfish_admin_session_tmp_v1';
 const STORAGE_BUCKET = 'story-assets';
 const STORAGE_PUBLIC_PREFIX = `${SUPABASE_CONFIG.url}/storage/v1/object/public/${STORAGE_BUCKET}/`;
+const CARD_DND_MIME = 'application/x-swishfish-card';
 
 const STATUS_LABELS = {
   needs_art: 'Needs Art',
@@ -18,19 +19,24 @@ const STATUS_LABELS = {
 const state = {
   pages: [],
   books: [],
+  slotMeta: { books: {}, chapters: {} },
   refs: [],
   byStatus: {},
-  view: 'grid', // 'grid' | 'scroll' | 'spread' | 'focus' (opens in Studio Grid)
-  gridScope: 'chapter', // 'chapter' (7) | 'book' (21) | 'all' (147)
+  notesCount: 0,
+  view: 'grid', // 'grid' | 'scroll' | 'spread' | 'focus'
+  gridScope: 'all', // Default view: ALL 147 pages! ('all' | 'book' | 'chapter')
   book: 1,
   chapter: 1,
-  statusFilter: 'all',
+  statusFilter: 'all', // 'all' | 'has_notes' | 'needs_art' | 'rough_draft' | 'refining' | 'locked'
   search: '',
   focusPageId: 'b01_c01_p01',
   spreadIndex: 0,
   expandedBooks: new Set([1]),
   cacheBust: Date.now(),
   uploadTargetPageId: null,
+  moveTargetPageId: null,
+  draggingPageId: null,
+  isReordering: false,
   adminToken: '',
   isAdmin: false,
   dataSource: 'supabase',
@@ -64,7 +70,7 @@ function setSaveIndicator(mode, text) {
 }
 
 // =========================================================================
-// Mobile Drawer Helpers
+// Mobile Drawer & Scroll Helpers
 // =========================================================================
 function openDrawer() {
   $('#studio-sidebar').classList.add('drawer-open');
@@ -84,6 +90,11 @@ function scrollToTop() {
   } else {
     $('#workspace')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
+}
+
+function scrollToElement(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // =========================================================================
@@ -166,7 +177,7 @@ function updateAuthUi() {
   if (state.isAdmin) {
     btn.classList.add('unlocked');
     btn.textContent = isMobileLayout() ? '🔓 Edit' : '🔓 Admin Live Edit';
-    btn.title = 'Signed in to Supabase — all edits & uploads auto-save live';
+    btn.title = 'Signed in to Supabase — all edits, notes, order & uploads auto-save live';
     if (logoutBtn) logoutBtn.style.display = 'inline-flex';
   } else {
     btn.classList.remove('unlocked');
@@ -255,8 +266,18 @@ function nextUploadFilename(page, ext = 'webp') {
 }
 
 // =========================================================================
-// Data Loading & Live Persistence
+// Data Loading, Live Editing & Atomic Reordering
 // =========================================================================
+function captureSlotMeta(pages) {
+  const books = {};
+  const chapters = {};
+  for (const p of pages) {
+    if (!books[p.book]) books[p.book] = p.book_title || `Book ${p.book}`;
+    if (!chapters[p.series_chapter]) chapters[p.series_chapter] = p.chapter_title || `Chapter ${p.series_chapter}`;
+  }
+  state.slotMeta = { books, chapters };
+}
+
 function buildBooksTree(pages) {
   const books = new Map();
   for (const p of pages) {
@@ -280,11 +301,22 @@ function buildBooksTree(pages) {
     }));
 }
 
+function slotDescription(pos1Based) {
+  const idx = Math.max(0, Math.min(146, pos1Based - 1));
+  const book = Math.floor(idx / 21) + 1;
+  const chap = Math.floor((idx % 21) / 7) + 1;
+  const seriesChap = Math.floor(idx / 7) + 1;
+  const pageInChap = (idx % 7) + 1;
+  const bkTitle = state.slotMeta.books[book] || `Book ${book}`;
+  const chTitle = state.slotMeta.chapters[seriesChap] || `Chapter ${seriesChap}`;
+  return `Book ${book} (${bkTitle}) · Ch ${seriesChap}: ${chTitle} · Page ${pageInChap} of 7`;
+}
+
 async function loadStudioData() {
   setSaveIndicator('saving', 'Loading…');
   try {
     const [refsRes, sbRes] = await Promise.all([
-      fetch('./assets/refs/refs_manifest.json?v=2').catch(() => null),
+      fetch('./assets/refs/refs_manifest.json?v=3').catch(() => null),
       fetch(`${SUPABASE_CONFIG.url}/rest/v1/swishfish_story_pages?select=*&order=global_page.asc`, {
         headers: sbHeaders(),
       }).catch(() => null),
@@ -304,13 +336,15 @@ async function loadStudioData() {
     }
 
     if (!pages) {
-      const fallbackRes = await fetch('./data/manuscript.json?v=2');
+      const fallbackRes = await fetch('./data/manuscript.json?v=3');
       if (!fallbackRes.ok) throw new Error('Could not load manuscript data');
       pages = await fallbackRes.json();
       state.dataSource = 'static';
     }
 
+    pages.sort((a, b) => a.global_page - b.global_page);
     state.pages = pages;
+    captureSlotMeta(pages);
     state.books = buildBooksTree(pages);
     recomputeStatusCounts();
     if (!state.pages.some((p) => p.id === state.focusPageId) && state.pages.length) {
@@ -362,7 +396,7 @@ async function patchPage(pageId, patch, immediateToast = false) {
 
 function schedulePatch(pageId, field, value) {
   if (!state.isAdmin) {
-    requireAdmin('edit manuscript text');
+    requireAdmin(field === 'notes' ? 'save revision notes' : 'edit manuscript text');
     return;
   }
   const key = `${pageId}:${field}`;
@@ -371,13 +405,77 @@ function schedulePatch(pageId, field, value) {
 
   const p = state.pages.find((x) => x.id === pageId);
   if (p) p[field] = value;
+  if (field === 'notes') {
+    recomputeStatusCounts();
+    renderFilterPillCounts();
+  }
 
   saveTimers.set(
     key,
     setTimeout(() => {
       patchPage(pageId, { [field]: value });
-    }, 550)
+    }, 500)
   );
+}
+
+async function movePageToIndex(pageId, targetIndex) {
+  if (!requireAdmin('reorder pages')) return;
+  if (state.isReordering) return;
+
+  const fromIdx = state.pages.findIndex((p) => p.id === pageId);
+  if (fromIdx < 0) return;
+
+  const clampedTarget = Math.max(0, Math.min(state.pages.length - 1, targetIndex));
+  if (fromIdx === clampedTarget) return;
+
+  const previousSnapshot = state.pages.map((p) => ({ ...p }));
+  const nextPages = [...state.pages];
+  const [moved] = nextPages.splice(fromIdx, 1);
+  nextPages.splice(clampedTarget, 0, moved);
+
+  // Recalculate global_page, book, chapter, series_chapter, page locally
+  nextPages.forEach((p, idx) => {
+    const gp = idx + 1;
+    const book = Math.floor(idx / 21) + 1;
+    const chapter = Math.floor((idx % 21) / 7) + 1;
+    const seriesChap = Math.floor(idx / 7) + 1;
+    const pageInChap = (idx % 7) + 1;
+    p.global_page = gp;
+    p.book = book;
+    p.book_title = state.slotMeta.books[book] || p.book_title;
+    p.chapter = chapter;
+    p.series_chapter = seriesChap;
+    p.chapter_title = state.slotMeta.chapters[seriesChap] || p.chapter_title;
+    p.page = pageInChap;
+  });
+
+  state.pages = nextPages;
+  state.books = buildBooksTree(nextPages);
+  state.isReordering = true;
+  setSaveIndicator('saving', 'Saving order…');
+  renderAll();
+
+  try {
+    const orderedIds = nextPages.map((p) => p.id);
+    const res = await callRpc('sf_story_reorder_pages', {
+      p_session_token: state.adminToken,
+      p_ordered_ids: orderedIds,
+    });
+    if (!res || !res.ok) {
+      throw new Error(res?.error || 'Could not save new page order');
+    }
+    setSaveIndicator('saved', 'Order Saved ✓');
+    showToast(`Moved to Page ${clampedTarget + 1} (Book ${moved.book} · Ch ${moved.series_chapter}) ✓`);
+  } catch (err) {
+    // Roll back cleanly if Supabase rejected
+    state.pages = previousSnapshot;
+    state.books = buildBooksTree(previousSnapshot);
+    setSaveIndicator('', 'Reorder error');
+    showToast(`Reorder failed: ${err.message}`);
+    renderAll();
+  } finally {
+    state.isReordering = false;
+  }
 }
 
 async function uploadImageForPage(pageId, file) {
@@ -394,7 +492,7 @@ async function uploadImageForPage(pageId, file) {
   const filename = nextUploadFilename(page, ext);
   const objectPath = `pages/${filename}`;
 
-  setSaveIndicator('saving', `Uploading…`);
+  setSaveIndicator('saving', 'Uploading…');
   showToast(`Uploading ${filename} to Supabase Storage…`);
 
   try {
@@ -437,10 +535,33 @@ async function uploadImageForPage(pageId, file) {
 
 function recomputeStatusCounts() {
   const counts = { needs_art: 0, rough_draft: 0, refining: 0, locked: 0 };
+  let notesCount = 0;
   for (const p of state.pages) {
     counts[p.status] = (counts[p.status] || 0) + 1;
+    if ((p.notes || '').trim()) notesCount++;
   }
   state.byStatus = counts;
+  state.notesCount = notesCount;
+}
+
+// =========================================================================
+// Move Page Modal Helpers
+// =========================================================================
+function openMoveModal(pageId) {
+  if (!requireAdmin('reorder pages')) return;
+  const p = state.pages.find((x) => x.id === pageId);
+  if (!p) return;
+
+  state.moveTargetPageId = pageId;
+  $('#move-modal-desc').innerHTML = `Currently at <strong>Page ${p.global_page}</strong> (<code>${p.id}</code> — Book ${p.book}, Ch ${p.series_chapter}). Enter the new position (1–147):`;
+  const input = $('#move-target-page');
+  input.value = String(p.global_page);
+  $('#move-slot-preview').textContent = slotDescription(p.global_page);
+  $('#move-modal').classList.add('open');
+  setTimeout(() => {
+    input.focus();
+    input.select();
+  }, 50);
 }
 
 // =========================================================================
@@ -494,7 +615,11 @@ function getVisiblePages() {
         return p.book === state.book;
       }
     }
-    if (state.statusFilter !== 'all' && p.status !== state.statusFilter) return false;
+    if (state.statusFilter === 'has_notes') {
+      if (!(p.notes || '').trim()) return false;
+    } else if (state.statusFilter !== 'all' && p.status !== state.statusFilter) {
+      return false;
+    }
     if (q) {
       const hay = `${p.id} ${p.narrative_text} ${p.visual_prompt} ${p.notes} ${p.chapter_title} ${p.book_title} page ${p.global_page}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -574,10 +699,10 @@ function renderBookTree() {
       const b = Number(btn.dataset.toggleBook);
       if (state.expandedBooks.has(b) && state.book === b) {
         state.expandedBooks.delete(b);
+        renderBookTree();
       } else {
-        selectBook(b, 1, false);
+        selectBook(b, 1, true);
       }
-      renderAll();
     });
   });
 
@@ -589,7 +714,7 @@ function renderBookTree() {
   });
 }
 
-function selectBook(bookNum, chapterNum = 1, scrollTopAfter = true) {
+function selectBook(bookNum, chapterNum = 1, scrollAfter = true) {
   state.book = bookNum;
   state.chapter = chapterNum;
   state.expandedBooks.add(bookNum);
@@ -603,10 +728,15 @@ function selectBook(bookNum, chapterNum = 1, scrollTopAfter = true) {
     state.spreadIndex = Math.max(0, Math.floor(bkPages.findIndex((p) => p.id === first.id) / 2));
   }
   renderAll();
-  if (state.view === 'scroll' && chapterNum > 1) {
-    const anchor = document.getElementById(`scroll-ch-${bookNum}-${chapterNum}`);
-    if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } else if (scrollTopAfter) {
+  if (!scrollAfter) return;
+
+  if (state.view === 'grid' && state.gridScope === 'all') {
+    scrollToElement(`grid-ch-${bookNum}-${chapterNum}`);
+  } else if (state.view === 'grid' && state.gridScope === 'book' && chapterNum > 1) {
+    scrollToElement(`grid-ch-${bookNum}-${chapterNum}`);
+  } else if (state.view === 'scroll' && chapterNum > 1) {
+    scrollToElement(`scroll-ch-${bookNum}-${chapterNum}`);
+  } else {
     scrollToTop();
   }
 }
@@ -618,7 +748,9 @@ function renderFilterPillCounts() {
     .forEach((pill) => {
       const st = pill.dataset.status;
       pill.classList.toggle('active', state.statusFilter === st);
-      pill.textContent = st === 'all' ? `All (${total})` : `${STATUS_LABELS[st]} (${state.byStatus[st] || 0})`;
+      if (st === 'all') pill.textContent = `All (${total})`;
+      else if (st === 'has_notes') pill.textContent = `Has Notes (${state.notesCount})`;
+      else pill.textContent = `${STATUS_LABELS[st]} (${state.byStatus[st] || 0})`;
     });
 }
 
@@ -641,7 +773,8 @@ function renderHeaderAndFilters() {
   const q = state.search.trim();
   if (state.statusFilter !== 'all' || q) {
     const visible = getVisiblePages();
-    $('#location-heading').textContent = q ? `Search: "${q}"` : `Filtered: ${STATUS_LABELS[state.statusFilter]}`;
+    const lbl = state.statusFilter === 'has_notes' ? 'Pages With Notes' : STATUS_LABELS[state.statusFilter];
+    $('#location-heading').textContent = q ? `Search: "${q}"` : `Filtered: ${lbl}`;
     $('#location-sub').textContent = `${visible.length} matching page${visible.length === 1 ? '' : 's'} across series`;
     return;
   }
@@ -656,16 +789,14 @@ function renderHeaderAndFilters() {
     $('#location-sub').textContent = `Two-Page Spread · Pages ${(state.book - 1) * 21 + 1}–${state.book * 21}`;
   } else if (state.view === 'focus') {
     const p = state.pages.find((x) => x.id === state.focusPageId);
-    $('#location-heading').textContent = p
-      ? `Page ${p.global_page} · ${p.id}`
-      : 'Single Page Focus';
+    $('#location-heading').textContent = p ? `Page ${p.global_page} · ${p.id}` : 'Single Page Focus';
     $('#location-sub').textContent = p ? `Book ${p.book}, Ch ${p.chapter}: ${p.chapter_title}` : 'Focus Studio';
   } else if (state.gridScope === 'book') {
     $('#location-heading').textContent = `Book ${state.book}: ${bk?.title || ''}`;
-    $('#location-sub').textContent = `All 21 Pages · Chapters ${(state.book - 1) * 3 + 1}–${state.book * 3}`;
+    $('#location-sub').textContent = `All 21 Pages · Drag ⠿ or use ← / → / Move to reorder`;
   } else if (state.gridScope === 'all') {
-    $('#location-heading').textContent = 'Complete Series · Books 1–7';
-    $('#location-sub').textContent = 'All 147 Pages';
+    $('#location-heading').textContent = 'Complete Series · All 147 Pages';
+    $('#location-sub').textContent = 'Type notes directly below each page · Drag ⠿ or use ← / → / Move to reorder';
   } else {
     const startPg = (state.book - 1) * 21 + (state.chapter - 1) * 7 + 1;
     $('#location-heading').textContent = `Book ${state.book} · Ch ${ch?.series_chapter || state.chapter}: ${ch?.title || ''}`;
@@ -681,7 +812,78 @@ function renderWorkspace() {
   else renderFocusView(ws);
 }
 
-function attachDropHandlers(el, pageId) {
+function isCardDragEvent(e) {
+  return Boolean(state.draggingPageId) || Array.from(e.dataTransfer?.types || []).includes(CARD_DND_MIME);
+}
+
+function attachCardDropAndReorderHandlers(card, pid) {
+  const handle = card.querySelector('.drag-handle');
+
+  // Enable card drag only when initiated from the drag handle so text selection in textareas stays natural
+  if (handle) {
+    handle.addEventListener('mousedown', () => card.setAttribute('draggable', 'true'));
+    handle.addEventListener('mouseup', () => card.removeAttribute('draggable'));
+  }
+
+  card.addEventListener('dragstart', (e) => {
+    if (!card.getAttribute('draggable')) {
+      e.preventDefault();
+      return;
+    }
+    state.draggingPageId = pid;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData(CARD_DND_MIME, pid);
+    e.dataTransfer.setData('text/plain', pid);
+    requestAnimationFrame(() => card.classList.add('is-dragging'));
+  });
+
+  card.addEventListener('dragend', () => {
+    state.draggingPageId = null;
+    card.removeAttribute('draggable');
+    card.classList.remove('is-dragging');
+    document.querySelectorAll('.reorder-drop-target').forEach((el) => el.classList.remove('reorder-drop-target'));
+  });
+
+  card.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (isCardDragEvent(e)) {
+      if (state.draggingPageId && state.draggingPageId !== pid) {
+        e.dataTransfer.dropEffect = 'move';
+        card.classList.add('reorder-drop-target');
+      }
+    } else {
+      card.classList.add('drag-over');
+    }
+  });
+
+  card.addEventListener('dragleave', (e) => {
+    if (!card.contains(e.relatedTarget)) {
+      card.classList.remove('drag-over');
+      card.classList.remove('reorder-drop-target');
+    }
+  });
+
+  card.addEventListener('drop', (e) => {
+    e.preventDefault();
+    card.classList.remove('drag-over');
+    card.classList.remove('reorder-drop-target');
+
+    if (isCardDragEvent(e)) {
+      const draggedId = state.draggingPageId || e.dataTransfer.getData(CARD_DND_MIME);
+      if (draggedId && draggedId !== pid) {
+        const targetIdx = state.pages.findIndex((p) => p.id === pid);
+        if (targetIdx >= 0) movePageToIndex(draggedId, targetIdx);
+      }
+      state.draggingPageId = null;
+      return;
+    }
+
+    const file = e.dataTransfer?.files?.[0];
+    if (file) uploadImageForPage(pid, file);
+  });
+}
+
+function attachImageOnlyDropHandlers(el, pageId) {
   el.addEventListener('dragover', (e) => {
     e.preventDefault();
     el.classList.add('drag-over');
@@ -696,7 +898,7 @@ function attachDropHandlers(el, pageId) {
 }
 
 // =========================================================================
-// 1. GRID VIEW (Chapter 7 / Whole Book 21 / All 147)
+// 1. GRID VIEW (Default: All 147 Pages with Inline Notes & Reordering)
 // =========================================================================
 function renderGridView(container) {
   const pages = getVisiblePages();
@@ -706,10 +908,9 @@ function renderGridView(container) {
   }
 
   const isMultiChapter =
-    (state.statusFilter === 'all' && !state.search.trim() && state.gridScope !== 'chapter');
+    state.statusFilter === 'all' && !state.search.trim() && state.gridScope !== 'chapter';
 
   if (isMultiChapter) {
-    // Group cleanly by book + chapter with clear sticky-style section headers
     const groups = new Map();
     for (const p of pages) {
       const k = `${p.book}-${p.chapter}`;
@@ -719,7 +920,7 @@ function renderGridView(container) {
     container.innerHTML = Array.from(groups.values())
       .map(
         ({ meta, pages: grp }) => `
-        <section class="grid-section-wrap">
+        <section id="grid-ch-${meta.book}-${meta.chapter}" class="grid-section-wrap">
           <div class="grid-chapter-banner">
             <h3>Book ${meta.book} · Chapter ${meta.series_chapter}: ${escapeHtml(meta.chapter_title)}</h3>
             <span>Pages ${grp[0].global_page}–${grp[grp.length - 1].global_page}</span>
@@ -734,7 +935,7 @@ function renderGridView(container) {
 
   container.querySelectorAll('.page-card').forEach((card) => {
     const pid = card.dataset.pageId;
-    attachDropHandlers(card, pid);
+    attachCardDropAndReorderHandlers(card, pid);
 
     card.querySelector('.art-frame').addEventListener('click', () => {
       state.focusPageId = pid;
@@ -754,6 +955,20 @@ function renderGridView(container) {
       const saved = await patchPage(pid, { status: val }, true);
       if (saved) e.target.className = `status-select ${val}`;
       else e.target.value = prev;
+    });
+
+    card.querySelector("[data-action='move-earlier']")?.addEventListener('click', () => {
+      const idx = state.pages.findIndex((x) => x.id === pid);
+      if (idx > 0) movePageToIndex(pid, idx - 1);
+    });
+
+    card.querySelector("[data-action='move-later']")?.addEventListener('click', () => {
+      const idx = state.pages.findIndex((x) => x.id === pid);
+      if (idx >= 0 && idx < state.pages.length - 1) movePageToIndex(pid, idx + 1);
+    });
+
+    card.querySelector("[data-action='move-to']")?.addEventListener('click', () => {
+      openMoveModal(pid);
     });
 
     const verSel = card.querySelector('.version-select');
@@ -787,6 +1002,15 @@ function renderGridView(container) {
     card.querySelector('.inline-narrative').addEventListener('input', (e) => {
       schedulePatch(pid, 'narrative_text', e.target.value);
     });
+
+    const notesEl = card.querySelector('.inline-notes');
+    const dotEl = card.querySelector('.note-dot');
+    notesEl.addEventListener('input', (e) => {
+      const hasVal = e.target.value.trim().length > 0;
+      e.target.classList.toggle('has-content', hasVal);
+      if (dotEl) dotEl.style.display = hasVal ? 'inline-block' : 'none';
+      schedulePatch(pid, 'notes', e.target.value);
+    });
   });
 }
 
@@ -794,6 +1018,7 @@ function renderPageCardHtml(p) {
   const activeKey = activeVersionKey(p);
   const hasImg = hasRenderableImage(p);
   const versions = Array.isArray(p.versions) ? p.versions : [];
+  const hasNotes = Boolean((p.notes || '').trim());
 
   const versionOptions = versions.length
     ? versions
@@ -815,16 +1040,28 @@ function renderPageCardHtml(p) {
   return `
     <article class="page-card" data-page-id="${p.id}">
       <div class="card-header">
-        <div>
-          <span class="page-id-tag">${p.id}</span>
-          <span class="page-num-sub">Pg ${p.global_page} · B${p.book}C${p.chapter}</span>
+        <div class="card-header-left">
+          <span class="drag-handle" title="Drag card to reorder">⠿</span>
+          <div>
+            <span class="page-id-tag">Pg ${p.global_page}</span>
+            <span class="page-num-sub">${p.id} · B${p.book}C${p.chapter}</span>
+          </div>
         </div>
         <select class="status-select ${p.status}" aria-label="Status for ${p.id}">
           ${statusOptions}
         </select>
       </div>
 
-      <div class="art-frame" title="Tap to open Single Page Focus · Drop image to upload">
+      <div class="reorder-bar">
+        <div class="reorder-btns">
+          <button class="reorder-btn" data-action="move-earlier" type="button" ${p.global_page <= 1 ? 'disabled' : ''} title="Move 1 page earlier">←</button>
+          <button class="reorder-btn" data-action="move-later" type="button" ${p.global_page >= state.pages.length ? 'disabled' : ''} title="Move 1 page later">→</button>
+          <button class="reorder-btn" data-action="move-to" type="button" title="Jump page to any position 1–147">⇅ Move…</button>
+        </div>
+        <div class="ref-chips">${refChips || `<span class="ref-chip">env</span>`}</div>
+      </div>
+
+      <div class="art-frame" title="Tap to open Single Page Focus · Drop image file to upload">
         ${
           hasImg
             ? `<img src="${resolveAssetUrl(p.image_path)}" alt="Illustration for ${p.id}" loading="lazy" />`
@@ -845,9 +1082,13 @@ function renderPageCardHtml(p) {
 
       <div class="card-body">
         <textarea class="inline-narrative" aria-label="Narrative text for ${p.id}" placeholder="Read-aloud story text…">${escapeHtml(p.narrative_text)}</textarea>
-        <div class="card-footer-meta">
-          <div class="ref-chips">${refChips || `<span class="ref-chip">env</span>`}</div>
-          <span>${p.notes ? 'Has notes' : ''}</span>
+
+        <div class="inline-notes-wrap">
+          <label class="inline-notes-label" for="notes-${p.id}">
+            <span><span class="note-dot" style="display:${hasNotes ? 'inline-block' : 'none'}"></span>Revision Notes</span>
+            <span style="font-weight:400; text-transform:none;">Auto-saves</span>
+          </label>
+          <textarea id="notes-${p.id}" class="inline-notes ${hasNotes ? 'has-content' : ''}" rows="2" placeholder="Type notes for art/text updates…">${escapeHtml(p.notes)}</textarea>
         </div>
       </div>
     </article>`;
@@ -934,9 +1175,7 @@ function renderScrollView(container) {
   container.innerHTML = html;
 
   container.querySelectorAll('[data-jump-ch]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.getElementById(btn.dataset.jumpCh)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    btn.addEventListener('click', () => scrollToElement(btn.dataset.jumpCh));
   });
 
   container.querySelectorAll('[data-open-focus]').forEach((el) => {
@@ -1108,7 +1347,10 @@ function renderFocusView(container) {
             </select>
             <button id="focus-upload-btn" class="icon-btn primary" type="button">↑ Upload / Swap</button>
           </div>
-          <button id="focus-copy-prompt" class="icon-btn" type="button">Copy Prompt</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button id="focus-move-btn" class="icon-btn" type="button">⇅ Move Page</button>
+            <button id="focus-copy-prompt" class="icon-btn" type="button">Copy Prompt</button>
+          </div>
         </div>
 
         ${versions.length > 1 ? `<div class="version-strip">${versionStrip}</div>` : ''}
@@ -1117,8 +1359,8 @@ function renderFocusView(container) {
       <div class="focus-editor-panel">
         <div class="focus-header-row">
           <div>
-            <span class="page-id-tag" style="font-size:13px;">${p.id}</span>
-            <span class="page-num-sub">Page ${p.global_page} / 147</span>
+            <span class="page-id-tag" style="font-size:13px;">Page ${p.global_page}</span>
+            <span class="page-num-sub">${p.id} · 147 total</span>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <select id="focus-status" class="status-select ${p.status}">${statusOptions}</select>
@@ -1136,6 +1378,11 @@ function renderFocusView(container) {
         </div>
 
         <div class="field-group">
+          <label class="field-label" for="edit-notes">Revision Notes</label>
+          <textarea id="edit-notes" class="field-textarea" rows="3" placeholder="Add art direction feedback, pacing tweaks, or character fixes…">${escapeHtml(p.notes)}</textarea>
+        </div>
+
+        <div class="field-group">
           <label class="field-label" for="edit-prompt"><span>Visual Generation Prompt</span></label>
           <textarea id="edit-prompt" class="field-textarea" rows="5">${escapeHtml(p.visual_prompt)}</textarea>
         </div>
@@ -1144,16 +1391,11 @@ function renderFocusView(container) {
           <span class="field-label">Locked Character References (max 3)</span>
           <div class="refs-picker">${refToggles}</div>
         </div>
-
-        <div class="field-group">
-          <label class="field-label" for="edit-notes">Revision Notes</label>
-          <textarea id="edit-notes" class="field-textarea" rows="3" placeholder="Add art direction feedback, pacing tweaks, or character fixes…">${escapeHtml(p.notes)}</textarea>
-        </div>
       </div>
     </div>`;
 
   const stage = $('#focus-dropzone');
-  attachDropHandlers(stage, p.id);
+  attachImageOnlyDropHandlers(stage, p.id);
   attachSwipeHandler(
     stage,
     () => nextPage && navigateToFocusPage(nextPage),
@@ -1212,6 +1454,8 @@ function renderFocusView(container) {
     $('#hidden-file-input').click();
   });
 
+  $('#focus-move-btn').addEventListener('click', () => openMoveModal(p.id));
+
   $('#focus-copy-prompt').addEventListener('click', () => {
     navigator.clipboard?.writeText(p.visual_prompt).then(() => showToast(`Copied prompt for ${p.id}`));
   });
@@ -1230,7 +1474,7 @@ function navigateToFocusPage(targetPage) {
 }
 
 function stepChapter(delta) {
-  if (state.view === 'scroll' || (state.view === 'grid' && state.gridScope === 'book')) {
+  if (state.view === 'scroll' || (state.view === 'grid' && state.gridScope !== 'chapter')) {
     const nextBook = Math.max(1, Math.min(7, state.book + delta));
     selectBook(nextBook, 1, true);
     return;
@@ -1372,6 +1616,30 @@ function bindGlobalEvents() {
   $('#btn-prev-chapter').addEventListener('click', () => stepChapter(-1));
   $('#btn-next-chapter').addEventListener('click', () => stepChapter(1));
 
+  // Move Page Modal
+  const closeMoveModal = () => $('#move-modal').classList.remove('open');
+  $('#btn-close-move')?.addEventListener('click', closeMoveModal);
+  $('#btn-cancel-move')?.addEventListener('click', closeMoveModal);
+  $('#move-modal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'move-modal') closeMoveModal();
+  });
+  $('#move-target-page')?.addEventListener('input', (e) => {
+    const n = parseInt(e.target.value, 10);
+    if (n >= 1 && n <= state.pages.length) {
+      $('#move-slot-preview').textContent = slotDescription(n);
+    } else {
+      $('#move-slot-preview').textContent = `Enter a number between 1 and ${state.pages.length}`;
+    }
+  });
+  $('#move-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const targetNum = parseInt($('#move-target-page').value, 10);
+    if (!state.moveTargetPageId || !(targetNum >= 1 && targetNum <= state.pages.length)) return;
+    const pid = state.moveTargetPageId;
+    closeMoveModal();
+    await movePageToIndex(pid, targetNum - 1);
+  });
+
   $('#btn-open-refs').addEventListener('click', openRefsModal);
   $('#btn-close-refs').addEventListener('click', () => $('#refs-modal').classList.remove('open'));
   $('#refs-modal').addEventListener('click', (e) => {
@@ -1436,7 +1704,6 @@ function bindGlobalEvents() {
     e.target.value = '';
   });
 
-  // Back-to-top button visibility (works on both mobile window scroll and desktop workspace scroll)
   const backBtn = $('#btn-back-top');
   const syncBackBtn = () => {
     const y = isMobileLayout() ? window.scrollY : ($('#workspace')?.scrollTop || 0);
@@ -1468,6 +1735,7 @@ function bindGlobalEvents() {
       renderAll();
     } else if (e.key === 'Escape') {
       closeDrawer();
+      closeMoveModal();
       $('#refs-modal').classList.remove('open');
       $('#auth-modal').classList.remove('open');
     } else if (e.key === 'ArrowRight') {

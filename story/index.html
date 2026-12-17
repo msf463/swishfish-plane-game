@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./studio.css?v=2" />
+  <link rel="stylesheet" href="./studio.css?v=3" />
 </head>
 <body>
   <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
@@ -96,8 +96,8 @@
             <button id="btn-auth-toggle" class="icon-btn auth-pill" type="button" title="Sign in with your SwishFish Admin password to save live edits to Supabase">
               🔒 Sign In
             </button>
-            <button id="btn-prev-chapter" class="icon-btn desktop-only-nav" type="button" title="Previous Chapter">← Prev</button>
-            <button id="btn-next-chapter" class="icon-btn desktop-only-nav" type="button" title="Next Chapter">Next →</button>
+            <button id="btn-prev-chapter" class="icon-btn desktop-only-nav" type="button" title="Previous Book / Chapter">← Prev</button>
+            <button id="btn-next-chapter" class="icon-btn desktop-only-nav" type="button" title="Next Book / Chapter">Next →</button>
           </div>
         </div>
 
@@ -114,26 +114,27 @@
       <section class="filterbar" aria-label="Filtering and Search">
         <div class="filterbar-top">
           <div class="location-crumb">
-            <h2 id="location-heading">Book 1 · Chapter 1: Go Swish!</h2>
-            <span id="location-sub" class="crumb-sub">Pages 1–7</span>
+            <h2 id="location-heading">Complete Series · All 147 Pages</h2>
+            <span id="location-sub" class="crumb-sub">Drag ⠿ or use ← / → / Move to reorder</span>
           </div>
 
           <div id="grid-scope-switcher" class="scope-switcher" role="group" aria-label="Grid Scope">
-            <button class="scope-btn active" data-scope="chapter" type="button">Chapter (7)</button>
+            <button class="scope-btn active" data-scope="all" type="button">All 147</button>
             <button class="scope-btn" data-scope="book" type="button">Whole Book (21)</button>
-            <button class="scope-btn" data-scope="all" type="button">All 147</button>
+            <button class="scope-btn" data-scope="chapter" type="button">Chapter (7)</button>
           </div>
         </div>
 
         <div class="filter-controls">
           <div id="status-filter-pills" class="filter-pills" role="group" aria-label="Filter by Status">
             <button class="filter-pill active" data-status="all" type="button">All</button>
+            <button class="filter-pill" data-status="has_notes" type="button">Has Notes</button>
             <button class="filter-pill" data-status="needs_art" type="button">Needs Art</button>
             <button class="filter-pill" data-status="rough_draft" type="button">Rough Draft</button>
             <button class="filter-pill" data-status="refining" type="button">Refining</button>
             <button class="filter-pill" data-status="locked" type="button">Locked</button>
           </div>
-          <input id="search-input" class="search-input" type="search" placeholder="Search text, prompt, ID…" aria-label="Search pages" />
+          <input id="search-input" class="search-input" type="search" placeholder="Search text, notes, prompt, ID…" aria-label="Search pages" />
         </div>
       </section>
 
@@ -142,8 +143,30 @@
     </main>
   </div>
 
-  <!-- Back to Top Button (for long Book Scroll & Whole Book views) -->
+  <!-- Back to Top Button (for long All 147 & Book Scroll views) -->
   <button id="btn-back-top" class="back-top-btn" type="button" aria-label="Back to top" title="Back to top">↑ Top</button>
+
+  <!-- Move Page to Specific Position Modal -->
+  <div id="move-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="move-modal-title">
+    <div class="modal-panel" style="max-width:420px;">
+      <div class="modal-header">
+        <h3 id="move-modal-title">Move Page Position</h3>
+        <button id="btn-close-move" class="icon-btn" type="button">Close ✕</button>
+      </div>
+      <form id="move-form" style="padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+        <p id="move-modal-desc" style="margin:0; font-size:13px; color:var(--ink-secondary);"></p>
+        <div class="field-group">
+          <label class="field-label" for="move-target-page">New Page Position (1 – 147)</label>
+          <input id="move-target-page" class="search-input" style="width:100%; padding:10px 12px;" type="number" min="1" max="147" required />
+          <span id="move-slot-preview" style="font-size:12px; color:var(--accent-teal); font-weight:600; margin-top:2px;"></span>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button id="btn-cancel-move" class="icon-btn" type="button">Cancel</button>
+          <button id="btn-confirm-move" class="icon-btn primary" type="submit">Move Page</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Locked Character Reference Sheets Modal -->
   <div id="refs-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="refs-modal-title">
@@ -165,7 +188,7 @@
       </div>
       <form id="auth-form" style="padding:20px; display:flex; flex-direction:column; gap:14px;">
         <p style="margin:0; font-size:13px; color:var(--ink-secondary);">
-          Sign in with your <strong>SwishFish Admin password</strong> (the same password used for <code>/admin.html</code>) to auto-save edits to Supabase and upload new image versions directly from your browser.
+          Sign in with your <strong>SwishFish Admin password</strong> (the same password used for <code>/admin.html</code>) to auto-save edits, notes, page order, and uploads directly to Supabase.
         </p>
         <div class="field-group">
           <label class="field-label" for="auth-password">Admin Password</label>
@@ -193,6 +216,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./studio.js?v=2"></script>
+  <script type="module" src="./studio.js?v=3"></script>
 </body>
 </html>
