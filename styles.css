@@ -1414,6 +1414,10 @@ html, body {
 .sf-gameover-screen.in-space::before {
   content: '';
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 0;
@@ -2595,6 +2599,10 @@ html.sf-xmas .sf-fuel-box {
 .sf-gameover-screen.xmas-go::before {
   content: '';
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 1;
@@ -3179,6 +3187,10 @@ html.sf-retro .sf-fuel-outer {
 .sf-gameover-screen.retro-go::before {
   content: '';
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 1;
@@ -3187,6 +3199,29 @@ html.sf-retro .sf-fuel-outer {
     rgba(0, 0, 0, 0.08) 0 2px,
     rgba(0, 0, 0, 0) 2px 5px
   );
+}
+
+/* Fallback spacing for iPadOS / Safari 13.4–14.0 where flexbox `gap` is unsupported */
+@supports not (inset: 0) {
+  .sf-menu-bottom > * + * {
+    margin-top: 10px;
+  }
+  .sf-menu-row > * + * {
+    margin-left: 8px;
+  }
+  .sf-menu-topbar > * + * {
+    margin-left: 6px;
+  }
+  .sf-btn > * + *,
+  .sf-stat-chip > * + * {
+    margin-left: 6px;
+  }
+  .sf-hud-right-row > * + * {
+    margin-left: 6px;
+  }
+  .sf-hud-sides > * + * {
+    margin-top: 8px;
+  }
 }
 
 html.sf-retro .sf-gameover-screen.retro-go .sf-go-panel {
