@@ -14,7 +14,7 @@ import {
   SPACE_WORLD_SCORE,
   THEMES,
 } from './constants.js?v=10';
-import { GameRenderer } from './renderer.js?v=21';
+import { GameRenderer } from './renderer.js?v=22';
 
 const svgIco = (name, cls = 'sm') =>
   `<svg class="sf-ico ${cls}" aria-hidden="true"><use href="#ico-${name}"/></svg>`;
@@ -192,24 +192,87 @@ export class UIController {
   _bindEvents() {
     // Pointer controls on canvas
     const canvas = this.el.canvas;
-    const toWorld = (e) => {
+    const toWorldXY = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * WORLD_W;
-      const y = ((e.clientY - rect.top) / rect.height) * WORLD_H;
+      if (!rect.width || !rect.height) return null;
+      const x = ((clientX - rect.left) / rect.width) * WORLD_W;
+      const y = ((clientY - rect.top) / rect.height) * WORLD_H;
       return [x, y];
     };
 
-    canvas.addEventListener('pointerdown', (e) => {
-      canvas.setPointerCapture?.(e.pointerId);
-      const [x, y] = toWorld(e);
-      this.engine.onPointerDown(x, y);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      const [x, y] = toWorld(e);
-      this.engine.onPointerMove(x, y);
-    });
-    canvas.addEventListener('pointerup', () => this.engine.onPointerUp());
-    canvas.addEventListener('pointercancel', () => this.engine.onPointerUp());
+    if ('PointerEvent' in window) {
+      let activePointerId = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.isPrimary === false) return;
+        activePointerId = e.pointerId;
+        try {
+          canvas.setPointerCapture?.(e.pointerId);
+        } catch (_) {}
+        const pt = toWorldXY(e.clientX, e.clientY);
+        if (pt) this.engine.onPointerDown(pt[0], pt[1]);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        const pt = toWorldXY(e.clientX, e.clientY);
+        if (pt) this.engine.onPointerMove(pt[0], pt[1]);
+      });
+      const endPointer = (e) => {
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        activePointerId = null;
+        this.engine.onPointerUp();
+      };
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+      // Prevent iPadOS Safari scroll/bounce/selection gestures on canvas touch
+      canvas.addEventListener(
+        'touchmove',
+        (e) => {
+          e.preventDefault();
+        },
+        { passive: false }
+      );
+    } else {
+      // Fallback for older iPadOS / iOS 12 Safari without PointerEvent
+      let activeTouchId = null;
+      canvas.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+          const t = e.changedTouches[0];
+          if (!t || activeTouchId !== null) return;
+          activeTouchId = t.identifier;
+          const pt = toWorldXY(t.clientX, t.clientY);
+          if (pt) this.engine.onPointerDown(pt[0], pt[1]);
+        },
+        { passive: false }
+      );
+      canvas.addEventListener(
+        'touchmove',
+        (e) => {
+          e.preventDefault();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === activeTouchId) {
+              const pt = toWorldXY(t.clientX, t.clientY);
+              if (pt) this.engine.onPointerMove(pt[0], pt[1]);
+              break;
+            }
+          }
+        },
+        { passive: false }
+      );
+      const endTouch = (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === activeTouchId) {
+            activeTouchId = null;
+            this.engine.onPointerUp();
+            break;
+          }
+        }
+      };
+      canvas.addEventListener('touchend', endTouch, { passive: true });
+      canvas.addEventListener('touchcancel', endTouch, { passive: true });
+    }
 
     // Keyboard controls
     window.addEventListener('keydown', (e) => {

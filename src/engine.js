@@ -291,64 +291,69 @@ export class GameEngine {
     if (this.rafId) return;
     this.lastTime = performance.now();
     const tick = (now) => {
-      const rawDt = Math.max(0.001, (now - this.lastTime) / 1000);
+      this.rafId = requestAnimationFrame(tick);
+      const ts = typeof now === 'number' && !Number.isNaN(now) ? now : performance.now();
+      const rawDt = Math.max(0.001, (ts - this.lastTime) / 1000);
       const dt = Math.min(0.05, rawDt);
-      this.lastTime = now;
+      this.lastTime = ts;
 
       if (typeof document !== 'undefined' && document.hidden) {
-        this.rafId = requestAnimationFrame(tick);
         return;
       }
 
       if (this._renderPaused) {
-        this.rafId = requestAnimationFrame(tick);
         return;
       }
 
-      // Skip redundant 60fps canvas redraws while frozen on Pause or Game Over
-      const isStaticMode = this.mode === 'paused' || this.mode === 'gameover';
-      if (isStaticMode) {
-        if (this._staticRenderedMode !== this.mode) {
-          this.renderer.render(this.state);
-          this._staticRenderedMode = this.mode;
-        }
-        this.rafId = requestAnimationFrame(tick);
-        return;
-      }
-      this._staticRenderedMode = null;
-
-      // 2-stage adaptive DPR step-down: reacts quickly on older Fire / low-end tablets even if UA wasn't flagged
-      if (this.mode === 'playing' && !this._perfChecked && rawDt <= 0.12) {
-        this._perfAvgDt = this._perfAvgDt * 0.9 + rawDt * 0.1;
-        if (this.renderer.dpr > 1.02) {
-          if (this._perfAvgDt > 1 / 44) {
-            this._perfSlowFrames++;
-            if (this._perfSlowFrames >= 45) {
-              this.renderer.setDprCap(1.0);
-              this._perfSlowFrames = 0;
-              this._perfAvgDt = 1 / 55;
-            }
-          } else if (this._perfSlowFrames > 0) {
-            this._perfSlowFrames--;
+      try {
+        // Skip redundant 60fps canvas redraws while frozen on Pause or Game Over
+        const isStaticMode = this.mode === 'paused' || this.mode === 'gameover';
+        if (isStaticMode) {
+          if (this._staticRenderedMode !== this.mode) {
+            this.renderer.render(this.state);
+            this._staticRenderedMode = this.mode;
           }
-        } else if (this.renderer.dpr > 0.86) {
-          if (this._perfAvgDt > 1 / 38) {
-            this._perfSlowFrames++;
-            if (this._perfSlowFrames >= 60) {
-              this.renderer.setDprCap(0.85);
-              this._perfChecked = true;
+          return;
+        }
+        this._staticRenderedMode = null;
+
+        // 2-stage adaptive DPR step-down: reacts quickly on older Fire / low-end tablets even if UA wasn't flagged
+        if (this.mode === 'playing' && !this._perfChecked && rawDt <= 0.12) {
+          this._perfAvgDt = this._perfAvgDt * 0.9 + rawDt * 0.1;
+          if (this.renderer.dpr > 1.02) {
+            if (this._perfAvgDt > 1 / 44) {
+              this._perfSlowFrames++;
+              if (this._perfSlowFrames >= 45) {
+                this.renderer.setDprCap(1.0);
+                this._perfSlowFrames = 0;
+                this._perfAvgDt = 1 / 55;
+              }
+            } else if (this._perfSlowFrames > 0) {
+              this._perfSlowFrames--;
             }
-          } else if (this._perfSlowFrames > 0) {
-            this._perfSlowFrames--;
+          } else if (this.renderer.dpr > 0.86) {
+            if (this._perfAvgDt > 1 / 38) {
+              this._perfSlowFrames++;
+              if (this._perfSlowFrames >= 60) {
+                this.renderer.setDprCap(0.85);
+                this._perfChecked = true;
+              }
+            } else if (this._perfSlowFrames > 0) {
+              this._perfSlowFrames--;
+            }
+          } else {
+            this._perfChecked = true;
           }
-        } else {
-          this._perfChecked = true;
+        }
+
+        this.update(dt);
+        this.renderer.render(this.state);
+      } catch (err) {
+        if (!this._loggedLoopErr) {
+          this._loggedLoopErr = true;
+          console.error('[SwishFish] Frame error:', err);
         }
       }
-
-      this.update(dt);
-      this.renderer.render(this.state);
-      this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
   }
@@ -658,8 +663,12 @@ export class GameEngine {
       return;
     }
 
-    // Manual drag horizontal steering
-    if (this.storage.data.controlMode === CONTROL_MODES.MANUAL || this.mode === 'tutorial') {
+    // Manual drag horizontal steering (plus seamless fallback in Auto mode if iPad gyro permission is unavailable)
+    if (
+      this.storage.data.controlMode === CONTROL_MODES.MANUAL ||
+      this.mode === 'tutorial' ||
+      (!this.hasGyroData && this.pointer.movedDist > 6)
+    ) {
       const targetX = this._clampPlayerX(worldX);
       this.state.player.x = targetX;
       if (this.mode === 'tutorial' && this.tutorial.step === 'steer' && Math.abs(worldX - this.pointer.startX) > 25) {

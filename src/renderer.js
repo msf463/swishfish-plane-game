@@ -8,6 +8,74 @@
 
 import { WORLD_W, WORLD_H, SPACE_WORLD_SCORE } from './constants.js?v=10';
 
+// Polyfill CanvasRenderingContext2D.prototype.roundRect for Safari / iPadOS < 15.4
+// Without this, older iPads crash mid-frame inside drawBiplane() and freeze the canvas!
+(function ensureCanvasRoundRectPolyfill() {
+  const proto =
+    typeof CanvasRenderingContext2D !== 'undefined' ? CanvasRenderingContext2D.prototype : null;
+  if (!proto || typeof proto.roundRect === 'function') return;
+  const parseCorner = (r) => {
+    if (typeof r === 'number') {
+      const v = Number.isFinite(r) && r > 0 ? r : 0;
+      return { x: v, y: v };
+    }
+    if (r && typeof r === 'object') {
+      const rx = Number.isFinite(r.x) && r.x > 0 ? r.x : 0;
+      const ry = Number.isFinite(r.y) && r.y > 0 ? r.y : 0;
+      return { x: rx, y: ry };
+    }
+    return { x: 0, y: 0 };
+  };
+  proto.roundRect = function roundRect(x, y, w, h, radii = 0) {
+    if (w < 0) {
+      x += w;
+      w = -w;
+    }
+    if (h < 0) {
+      y += h;
+      h = -h;
+    }
+    let list;
+    if (Array.isArray(radii)) {
+      if (radii.length === 0) list = [0, 0, 0, 0];
+      else if (radii.length === 1) list = [radii[0], radii[0], radii[0], radii[0]];
+      else if (radii.length === 2) list = [radii[0], radii[1], radii[0], radii[1]];
+      else if (radii.length === 3) list = [radii[0], radii[1], radii[2], radii[1]];
+      else list = [radii[0], radii[1], radii[2], radii[3]];
+    } else {
+      list = [radii, radii, radii, radii];
+    }
+    const c = list.map(parseCorner);
+    const scaleX = Math.min(
+      1,
+      w / Math.max(1e-6, c[0].x + c[1].x),
+      w / Math.max(1e-6, c[3].x + c[2].x)
+    );
+    const scaleY = Math.min(
+      1,
+      h / Math.max(1e-6, c[0].y + c[3].y),
+      h / Math.max(1e-6, c[1].y + c[2].y)
+    );
+    const s = Math.min(scaleX, scaleY);
+    const tl = { x: c[0].x * s, y: c[0].y * s };
+    const tr = { x: c[1].x * s, y: c[1].y * s };
+    const br = { x: c[2].x * s, y: c[2].y * s };
+    const bl = { x: c[3].x * s, y: c[3].y * s };
+
+    this.moveTo(x + tl.x, y);
+    this.lineTo(x + w - tr.x, y);
+    if (tr.x > 0 || tr.y > 0) this.quadraticCurveTo(x + w, y, x + w, y + tr.y);
+    this.lineTo(x + w, y + h - br.y);
+    if (br.x > 0 || br.y > 0) this.quadraticCurveTo(x + w, y + h, x + w - br.x, y + h);
+    this.lineTo(x + bl.x, y + h);
+    if (bl.x > 0 || bl.y > 0) this.quadraticCurveTo(x, y + h, x, y + h - bl.y);
+    this.lineTo(x, y + tl.y);
+    if (tl.x > 0 || tl.y > 0) this.quadraticCurveTo(x, y, x + tl.x, y);
+    this.closePath();
+    return this;
+  };
+})();
+
 const ISLAND_TEMPLATES = [
   { type: 'lighthouse', x: 266, y: 125, r: 74, rot: 0.08, seed: 1.1, lobes: 6, flipX: false },
   { type: 'atoll',      x: 88,  y: 355, r: 68, rot: -0.14, seed: 2.4, lobes: 5, flipX: false },
@@ -602,6 +670,7 @@ export class GameRenderer {
   render(state) {
     const ctx = this.ctx;
     ctx.save();
+    try {
     ctx.scale(this.dpr, this.dpr);
 
     if (state.screenShake > 0.01) {
@@ -765,7 +834,9 @@ export class GameRenderer {
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     }
 
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   drawSpaceWorld(ctx, islandOffset, time, spaceFactor, spaceWarpTimer, isXmas = false, isRetro = false) {
