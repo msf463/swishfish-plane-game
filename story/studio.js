@@ -1,10 +1,13 @@
 // SwishFish Adventures — Live Supabase-Backed Book Studio & Storyboard Manager
-// Hosted at https://www.swishfish.com/story/ (GitHub Pages + Supabase DB & Storage)
+// Hosted at https://www.swishfish.com/story/ (GitHub Pages + Supabase DB & Storage + Offline Sync)
 
-import { SUPABASE_CONFIG } from '../src/config.js';
+import { SUPABASE_CONFIG } from './config.js?v=4';
 
 const SESSION_LS_KEY = 'swishfish_admin_session_v1';
 const SESSION_SS_KEY = 'swishfish_admin_session_tmp_v1';
+const CACHE_LS_KEY = 'swishfish_story_cache_v1';
+const QUEUE_LS_KEY = 'swishfish_story_queue_v1';
+const MEDIA_CACHE_NAME = 'swishstory-media-v1';
 const STORAGE_BUCKET = 'story-assets';
 const STORAGE_PUBLIC_PREFIX = `${SUPABASE_CONFIG.url}/storage/v1/object/public/${STORAGE_BUCKET}/`;
 const CARD_DND_MIME = 'application/x-swishfish-card';
@@ -37,6 +40,8 @@ const state = {
   moveTargetPageId: null,
   draggingPageId: null,
   isReordering: false,
+  isSyncingQueue: false,
+  isPreloadingOffline: false,
   adminToken: '',
   isAdmin: false,
   dataSource: 'supabase',
@@ -46,6 +51,7 @@ const saveTimers = new Map();
 
 const $ = (sel) => document.querySelector(sel);
 const isMobileLayout = () => window.matchMedia('(max-width: 900px)').matches;
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 const escapeHtml = (str) =>
   String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -59,7 +65,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('visible'), 3000);
+  toastTimer = setTimeout(() => el.classList.remove('visible'), 3200);
 }
 
 function setSaveIndicator(mode, text) {
@@ -67,6 +73,291 @@ function setSaveIndicator(mode, text) {
   if (!el) return;
   el.className = `save-indicator ${mode || ''}`;
   el.textContent = text;
+}
+
+// =========================================================================
+// Offline Cache, Edit Queue & Service Worker
+// =========================================================================
+function registerStoryServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+}
+
+function loadLocalManuscriptCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalManuscriptCache(pages) {
+  try {
+    localStorage.setItem(CACHE_LS_KEY, JSON.stringify(pages));
+  } catch {}
+}
+
+function loadOfflineQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_LS_KEY);
+    if (!raw) return { patches: {}, orderedIds: null };
+    const q = JSON.parse(raw);
+    return {
+      patches: q && typeof q.patches === 'object' && q.patches ? q.patches : {},
+      orderedIds: Array.isArray(q?.orderedIds) ? q.orderedIds : null,
+    };
+  } catch {
+    return { patches: {}, orderedIds: null };
+  }
+}
+
+function saveOfflineQueue(queue) {
+  try {
+    const patchKeys = Object.keys(queue.patches || {});
+    if (patchKeys.length === 0 && !queue.orderedIds) {
+      localStorage.removeItem(QUEUE_LS_KEY);
+    } else {
+      localStorage.setItem(QUEUE_LS_KEY, JSON.stringify({ ...queue, updatedAt: Date.now() }));
+    }
+  } catch {}
+  updateOfflinePill();
+}
+
+function pendingSyncCount(queue = loadOfflineQueue()) {
+  return Object.keys(queue.patches || {}).length + (queue.orderedIds ? 1 : 0);
+}
+
+function queuePagePatch(pageId, patch) {
+  const q = loadOfflineQueue();
+  q.patches[pageId] = { ...(q.patches[pageId] || {}), ...patch };
+  saveOfflineQueue(q);
+}
+
+function queueReorder(orderedIds) {
+  const q = loadOfflineQueue();
+  q.orderedIds = orderedIds;
+  saveOfflineQueue(q);
+}
+
+function applyOfflineQueueToPages(pages) {
+  const q = loadOfflineQueue();
+  let result = pages.map((p) => {
+    const pending = q.patches[p.id];
+    return pending ? { ...p, ...pending } : { ...p };
+  });
+
+  if (q.orderedIds && q.orderedIds.length === result.length) {
+    const byId = new Map(result.map((p) => [p.id, p]));
+    const reordered = [];
+    for (const id of q.orderedIds) {
+      if (byId.has(id)) reordered.push(byId.get(id));
+    }
+    if (reordered.length === result.length) {
+      const books = {};
+      const chapters = {};
+      for (const p of result) {
+        if (!books[p.book]) books[p.book] = p.book_title;
+        if (!chapters[p.series_chapter]) chapters[p.series_chapter] = p.chapter_title;
+      }
+      reordered.forEach((p, idx) => {
+        const book = Math.floor(idx / 21) + 1;
+        const chapter = Math.floor((idx % 21) / 7) + 1;
+        const seriesChap = Math.floor(idx / 7) + 1;
+        p.global_page = idx + 1;
+        p.book = book;
+        p.book_title = books[book] || p.book_title;
+        p.chapter = chapter;
+        p.series_chapter = seriesChap;
+        p.chapter_title = chapters[seriesChap] || p.chapter_title;
+        p.page = (idx % 7) + 1;
+      });
+      result = reordered;
+    }
+  }
+  return result;
+}
+
+function updateOfflinePill() {
+  const btn = $('#btn-sync-offline');
+  if (!btn) return;
+  const count = pendingSyncCount();
+  const offline = isOffline();
+
+  if (state.isSyncingQueue) {
+    btn.className = 'icon-btn sync-pill syncing';
+    btn.textContent = '↻ Syncing…';
+    return;
+  }
+
+  if (count > 0) {
+    btn.className = 'icon-btn sync-pill pending';
+    if (offline) {
+      btn.textContent = `✈ ${count} offline`;
+      btn.title = `${count} change(s) saved on this device — will upload automatically when Wi-Fi returns`;
+    } else {
+      btn.textContent = `↑ Sync (${count})`;
+      btn.title = `Click to upload ${count} offline change(s) to Supabase now`;
+    }
+    return;
+  }
+
+  if (offline) {
+    btn.className = 'icon-btn sync-pill offline';
+    btn.textContent = '✈ Offline';
+    btn.title = 'Offline Mode — notes and edits save locally and upload when back online';
+    return;
+  }
+
+  btn.className = 'icon-btn sync-pill hidden';
+}
+
+async function flushOfflineQueue(manualTrigger = false) {
+  const q = loadOfflineQueue();
+  const total = pendingSyncCount(q);
+  if (total === 0) {
+    if (manualTrigger) showToast('All edits are already synced to Supabase ✓');
+    updateOfflinePill();
+    return;
+  }
+  if (isOffline()) {
+    if (manualTrigger) showToast(`${total} change(s) saved locally — will upload as soon as Wi-Fi returns.`);
+    updateOfflinePill();
+    return;
+  }
+  if (!state.isAdmin || !state.adminToken) {
+    if (manualTrigger) {
+      openAuthModal(`Sign in to upload your ${total} offline change(s) to Supabase.`);
+    }
+    updateOfflinePill();
+    return;
+  }
+  if (state.isSyncingQueue) return;
+
+  state.isSyncingQueue = true;
+  updateOfflinePill();
+  setSaveIndicator('saving', `Syncing ${total}…`);
+
+  let synced = 0;
+  let authFailed = false;
+
+  try {
+    // 1. Flush page patches
+    for (const pid of Object.keys(q.patches)) {
+      const patch = q.patches[pid];
+      const res = await callRpc('sf_story_update_page', {
+        p_session_token: state.adminToken,
+        p_page_id: pid,
+        p_patch: patch,
+      });
+      if (res && res.ok) {
+        delete q.patches[pid];
+        if (res.page) {
+          const idx = state.pages.findIndex((p) => p.id === pid);
+          if (idx >= 0) state.pages[idx] = res.page;
+        }
+        synced++;
+        saveOfflineQueue(q);
+      } else if ((res?.error || '').toLowerCase().includes('sign-in')) {
+        authFailed = true;
+        break;
+      }
+    }
+
+    // 2. Flush pending reorder
+    if (!authFailed && q.orderedIds) {
+      const res = await callRpc('sf_story_reorder_pages', {
+        p_session_token: state.adminToken,
+        p_ordered_ids: q.orderedIds,
+      });
+      if (res && res.ok) {
+        q.orderedIds = null;
+        synced++;
+        saveOfflineQueue(q);
+      } else if ((res?.error || '').toLowerCase().includes('sign-in')) {
+        authFailed = true;
+      }
+    }
+
+    if (authFailed) {
+      state.isAdmin = false;
+      updateAuthUi();
+      openAuthModal('Your admin session expired — sign in to upload your offline edits.');
+    } else if (synced > 0) {
+      saveLocalManuscriptCache(state.pages);
+      setSaveIndicator('saved', 'Cloud Synced ✓');
+      showToast(`Uploaded ${synced} offline edit${synced === 1 ? '' : 's'} to Supabase ✓`);
+    }
+  } catch {
+    setSaveIndicator('', 'Offline Queue');
+    if (manualTrigger) showToast('Still offline — edits remain safely queued on this device.');
+  } finally {
+    state.isSyncingQueue = false;
+    updateOfflinePill();
+  }
+}
+
+async function preloadAllOffline() {
+  if (state.isPreloadingOffline) return;
+  if (isOffline()) {
+    showToast('Connect to Wi-Fi first to download all 147 illustrations.');
+    return;
+  }
+  if (!('caches' in window)) {
+    showToast('Offline cache storage is not available in this browser.');
+    return;
+  }
+
+  const btn = $('#btn-cache-offline');
+  state.isPreloadingOffline = true;
+  if (btn) btn.disabled = true;
+
+  try {
+    saveLocalManuscriptCache(state.pages);
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const urls = [];
+    for (const p of state.pages) {
+      if (hasRenderableImage(p)) {
+        const clean = isRemoteUrl(p.image_path)
+          ? p.image_path.split('?')[0]
+          : new URL(`./${p.image_path.replace(/^\/+/, '')}`, window.location.href).href;
+        urls.push(clean);
+      }
+    }
+
+    let done = 0;
+    const total = urls.length;
+    const BATCH = 6;
+    for (let i = 0; i < total; i += BATCH) {
+      const slice = urls.slice(i, i + BATCH);
+      await Promise.all(
+        slice.map(async (u) => {
+          try {
+            const existing = await cache.match(u);
+            if (!existing) {
+              const res = await fetch(u);
+              if (res && (res.status === 200 || res.type === 'opaque')) {
+                await cache.put(u, res);
+              }
+            }
+          } catch {}
+          done++;
+        })
+      );
+      if (btn) btn.textContent = `✈ Caching ${done}/${total}…`;
+    }
+
+    if (btn) btn.textContent = `✓ All ${total} Ready Offline`;
+    showToast(`All ${total} illustrations cached for Airplane Mode!`);
+  } catch (err) {
+    if (btn) btn.textContent = '✈ Save All 147 Offline';
+    showToast(`Offline download interrupted: ${err.message}`);
+  } finally {
+    state.isPreloadingOffline = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
 // =========================================================================
@@ -156,6 +447,13 @@ async function verifyExistingSession() {
     updateAuthUi();
     return;
   }
+  // If offline, trust the saved 30-day session token so offline editing stays unlocked!
+  if (isOffline()) {
+    state.adminToken = tok;
+    state.isAdmin = true;
+    updateAuthUi();
+    return;
+  }
   try {
     const res = await callRpc('sf_story_verify_session', { p_session_token: tok });
     if (res && res.ok) {
@@ -166,7 +464,9 @@ async function verifyExistingSession() {
       state.isAdmin = false;
     }
   } catch {
-    state.isAdmin = false;
+    // Network error while verifying -> keep session active for offline queue
+    state.adminToken = tok;
+    state.isAdmin = true;
   }
   updateAuthUi();
 }
@@ -177,7 +477,7 @@ function updateAuthUi() {
   if (state.isAdmin) {
     btn.classList.add('unlocked');
     btn.textContent = isMobileLayout() ? '🔓 Edit' : '🔓 Admin Live Edit';
-    btn.title = 'Signed in to Supabase — all edits, notes, order & uploads auto-save live';
+    btn.title = 'Signed in — edits, notes & page order auto-save (online & offline)';
     if (logoutBtn) logoutBtn.style.display = 'inline-flex';
   } else {
     btn.classList.remove('unlocked');
@@ -200,8 +500,9 @@ function openAuthModal(hintMsg = '') {
   setTimeout(() => $('#auth-password')?.focus(), 50);
 }
 
-function requireAdmin(actionLabel = 'save changes') {
+function requireAdmin(actionLabel = 'save changes', allowOffline = false) {
   if (state.isAdmin && state.adminToken) return true;
+  if (allowOffline && isOffline()) return true;
   openAuthModal(`Please sign in with your SwishFish Admin password to ${actionLabel}.`);
   return false;
 }
@@ -312,14 +613,29 @@ function slotDescription(pos1Based) {
   return `Book ${book} (${bkTitle}) · Ch ${seriesChap}: ${chTitle} · Page ${pageInChap} of 7`;
 }
 
+function isNetworkError(err) {
+  if (isOffline()) return true;
+  if (!err) return false;
+  if (err.name === 'TypeError') return true;
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('load failed') ||
+    msg.includes('network request failed')
+  );
+}
+
 async function loadStudioData() {
   setSaveIndicator('saving', 'Loading…');
   try {
     const [refsRes, sbRes] = await Promise.all([
-      fetch('./assets/refs/refs_manifest.json?v=3').catch(() => null),
-      fetch(`${SUPABASE_CONFIG.url}/rest/v1/swishfish_story_pages?select=*&order=global_page.asc`, {
-        headers: sbHeaders(),
-      }).catch(() => null),
+      fetch('./assets/refs/refs_manifest.json?v=4').catch(() => null),
+      isOffline()
+        ? Promise.resolve(null)
+        : fetch(`${SUPABASE_CONFIG.url}/rest/v1/swishfish_story_pages?select=*&order=global_page.asc`, {
+            headers: sbHeaders(),
+          }).catch(() => null),
     ]);
 
     if (refsRes && refsRes.ok) {
@@ -332,19 +648,30 @@ async function loadStudioData() {
       if (Array.isArray(rows) && rows.length > 0) {
         pages = rows;
         state.dataSource = 'supabase';
+        saveLocalManuscriptCache(rows);
       }
     }
 
     if (!pages) {
-      const fallbackRes = await fetch('./data/manuscript.json?v=3');
+      const cached = loadLocalManuscriptCache();
+      if (cached && cached.length > 0) {
+        pages = cached;
+        state.dataSource = 'offline_cache';
+      }
+    }
+
+    if (!pages) {
+      const fallbackRes = await fetch('./data/manuscript.json?v=4');
       if (!fallbackRes.ok) throw new Error('Could not load manuscript data');
       pages = await fallbackRes.json();
       state.dataSource = 'static';
+      saveLocalManuscriptCache(pages);
     }
 
     pages.sort((a, b) => a.global_page - b.global_page);
-    state.pages = pages;
     captureSlotMeta(pages);
+    pages = applyOfflineQueueToPages(pages);
+    state.pages = pages;
     state.books = buildBooksTree(pages);
     recomputeStatusCounts();
     if (!state.pages.some((p) => p.id === state.focusPageId) && state.pages.length) {
@@ -352,8 +679,24 @@ async function loadStudioData() {
     }
 
     await verifyExistingSession();
-    setSaveIndicator('saved', state.dataSource === 'supabase' ? 'Cloud Synced ✓' : 'Static Fallback');
+    updateOfflinePill();
+
+    const queued = pendingSyncCount();
+    if (queued > 0) {
+      setSaveIndicator('', isOffline() ? `Offline (${queued})` : `Pending Sync (${queued})`);
+    } else if (isOffline() || state.dataSource === 'offline_cache') {
+      setSaveIndicator('saved', 'Offline Ready ✈');
+    } else if (state.dataSource === 'supabase') {
+      setSaveIndicator('saved', 'Cloud Synced ✓');
+    } else {
+      setSaveIndicator('saved', 'Local Copy');
+    }
+
     renderAll();
+
+    if (!isOffline() && queued > 0 && state.isAdmin) {
+      flushOfflineQueue(false);
+    }
   } catch (err) {
     setSaveIndicator('', 'Load error');
     $('#workspace').innerHTML = `<div style="padding:40px; color:#b5473c;">Failed to load SwishFish Book Studio: ${escapeHtml(err.message)}</div>`;
@@ -361,7 +704,24 @@ async function loadStudioData() {
 }
 
 async function patchPage(pageId, patch, immediateToast = false) {
-  if (!requireAdmin('save changes')) return null;
+  if (!requireAdmin('save changes', true)) return null;
+
+  const localIdx = state.pages.findIndex((p) => p.id === pageId);
+  if (localIdx >= 0) {
+    state.pages[localIdx] = { ...state.pages[localIdx], ...patch };
+    saveLocalManuscriptCache(state.pages);
+    recomputeStatusCounts();
+    renderSidebarProgress();
+    renderFilterPillCounts();
+  }
+
+  // Offline (or signed-out while offline): queue locally for automatic upload later
+  if (isOffline() || !state.adminToken) {
+    queuePagePatch(pageId, patch);
+    setSaveIndicator('saved', 'Saved Offline ✈');
+    if (immediateToast) showToast('Saved locally — will upload when Wi-Fi returns ✈');
+    return localIdx >= 0 ? state.pages[localIdx] : null;
+  }
 
   setSaveIndicator('saving', 'Saving…');
   try {
@@ -381,6 +741,7 @@ async function patchPage(pageId, patch, immediateToast = false) {
 
     const idx = state.pages.findIndex((p) => p.id === pageId);
     if (idx >= 0 && res.page) state.pages[idx] = res.page;
+    saveLocalManuscriptCache(state.pages);
     recomputeStatusCounts();
     setSaveIndicator('saved', 'Saved ✓');
     if (immediateToast) showToast(`Saved ${pageId} to Supabase`);
@@ -388,6 +749,12 @@ async function patchPage(pageId, patch, immediateToast = false) {
     renderFilterPillCounts();
     return res.page;
   } catch (err) {
+    if (isNetworkError(err)) {
+      queuePagePatch(pageId, patch);
+      setSaveIndicator('saved', 'Saved Offline ✈');
+      showToast('No connection — edit saved offline & queued to sync ✈');
+      return localIdx >= 0 ? state.pages[localIdx] : null;
+    }
     setSaveIndicator('', 'Save error');
     showToast(`Save error (${pageId}): ${err.message}`);
     return null;
@@ -395,21 +762,30 @@ async function patchPage(pageId, patch, immediateToast = false) {
 }
 
 function schedulePatch(pageId, field, value) {
-  if (!state.isAdmin) {
+  if (!state.isAdmin && !isOffline()) {
     requireAdmin(field === 'notes' ? 'save revision notes' : 'edit manuscript text');
     return;
   }
   const key = `${pageId}:${field}`;
   clearTimeout(saveTimers.get(key));
-  setSaveIndicator('saving', 'Editing…');
 
   const p = state.pages.find((x) => x.id === pageId);
-  if (p) p[field] = value;
+  if (p) {
+    p[field] = value;
+    saveLocalManuscriptCache(state.pages);
+  }
   if (field === 'notes') {
     recomputeStatusCounts();
     renderFilterPillCounts();
   }
 
+  if (isOffline() || !state.adminToken) {
+    queuePagePatch(pageId, { [field]: value });
+    setSaveIndicator('saved', 'Saved Offline ✈');
+    return;
+  }
+
+  setSaveIndicator('saving', 'Editing…');
   saveTimers.set(
     key,
     setTimeout(() => {
@@ -419,7 +795,7 @@ function schedulePatch(pageId, field, value) {
 }
 
 async function movePageToIndex(pageId, targetIndex) {
-  if (!requireAdmin('reorder pages')) return;
+  if (!requireAdmin('reorder pages', true)) return;
   if (state.isReordering) return;
 
   const fromIdx = state.pages.findIndex((p) => p.id === pageId);
@@ -451,12 +827,22 @@ async function movePageToIndex(pageId, targetIndex) {
 
   state.pages = nextPages;
   state.books = buildBooksTree(nextPages);
+  saveLocalManuscriptCache(nextPages);
+  const orderedIds = nextPages.map((p) => p.id);
+
+  if (isOffline() || !state.adminToken) {
+    queueReorder(orderedIds);
+    setSaveIndicator('saved', 'Order Queued ✈');
+    showToast(`Moved to Page ${clampedTarget + 1} (saved offline ✈)`);
+    renderAll();
+    return;
+  }
+
   state.isReordering = true;
   setSaveIndicator('saving', 'Saving order…');
   renderAll();
 
   try {
-    const orderedIds = nextPages.map((p) => p.id);
     const res = await callRpc('sf_story_reorder_pages', {
       p_session_token: state.adminToken,
       p_ordered_ids: orderedIds,
@@ -467,18 +853,29 @@ async function movePageToIndex(pageId, targetIndex) {
     setSaveIndicator('saved', 'Order Saved ✓');
     showToast(`Moved to Page ${clampedTarget + 1} (Book ${moved.book} · Ch ${moved.series_chapter}) ✓`);
   } catch (err) {
-    // Roll back cleanly if Supabase rejected
-    state.pages = previousSnapshot;
-    state.books = buildBooksTree(previousSnapshot);
-    setSaveIndicator('', 'Reorder error');
-    showToast(`Reorder failed: ${err.message}`);
-    renderAll();
+    if (isNetworkError(err)) {
+      queueReorder(orderedIds);
+      setSaveIndicator('saved', 'Order Queued ✈');
+      showToast(`No connection — moved to Page ${clampedTarget + 1} & queued offline ✈`);
+    } else {
+      // Roll back cleanly if Supabase explicitly rejected
+      state.pages = previousSnapshot;
+      state.books = buildBooksTree(previousSnapshot);
+      saveLocalManuscriptCache(previousSnapshot);
+      setSaveIndicator('', 'Reorder error');
+      showToast(`Reorder failed: ${err.message}`);
+      renderAll();
+    }
   } finally {
     state.isReordering = false;
   }
 }
 
 async function uploadImageForPage(pageId, file) {
+  if (isOffline()) {
+    showToast('Image uploads require Wi-Fi — notes & page reorders work offline!');
+    return;
+  }
   if (!requireAdmin('upload new artwork versions')) return;
   if (!file || !file.type.startsWith('image/')) {
     showToast('Please select a PNG, JPG, or WebP image file.');
@@ -548,7 +945,7 @@ function recomputeStatusCounts() {
 // Move Page Modal Helpers
 // =========================================================================
 function openMoveModal(pageId) {
-  if (!requireAdmin('reorder pages')) return;
+  if (!requireAdmin('reorder pages', true)) return;
   const p = state.pages.find((x) => x.id === pageId);
   if (!p) return;
 
@@ -1674,6 +2071,9 @@ function bindGlobalEvents() {
       $('#auth-modal').classList.remove('open');
       showToast('Admin live editing unlocked!');
       renderWorkspace();
+      if (pendingSyncCount() > 0 && !isOffline()) {
+        await flushOfflineQueue(false);
+      }
     } catch (err) {
       errEl.className = 'regen-banner show error';
       errEl.textContent = err.message;
@@ -1692,6 +2092,25 @@ function bindGlobalEvents() {
     $('#auth-modal').classList.remove('open');
     showToast('Signed out of admin editing');
     renderWorkspace();
+  });
+
+  $('#btn-cache-offline')?.addEventListener('click', () => preloadAllOffline());
+  $('#btn-sync-offline')?.addEventListener('click', () => flushOfflineQueue(true));
+
+  window.addEventListener('online', () => {
+    updateOfflinePill();
+    if (pendingSyncCount() > 0) {
+      showToast('Back online — uploading your offline edits…');
+      flushOfflineQueue(false);
+    } else {
+      showToast('Back online ✓');
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    updateOfflinePill();
+    setSaveIndicator('saved', 'Offline Ready ✈');
+    showToast('Offline Mode active — notes & reorders save on this device ✈');
   });
 
   $('#btn-print-book').addEventListener('click', () => triggerPrint('book'));
@@ -1763,5 +2182,7 @@ function bindGlobalEvents() {
   });
 }
 
+registerStoryServiceWorker();
 bindGlobalEvents();
+updateOfflinePill();
 loadStudioData();

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./studio.css?v=3" />
+  <link rel="stylesheet" href="./studio.css?v=4" />
 </head>
 <body>
   <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
@@ -51,6 +51,9 @@
       <nav id="book-tree" class="book-tree" aria-label="Books and Chapters"></nav>
 
       <div class="sidebar-footer">
+        <button id="btn-cache-offline" class="icon-btn" type="button" title="Download all 147 illustrations onto this device for Airplane Mode">
+          ✈ Save All 147 Offline
+        </button>
         <button id="btn-open-refs" class="icon-btn" type="button">
           Character Ref Sheets (5)
         </button>
@@ -93,6 +96,9 @@
 
           <div class="topbar-right">
             <span id="save-indicator" class="save-indicator">Syncing…</span>
+            <button id="btn-sync-offline" class="icon-btn sync-pill hidden" type="button" title="Offline status and manual cloud sync">
+              ✈ Offline
+            </button>
             <button id="btn-auth-toggle" class="icon-btn auth-pill" type="button" title="Sign in with your SwishFish Admin password to save live edits to Supabase">
               🔒 Sign In
             </button>
@@ -216,6 +222,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./studio.js?v=3"></script>
+  <script type="module" src="./studio.js?v=4"></script>
 </body>
 </html>

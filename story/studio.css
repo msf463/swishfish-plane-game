@@ -1785,3 +1785,31 @@ html, body {
     font-size: 12.5px;
   }
 }
+
+/* =========================
+   OFFLINE / AIRPLANE MODE SYNC PILL
+   ========================= */
+.sync-pill.hidden {
+  display: none;
+}
+
+.sync-pill.offline {
+  background: var(--bg-surface-alt);
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.sync-pill.pending {
+  background: var(--accent-amber-soft);
+  border-color: rgba(184, 115, 42, 0.45);
+  color: #8c5313;
+  font-weight: 700;
+}
+
+.sync-pill.syncing {
+  background: var(--accent-teal-soft);
+  border-color: rgba(27, 107, 120, 0.4);
+  color: var(--accent-teal);
+  font-weight: 600;
+}
