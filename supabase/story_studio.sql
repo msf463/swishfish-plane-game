@@ -179,3 +179,98 @@ create policy "Admin update story-assets"
       coalesce((current_setting('request.headers', true)::json ->> 'x-admin-token'), '')
     )
   );
+
+-- 6. Allow atomic global_page reordering (+1000 temp shift inside transaction)
+alter table public.swishfish_story_pages
+  drop constraint if exists swishfish_story_pages_global_page_check;
+
+alter table public.swishfish_story_pages
+  add constraint swishfish_story_pages_global_page_check
+  check (global_page >= 1);
+
+-- 7. RPC: Atomically reorder all 147 pages & recalculate book/chapter/page slots
+create or replace function public.sf_story_reorder_pages(
+  p_session_token text,
+  p_ordered_ids text[]
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_total integer;
+  v_distinct integer;
+  v_matched integer;
+begin
+  if not public.sf_admin_verify_session(p_session_token) then
+    return jsonb_build_object('ok', false, 'error', 'Admin sign-in required to reorder pages.');
+  end if;
+
+  select count(*) into v_total from public.swishfish_story_pages;
+  if p_ordered_ids is null or array_length(p_ordered_ids, 1) is distinct from v_total then
+    return jsonb_build_object('ok', false, 'error', 'Ordered IDs list must include all ' || v_total || ' pages.');
+  end if;
+
+  select count(distinct x) into v_distinct from unnest(p_ordered_ids) as x;
+  if v_distinct <> v_total then
+    return jsonb_build_object('ok', false, 'error', 'Ordered IDs list contains duplicate page IDs.');
+  end if;
+
+  select count(*) into v_matched
+  from public.swishfish_story_pages
+  where id = any(p_ordered_ids);
+  if v_matched <> v_total then
+    return jsonb_build_object('ok', false, 'error', 'Ordered IDs list contains unknown page IDs.');
+  end if;
+
+  -- Snapshot canonical book & chapter titles by slot before updating
+  create temp table if not exists _sf_slot_books (book smallint primary key, book_title text) on commit drop;
+  create temp table if not exists _sf_slot_chaps (series_chapter smallint primary key, chapter_title text) on commit drop;
+  truncate _sf_slot_books, _sf_slot_chaps;
+
+  insert into _sf_slot_books (book, book_title)
+  select distinct on (book) book, book_title
+  from public.swishfish_story_pages
+  order by book, global_page;
+
+  insert into _sf_slot_chaps (series_chapter, chapter_title)
+  select distinct on (series_chapter) series_chapter, chapter_title
+  from public.swishfish_story_pages
+  order by series_chapter, global_page;
+
+  -- Shift unique global_page temporarily to avoid collisions
+  update public.swishfish_story_pages
+  set global_page = global_page + 10000;
+
+  -- Assign final 1..147 global_page and matching book/chapter/page slots
+  with ordered as (
+    select
+      uid as id,
+      ord::integer as new_gp,
+      (((ord::integer - 1) / 21) + 1)::smallint as new_book,
+      ((((ord::integer - 1) % 21) / 7) + 1)::smallint as new_chap,
+      (((ord::integer - 1) / 7) + 1)::smallint as new_series_chap,
+      (((ord::integer - 1) % 7) + 1)::smallint as new_page
+    from unnest(p_ordered_ids) with ordinality as u(uid, ord)
+  )
+  update public.swishfish_story_pages p
+  set
+    global_page = o.new_gp,
+    book = o.new_book,
+    book_title = coalesce(sb.book_title, p.book_title),
+    chapter = o.new_chap,
+    series_chapter = o.new_series_chap,
+    chapter_title = coalesce(sc.chapter_title, p.chapter_title),
+    page = o.new_page,
+    updated_at = now()
+  from ordered o
+  left join _sf_slot_books sb on sb.book = o.new_book
+  left join _sf_slot_chaps sc on sc.series_chapter = o.new_series_chap
+  where p.id = o.id;
+
+  return jsonb_build_object('ok', true, 'count', v_total);
+end;
+$$;
+
+grant execute on function public.sf_story_reorder_pages(text, text[]) to anon, authenticated;
