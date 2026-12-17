@@ -3,10 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f6f2e9" />
+  <meta name="theme-color" content="#1b6b78" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="SwishStory" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>SwishFish Adventures — Book Studio &amp; Storyboard Manager</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png?v=3" />
-  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=3" />
+  <link rel="manifest" href="./manifest.json?v=1" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png?v=1" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./assets/icons/favicon-16.png?v=1" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=1" />
   <meta name="description" content="SwishFish Adventures 147-page illustrated book series studio, live Supabase storyboard manager, and picture-book spread reader." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,9 +26,12 @@
     <aside id="studio-sidebar" class="sidebar" aria-label="Book and Chapter Navigation">
       <div class="brand-header">
         <div class="brand-top-row">
-          <div>
-            <h1 class="brand-title">SwishFish Studio</h1>
-            <p class="brand-subtitle">7 Books · 21 Chapters · 147 Pages</p>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img src="./assets/icons/icon-192.png?v=1" alt="SwishFish Story Studio" width="36" height="36" style="border-radius:8px; box-shadow:0 1px 4px rgba(28,39,49,.16); flex-shrink:0;" />
+            <div>
+              <h1 class="brand-title">SwishFish Studio</h1>
+              <p class="brand-subtitle">7 Books · 21 Chapters · 147 Pages</p>
+            </div>
           </div>
           <button id="btn-close-sidebar" class="icon-btn mobile-only-close" type="button" aria-label="Close menu">✕</button>
         </div>
