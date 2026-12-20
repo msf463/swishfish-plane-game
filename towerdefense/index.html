@@ -59,6 +59,7 @@
               <span id="aiLivesVal">20</span>
             </span>
             <div class="mw-micro-btns">
+              <button class="mw-icon-btn" id="btnInfo" type="button" aria-label="Towers and Attackers Info" title="Info &amp; Rankings">📖</button>
               <button class="mw-icon-btn" id="btnMute" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
               <button class="mw-icon-btn" id="btnPause" type="button" aria-label="Pause Game" title="Pause">⏸</button>
             </div>
@@ -219,19 +220,52 @@
           </div>
 
           <div class="mw-rules-box">
-            <div class="mw-rule"><span>🌀</span> <b>Build Your Maze:</b> Place towers directly on the lagoon to wind enemies through a long gauntlet.</div>
+            <div class="mw-rule"><span>🌀</span> <b>Build Your Maze:</b> Place towers directly on the cavern floor to wind enemies through a long gauntlet.</div>
             <div class="mw-rule"><span>👑</span> <b>Upgrade &amp; Unleash Bosses:</b> Tap <b>⬆ T2–T5</b> to supercharge your attackers, boost <b>5s Income</b>, and send <b>King Titan Bosses (-3 ❤️)</b>!</div>
             <div class="mw-rule"><span>❤️</span> <b>20 Campaign Lives:</b> Your lives persist across all 10 levels — crush the AI's 20 lives to advance!</div>
           </div>
 
-          <button class="mw-primary-btn" id="startCampaignBtn" type="button">
-            ▶ Start 10-Level Campaign
-          </button>
+          <div class="mw-title-btns">
+            <button class="mw-primary-btn" id="startCampaignBtn" type="button">
+              ▶ Start 10-Level Campaign
+            </button>
+            <button class="mw-secondary-btn mw-guide-btn" id="openGuideFromTitleBtn" type="button">
+              📖 Towers &amp; Attackers Guide (Stats &amp; Rankings)
+            </button>
+          </div>
 
           <div class="mw-level-picker">
             <div class="mw-lp-label">Or Jump to Map (20 Lives):</div>
             <div class="mw-lp-grid" id="levelPickerGrid"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: TOWERS & ATTACKERS INFO / RANKINGS GUIDE -->
+      <section class="mw-overlay mw-hidden" id="infoOverlay">
+        <div class="mw-card mw-info-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title">📖 Field Guide &amp; Rankings</h2>
+              <p class="mw-info-sub" id="infoSubLabel">Compare strength, speed, range &amp; health</p>
+            </div>
+            <button class="mw-info-close" id="closeInfoBtn" type="button" aria-label="Close Guide">✕</button>
+          </div>
+
+          <div class="mw-info-tabs" role="tablist">
+            <button class="mw-tab-btn mw-tab-active" id="tabTowersBtn" type="button" role="tab" aria-selected="true">
+              🛡️ Towers (3)
+            </button>
+            <button class="mw-tab-btn" id="tabAttackersBtn" type="button" role="tab" aria-selected="false">
+              ⚔️ Attackers (4)
+            </button>
+          </div>
+
+          <div class="mw-info-scroll" id="infoListBody"></div>
+
+          <button class="mw-primary-btn mw-info-done-btn" id="closeInfoDoneBtn" type="button">
+            Back to Battle
+          </button>
         </div>
       </section>
 

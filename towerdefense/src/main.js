@@ -9,7 +9,10 @@ import {
   CMD,
   PHASE,
   TOWERS,
+  TOWER_LIST,
   ATTACKERS,
+  ATTACKER_LIST,
+  ATTACK_TECH_LEVELS,
   getTowerLevelStats,
   getTowerUpgradeCost,
   getAttackTech,
@@ -46,6 +49,8 @@ class MazeWarsApp {
     this.accumulator = 0;
     this.lastTime = 0;
     this.hudDirty = true;
+    this.infoTab = 'towers';
+    this.pausedByInfo = false;
 
     this._cacheDom();
     this.renderer = new GameRenderer(this.el.canvas, this.el.miniCanvas, this.assets);
@@ -117,6 +122,7 @@ class MazeWarsApp {
       tbSellBtn: q('tbSellBtn'),
       tbSellRefund: q('tbSellRefund'),
       tbCloseBtn: q('tbCloseBtn'),
+      btnInfo: q('btnInfo'),
       btnMute: q('btnMute'),
       btnPause: q('btnPause'),
       attackTechBtn: q('attackTechBtn'),
@@ -141,7 +147,15 @@ class MazeWarsApp {
       },
       titleOverlay: q('titleOverlay'),
       startCampaignBtn: q('startCampaignBtn'),
+      openGuideFromTitleBtn: q('openGuideFromTitleBtn'),
       levelPickerGrid: q('levelPickerGrid'),
+      infoOverlay: q('infoOverlay'),
+      infoSubLabel: q('infoSubLabel'),
+      tabTowersBtn: q('tabTowersBtn'),
+      tabAttackersBtn: q('tabAttackersBtn'),
+      infoListBody: q('infoListBody'),
+      closeInfoBtn: q('closeInfoBtn'),
+      closeInfoDoneBtn: q('closeInfoDoneBtn'),
       pauseOverlay: q('pauseOverlay'),
       pauseMapSummary: q('pauseMapSummary'),
       resumeBtn: q('resumeBtn'),
@@ -188,19 +202,16 @@ class MazeWarsApp {
   }
 
   _bindDomEvents() {
-    // Attack Tech Tier Upgrade Button
     this.el.attackTechBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.sound.unlock();
       this.upgradeAttackTech();
     });
 
-    // Send attacker buttons (rapid tap + hold spam!)
     for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
       this.input.bindSendButton(btn, unitType);
     }
 
-    // Build defender buttons
     for (const [towerType, btn] of Object.entries(this.el.buildButtons)) {
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -209,7 +220,6 @@ class MazeWarsApp {
       });
     }
 
-    // Contextual tower Upgrade / Sell / Close
     this.el.tbUpgradeBtn.addEventListener('click', () => {
       this.sound.unlock();
       this.upgradeSelectedTower();
@@ -228,6 +238,19 @@ class MazeWarsApp {
     this.el.enemyBannerBtn.addEventListener('click', () => {
       if (this.uiState.viewingEnemy) this.toggleEnemyView();
     });
+
+    this.el.btnInfo.addEventListener('click', () => {
+      this.sound.unlock();
+      this.openInfoGuide(this.infoTab);
+    });
+    this.el.openGuideFromTitleBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.openInfoGuide('towers');
+    });
+    this.el.tabTowersBtn.addEventListener('click', () => this.renderInfoTab('towers'));
+    this.el.tabAttackersBtn.addEventListener('click', () => this.renderInfoTab('attackers'));
+    this.el.closeInfoBtn.addEventListener('click', () => this.closeInfoGuide());
+    this.el.closeInfoDoneBtn.addEventListener('click', () => this.closeInfoGuide());
 
     this.el.btnMute.addEventListener('click', () => {
       const muted = this.sound.toggleMute();
@@ -260,6 +283,205 @@ class MazeWarsApp {
     this.el.playAgainWinBtn.addEventListener('click', () => this.startNewCampaign(0));
     this.el.retryCampaignBtn.addEventListener('click', () => this.startNewCampaign(0));
     this.el.backTitleDefeatBtn.addEventListener('click', () => this.showTitle());
+  }
+
+  openInfoGuide(tab = 'towers') {
+    if (this.sim.phase === PHASE.PLAYING && !this.sim.paused) {
+      this.sim.paused = true;
+      this.pausedByInfo = true;
+    } else {
+      this.pausedByInfo = false;
+    }
+    this.el.closeInfoDoneBtn.textContent = this.sim.phase === PHASE.PLAYING ? '▶ Back to Battle' : '← Back to Title';
+    this.renderInfoTab(tab);
+    this.el.infoOverlay.classList.remove('mw-hidden');
+  }
+
+  closeInfoGuide() {
+    this.el.infoOverlay.classList.add('mw-hidden');
+    if (this.pausedByInfo && this.sim.phase === PHASE.PLAYING) {
+      this.sim.paused = false;
+    }
+    this.pausedByInfo = false;
+  }
+
+  renderInfoTab(tab) {
+    this.infoTab = tab;
+    const isTowers = tab === 'towers';
+    this.el.tabTowersBtn.classList.toggle('mw-tab-active', isTowers);
+    this.el.tabAttackersBtn.classList.toggle('mw-tab-active', !isTowers);
+    this.el.tabTowersBtn.setAttribute('aria-selected', String(isTowers));
+    this.el.tabAttackersBtn.setAttribute('aria-selected', String(!isTowers));
+
+    const container = this.el.infoListBody;
+    container.innerHTML = '';
+    container.scrollTop = 0;
+
+    const barHtml = (label, pct, rank, valText, color) => `
+      <div class="mw-bar-row">
+        <span class="mw-bar-label">${label}</span>
+        <div class="mw-bar-track"><div class="mw-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+        <span class="mw-bar-rank mw-rank-${rank}">${rank}</span>
+        <span class="mw-bar-val">${valText}</span>
+      </div>
+    `;
+
+    if (isTowers) {
+      this.el.infoSubLabel.textContent = 'Upgrade towers Lv.1 → Lv.3 • Sell anytime for 75% refund';
+      const towerProfiles = {
+        coral: {
+          tip: 'Best cheap maze builder! High fire rate shreds Scout Frys early.',
+          bars: [
+            ['Strength', 44, 'B', '9 → 30 dmg', '#f59e0b'],
+            ['Speed', 96, 'S', '2.2 → 3.0/s', '#22c55e'],
+            ['Range', 62, 'B', '2.5 → 3.1', '#38bdf8'],
+            ['Utility', 30, 'C', 'Single Hit', '#818cf8'],
+          ],
+          badges: ['Cheap Wall', 'Fast DPS'],
+        },
+        storm: {
+          tip: 'Essential choke-point tower! Slows swarms & Bosses by 35% for 2s.',
+          bars: [
+            ['Strength', 56, 'B', '12 → 40 AoE', '#f59e0b'],
+            ['Speed', 55, 'B', '1.0 → 1.3/s', '#22c55e'],
+            ['Range', 54, 'B', '2.3 → 2.8', '#38bdf8'],
+            ['Utility', 100, 'S', '35% Slow+AoE', '#818cf8'],
+          ],
+          badges: ['AoE Splash', '35% Slow (2s)'],
+        },
+        rex: {
+          tip: 'Volcanic boss-killer! Massive range snipes Brutes & King Titans.',
+          bars: [
+            ['Strength', 100, 'S', '56 → 190', '#ef4444'],
+            ['Speed', 34, 'C', '0.55 → 0.76/s', '#22c55e'],
+            ['Range', 100, 'S', '3.8 → 4.7', '#38bdf8'],
+            ['Utility', 60, 'B', 'Boss Sniper', '#818cf8'],
+          ],
+          badges: ['Longest Range', 'Armor Breaker'],
+        },
+      };
+
+      for (const def of TOWER_LIST) {
+        const p = towerProfiles[def.id];
+        const lv = def.levels;
+        const card = document.createElement('div');
+        card.className = 'mw-unit-card';
+        card.innerHTML = `
+          <div class="mw-uc-head">
+            <canvas class="mw-uc-portrait" width="108" height="108"></canvas>
+            <div class="mw-uc-meta">
+              <div class="mw-uc-name-row">
+                <span class="mw-uc-name">${def.name}</span>
+                <span class="mw-uc-cost-pill">💰 ${def.cost}g</span>
+              </div>
+              <div class="mw-uc-role">${def.subtitle}</div>
+              <div class="mw-uc-badges">
+                ${p.badges.map((b) => `<span class="mw-mini-tag">${b}</span>`).join('')}
+                <span class="mw-mini-tag mw-mini-tag-green">Lv2: ${lv[1].upgradeCost}g • Lv3: ${lv[2].upgradeCost}g</span>
+              </div>
+            </div>
+          </div>
+          <div class="mw-bars-grid">
+            ${p.bars.map((b) => barHtml(...b)).join('')}
+          </div>
+          <div class="mw-uc-tip">💡 ${p.tip}</div>
+        `;
+        container.appendChild(card);
+        this.renderer.renderPortrait(card.querySelector('canvas'), 'tower', def.id);
+      }
+    } else {
+      const curTier = this.sim.boards[0].attackTech || 1;
+      const tech = getAttackTech(curTier);
+      this.el.infoSubLabel.textContent = `Showing stats at your current Attack Tier ${curTier} (${tech.hpMult}× HP)`;
+
+      const unitProfiles = {
+        fry: {
+          tip: 'Fastest unit & highest income-per-gold! Spam early to snowball economy.',
+          bars: (hp, spd, inc) => [
+            ['Health', 22, 'C', `${hp} HP`, '#ef4444'],
+            ['Speed', 100, 'S', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Breach', 34, 'C', '-1 ❤️', '#f97316'],
+            ['Eco Value', 100, 'S', `+${inc}/5s`, '#eab308'],
+          ],
+        },
+        brute: {
+          tip: 'Heavy armored tank! Send ahead of Frys to soak Rex sniper shots.',
+          bars: (hp, spd, inc) => [
+            ['Health', 52, 'B', `${hp} HP`, '#ef4444'],
+            ['Speed', 42, 'C', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Breach', 34, 'C', '-1 ❤️', '#f97316'],
+            ['Eco Value', 86, 'A', `+${inc}/5s`, '#eab308'],
+          ],
+        },
+        rider: {
+          tip: 'Fast elite breaker! Deals -2 ❤️ on breach & shreds weak single-target mazes.',
+          bars: (hp, spd, inc) => [
+            ['Health', 72, 'A', `${hp} HP`, '#ef4444'],
+            ['Speed', 88, 'A', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Breach', 68, 'A', '-2 ❤️', '#f97316'],
+            ['Eco Value', 88, 'A', `+${inc}/5s`, '#eab308'],
+          ],
+        },
+        boss: {
+          tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & breaks late-game stalemates!',
+          bars: (hp, spd, inc) => [
+            ['Health', 100, 'S', `${hp} HP`, '#ef4444'],
+            ['Speed', 54, 'B', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Breach', 100, 'S', '-3 ❤️ BOSS', '#dc2626'],
+            ['Eco Value', 94, 'S', `+${inc}/5s`, '#eab308'],
+          ],
+        },
+      };
+
+      for (const def of ATTACKER_LIST) {
+        const p = unitProfiles[def.id];
+        const hp = Math.round(def.hp * tech.hpMult);
+        const spd = def.speed * tech.speedMult;
+        const inc = Math.round(def.incomeBonus * tech.incomeMult);
+        const card = document.createElement('div');
+        card.className = 'mw-unit-card';
+        card.innerHTML = `
+          <div class="mw-uc-head">
+            <canvas class="mw-uc-portrait" width="108" height="108"></canvas>
+            <div class="mw-uc-meta">
+              <div class="mw-uc-name-row">
+                <span class="mw-uc-name">${def.isBoss ? '👑 ' : ''}${def.name}</span>
+                <span class="mw-uc-cost-pill">💰 ${def.cost}g</span>
+              </div>
+              <div class="mw-uc-role">${def.subtitle}</div>
+              <div class="mw-uc-badges">
+                <span class="mw-mini-tag mw-mini-tag-green">+${inc}g / 5s Income</span>
+                <span class="mw-mini-tag ${def.lifeDamage >= 2 ? 'mw-mini-tag-red' : ''}">-${def.lifeDamage} ❤️ Breach</span>
+              </div>
+            </div>
+          </div>
+          <div class="mw-bars-grid">
+            ${p.bars(hp, spd, inc).map((b) => barHtml(...b)).join('')}
+          </div>
+          <div class="mw-uc-tip">💡 ${p.tip}</div>
+        `;
+        container.appendChild(card);
+        this.renderer.renderPortrait(card.querySelector('canvas'), 'attacker', def.id);
+      }
+
+      // Attack Tech Tier scaling summary card
+      const techCard = document.createElement('div');
+      techCard.className = 'mw-tech-card';
+      techCard.innerHTML = `
+        <div class="mw-tech-card-title">⬆ Attack Tech Upgrades (Button at Bottom-Left)</div>
+        <div class="mw-tech-tiers">
+          ${ATTACK_TECH_LEVELS.slice(1)
+            .map(
+              (t) =>
+                `<div class="mw-tech-chip"><b>T${t.level} (${t.upgradeCost}g):</b> ${t.hpMult}× HP • +${Math.round(
+                  (t.speedMult - 1) * 100
+                )}% Spd • ${t.incomeMult}× Inc</div>`
+            )
+            .join('')}
+        </div>
+      `;
+      container.appendChild(techCard);
+    }
   }
 
   startNewCampaign(startLevelIndex = 0) {
@@ -372,6 +594,7 @@ class MazeWarsApp {
 
   _hideAllOverlays() {
     this.el.titleOverlay.classList.add('mw-hidden');
+    this.el.infoOverlay.classList.add('mw-hidden');
     this.el.pauseOverlay.classList.add('mw-hidden');
     this.el.levelClearOverlay.classList.add('mw-hidden');
     this.el.victoryOverlay.classList.add('mw-hidden');
