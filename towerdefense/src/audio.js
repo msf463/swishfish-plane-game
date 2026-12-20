@@ -1,0 +1,163 @@
+// SwishFish Maze Wars — Zero-Dependency Web Audio API Procedural Sound Engine
+// Guaranteed zero missing MP3 errors; unlocks smoothly on first mobile tap.
+
+export class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.lastFireTime = 0;
+  }
+
+  unlock() {
+    if (this.muted) return;
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Audio unavailable in headless environment
+    }
+  }
+
+  setMuted(muted) {
+    this.muted = !!muted;
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (!this.muted) this.unlock();
+    return this.muted;
+  }
+
+  _tone(freqStart, freqEnd, duration, type = 'sine', gainPeak = 0.12, delay = 0) {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + Math.min(0.015, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  _noise(duration, gainPeak = 0.08, filterFreq = 1200, delay = 0) {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime + delay;
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
+    const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(filterFreq, now);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(gainPeak, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(now);
+  }
+
+  playPlace() {
+    this._tone(210, 420, 0.09, 'triangle', 0.14);
+    this._tone(480, 660, 0.08, 'sine', 0.09, 0.04);
+  }
+
+  playUpgrade() {
+    this._tone(440, 554, 0.09, 'triangle', 0.12, 0.0);
+    this._tone(554, 659, 0.09, 'triangle', 0.12, 0.06);
+    this._tone(659, 880, 0.16, 'sine', 0.14, 0.12);
+  }
+
+  playSell() {
+    this._tone(780, 1040, 0.07, 'sine', 0.1, 0);
+    this._tone(1040, 1320, 0.12, 'sine', 0.11, 0.06);
+  }
+
+  playInvalid() {
+    this._tone(175, 115, 0.12, 'sawtooth', 0.09, 0);
+    this._tone(135, 95, 0.12, 'sawtooth', 0.08, 0.08);
+  }
+
+  playSend() {
+    this._tone(320, 560, 0.08, 'sine', 0.08);
+    this._noise(0.07, 0.05, 1800);
+  }
+
+  playFire(towerType) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastFireTime < 0.045) return; // rate-limit sound spam during big battles
+    this.lastFireTime = now;
+
+    if (towerType === 'coral') {
+      this._tone(680, 440, 0.045, 'sine', 0.035);
+    } else if (towerType === 'storm') {
+      this._tone(340, 180, 0.09, 'triangle', 0.05);
+      this._noise(0.08, 0.045, 900);
+    } else if (towerType === 'rex') {
+      this._tone(190, 72, 0.14, 'sawtooth', 0.065);
+      this._noise(0.11, 0.055, 520);
+    }
+  }
+
+  playKill() {
+    this._tone(580, 920, 0.065, 'sine', 0.05);
+  }
+
+  playIncome() {
+    this._tone(523.25, 523.25, 0.09, 'sine', 0.08, 0);
+    this._tone(659.25, 659.25, 0.09, 'sine', 0.08, 0.06);
+    this._tone(783.99, 1046.5, 0.16, 'triangle', 0.09, 0.12);
+  }
+
+  playLifeLost(isHuman) {
+    if (isHuman) {
+      this._tone(220, 110, 0.24, 'sawtooth', 0.14, 0);
+      this._tone(165, 82, 0.28, 'sawtooth', 0.12, 0.1);
+    } else {
+      // Positive hit chime when opponent loses a life!
+      this._tone(520, 780, 0.11, 'triangle', 0.09, 0);
+    }
+  }
+
+  playLevelClear() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => this._tone(n, n, 0.18, 'triangle', 0.12, i * 0.09));
+  }
+
+  playVictory() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((n, i) => this._tone(n, n * 1.01, 0.24, 'triangle', 0.13, i * 0.1));
+  }
+
+  playDefeat() {
+    const notes = [330, 293.66, 261.63, 196];
+    notes.forEach((n, i) => this._tone(n, n * 0.96, 0.24, 'sawtooth', 0.09, i * 0.13));
+  }
+
+  playToggleView() {
+    this._tone(420, 620, 0.06, 'sine', 0.07);
+  }
+}

@@ -2,7 +2,7 @@
 // Enables full Airplane Mode gameplay (all art, islands, Outer Space, Christmas theme & iOS Range audio)
 // while keeping code/HTML Network-First so online users always receive updates immediately.
 
-const CACHE_VERSION = 'swishfish-offline-v22';
+const CACHE_VERSION = 'swishfish-offline-v23';
 
 // Core shell + JS/CSS + all active art & audio precached on install
 const CORE_PRECACHE = [
@@ -200,9 +200,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
-  // Never cache the Admin Portal or Story Studio — always hit live network
+  // Never cache the Admin Portal, Story Studio, or Tower Defense — always hit live network
   if (
     path.startsWith('/story') ||
+    path.startsWith('/towerdefense') ||
     path.endsWith('/admin.html') ||
     path.endsWith('/admin.js') ||
     path.endsWith('/admin.css')

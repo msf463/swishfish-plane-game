@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#082f49" />
+  <title>SwishFish Maze Wars — Competitive Tower Defense</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="mw-shell">
+    <div class="mw-stage" id="stage">
+
+      <!-- TOP BAR: Compact Status + Economy Ring + Live Opponent Mini-Map -->
+      <header class="mw-topbar">
+        <div class="mw-top-left">
+          <div class="mw-stat-row">
+            <span class="mw-pill mw-pill-life" id="humanLivesPill" title="Your Persistent Campaign Lives">
+              <span class="mw-ico">❤️</span>
+              <span id="humanLivesVal">20</span>
+            </span>
+            <span class="mw-pill mw-pill-level" id="levelPill">Lv 1/10</span>
+          </div>
+          <div class="mw-map-meta">
+            <span class="mw-map-name" id="mapNameLabel">Coral Shallows</span>
+            <span class="mw-path-chip" id="pathLenLabel">Path 18</span>
+          </div>
+        </div>
+
+        <div class="mw-top-center">
+          <div class="mw-gold-box" id="goldBox">
+            <span class="mw-ico">💰</span>
+            <span class="mw-gold-val" id="goldVal">150</span>
+          </div>
+          <div class="mw-income-box" id="incomeBox" title="Gold earned every 6 seconds">
+            <svg class="mw-ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle class="mw-ring-bg" cx="14" cy="14" r="11" />
+              <circle class="mw-ring-fg" id="incomeRingFg" cx="14" cy="14" r="11" />
+            </svg>
+            <div class="mw-income-text">
+              <span class="mw-income-val" id="incomeVal">+15</span>
+              <span class="mw-income-sub" id="incomeSecVal">6.0s</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mw-top-right">
+          <button class="mw-minimap-btn" id="miniMapToggleBtn" type="button" aria-label="Toggle Enemy Base View">
+            <canvas id="miniCanvas" width="54" height="74"></canvas>
+            <span class="mw-minimap-badge" id="miniMapBadge">👁️ AI</span>
+          </button>
+          <div class="mw-right-col">
+            <span class="mw-pill mw-pill-enemy" id="aiLivesPill" title="AI Opponent Lives">
+              <span class="mw-ico">💀</span>
+              <span id="aiLivesVal">20</span>
+            </span>
+            <div class="mw-micro-btns">
+              <button class="mw-icon-btn" id="btnMute" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
+              <button class="mw-icon-btn" id="btnPause" type="button" aria-label="Pause Game" title="Pause">⏸</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- SUB-STRIP: View Toggle Bar -->
+      <div class="mw-view-strip" id="viewStrip">
+        <button class="mw-view-toggle" id="viewToggleBtn" type="button">
+          <span id="viewToggleText">👁️ View Enemy Base</span>
+        </button>
+        <span class="mw-ai-eco-pill" id="aiEcoLabel">AI: +15/6s</span>
+      </div>
+
+      <!-- CENTER BOARD CANVAS STAGE -->
+      <main class="mw-board-wrap" id="boardWrap">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Enemy View Floating Return Pill -->
+        <button class="mw-enemy-banner mw-hidden" id="enemyBannerBtn" type="button">
+          👁️ WATCHING AI BASE &bull; Tap to Return to My Base
+        </button>
+
+        <!-- Toast Alert (e.g., Cannot Block Path!) -->
+        <div class="mw-toast mw-hidden" id="toastBanner" role="status" aria-live="polite"></div>
+
+        <!-- Contextual Tower Upgrade / Sell Bar -->
+        <div class="mw-tower-bar mw-hidden" id="towerContextBar">
+          <div class="mw-tb-info">
+            <div class="mw-tb-title-row">
+              <strong id="tbName">Cloud Shooter</strong>
+              <span class="mw-tb-lv" id="tbLevel">Lv.1</span>
+            </div>
+            <div class="mw-tb-stats" id="tbStats">DMG 12 &bull; RNG 2.8 &bull; 2.4/s</div>
+          </div>
+          <div class="mw-tb-actions">
+            <button class="mw-tb-btn mw-tb-upgrade" id="tbUpgradeBtn" type="button">
+              <span class="mw-tb-btn-main" id="tbUpgradeLabel">⬆ Lv.2</span>
+              <span class="mw-tb-btn-sub" id="tbUpgradeCost">35g</span>
+            </button>
+            <button class="mw-tb-btn mw-tb-sell" id="tbSellBtn" type="button">
+              <span class="mw-tb-btn-main">Sell</span>
+              <span class="mw-tb-btn-sub" id="tbSellRefund">+19g</span>
+            </button>
+            <button class="mw-tb-close" id="tbCloseBtn" type="button" aria-label="Close">✕</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- BOTTOM ACTION DOCK (Thumb Zone: Send Attackers + Build Defenders) -->
+      <footer class="mw-dock">
+        <!-- Row 1: Send Attackers (Always active, rapid multi-tap spamming!) -->
+        <div class="mw-dock-row mw-row-send">
+          <div class="mw-row-tag mw-tag-send">⚔️ SEND</div>
+          <div class="mw-btn-group">
+            <button class="mw-act-btn mw-send-btn" data-send="fry" id="sendFryBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-fry" aria-hidden="true"></span>
+                <span class="mw-btn-name">Scout Fry</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">20g</span>
+                <span class="mw-inc-badge">+3/6s</span>
+              </div>
+            </button>
+
+            <button class="mw-act-btn mw-send-btn" data-send="brute" id="sendBruteBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-brute" aria-hidden="true"></span>
+                <span class="mw-btn-name">Wishe Brute</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">55g</span>
+                <span class="mw-inc-badge">+7/6s</span>
+              </div>
+            </button>
+
+            <button class="mw-act-btn mw-send-btn" data-send="rider" id="sendRiderBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-rider" aria-hidden="true"></span>
+                <span class="mw-btn-name">Moa Dasher</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">120g</span>
+                <span class="mw-inc-badge">+15/6s</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Build Defenders (Select tower -> tap/drag grid to maze) -->
+        <div class="mw-dock-row mw-row-build">
+          <div class="mw-row-tag mw-tag-build">🛡️ BUILD</div>
+          <div class="mw-btn-group">
+            <button class="mw-act-btn mw-build-btn" data-build="coral" id="buildCoralBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-coral" aria-hidden="true"></span>
+                <span class="mw-btn-name">Cloud</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">25g</span>
+                <span class="mw-role-tag">Fast</span>
+              </div>
+            </button>
+
+            <button class="mw-act-btn mw-build-btn" data-build="storm" id="buildStormBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-storm" aria-hidden="true"></span>
+                <span class="mw-btn-name">Storm</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">60g</span>
+                <span class="mw-role-tag">Slow AoE</span>
+              </div>
+            </button>
+
+            <button class="mw-act-btn mw-build-btn" data-build="rex" id="buildRexBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-rex" aria-hidden="true"></span>
+                <span class="mw-btn-name">Rex</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">110g</span>
+                <span class="mw-role-tag">Sniper</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <!-- OVERLAY: TITLE / CAMPAIGN START -->
+      <section class="mw-overlay" id="titleOverlay">
+        <div class="mw-card mw-title-card">
+          <div class="mw-brand-wrap">
+            <img
+              src="../assets/art/swishfish-brand-logo.webp"
+              alt="SwishFish"
+              class="mw-brand-logo"
+              onerror="this.style.display='none'"
+            />
+            <h1 class="mw-game-title">MAZE WARS</h1>
+            <p class="mw-game-sub">Competitive 10-Level Swishfish Tower Defense</p>
+          </div>
+
+          <div class="mw-rules-box">
+            <div class="mw-rule"><span>🌀</span> <b>Open Mazing:</b> Place towers directly on the lagoon to wind enemies through long paths (never fully block!).</div>
+            <div class="mw-rule"><span>💰</span> <b>Eco vs. Defense:</b> Send attackers to permanently boost your <b>6-second Income</b> while draining the AI's 20 lives.</div>
+            <div class="mw-rule"><span>❤️</span> <b>20 Campaign Lives:</b> Your lives persist across all 10 symmetrical maps. Clear Level 10 to win!</div>
+          </div>
+
+          <button class="mw-primary-btn" id="startCampaignBtn" type="button">
+            ▶ Start 10-Level Campaign
+          </button>
+
+          <div class="mw-level-picker">
+            <div class="mw-lp-label">Or Jump to Map (20 Lives):</div>
+            <div class="mw-lp-grid" id="levelPickerGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: PAUSE -->
+      <section class="mw-overlay mw-hidden" id="pauseOverlay">
+        <div class="mw-card">
+          <h2 class="mw-ov-title">⏸ Game Paused</h2>
+          <p class="mw-ov-sub" id="pauseMapSummary">Level 1 — Coral Shallows</p>
+          <div class="mw-ov-actions">
+            <button class="mw-primary-btn" id="resumeBtn" type="button">▶ Resume</button>
+            <button class="mw-secondary-btn" id="restartCampaignFromPauseBtn" type="button">↻ Restart Campaign</button>
+            <button class="mw-secondary-btn" id="quitToTitleBtn" type="button">🏠 Title Screen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: LEVEL CLEAR TRANSITION -->
+      <section class="mw-overlay mw-hidden" id="levelClearOverlay">
+        <div class="mw-card mw-clear-card">
+          <div class="mw-badge-pill mw-badge-win">LEVEL CLEARED!</div>
+          <h2 class="mw-ov-title" id="clearTitle">Coral Shallows Conquered</h2>
+          <div class="mw-stats-grid">
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Campaign Lives</span>
+              <strong class="mw-st-val" id="clearLivesVal">❤️ 20</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Peak Income</span>
+              <strong class="mw-st-val" id="clearIncomeVal">+45/6s</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Enemies Defeated</span>
+              <strong class="mw-st-val" id="clearKillsVal">32</strong>
+            </div>
+          </div>
+          <div class="mw-next-preview">
+            <div class="mw-np-kicker" id="nextLevelKicker">UP NEXT &bull; LEVEL 2 / 10</div>
+            <div class="mw-np-name" id="nextLevelName">Sunlit Atoll</div>
+            <div class="mw-np-tag" id="nextLevelTag">Anchor your zig-zag walls to the coral outcroppings.</div>
+          </div>
+          <button class="mw-primary-btn" id="nextLevelBtn" type="button">
+            Continue to Level 2 →
+          </button>
+        </div>
+      </section>
+
+      <!-- OVERLAY: CAMPAIGN VICTORY -->
+      <section class="mw-overlay mw-hidden" id="victoryOverlay">
+        <div class="mw-card mw-victory-card">
+          <div class="mw-badge-pill mw-badge-gold">🏆 CAMPAIGN CHAMPION!</div>
+          <h2 class="mw-ov-title">All 10 Realms Conquered!</h2>
+          <p class="mw-ov-sub">You out-mazed & out-scaled Swishasaurus Rex's Caldera!</p>
+          <div class="mw-stats-grid">
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Lives Left</span>
+              <strong class="mw-st-val" id="winLivesVal">❤️ 14</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Total Kills</span>
+              <strong class="mw-st-val" id="winKillsVal">310</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Units Sent</span>
+              <strong class="mw-st-val" id="winSentVal">185</strong>
+            </div>
+          </div>
+          <button class="mw-primary-btn" id="playAgainWinBtn" type="button">▶ Play Campaign Again</button>
+        </div>
+      </section>
+
+      <!-- OVERLAY: DEFEAT -->
+      <section class="mw-overlay mw-hidden" id="defeatOverlay">
+        <div class="mw-card mw-defeat-card">
+          <div class="mw-badge-pill mw-badge-lose">DEFEAT</div>
+          <h2 class="mw-ov-title">Sanctuary Breached!</h2>
+          <p class="mw-ov-sub" id="defeatSummary">Fell on Level 4 — Wishe Lockgate</p>
+          <div class="mw-stats-grid">
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Level Reached</span>
+              <strong class="mw-st-val" id="defeatLevelVal">4 / 10</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Total Kills</span>
+              <strong class="mw-st-val" id="defeatKillsVal">112</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Units Sent</span>
+              <strong class="mw-st-val" id="defeatSentVal">74</strong>
+            </div>
+          </div>
+          <div class="mw-ov-actions">
+            <button class="mw-primary-btn" id="retryCampaignBtn" type="button">↻ Restart Campaign (Lv 1)</button>
+            <button class="mw-secondary-btn" id="backTitleDefeatBtn" type="button">🏠 Title Screen</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
