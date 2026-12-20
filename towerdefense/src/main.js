@@ -12,6 +12,8 @@ import {
   ATTACKERS,
   getTowerLevelStats,
   getTowerUpgradeCost,
+  getAttackTech,
+  getNextAttackTechCost,
 } from './constants.js';
 import { MAPS } from './maps.js';
 import { GameSimulation } from './simulation.js';
@@ -21,7 +23,7 @@ import { AssetManager } from './assets.js';
 import { GameRenderer } from './renderer.js';
 import { InputController } from './input.js';
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 11; // r = 11 in SVG viewBox 28x28
+const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
 
 class MazeWarsApp {
   constructor() {
@@ -33,7 +35,7 @@ class MazeWarsApp {
 
     this.uiState = {
       viewingEnemy: false,
-      selectedBuildType: 'coral', // Ready to maze immediately!
+      selectedBuildType: 'coral',
       selectedTowerId: null,
       hoverTile: null,
       hoverPreview: null,
@@ -63,6 +65,7 @@ class MazeWarsApp {
         toggleEnemyView: () => this.toggleEnemyView(),
         upgradeSelected: () => this.upgradeSelectedTower(),
         sellSelected: () => this.sellSelectedTower(),
+        upgradeAttackTech: () => this.upgradeAttackTech(),
       },
     });
 
@@ -74,7 +77,6 @@ class MazeWarsApp {
     this.syncSelectionUI();
     this.syncHud(true);
 
-    // Expose handle for debugging / automated inspection
     window.__SWISHFISH_MAZE_WARS__ = this;
 
     this.lastTime = performance.now();
@@ -117,17 +119,26 @@ class MazeWarsApp {
       tbCloseBtn: q('tbCloseBtn'),
       btnMute: q('btnMute'),
       btnPause: q('btnPause'),
+      attackTechBtn: q('attackTechBtn'),
+      attackTechLabel: q('attackTechLabel'),
+      attackTechCost: q('attackTechCost'),
+      incBadges: {
+        fry: q('incFryBadge'),
+        brute: q('incBruteBadge'),
+        rider: q('incRiderBadge'),
+        boss: q('incBossBadge'),
+      },
       sendButtons: {
         fry: q('sendFryBtn'),
         brute: q('sendBruteBtn'),
         rider: q('sendRiderBtn'),
+        boss: q('sendBossBtn'),
       },
       buildButtons: {
         coral: q('buildCoralBtn'),
         storm: q('buildStormBtn'),
         rex: q('buildRexBtn'),
       },
-      // Overlays
       titleOverlay: q('titleOverlay'),
       startCampaignBtn: q('startCampaignBtn'),
       levelPickerGrid: q('levelPickerGrid'),
@@ -177,6 +188,13 @@ class MazeWarsApp {
   }
 
   _bindDomEvents() {
+    // Attack Tech Tier Upgrade Button
+    this.el.attackTechBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.sound.unlock();
+      this.upgradeAttackTech();
+    });
+
     // Send attacker buttons (rapid tap + hold spam!)
     for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
       this.input.bindSendButton(btn, unitType);
@@ -205,21 +223,18 @@ class MazeWarsApp {
       this.syncSelectionUI();
     });
 
-    // Enemy base view toggles (mini-map, toggle button, floating banner)
     this.el.miniMapToggleBtn.addEventListener('click', () => this.toggleEnemyView());
     this.el.viewToggleBtn.addEventListener('click', () => this.toggleEnemyView());
     this.el.enemyBannerBtn.addEventListener('click', () => {
       if (this.uiState.viewingEnemy) this.toggleEnemyView();
     });
 
-    // Mute & Pause
     this.el.btnMute.addEventListener('click', () => {
       const muted = this.sound.toggleMute();
       this.el.btnMute.textContent = muted ? '🔇' : '🔊';
     });
     this.el.btnPause.addEventListener('click', () => this.togglePause());
 
-    // Overlays
     this.el.startCampaignBtn.addEventListener('click', () => {
       this.sound.unlock();
       this.startNewCampaign(0);
@@ -283,7 +298,6 @@ class MazeWarsApp {
 
   toggleBuildTool(towerType) {
     if (this.uiState.viewingEnemy) {
-      // Automatically switch back to My Base when tapping a Build Defender button!
       this.uiState.viewingEnemy = false;
     }
     this.uiState.selectedTowerId = null;
@@ -303,6 +317,18 @@ class MazeWarsApp {
     this.uiState.hoverPreview = null;
     this.syncSelectionUI();
     this.syncHud(true);
+  }
+
+  upgradeAttackTech() {
+    if (this.sim.phase !== PHASE.PLAYING || this.sim.paused) return;
+    const res = this.sim.dispatchCommand(0, { type: CMD.UPGRADE_ATTACK_TECH });
+    if (!res.ok) {
+      this.sound.playInvalid();
+      this.showToast(res.error || 'Cannot Upgrade Attackers!', 'error');
+    } else {
+      this.hudDirty = true;
+      this.showToast(`⚔️ Attackers Upgraded to Tier ${res.tier}! (+HP, +Speed, +Income)`, 'info');
+    }
   }
 
   upgradeSelectedTower() {
@@ -341,7 +367,7 @@ class MazeWarsApp {
     if (this.toastTimeout) clearTimeout(this.toastTimeout);
     this.toastTimeout = setTimeout(() => {
       el.classList.add('mw-hidden');
-    }, 1600);
+    }, 1800);
   }
 
   _hideAllOverlays() {
@@ -353,12 +379,10 @@ class MazeWarsApp {
   }
 
   syncSelectionUI() {
-    // Build button highlight
     for (const [type, btn] of Object.entries(this.el.buildButtons)) {
       btn.classList.toggle('mw-selected', !this.uiState.viewingEnemy && this.uiState.selectedBuildType === type);
     }
 
-    // Enemy view toggles & banners
     const enemy = this.uiState.viewingEnemy;
     this.el.viewToggleBtn.classList.toggle('mw-viewing-enemy', enemy);
     this.el.viewToggleText.textContent = enemy ? '🏠 Return to My Base' : '👁️ View Enemy Base';
@@ -366,7 +390,6 @@ class MazeWarsApp {
     this.el.miniMapBadge.textContent = enemy ? '🏠 ME' : '👁️ AI';
     this.el.enemyBannerBtn.classList.toggle('mw-hidden', !enemy);
 
-    // Contextual Tower Action Bar
     const tower = !enemy && this.uiState.selectedTowerId ? this.sim.getTowerById(0, this.uiState.selectedTowerId) : null;
     if (!tower) {
       this.el.towerContextBar.classList.add('mw-hidden');
@@ -405,7 +428,6 @@ class MazeWarsApp {
     const human = this.sim.boards[0];
     const ai = this.sim.boards[1];
 
-    // Smooth 6s Income Countdown Ring
     const frac = Math.min(1, this.sim.incomeTimer / INCOME_INTERVAL);
     const offset = RING_CIRCUMFERENCE * (1 - frac);
     this.el.incomeRingFg.style.strokeDasharray = `${RING_CIRCUMFERENCE.toFixed(2)}`;
@@ -426,17 +448,37 @@ class MazeWarsApp {
 
     this.el.goldVal.textContent = `${Math.floor(human.gold)}`;
     this.el.incomeVal.textContent = `+${human.income}`;
-    this.el.aiEcoLabel.textContent = `AI: +${ai.income}/6s`;
+    this.el.aiEcoLabel.textContent = `AI: +${ai.income} (T${ai.attackTech})`;
 
-    // Affordability visual states on dock buttons
+    // Attack Tech Tier button state + live income badges on Send buttons
+    const tech = getAttackTech(human.attackTech);
+    const nextTechCost = getNextAttackTechCost(human.attackTech);
+    if (nextTechCost === null) {
+      this.el.attackTechLabel.textContent = `★ T${human.attackTech}`;
+      this.el.attackTechCost.textContent = 'MAX';
+      this.el.attackTechBtn.disabled = true;
+      this.el.attackTechBtn.classList.remove('mw-tech-ready', 'mw-unaffordable');
+    } else {
+      const canBuyTech = human.gold >= nextTechCost;
+      this.el.attackTechLabel.textContent = `⬆ T${human.attackTech + 1}`;
+      this.el.attackTechCost.textContent = `${nextTechCost}g`;
+      this.el.attackTechBtn.disabled = false;
+      this.el.attackTechBtn.classList.toggle('mw-unaffordable', !canBuyTech);
+      this.el.attackTechBtn.classList.toggle('mw-tech-ready', canBuyTech);
+    }
+
     for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
-      btn.classList.toggle('mw-unaffordable', human.gold < ATTACKERS[unitType].cost);
+      const def = ATTACKERS[unitType];
+      btn.classList.toggle('mw-unaffordable', human.gold < def.cost);
+      if (this.el.incBadges[unitType]) {
+        const inc = Math.round(def.incomeBonus * tech.incomeMult);
+        this.el.incBadges[unitType].textContent = `+${inc}`;
+      }
     }
     for (const [towerType, btn] of Object.entries(this.el.buildButtons)) {
       btn.classList.toggle('mw-unaffordable', human.gold < TOWERS[towerType].cost);
     }
 
-    // Refresh upgrade button affordability if tower context bar is open
     if (this.uiState.selectedTowerId) {
       const tower = this.sim.getTowerById(0, this.uiState.selectedTowerId);
       if (tower) {
@@ -463,8 +505,22 @@ class MazeWarsApp {
           if (ev.playerId === 0) this.sound.playSell();
           this.hudDirty = true;
           break;
+        case 'attack_tech_upgraded':
+          if (ev.playerId === 0) this.sound.playTechUpgrade();
+          else this.showToast(`⚠️ AI upgraded attackers to Tier ${ev.tier}!`, 'error');
+          this.hudDirty = true;
+          break;
         case 'attacker_sent':
           if (ev.senderId === 0) this.sound.playSend();
+          this.hudDirty = true;
+          break;
+        case 'boss_sent':
+          this.sound.playBossSpawn();
+          if (ev.senderId === 0) {
+            this.showToast(`👑 King Titan Boss sent at AI! (-3 ❤️)`, 'info');
+          } else {
+            this.showToast(`⚠️ INCOMING KING TITAN BOSS! (-3 ❤️)`, 'error');
+          }
           this.hudDirty = true;
           break;
         case 'tower_fired':
@@ -490,7 +546,7 @@ class MazeWarsApp {
           void pill.offsetWidth;
           pill.classList.add('mw-pulse-hit');
           if (isHuman && this.uiState.viewingEnemy) {
-            this.showToast(`⚠️ Your base leaked! (${ev.livesLeft} lives left)`, 'error');
+            this.showToast(`⚠️ Your base leaked -${ev.dmgLives} ❤️! (${ev.livesLeft} left)`, 'error');
           }
           this.hudDirty = true;
           break;
@@ -516,7 +572,7 @@ class MazeWarsApp {
     const nextMap = MAPS[this.sim.levelIndex + 1];
     this.el.clearTitle.textContent = `${this.sim.map.name} Cleared!`;
     this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
-    this.el.clearIncomeVal.textContent = `+${human.income}/6s`;
+    this.el.clearIncomeVal.textContent = `+${human.income}/5s`;
     this.el.clearKillsVal.textContent = `${human.kills}`;
 
     if (nextMap) {

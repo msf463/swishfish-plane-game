@@ -109,42 +109,56 @@
         </div>
       </main>
 
-      <!-- BOTTOM ACTION DOCK (Thumb Zone: Send Attackers + Build Defenders) -->
+      <!-- BOTTOM ACTION DOCK (Thumb Zone: Attack Tier Up + 4 Send Attackers + 3 Build Defenders) -->
       <footer class="mw-dock">
-        <!-- Row 1: Send Attackers (Always active, rapid multi-tap spamming!) -->
+        <!-- Row 1: Upgrade Attackers + Send Attackers (4 buttons incl. King Titan Boss!) -->
         <div class="mw-dock-row mw-row-send">
-          <div class="mw-row-tag mw-tag-send">⚔️ SEND</div>
-          <div class="mw-btn-group">
+          <button class="mw-tech-btn" id="attackTechBtn" type="button" title="Upgrade all attackers (+75% HP, faster, more income)">
+            <span class="mw-tech-top" id="attackTechLabel">⬆ T2</span>
+            <span class="mw-tech-cost" id="attackTechCost">80g</span>
+          </button>
+          <div class="mw-btn-group mw-btn-group-4">
             <button class="mw-act-btn mw-send-btn" data-send="fry" id="sendFryBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-fry" aria-hidden="true"></span>
-                <span class="mw-btn-name">Scout Fry</span>
+                <span class="mw-btn-name">Fry</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">20g</span>
-                <span class="mw-inc-badge">+3/6s</span>
+                <span class="mw-inc-badge" id="incFryBadge">+4</span>
               </div>
             </button>
 
             <button class="mw-act-btn mw-send-btn" data-send="brute" id="sendBruteBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-brute" aria-hidden="true"></span>
-                <span class="mw-btn-name">Wishe Brute</span>
+                <span class="mw-btn-name">Brute</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">55g</span>
-                <span class="mw-inc-badge">+7/6s</span>
+                <span class="mw-inc-badge" id="incBruteBadge">+10</span>
               </div>
             </button>
 
             <button class="mw-act-btn mw-send-btn" data-send="rider" id="sendRiderBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-rider" aria-hidden="true"></span>
-                <span class="mw-btn-name">Moa Dasher</span>
+                <span class="mw-btn-name">Dasher</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">120g</span>
-                <span class="mw-inc-badge">+15/6s</span>
+                <span class="mw-inc-badge" id="incRiderBadge">+22</span>
+              </div>
+            </button>
+
+            <button class="mw-act-btn mw-send-btn mw-boss-btn" data-send="boss" id="sendBossBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-boss" aria-hidden="true"></span>
+                <span class="mw-btn-name">👑 Boss</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">220g</span>
+                <span class="mw-inc-badge" id="incBossBadge">+42</span>
               </div>
             </button>
           </div>
@@ -201,13 +215,13 @@
               onerror="this.style.display='none'"
             />
             <h1 class="mw-game-title">MAZE WARS</h1>
-            <p class="mw-game-sub">Competitive 10-Level Swishfish Tower Defense</p>
+            <p class="mw-game-sub">Fast 10-Level Cartoon SwishFish Tower Defense</p>
           </div>
 
           <div class="mw-rules-box">
-            <div class="mw-rule"><span>🌀</span> <b>Open Mazing:</b> Place towers directly on the lagoon to wind enemies through long paths (never fully block!).</div>
-            <div class="mw-rule"><span>💰</span> <b>Eco vs. Defense:</b> Send attackers to permanently boost your <b>6-second Income</b> while draining the AI's 20 lives.</div>
-            <div class="mw-rule"><span>❤️</span> <b>20 Campaign Lives:</b> Your lives persist across all 10 symmetrical maps. Clear Level 10 to win!</div>
+            <div class="mw-rule"><span>🌀</span> <b>Build Your Maze:</b> Place towers directly on the lagoon to wind enemies through a long gauntlet.</div>
+            <div class="mw-rule"><span>👑</span> <b>Upgrade &amp; Unleash Bosses:</b> Tap <b>⬆ T2–T5</b> to supercharge your attackers, boost <b>5s Income</b>, and send <b>King Titan Bosses (-3 ❤️)</b>!</div>
+            <div class="mw-rule"><span>❤️</span> <b>20 Campaign Lives:</b> Your lives persist across all 10 levels — crush the AI's 20 lives to advance!</div>
           </div>
 
           <button class="mw-primary-btn" id="startCampaignBtn" type="button">

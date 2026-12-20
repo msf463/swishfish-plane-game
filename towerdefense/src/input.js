@@ -110,12 +110,8 @@ export class InputController {
 
       this.isDraggingPreview = false;
       this.downTile = null;
-      if (e.pointerType !== 'mouse') {
-        this.uiState.hoverTile = null;
-        this.uiState.hoverPreview = null;
-      } else if (this.uiState.hoverTile && this.uiState.selectedBuildType) {
-        this._updateHoverPreview(this.uiState.hoverTile);
-      }
+      this.uiState.hoverTile = null;
+      this.uiState.hoverPreview = null;
     };
 
     canvas.addEventListener('pointerup', (e) => endDrag(e, false));
@@ -200,6 +196,8 @@ export class InputController {
       else if (e.key === 'q' || e.key === 'Q') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
       else if (e.key === 'w' || e.key === 'W') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'brute' });
       else if (e.key === 'e' || e.key === 'E') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'rider' });
+      else if (e.key === 'r' || e.key === 'R') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'boss' });
+      else if (e.key === 't' || e.key === 'T') this.callbacks.upgradeAttackTech();
       else if (e.key === 'Tab') {
         e.preventDefault();
         this.callbacks.toggleEnemyView();

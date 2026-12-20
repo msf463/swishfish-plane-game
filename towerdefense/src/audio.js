@@ -160,4 +160,16 @@ export class SoundEngine {
   playToggleView() {
     this._tone(420, 620, 0.06, 'sine', 0.07);
   }
+
+  playTechUpgrade() {
+    this._tone(392, 523.25, 0.1, 'triangle', 0.13, 0);
+    this._tone(523.25, 659.25, 0.1, 'triangle', 0.13, 0.07);
+    this._tone(659.25, 987.77, 0.2, 'sine', 0.15, 0.14);
+  }
+
+  playBossSpawn() {
+    this._tone(140, 92, 0.28, 'sawtooth', 0.14, 0);
+    this._tone(196, 130, 0.34, 'triangle', 0.13, 0.12);
+    this._noise(0.18, 0.07, 420, 0.05);
+  }
 }

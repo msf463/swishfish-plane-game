@@ -591,11 +591,66 @@ body {
   gap: 5px;
 }
 
+.mw-btn-group-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.mw-tech-btn {
+  flex: 0 0 54px;
+  min-height: 48px;
+  border-radius: 11px;
+  border: 2px solid #fde047;
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  color: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+  touch-action: manipulation;
+}
+
+.mw-tech-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.mw-tech-btn.mw-unaffordable,
+.mw-tech-btn:disabled {
+  opacity: 0.48;
+  border-color: rgba(254, 240, 138, 0.35);
+  box-shadow: none;
+}
+
+.mw-tech-btn.mw-tech-ready {
+  animation: mwTechGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes mwTechGlow {
+  0%, 100% { box-shadow: 0 0 6px rgba(250, 204, 21, 0.45); }
+  50% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.92); }
+}
+
+.mw-tech-top {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.mw-tech-cost {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fef08a;
+}
+
 .mw-act-btn {
   min-height: 48px;
-  padding: 5px 6px;
+  padding: 5px 5px;
   border-radius: 11px;
-  border: 1.8px solid rgba(255, 253, 240, 0.26);
+  border: 1.8px solid rgba(255, 253, 240, 0.28);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -605,29 +660,35 @@ body {
   text-align: left;
   transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease;
   touch-action: manipulation;
+  min-width: 0;
 }
 
 .mw-act-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .mw-act-btn.mw-unaffordable {
-  opacity: 0.48;
+  opacity: 0.46;
 }
 
 .mw-send-btn {
-  background: linear-gradient(180deg, rgba(154, 52, 18, 0.56), rgba(92, 28, 12, 0.72));
-  border-color: rgba(251, 146, 60, 0.48);
+  background: linear-gradient(180deg, rgba(180, 62, 18, 0.65), rgba(105, 32, 12, 0.8));
+  border-color: rgba(251, 146, 60, 0.55);
+}
+
+.mw-boss-btn {
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.78), rgba(127, 29, 29, 0.92));
+  border-color: #fde047;
 }
 
 .mw-send-btn:active {
   border-color: #fde047;
-  box-shadow: 0 0 12px rgba(251, 146, 60, 0.5);
+  box-shadow: 0 0 12px rgba(251, 146, 60, 0.55);
 }
 
 .mw-build-btn {
-  background: linear-gradient(180deg, rgba(14, 116, 144, 0.55), rgba(8, 56, 82, 0.78));
-  border-color: rgba(125, 211, 252, 0.42);
+  background: linear-gradient(180deg, rgba(14, 134, 164, 0.65), rgba(8, 66, 94, 0.84));
+  border-color: rgba(125, 211, 252, 0.48);
 }
 
 .mw-build-btn.mw-selected {
@@ -646,11 +707,12 @@ body {
 .mw-btn-top {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .mw-btn-name {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
@@ -661,20 +723,20 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 3px;
+  gap: 2px;
 }
 
 .mw-cost {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
   color: #fde047;
 }
 
 .mw-inc-badge {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 900;
   color: #bbf7d0;
-  background: rgba(21, 128, 61, 0.65);
+  background: rgba(21, 128, 61, 0.72);
   padding: 1px 4px;
   border-radius: 5px;
 }
@@ -683,23 +745,24 @@ body {
   font-size: 9px;
   font-weight: 800;
   color: #e0f2fe;
-  background: rgba(2, 132, 199, 0.45);
+  background: rgba(2, 132, 199, 0.48);
   padding: 1px 4px;
   border-radius: 5px;
 }
 
 /* Swishfish Crisp Miniature Emblem Dots inside Action Buttons */
 .mw-unit-ico {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   border: 1.5px solid #0f172a;
-  flex: 0 0 14px;
+  flex: 0 0 13px;
   display: inline-block;
 }
 .mw-ico-fry { background: radial-gradient(circle at 35% 35%, #cbd5e1, #475569); }
 .mw-ico-brute { background: radial-gradient(circle at 35% 35%, #fde047, #92400e); border-radius: 4px; }
 .mw-ico-rider { background: radial-gradient(circle at 35% 35%, #67e8f9, #0e7490); }
+.mw-ico-boss { background: radial-gradient(circle at 35% 35%, #fde047, #dc2626); border-radius: 4px; }
 .mw-ico-coral { background: radial-gradient(circle at 35% 35%, #fef9c3, #f59e0b); }
 .mw-ico-storm { background: radial-gradient(circle at 35% 35%, #e0e7ff, #6366f1); }
 .mw-ico-rex { background: radial-gradient(circle at 35% 35%, #fed7aa, #ea580c); }

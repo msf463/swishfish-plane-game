@@ -1,5 +1,5 @@
 // SwishFish Maze Wars — Deterministic 60Hz GameSimulation
-// Zero DOM / Canvas dependencies so logic can run in browser, headless Node tests, or future multiplayer server.
+// Supports Attack Tech Tiers (1-5), Mega Bosses (-3 lives), juicy cartoon particles, and multiplayer-ready commands.
 
 import {
   GRID_COLS,
@@ -19,6 +19,8 @@ import {
   ATTACKERS,
   getTowerLevelStats,
   getTowerUpgradeCost,
+  getAttackTech,
+  getNextAttackTechCost,
 } from './constants.js';
 import { MAPS } from './maps.js';
 import {
@@ -51,7 +53,7 @@ export class GameSimulation {
     this.nextEntityId = 1;
     this.rng = createRng(1337);
     this.commandLog = [];
-    this.events = []; // per-frame events consumed by audio/UI
+    this.events = [];
     this.humanCampaignLives = HUMAN_START_LIVES;
     this.totalKills = 0;
     this.totalSent = 0;
@@ -76,6 +78,7 @@ export class GameSimulation {
       lives,
       gold: startGold,
       income: baseIncome,
+      attackTech: 1,
       incomeTicks: 0,
       unitsSent: 0,
       kills: 0,
@@ -84,6 +87,7 @@ export class GameSimulation {
       attackers: [],
       projectiles: [],
       effects: [],
+      particles: [],
       popups: [],
       occupancy,
       flowField,
@@ -91,9 +95,10 @@ export class GameSimulation {
       pathLength: basePathLength,
       basePathLength,
       spawnCursor: 0,
-      sendCooldowns: { fry: 0, brute: 0, rider: 0 },
+      sendCooldowns: { fry: 0, brute: 0, rider: 0, boss: 0 },
       leakFlashTimer: 0,
       incomeFlashTimer: 0,
+      screenShake: 0,
     };
   }
 
@@ -150,6 +155,24 @@ export class GameSimulation {
     this.events.push({ type, tick: this.tick, ...payload });
   }
 
+  _spawnParticles(board, x, y, count, color, speedMin = 0.8, speedMax = 2.6, size = 0.1) {
+    if (board.particles.length > 90) return;
+    for (let i = 0; i < count; i++) {
+      const ang = this.rng() * Math.PI * 2;
+      const spd = speedMin + this.rng() * (speedMax - speedMin);
+      board.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.5,
+        color,
+        size: size * (0.7 + this.rng() * 0.6),
+        age: 0,
+        duration: 0.28 + this.rng() * 0.28,
+      });
+    }
+  }
+
   getTowerAt(playerId, col, row) {
     const board = this.boards[playerId];
     for (let i = 0; i < board.towers.length; i++) {
@@ -180,10 +203,6 @@ export class GameSimulation {
     );
   }
 
-  /**
-   * Multiplayer-ready discrete command dispatcher.
-   * All player and AI mutations flow through here.
-   */
   dispatchCommand(playerId, cmd) {
     if (this.phase !== PHASE.PLAYING) {
       return { ok: false, error: 'Game not active' };
@@ -205,6 +224,9 @@ export class GameSimulation {
       case CMD.SEND_ATTACKER:
         result = this._cmdSendAttacker(board, cmd.unitType);
         break;
+      case CMD.UPGRADE_ATTACK_TECH:
+        result = this._cmdUpgradeAttackTech(board);
+        break;
       default:
         result = { ok: false, error: `Unknown command: ${cmd.type}` };
     }
@@ -213,6 +235,35 @@ export class GameSimulation {
       this.commandLog.push({ tick: this.tick, playerId, ...cmd });
     }
     return result;
+  }
+
+  _cmdUpgradeAttackTech(board) {
+    const cost = getNextAttackTechCost(board.attackTech);
+    if (cost === null) return { ok: false, error: 'Attack Tier Maxed!' };
+    if (board.gold < cost) {
+      if (board.id === 0) {
+        this._emit('insufficient_gold', { playerId: board.id, reason: `Need ${cost}g for Tier ${board.attackTech + 1}!` });
+      }
+      return { ok: false, error: `Need ${cost}g!` };
+    }
+
+    board.gold -= cost;
+    board.attackTech += 1;
+    // Small bonus income bump for investing in attack tech
+    board.income += 5;
+
+    board.popups.push({
+      text: `⚔️ UNITS TIER ${board.attackTech}!`,
+      x: GRID_COLS / 2,
+      y: 2.2,
+      color: '#fb923c',
+      age: 0,
+      duration: 1.35,
+      scale: 1.25,
+      isIncome: true,
+    });
+    this._emit('attack_tech_upgraded', { playerId: board.id, tier: board.attackTech });
+    return { ok: true, tier: board.attackTech };
   }
 
   _cmdPlaceTower(board, towerType, col, row) {
@@ -257,6 +308,7 @@ export class GameSimulation {
       aimAngle: Math.PI / 2,
       recoil: 0,
       buildAnim: 1.0,
+      idlePhase: this.rng() * Math.PI * 2,
       totalDamage: 0,
       kills: 0,
     };
@@ -266,8 +318,6 @@ export class GameSimulation {
     board.flowField = check.flowField;
     board.previewPaths = check.previewPaths;
     board.pathLength = check.pathLength;
-
-    // Immediately re-evaluate attacker waypoints so units steer around new tower smoothly
     this._repathAttackers(board);
 
     board.effects.push({
@@ -276,9 +326,10 @@ export class GameSimulation {
       y: tower.y,
       color: def.accent,
       age: 0,
-      duration: 0.38,
-      radius: 0.72,
+      duration: 0.42,
+      radius: 0.78,
     });
+    this._spawnParticles(board, tower.x, tower.y, 7, def.accent, 0.9, 2.4, 0.1);
     board.popups.push({
       text: `-${def.cost}g`,
       x: tower.x,
@@ -317,17 +368,18 @@ export class GameSimulation {
       y: tower.y,
       color: '#facc15',
       age: 0,
-      duration: 0.5,
-      radius: 0.95,
+      duration: 0.52,
+      radius: 1.0,
     });
+    this._spawnParticles(board, tower.x, tower.y, 10, '#fde047', 1.2, 3.0, 0.11);
     board.popups.push({
-      text: `LV.${tower.level}!`,
+      text: `★ LV.${tower.level}!`,
       x: tower.x,
       y: tower.y - 0.4,
       color: '#fef08a',
       age: 0,
       duration: 0.95,
-      scale: 1.05,
+      scale: 1.1,
     });
 
     this._emit('tower_upgraded', {
@@ -350,7 +402,6 @@ export class GameSimulation {
     board.towers.splice(idx, 1);
     board.occupancy[idxOf(tower.col, tower.row)] = 0;
 
-    // Recompute flow field & smooth repath immediately
     board.flowField = computeFlowField(this.map.grid, board.occupancy);
     board.previewPaths = extractSpawnPreviewPaths(this.map.grid, board.flowField, this.map.spawnGroups);
     board.pathLength = getAveragePathLength(board.flowField, this.map.spawnTiles);
@@ -363,8 +414,9 @@ export class GameSimulation {
       color: '#fde047',
       age: 0,
       duration: 0.35,
-      radius: 0.65,
+      radius: 0.7,
     });
+    this._spawnParticles(board, tower.x, tower.y, 8, '#fde047', 1.0, 2.5, 0.1);
     board.popups.push({
       text: `+${refund}g`,
       x: tower.x,
@@ -372,7 +424,7 @@ export class GameSimulation {
       color: '#4ade80',
       age: 0,
       duration: 0.9,
-      scale: 1.0,
+      scale: 1.05,
     });
 
     this._emit('tower_sold', { playerId: board.id, towerId, refund, col: tower.col, row: tower.row });
@@ -393,20 +445,25 @@ export class GameSimulation {
       return { ok: false, error: `Need ${def.cost}g!` };
     }
 
+    const tech = getAttackTech(senderBoard.attackTech);
     const targetBoard = this.boards[1 - senderBoard.id];
     const spawns = this.map.spawnTiles;
     const spawnTile = spawns[targetBoard.spawnCursor % spawns.length];
     targetBoard.spawnCursor += 1;
 
+    const scaledIncome = Math.round(def.incomeBonus * tech.incomeMult);
+    const scaledHp = Math.round(def.hp * tech.hpMult);
+    const scaledSpeed = def.speed * tech.speedMult;
+
     senderBoard.gold -= def.cost;
-    senderBoard.income += def.incomeBonus;
+    senderBoard.income += scaledIncome;
     senderBoard.unitsSent += 1;
-    senderBoard.sendCooldowns[unitType] = SEND_COOLDOWN;
+    senderBoard.sendCooldowns[unitType] = def.isBoss ? 0.55 : SEND_COOLDOWN;
     if (senderBoard.id === 0) this.totalSent += 1;
 
-    const jitterX = (this.rng() - 0.5) * 0.24;
+    const jitterX = (this.rng() - 0.5) * 0.22;
     const startX = spawnTile.col + 0.5 + jitterX;
-    const startY = spawnTile.row + 0.22;
+    const startY = spawnTile.row + 0.24;
 
     const spIdx = idxOf(spawnTile.col, spawnTile.row);
     const nextC = targetBoard.flowField.nextCol[spIdx];
@@ -415,13 +472,16 @@ export class GameSimulation {
     const attacker = {
       id: this.nextEntityId++,
       type: unitType,
+      tier: senderBoard.attackTech,
+      isBoss: !!def.isBoss,
+      lifeDamage: def.lifeDamage || 1,
       x: startX,
       y: startY,
       vx: 0,
       vy: 1,
-      hp: def.hp,
-      maxHp: def.hp,
-      baseSpeed: def.speed,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      baseSpeed: scaledSpeed,
       radius: def.radius,
       bounty: def.bounty,
       slowTimer: 0,
@@ -434,20 +494,25 @@ export class GameSimulation {
 
     targetBoard.attackers.push(attacker);
     targetBoard.effects.push({
-      kind: 'spawn',
+      kind: def.isBoss ? 'boss_spawn' : 'spawn',
       x: startX,
       y: startY + 0.2,
       color: def.accent,
       age: 0,
-      duration: 0.35,
-      radius: 0.55,
+      duration: def.isBoss ? 0.65 : 0.35,
+      radius: def.isBoss ? 1.2 : 0.58,
     });
+    this._spawnParticles(targetBoard, startX, startY + 0.2, def.isBoss ? 14 : 5, def.accent, 0.8, 2.8, def.isBoss ? 0.14 : 0.08);
+    if (def.isBoss) {
+      targetBoard.screenShake = 0.32;
+    }
 
-    this._emit('attacker_sent', {
+    this._emit(def.isBoss ? 'boss_sent' : 'attacker_sent', {
       senderId: senderBoard.id,
       targetId: targetBoard.id,
       unitType,
-      incomeBonus: def.incomeBonus,
+      tier: senderBoard.attackTech,
+      incomeBonus: scaledIncome,
     });
     return { ok: true, attacker };
   }
@@ -460,7 +525,6 @@ export class GameSimulation {
       const ur = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(u.y)));
       const ui = idxOf(uc, ur);
 
-      // If current target tile is now occupied or no longer improves distance, switch smoothly to flow-field next tile
       const targetInvalid =
         !inBounds(u.targetCol, u.targetRow) ||
         board.occupancy[idxOf(u.targetCol, u.targetRow)] === 1 ||
@@ -478,9 +542,6 @@ export class GameSimulation {
     }
   }
 
-  /**
-   * Advances simulation by exactly one fixed tick (1/60s).
-   */
   step(dt = FIXED_DT) {
     if (this.phase !== PHASE.PLAYING || this.paused) return;
 
@@ -500,7 +561,7 @@ export class GameSimulation {
         b.popups.push({
           text: `+${b.income}g`,
           x: GRID_COLS / 2,
-          y: 1.5,
+          y: 1.35,
           color: '#fde047',
           age: 0,
           duration: 1.15,
@@ -539,14 +600,14 @@ export class GameSimulation {
   }
 
   _stepBoard(board, dt) {
-    // Cooldowns & HUD flashes
-    for (const key of ['fry', 'brute', 'rider']) {
+    for (const key of ['fry', 'brute', 'rider', 'boss']) {
       if (board.sendCooldowns[key] > 0) {
         board.sendCooldowns[key] = Math.max(0, board.sendCooldowns[key] - dt);
       }
     }
     if (board.leakFlashTimer > 0) board.leakFlashTimer = Math.max(0, board.leakFlashTimer - dt);
     if (board.incomeFlashTimer > 0) board.incomeFlashTimer = Math.max(0, board.incomeFlashTimer - dt);
+    if (board.screenShake > 0) board.screenShake = Math.max(0, board.screenShake - dt);
 
     // Move attackers along flow field
     const { dist, nextCol, nextRow } = board.flowField;
@@ -559,13 +620,12 @@ export class GameSimulation {
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
 
       const speed = u.baseSpeed * (1 - u.slowFactor);
-      u.animPhase += dt * (4.5 + speed * 2.2);
+      u.animPhase += dt * (5.2 + speed * 2.5);
 
       const uc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(u.x)));
       const ur = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(u.y)));
       const ui = idxOf(uc, ur);
 
-      // Goal tile check
       if (dist[ui] === 0) {
         const gx = uc + 0.5;
         const gy = GRID_ROWS - 0.15;
@@ -573,30 +633,32 @@ export class GameSimulation {
         const dy = gy - u.y;
         const len = Math.hypot(dx, dy);
         if (len <= speed * dt + 0.08 || u.y >= GRID_ROWS - 0.25) {
-          // Attacker crossed Goal Line!
           board.attackers.splice(i, 1);
-          board.lives = Math.max(0, board.lives - 1);
-          board.leaks += 1;
-          board.leakFlashTimer = 0.65;
+          const dmgLives = u.lifeDamage || 1;
+          board.lives = Math.max(0, board.lives - dmgLives);
+          board.leaks += dmgLives;
+          board.leakFlashTimer = 0.7;
+          board.screenShake = u.isBoss ? 0.4 : 0.2;
           board.effects.push({
             kind: 'leak',
             x: u.x,
             y: GRID_ROWS - 0.4,
             color: '#ef4444',
             age: 0,
-            duration: 0.55,
-            radius: 1.05,
+            duration: 0.6,
+            radius: u.isBoss ? 1.5 : 1.0,
           });
+          this._spawnParticles(board, u.x, GRID_ROWS - 0.5, u.isBoss ? 16 : 9, '#f87171', 1.2, 3.6, 0.12);
           board.popups.push({
-            text: '-1 LIFE',
-            x: Math.max(1.5, Math.min(GRID_COLS - 1.5, u.x)),
-            y: GRID_ROWS - 1.1,
+            text: `-${dmgLives} ❤️`,
+            x: Math.max(1.2, Math.min(GRID_COLS - 1.2, u.x)),
+            y: GRID_ROWS - 1.0,
             color: '#f87171',
             age: 0,
-            duration: 1.05,
-            scale: 1.15,
+            duration: 1.15,
+            scale: u.isBoss ? 1.4 : 1.15,
           });
-          this._emit('life_lost', { playerId: board.id, livesLeft: board.lives });
+          this._emit('life_lost', { playerId: board.id, livesLeft: board.lives, dmgLives });
           continue;
         }
         u.vx = dx / len;
@@ -606,7 +668,6 @@ export class GameSimulation {
         continue;
       }
 
-      // Ensure valid target tile from flow field
       if (!inBounds(u.targetCol, u.targetRow) || board.occupancy[idxOf(u.targetCol, u.targetRow)]) {
         if (nextCol[ui] >= 0) {
           u.targetCol = nextCol[ui];
@@ -637,9 +698,10 @@ export class GameSimulation {
       }
     }
 
-    // Step towers (cooldowns + target acquisition + firing)
+    // Step towers
     for (let i = 0; i < board.towers.length; i++) {
       const t = board.towers[i];
+      t.idlePhase = (t.idlePhase || 0) + dt * 3.8;
       if (t.buildAnim > 0) t.buildAnim = Math.max(0, t.buildAnim - dt * 3.5);
       if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 5.0);
       if (t.cooldown > 0) t.cooldown = Math.max(0, t.cooldown - dt);
@@ -649,7 +711,6 @@ export class GameSimulation {
       const stats = getTowerLevelStats(t.type, t.level);
       const rangeSq = stats.range * stats.range;
 
-      // Pick attacker in range with lowest flow-field distance to goal (closest to leaking)
       let bestTarget = null;
       let bestScore = Infinity;
 
@@ -677,13 +738,15 @@ export class GameSimulation {
         t.cooldown = 1 / stats.fireRate;
         t.recoil = 1.0;
 
+        const muzzleX = t.x + Math.cos(t.aimAngle) * 0.28;
+        const muzzleY = t.y + Math.sin(t.aimAngle) * 0.28;
         board.projectiles.push({
           id: this.nextEntityId++,
           towerId: t.id,
           towerType: t.type,
           level: t.level,
-          x: t.x + Math.cos(t.aimAngle) * 0.25,
-          y: t.y + Math.sin(t.aimAngle) * 0.25,
+          x: muzzleX,
+          y: muzzleY,
           targetId: bestTarget.id,
           targetX: bestTarget.x,
           targetY: bestTarget.y,
@@ -703,7 +766,6 @@ export class GameSimulation {
     // Step projectiles
     for (let i = board.projectiles.length - 1; i >= 0; i--) {
       const p = board.projectiles[i];
-      // Track live target if still alive
       let target = null;
       for (let j = 0; j < board.attackers.length; j++) {
         if (board.attackers[j].id === p.targetId) {
@@ -730,18 +792,22 @@ export class GameSimulation {
       }
     }
 
-    // Step visual effects & popups
+    // Step effects, particles, popups
     for (let i = board.effects.length - 1; i >= 0; i--) {
       board.effects[i].age += dt;
-      if (board.effects[i].age >= board.effects[i].duration) {
-        board.effects.splice(i, 1);
-      }
+      if (board.effects[i].age >= board.effects[i].duration) board.effects.splice(i, 1);
+    }
+    for (let i = board.particles.length - 1; i >= 0; i--) {
+      const pt = board.particles[i];
+      pt.age += dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 3.2 * dt; // bouncy cartoon gravity
+      if (pt.age >= pt.duration) board.particles.splice(i, 1);
     }
     for (let i = board.popups.length - 1; i >= 0; i--) {
       board.popups[i].age += dt;
-      if (board.popups[i].age >= board.popups[i].duration) {
-        board.popups.splice(i, 1);
-      }
+      if (board.popups[i].age >= board.popups[i].duration) board.popups.splice(i, 1);
     }
   }
 
@@ -749,7 +815,6 @@ export class GameSimulation {
     const tower = this.getTowerById(board.id, p.towerId);
 
     if (p.splashRadius > 0) {
-      // Storm Cloud AoE splash + slow
       const rSq = p.splashRadius * p.splashRadius;
       board.effects.push({
         kind: 'storm_splash',
@@ -760,6 +825,7 @@ export class GameSimulation {
         duration: 0.36,
         radius: p.splashRadius,
       });
+      this._spawnParticles(board, p.targetX, p.targetY, 6, '#bae6fd', 1.0, 2.8, 0.08);
 
       for (let j = board.attackers.length - 1; j >= 0; j--) {
         const u = board.attackers[j];
@@ -776,16 +842,19 @@ export class GameSimulation {
         y: directTarget.y,
         color: p.color,
         age: 0,
-        duration: p.towerType === 'rex' ? 0.32 : 0.2,
+        duration: p.towerType === 'rex' ? 0.34 : 0.2,
         radius: p.towerType === 'rex' ? 0.72 : 0.35,
       });
+      if (p.towerType === 'rex') {
+        this._spawnParticles(board, directTarget.x, directTarget.y, 7, '#fb923c', 1.1, 3.0, 0.1);
+      }
       this._damageAttacker(board, directTarget, p.damage, tower, 0, 0);
     }
   }
 
   _damageAttacker(board, attacker, amount, tower, slowFactor, slowDuration) {
     attacker.hp -= amount;
-    attacker.hitFlash = 0.12;
+    attacker.hitFlash = 0.13;
     if (tower) tower.totalDamage += amount;
 
     if (slowFactor > 0 && slowDuration > 0) {
@@ -793,24 +862,21 @@ export class GameSimulation {
       attacker.slowTimer = Math.max(attacker.slowTimer, slowDuration);
     }
 
-    // Crisp floating damage number (cap popup count to stay silky smooth at 60fps during massive swarms)
-    if (board.popups.length < 38) {
+    if (board.popups.length < 34) {
       board.popups.push({
         text: `-${Math.round(amount)}`,
-        x: attacker.x + (this.rng() - 0.5) * 0.25,
-        y: attacker.y - 0.25,
-        color: slowFactor > 0 ? '#bae6fd' : amount >= 60 ? '#fb923c' : '#ffffff',
+        x: attacker.x + (this.rng() - 0.5) * 0.22,
+        y: attacker.y - 0.26,
+        color: slowFactor > 0 ? '#bae6fd' : amount >= 50 ? '#fb923c' : '#ffffff',
         age: 0,
-        duration: 0.55,
-        scale: amount >= 60 ? 0.98 : 0.78,
+        duration: 0.52,
+        scale: amount >= 50 ? 1.0 : 0.8,
       });
     }
 
     if (attacker.hp <= 0) {
       const idx = board.attackers.indexOf(attacker);
-      if (idx !== -1) {
-        board.attackers.splice(idx, 1);
-      }
+      if (idx !== -1) board.attackers.splice(idx, 1);
       board.gold += attacker.bounty;
       board.kills += 1;
       if (board.id === 0) this.totalKills += 1;
@@ -822,9 +888,10 @@ export class GameSimulation {
         y: attacker.y,
         color: '#fde047',
         age: 0,
-        duration: 0.34,
-        radius: 0.55,
+        duration: 0.38,
+        radius: attacker.isBoss ? 1.15 : 0.6,
       });
+      this._spawnParticles(board, attacker.x, attacker.y, attacker.isBoss ? 16 : 7, '#fde047', 1.1, 3.2, 0.1);
       board.popups.push({
         text: `+${attacker.bounty}g`,
         x: attacker.x,
@@ -832,7 +899,7 @@ export class GameSimulation {
         color: '#fde047',
         age: 0,
         duration: 0.85,
-        scale: 0.95,
+        scale: attacker.isBoss ? 1.25 : 0.98,
       });
 
       this._emit('attacker_killed', {
