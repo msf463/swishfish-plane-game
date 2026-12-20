@@ -858,13 +858,13 @@ html.mw-standalone .mw-overlay {
 .mw-overlay {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(3, 18, 32, 0.78);
-  backdrop-filter: blur(5px);
+  background: rgba(3, 18, 32, 0.84);
+  touch-action: manipulation;
 }
 
 .mw-card {
@@ -1094,6 +1094,7 @@ html.mw-standalone .mw-overlay {
 
 /* ==================== FIELD GUIDE / INFO SCREEN ==================== */
 .mw-info-card {
+  position: relative;
   max-width: 390px;
   max-height: 92%;
   padding: 14px 13px;
@@ -1102,9 +1103,13 @@ html.mw-standalone .mw-overlay {
   gap: 10px;
   text-align: left;
   overflow: hidden;
+  touch-action: manipulation;
 }
 
 .mw-info-header {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1126,26 +1131,32 @@ html.mw-standalone .mw-overlay {
 }
 
 .mw-info-close {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  position: relative;
+  z-index: 6;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   border: 2px solid var(--ink);
   background: #f1f5f9;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 900;
   cursor: pointer;
   flex: 0 0 auto;
+  touch-action: manipulation;
 }
 
 .mw-info-tabs {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 
 .mw-tab-btn {
-  min-height: 40px;
+  min-height: 42px;
   border-radius: 11px;
   border: 2px solid #cbd5e1;
   background: #f1f5f9;
@@ -1153,6 +1164,7 @@ html.mw-standalone .mw-overlay {
   font-size: 13px;
   font-weight: 900;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .mw-tab-btn.mw-tab-active {
@@ -1163,9 +1175,13 @@ html.mw-standalone .mw-overlay {
 }
 
 .mw-info-scroll {
+  position: relative;
+  z-index: 1;
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1437,6 +1453,9 @@ html.mw-standalone .mw-overlay {
 }
 
 .mw-info-done-btn {
-  min-height: 44px;
+  position: relative;
+  z-index: 6;
+  min-height: 48px;
   flex: 0 0 auto;
+  touch-action: manipulation;
 }

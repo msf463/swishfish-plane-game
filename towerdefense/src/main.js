@@ -53,6 +53,7 @@ class MazeWarsApp {
     this.hudDirty = true;
     this.infoTab = 'towers';
     this.pausedByInfo = false;
+    this.infoClosedAt = 0;
 
     this._cacheDom();
     this.renderer = new GameRenderer(this.el.canvas, this.el.miniCanvas, this.assets);
@@ -271,8 +272,42 @@ class MazeWarsApp {
     });
     this.el.tabTowersBtn.addEventListener('click', () => this.renderInfoTab('towers'));
     this.el.tabAttackersBtn.addEventListener('click', () => this.renderInfoTab('attackers'));
-    this.el.closeInfoBtn.addEventListener('click', () => this.closeInfoGuide());
-    this.el.closeInfoDoneBtn.addEventListener('click', () => this.closeInfoGuide());
+
+    const bindFastClose = (el) => {
+      el.addEventListener(
+        'touchend',
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeInfoGuide();
+        },
+        { passive: false }
+      );
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeInfoGuide();
+      });
+    };
+    bindFastClose(this.el.closeInfoBtn);
+    bindFastClose(this.el.closeInfoDoneBtn);
+
+    // Also allow tapping the dark backdrop outside the card to close!
+    this.el.infoOverlay.addEventListener(
+      'touchend',
+      (e) => {
+        if (e.target === this.el.infoOverlay) {
+          e.preventDefault();
+          this.closeInfoGuide();
+        }
+      },
+      { passive: false }
+    );
+    this.el.infoOverlay.addEventListener('click', (e) => {
+      if (e.target === this.el.infoOverlay) {
+        this.closeInfoGuide();
+      }
+    });
 
     this.el.btnMute.addEventListener('click', () => {
       const muted = this.sound.toggleMute();
@@ -308,6 +343,7 @@ class MazeWarsApp {
   }
 
   openInfoGuide(tab = 'towers') {
+    if (performance.now() - this.infoClosedAt < 350) return;
     if (this.sim.phase === PHASE.PLAYING && !this.sim.paused) {
       this.sim.paused = true;
       this.pausedByInfo = true;
@@ -320,6 +356,8 @@ class MazeWarsApp {
   }
 
   closeInfoGuide() {
+    if (this.el.infoOverlay.classList.contains('mw-hidden')) return;
+    this.infoClosedAt = performance.now();
     this.el.infoOverlay.classList.add('mw-hidden');
     if (this.pausedByInfo && this.sim.phase === PHASE.PLAYING) {
       this.sim.paused = false;
