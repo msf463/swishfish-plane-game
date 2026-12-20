@@ -20,6 +20,33 @@ export class InputController {
 
     this._bindCanvas();
     this._bindKeyboard();
+
+    window.addEventListener('blur', () => this.resetPointerState());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.resetPointerState();
+    });
+  }
+
+  resetPointerState() {
+    if (this.activePointerId !== null) {
+      try {
+        if (this.canvas.hasPointerCapture && this.canvas.hasPointerCapture(this.activePointerId)) {
+          this.canvas.releasePointerCapture(this.activePointerId);
+        }
+      } catch {
+        // ignore if unsupported or already released
+      }
+    }
+    this.activePointerId = null;
+    this.isDraggingPreview = false;
+    this.downTile = null;
+    this.uiState.hoverTile = null;
+    this.uiState.hoverPreview = null;
+    if (this.repeatTimer) {
+      clearInterval(this.repeatTimer);
+      clearTimeout(this.repeatTimer);
+      this.repeatTimer = null;
+    }
   }
 
   _bindCanvas() {
@@ -30,11 +57,17 @@ export class InputController {
       this.sound.unlock();
       if (this.sim.phase !== PHASE.PLAYING || this.sim.paused) return;
 
+      // Clear any stale touch state left over from rotation or multi-touch
+      if (this.activePointerId !== null && this.activePointerId !== e.pointerId) {
+        this.resetPointerState();
+      }
+
       const tile = this.renderer.screenToGrid(e.clientX, e.clientY);
       if (!tile) return;
 
-      // If currently viewing Enemy Base, tapping canvas gently returns or shows tip
+      // If currently viewing Enemy Base, give clear feedback instead of failing silently
       if (this.uiState.viewingEnemy) {
+        this.callbacks.onToast("Watching Enemy Base — Tap 'Return to My Base' to build!", 'info');
         return;
       }
 
@@ -65,7 +98,7 @@ export class InputController {
         this._updateHoverPreview(tile);
         this.callbacks.onSelectionChange();
       } else {
-        // Tapping empty water when not building dismisses tower bar
+        // Tapping empty ground when not building dismisses tower bar
         if (this.uiState.selectedTowerId !== null) {
           this.uiState.selectedTowerId = null;
           this.callbacks.onSelectionChange();
@@ -99,23 +132,26 @@ export class InputController {
 
     const endDrag = (e, cancelled) => {
       if (this.activePointerId !== e.pointerId) return;
+      const wasDragging = this.isDraggingPreview;
+      const fallbackTile = this.uiState.hoverTile || this.downTile;
+
       this.activePointerId = null;
-
-      if (!cancelled && this.isDraggingPreview && this.uiState.selectedBuildType && !this.uiState.viewingEnemy) {
-        const tile = this.renderer.screenToGrid(e.clientX, e.clientY) || this.uiState.hoverTile || this.downTile;
-        if (tile) {
-          this._attemptPlace(tile.col, tile.row);
-        }
-      }
-
       this.isDraggingPreview = false;
       this.downTile = null;
       this.uiState.hoverTile = null;
       this.uiState.hoverPreview = null;
+
+      if (!cancelled && wasDragging && this.uiState.selectedBuildType && !this.uiState.viewingEnemy) {
+        const tile = this.renderer.screenToGrid(e.clientX, e.clientY) || fallbackTile;
+        if (tile) {
+          this._attemptPlace(tile.col, tile.row);
+        }
+      }
     };
 
     canvas.addEventListener('pointerup', (e) => endDrag(e, false));
     canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
+    canvas.addEventListener('lostpointercapture', (e) => endDrag(e, true));
     canvas.addEventListener('pointerleave', (e) => {
       if (e.pointerType === 'mouse' && !this.isDraggingPreview) {
         this.uiState.hoverTile = null;

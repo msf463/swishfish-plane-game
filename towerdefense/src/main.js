@@ -54,6 +54,7 @@ class MazeWarsApp {
     this.infoTab = 'towers';
     this.pausedByInfo = false;
     this.infoClosedAt = 0;
+    this.viewToggledAt = 0;
 
     this._cacheDom();
     this.renderer = new GameRenderer(this.el.canvas, this.el.miniCanvas, this.assets);
@@ -79,15 +80,22 @@ class MazeWarsApp {
 
     this._bindDomEvents();
     this._buildLevelPicker();
-    const syncSize = () => this.renderer.resize();
+    const syncSize = () => {
+      this.input.resetPointerState();
+      this.renderer.resize();
+    };
     syncSize();
     window.addEventListener('resize', syncSize);
-    window.addEventListener('orientationchange', () => setTimeout(syncSize, 120));
+    window.addEventListener('orientationchange', () => {
+      syncSize();
+      setTimeout(syncSize, 150);
+      setTimeout(syncSize, 400);
+    });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncSize);
     }
     if (typeof ResizeObserver !== 'undefined' && this.el.canvas.parentElement) {
-      new ResizeObserver(syncSize).observe(this.el.canvas.parentElement);
+      new ResizeObserver(() => this.renderer.resize()).observe(this.el.canvas.parentElement);
     }
 
     this.syncSelectionUI();
@@ -261,10 +269,18 @@ class MazeWarsApp {
       this.syncSelectionUI();
     });
 
-    this.el.viewToggleBtn.addEventListener('click', () => this.toggleEnemyView());
-    this.el.enemyBannerBtn.addEventListener('click', () => {
-      if (this.uiState.viewingEnemy) this.toggleEnemyView();
-    });
+    const bindViewToggle = (el, onlyWhenEnemy = false) => {
+      const handler = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (onlyWhenEnemy && !this.uiState.viewingEnemy) return;
+        this.toggleEnemyView();
+      };
+      el.addEventListener('touchend', handler, { passive: false });
+      el.addEventListener('click', handler);
+    };
+    bindViewToggle(this.el.viewToggleBtn, false);
+    bindViewToggle(this.el.enemyBannerBtn, true);
 
     this.el.openGuideFromTitleBtn.addEventListener('click', () => {
       this.sound.unlock();
@@ -344,6 +360,7 @@ class MazeWarsApp {
 
   openInfoGuide(tab = 'towers') {
     if (performance.now() - this.infoClosedAt < 350) return;
+    this.input.resetPointerState();
     if (this.sim.phase === PHASE.PLAYING && !this.sim.paused) {
       this.sim.paused = true;
       this.pausedByInfo = true;
@@ -659,6 +676,7 @@ class MazeWarsApp {
 
   togglePause(forceState) {
     if (this.sim.phase !== PHASE.PLAYING) return;
+    this.input.resetPointerState();
     this.sim.paused = typeof forceState === 'boolean' ? forceState : !this.sim.paused;
     if (this.sim.paused) {
       this.el.pauseMapSummary.textContent = `Level ${this.sim.map.level}/${TOTAL_LEVELS} — ${this.sim.map.name}`;
@@ -669,20 +687,32 @@ class MazeWarsApp {
   }
 
   toggleBuildTool(towerType) {
-    if (this.uiState.viewingEnemy) {
+    this.input.resetPointerState();
+    const wasViewingEnemy = this.uiState.viewingEnemy;
+    if (wasViewingEnemy) {
       this.uiState.viewingEnemy = false;
     }
     this.uiState.selectedTowerId = null;
-    this.uiState.selectedBuildType = this.uiState.selectedBuildType === towerType ? null : towerType;
+    // When returning from Enemy Base by tapping a Build button, ALWAYS select that tower (never toggle it off!)
+    this.uiState.selectedBuildType =
+      !wasViewingEnemy && this.uiState.selectedBuildType === towerType ? null : towerType;
     this.uiState.hoverTile = null;
     this.uiState.hoverPreview = null;
     this.syncSelectionUI();
+    if (wasViewingEnemy) {
+      this.syncHud(true);
+    }
   }
 
   toggleEnemyView() {
     if (this.sim.phase !== PHASE.PLAYING) return;
+    const now = performance.now();
+    if (now - this.viewToggledAt < 220) return;
+    this.viewToggledAt = now;
+
     this.sound.unlock();
     this.sound.playToggleView();
+    this.input.resetPointerState();
     this.uiState.viewingEnemy = !this.uiState.viewingEnemy;
     this.uiState.selectedTowerId = null;
     this.uiState.hoverTile = null;

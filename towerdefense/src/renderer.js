@@ -304,22 +304,38 @@ export class GameRenderer {
     }));
   }
 
+  _syncSizeIfNeeded() {
+    const parent = this.canvas.parentElement;
+    if (!parent) return;
+    const rect = parent.getBoundingClientRect();
+    const w = Math.max(80, Math.floor(rect.width));
+    const h = Math.max(80, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    if (w !== this.width || h !== this.height || dpr !== this.dpr) {
+      this.resize();
+    }
+  }
+
   resize() {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
-    const w = Math.max(200, Math.floor(rect.width));
-    const h = Math.max(200, Math.floor(rect.height));
+    const w = Math.max(80, Math.floor(rect.width));
+    const h = Math.max(80, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
     this.dpr = dpr;
     this.width = w;
     this.height = h;
 
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
+    // Only set backing-store pixel dimensions; CSS (position:absolute; inset:0; width:100%; height:100%)
+    // keeps display size locked to parent across portrait/landscape flips without blocking flex shrink.
+    const bw = Math.round(w * dpr);
+    const bh = Math.round(h * dpr);
+    if (this.canvas.width !== bw) this.canvas.width = bw;
+    if (this.canvas.height !== bh) this.canvas.height = bh;
+    this.canvas.style.width = '';
+    this.canvas.style.height = '';
 
     const padX = 8;
     const padY = 8;
@@ -338,6 +354,7 @@ export class GameRenderer {
   }
 
   screenToGrid(clientX, clientY) {
+    this._syncSizeIfNeeded();
     const rect = this.canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
@@ -402,6 +419,7 @@ export class GameRenderer {
   }
 
   render(sim, uiState, dt) {
+    this._syncSizeIfNeeded();
     this.time += dt;
     const ctx = this.ctx;
     ctx.save();
