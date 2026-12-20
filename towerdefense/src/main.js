@@ -241,7 +241,6 @@ class MazeWarsApp {
       this.syncSelectionUI();
     });
 
-    this.el.miniMapToggleBtn.addEventListener('click', () => this.toggleEnemyView());
     this.el.viewToggleBtn.addEventListener('click', () => this.toggleEnemyView());
     this.el.enemyBannerBtn.addEventListener('click', () => {
       if (this.uiState.viewingEnemy) this.toggleEnemyView();
@@ -617,8 +616,6 @@ class MazeWarsApp {
     const enemy = this.uiState.viewingEnemy;
     this.el.viewToggleBtn.classList.toggle('mw-viewing-enemy', enemy);
     this.el.viewToggleText.textContent = enemy ? '🏠 Return to My Base' : '👁️ View Enemy Base';
-    this.el.miniMapToggleBtn.classList.toggle('mw-active-enemy', enemy);
-    this.el.miniMapBadge.textContent = enemy ? '🏠 ME' : '👁️ AI';
     this.el.enemyBannerBtn.classList.toggle('mw-hidden', !enemy);
 
     const tower = !enemy && this.uiState.selectedTowerId ? this.sim.getTowerById(0, this.uiState.selectedTowerId) : null;
@@ -672,14 +669,9 @@ class MazeWarsApp {
     this.el.humanLivesVal.textContent = `${human.lives}`;
     this.el.aiLivesVal.textContent = `${ai.lives}`;
     this.el.levelPill.textContent = `Lv ${this.sim.map.level}/${TOTAL_LEVELS}`;
-    this.el.mapNameLabel.textContent = this.sim.map.name;
-
-    const viewedBoard = this.uiState.viewingEnemy ? ai : human;
-    this.el.pathLenLabel.textContent = `Path ${viewedBoard.pathLength}`;
 
     this.el.goldVal.textContent = `${Math.floor(human.gold)}`;
     this.el.incomeVal.textContent = `+${human.income}`;
-    this.el.aiEcoLabel.textContent = `AI: +${ai.income} (T${ai.attackTech})`;
 
     // Attack Tech Tier button state + live income badges on Send buttons
     const tech = getAttackTech(human.attackTech);

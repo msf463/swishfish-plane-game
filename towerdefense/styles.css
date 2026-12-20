@@ -117,10 +117,10 @@ html.mw-standalone .mw-stage {
 .mw-topbar {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 1.25fr 0.9fr auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 5px;
-  padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 5px;
+  gap: 6px;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 10px 5px;
   background: linear-gradient(180deg, #061e32 0%, rgba(10, 48, 74, 0.96) 100%);
   border-bottom: 1px solid rgba(255, 251, 235, 0.16);
   z-index: 10;
@@ -290,10 +290,11 @@ html.mw-standalone .mw-overlay {
   font-variant-numeric: tabular-nums;
 }
 
-/* Right: Live Mini-Map + AI Lives + Controls */
+/* Right: AI Lives + Controls */
 .mw-top-right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
 }
 

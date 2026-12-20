@@ -13,14 +13,14 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
   <div class="mw-shell">
     <div class="mw-stage" id="stage">
 
-      <!-- TOP BAR: Compact Status + Economy Ring + Live Opponent Mini-Map -->
+      <!-- TOP BAR: Clean Compact Status + Economy Ring + Controls -->
       <header class="mw-topbar">
         <div class="mw-top-left">
           <div class="mw-stat-row">
@@ -30,10 +30,6 @@
             </span>
             <span class="mw-pill mw-pill-level" id="levelPill">Lv 1/10</span>
           </div>
-          <div class="mw-map-meta">
-            <span class="mw-map-name" id="mapNameLabel">Crystal Cave</span>
-            <span class="mw-path-chip" id="pathLenLabel">Path 18</span>
-          </div>
         </div>
 
         <div class="mw-top-center">
@@ -41,23 +37,19 @@
             <span class="mw-ico">💰</span>
             <span class="mw-gold-val" id="goldVal">150</span>
           </div>
-          <div class="mw-income-box" id="incomeBox" title="Gold earned every 6 seconds">
+          <div class="mw-income-box" id="incomeBox" title="Gold earned every 5 seconds">
             <svg class="mw-ring" viewBox="0 0 28 28" aria-hidden="true">
               <circle class="mw-ring-bg" cx="14" cy="14" r="11" />
               <circle class="mw-ring-fg" id="incomeRingFg" cx="14" cy="14" r="11" />
             </svg>
             <div class="mw-income-text">
-              <span class="mw-income-val" id="incomeVal">+15</span>
-              <span class="mw-income-sub" id="incomeSecVal">6.0s</span>
+              <span class="mw-income-val" id="incomeVal">+20</span>
+              <span class="mw-income-sub" id="incomeSecVal">5.0s</span>
             </div>
           </div>
         </div>
 
         <div class="mw-top-right">
-          <button class="mw-minimap-btn" id="miniMapToggleBtn" type="button" aria-label="Toggle Enemy Base View">
-            <canvas id="miniCanvas" width="54" height="74"></canvas>
-            <span class="mw-minimap-badge" id="miniMapBadge">👁️ AI</span>
-          </button>
           <div class="mw-right-col">
             <span class="mw-pill mw-pill-enemy" id="aiLivesPill" title="AI Opponent Lives">
               <span class="mw-ico">💀</span>
@@ -72,12 +64,11 @@
         </div>
       </header>
 
-      <!-- SUB-STRIP: View Toggle Bar -->
+      <!-- SUB-STRIP: Clean Full-Width Enemy Base View Toggle -->
       <div class="mw-view-strip" id="viewStrip">
         <button class="mw-view-toggle" id="viewToggleBtn" type="button">
           <span id="viewToggleText">👁️ View Enemy Base</span>
         </button>
-        <span class="mw-ai-eco-pill" id="aiEcoLabel">AI: +15/6s</span>
       </div>
 
       <!-- CENTER BOARD CANVAS STAGE -->
