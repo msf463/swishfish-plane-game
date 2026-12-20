@@ -76,8 +76,16 @@ class MazeWarsApp {
 
     this._bindDomEvents();
     this._buildLevelPicker();
-    this.renderer.resize();
-    window.addEventListener('resize', () => this.renderer.resize());
+    const syncSize = () => this.renderer.resize();
+    syncSize();
+    window.addEventListener('resize', syncSize);
+    window.addEventListener('orientationchange', () => setTimeout(syncSize, 120));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncSize);
+    }
+    if (typeof ResizeObserver !== 'undefined' && this.el.canvas.parentElement) {
+      new ResizeObserver(syncSize).observe(this.el.canvas.parentElement);
+    }
 
     this.syncSelectionUI();
     this.syncHud(true);
