@@ -1,5 +1,6 @@
 // SwishFish Maze Wars — Deterministic 60Hz GameSimulation
-// Supports Attack Tech Tiers (1-5), Mega Bosses (-3 lives), juicy cartoon particles, and multiplayer-ready commands.
+// Supports individual per-unit upgrades (Lv.1-5), individual tower blueprint upgrades (Lv.1-3),
+// and interactive challenge tiles (Power Shrines, Speed Boost Pads, Healing Springs).
 
 import {
   GRID_COLS,
@@ -13,14 +14,21 @@ import {
   AI_START_LIVES,
   TOTAL_LEVELS,
   SEND_COOLDOWN,
+  TILE,
+  POWER_TILE_DMG_MULT,
+  POWER_TILE_RNG_MULT,
+  BOOST_TILE_SPEED_MULT,
+  HEAL_TILE_HP_RATE,
   CMD,
   PHASE,
   TOWERS,
   ATTACKERS,
   getTowerLevelStats,
   getTowerUpgradeCost,
-  getAttackTech,
-  getNextAttackTechCost,
+  getTowerBlueprintUpgradeCost,
+  getTowerDeployCost,
+  getUnitTier,
+  getUnitUpgradeCost,
 } from './constants.js';
 import { MAPS } from './maps.js';
 import {
@@ -78,7 +86,10 @@ export class GameSimulation {
       lives,
       gold: startGold,
       income: baseIncome,
-      attackTech: 1,
+      // Individual attacker levels (Lv.1..5)
+      unitLevels: { fry: 1, brute: 1, rider: 1, boss: 1 },
+      // Individual tower blueprint levels (Lv.1..3 — new towers default to this level; existing stay as-is!)
+      towerBlueprints: { coral: 1, storm: 1, rex: 1 },
       incomeTicks: 0,
       unitsSent: 0,
       kills: 0,
@@ -156,7 +167,7 @@ export class GameSimulation {
   }
 
   _spawnParticles(board, x, y, count, color, speedMin = 0.8, speedMax = 2.6, size = 0.1) {
-    if (board.particles.length > 90) return;
+    if (board.particles.length > 95) return;
     for (let i = 0; i < count; i++) {
       const ang = this.rng() * Math.PI * 2;
       const spd = speedMin + this.rng() * (speedMax - speedMin);
@@ -188,6 +199,17 @@ export class GameSimulation {
       if (board.towers[i].id === towerId) return board.towers[i];
     }
     return null;
+  }
+
+  getEffectiveTowerStats(tower) {
+    const base = getTowerLevelStats(tower.type, tower.level);
+    if (!base) return null;
+    if (!tower.empowered) return base;
+    return {
+      ...base,
+      damage: Math.round(base.damage * POWER_TILE_DMG_MULT),
+      range: base.range * POWER_TILE_RNG_MULT,
+    };
   }
 
   previewPlacement(playerId, col, row) {
@@ -224,8 +246,11 @@ export class GameSimulation {
       case CMD.SEND_ATTACKER:
         result = this._cmdSendAttacker(board, cmd.unitType);
         break;
-      case CMD.UPGRADE_ATTACK_TECH:
-        result = this._cmdUpgradeAttackTech(board);
+      case CMD.UPGRADE_UNIT_TYPE:
+        result = this._cmdUpgradeUnitType(board, cmd.unitType);
+        break;
+      case CMD.UPGRADE_TOWER_BLUEPRINT:
+        result = this._cmdUpgradeTowerBlueprint(board, cmd.towerType);
         break;
       default:
         result = { ok: false, error: `Unknown command: ${cmd.type}` };
@@ -237,33 +262,65 @@ export class GameSimulation {
     return result;
   }
 
-  _cmdUpgradeAttackTech(board) {
-    const cost = getNextAttackTechCost(board.attackTech);
-    if (cost === null) return { ok: false, error: 'Attack Tier Maxed!' };
+  _cmdUpgradeUnitType(board, unitType) {
+    const def = ATTACKERS[unitType];
+    if (!def) return { ok: false, error: 'Unknown attacker' };
+    const curLv = board.unitLevels[unitType] || 1;
+    const cost = getUnitUpgradeCost(unitType, curLv);
+    if (cost === null) return { ok: false, error: `${def.shortName} Maxed!` };
     if (board.gold < cost) {
       if (board.id === 0) {
-        this._emit('insufficient_gold', { playerId: board.id, reason: `Need ${cost}g for Tier ${board.attackTech + 1}!` });
+        this._emit('insufficient_gold', { playerId: board.id, reason: `Need ${cost}g to upgrade ${def.shortName}!` });
       }
       return { ok: false, error: `Need ${cost}g!` };
     }
 
     board.gold -= cost;
-    board.attackTech += 1;
-    // Small bonus income bump for investing in attack tech
-    board.income += 5;
+    board.unitLevels[unitType] = curLv + 1;
+    board.income += 4;
 
     board.popups.push({
-      text: `⚔️ UNITS TIER ${board.attackTech}!`,
+      text: `⚔️ ${def.shortName.toUpperCase()} LV.${curLv + 1}!`,
       x: GRID_COLS / 2,
-      y: 2.2,
+      y: 2.0,
       color: '#fb923c',
       age: 0,
-      duration: 1.35,
-      scale: 1.25,
+      duration: 1.3,
+      scale: 1.2,
       isIncome: true,
     });
-    this._emit('attack_tech_upgraded', { playerId: board.id, tier: board.attackTech });
-    return { ok: true, tier: board.attackTech };
+    this._emit('unit_type_upgraded', { playerId: board.id, unitType, level: curLv + 1 });
+    return { ok: true, unitType, level: curLv + 1 };
+  }
+
+  _cmdUpgradeTowerBlueprint(board, towerType) {
+    const def = TOWERS[towerType];
+    if (!def) return { ok: false, error: 'Unknown tower' };
+    const curBp = board.towerBlueprints[towerType] || 1;
+    const cost = getTowerBlueprintUpgradeCost(towerType, curBp);
+    if (cost === null) return { ok: false, error: `${def.shortName} Blueprint Maxed!` };
+    if (board.gold < cost) {
+      if (board.id === 0) {
+        this._emit('insufficient_gold', { playerId: board.id, reason: `Need ${cost}g for ${def.shortName} Lv.${curBp + 1}!` });
+      }
+      return { ok: false, error: `Need ${cost}g!` };
+    }
+
+    board.gold -= cost;
+    board.towerBlueprints[towerType] = curBp + 1;
+
+    board.popups.push({
+      text: `🛡️ NEW ${def.shortName.toUpperCase()}S = LV.${curBp + 1}!`,
+      x: GRID_COLS / 2,
+      y: 2.3,
+      color: '#fde047',
+      age: 0,
+      duration: 1.4,
+      scale: 1.15,
+      isIncome: true,
+    });
+    this._emit('tower_blueprint_upgraded', { playerId: board.id, towerType, level: curBp + 1 });
+    return { ok: true, towerType, level: curBp + 1 };
   }
 
   _cmdPlaceTower(board, towerType, col, row) {
@@ -286,15 +343,21 @@ export class GameSimulation {
       return { ok: false, error: check.reason };
     }
 
-    if (board.gold < def.cost) {
-      const reason = `Need ${def.cost}g!`;
+    // New towers automatically default to the player's upgraded blueprint level!
+    const bpLevel = board.towerBlueprints[towerType] || 1;
+    const deployCost = getTowerDeployCost(towerType, bpLevel);
+
+    if (board.gold < deployCost) {
+      const reason = `Need ${deployCost}g!`;
       if (board.id === 0) {
         this._emit('insufficient_gold', { playerId: board.id, col, row, reason });
       }
       return { ok: false, error: reason };
     }
 
-    board.gold -= def.cost;
+    const empowered = this.map.grid[row][col] === TILE.POWER;
+    board.gold -= deployCost;
+
     const tower = {
       id: this.nextEntityId++,
       type: towerType,
@@ -302,8 +365,9 @@ export class GameSimulation {
       row,
       x: col + 0.5,
       y: row + 0.5,
-      level: 1,
-      investedGold: def.cost,
+      level: bpLevel,
+      empowered,
+      investedGold: deployCost,
       cooldown: 0.08,
       aimAngle: Math.PI / 2,
       recoil: 0,
@@ -321,26 +385,26 @@ export class GameSimulation {
     this._repathAttackers(board);
 
     board.effects.push({
-      kind: 'build',
+      kind: empowered ? 'upgrade' : 'build',
       x: tower.x,
       y: tower.y,
-      color: def.accent,
+      color: empowered ? '#fde047' : def.accent,
       age: 0,
-      duration: 0.42,
-      radius: 0.78,
+      duration: 0.45,
+      radius: empowered ? 0.95 : 0.78,
     });
-    this._spawnParticles(board, tower.x, tower.y, 7, def.accent, 0.9, 2.4, 0.1);
+    this._spawnParticles(board, tower.x, tower.y, empowered ? 11 : 7, empowered ? '#fde047' : def.accent, 0.9, 2.6, 0.1);
     board.popups.push({
-      text: `-${def.cost}g`,
+      text: empowered ? `✨ +30% DMG!` : `-${deployCost}g`,
       x: tower.x,
-      y: tower.y - 0.3,
-      color: '#fde68a',
+      y: tower.y - 0.35,
+      color: empowered ? '#fef08a' : '#fde68a',
       age: 0,
-      duration: 0.75,
-      scale: 0.9,
+      duration: 0.85,
+      scale: empowered ? 1.05 : 0.9,
     });
 
-    this._emit('tower_placed', { playerId: board.id, towerId: tower.id, towerType, col, row });
+    this._emit('tower_placed', { playerId: board.id, towerId: tower.id, towerType, level: bpLevel, empowered, col, row });
     return { ok: true, tower };
   }
 
@@ -445,15 +509,16 @@ export class GameSimulation {
       return { ok: false, error: `Need ${def.cost}g!` };
     }
 
-    const tech = getAttackTech(senderBoard.attackTech);
+    const unitLevel = senderBoard.unitLevels[unitType] || 1;
+    const tier = getUnitTier(unitLevel);
     const targetBoard = this.boards[1 - senderBoard.id];
     const spawns = this.map.spawnTiles;
     const spawnTile = spawns[targetBoard.spawnCursor % spawns.length];
     targetBoard.spawnCursor += 1;
 
-    const scaledIncome = Math.round(def.incomeBonus * tech.incomeMult);
-    const scaledHp = Math.round(def.hp * tech.hpMult);
-    const scaledSpeed = def.speed * tech.speedMult;
+    const scaledIncome = Math.round(def.incomeBonus * tier.incomeMult);
+    const scaledHp = Math.round(def.hp * tier.hpMult);
+    const scaledSpeed = def.speed * tier.speedMult;
 
     senderBoard.gold -= def.cost;
     senderBoard.income += scaledIncome;
@@ -472,7 +537,7 @@ export class GameSimulation {
     const attacker = {
       id: this.nextEntityId++,
       type: unitType,
-      tier: senderBoard.attackTech,
+      tier: unitLevel,
       isBoss: !!def.isBoss,
       lifeDamage: def.lifeDamage || 1,
       x: startX,
@@ -486,6 +551,8 @@ export class GameSimulation {
       bounty: def.bounty,
       slowTimer: 0,
       slowFactor: 0,
+      boosted: false,
+      healing: false,
       hitFlash: 0,
       animPhase: this.rng() * Math.PI * 2,
       targetCol: nextC >= 0 ? nextC : spawnTile.col,
@@ -503,15 +570,13 @@ export class GameSimulation {
       radius: def.isBoss ? 1.2 : 0.58,
     });
     this._spawnParticles(targetBoard, startX, startY + 0.2, def.isBoss ? 14 : 5, def.accent, 0.8, 2.8, def.isBoss ? 0.14 : 0.08);
-    if (def.isBoss) {
-      targetBoard.screenShake = 0.32;
-    }
+    if (def.isBoss) targetBoard.screenShake = 0.32;
 
     this._emit(def.isBoss ? 'boss_sent' : 'attacker_sent', {
       senderId: senderBoard.id,
       targetId: targetBoard.id,
       unitType,
-      tier: senderBoard.attackTech,
+      tier: unitLevel,
       incomeBonus: scaledIncome,
     });
     return { ok: true, attacker };
@@ -609,7 +674,6 @@ export class GameSimulation {
     if (board.incomeFlashTimer > 0) board.incomeFlashTimer = Math.max(0, board.incomeFlashTimer - dt);
     if (board.screenShake > 0) board.screenShake = Math.max(0, board.screenShake - dt);
 
-    // Move attackers along flow field
     const { dist, nextCol, nextRow } = board.flowField;
     for (let i = board.attackers.length - 1; i >= 0; i--) {
       const u = board.attackers[i];
@@ -619,12 +683,23 @@ export class GameSimulation {
       }
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
 
-      const speed = u.baseSpeed * (1 - u.slowFactor);
-      u.animPhase += dt * (5.2 + speed * 2.5);
-
       const uc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(u.x)));
       const ur = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(u.y)));
       const ui = idxOf(uc, ur);
+      const tileUnder = this.map.grid[ur][uc];
+
+      // Interactive challenge tiles: Speed Boost & Healing Spring!
+      u.boosted = tileUnder === TILE.BOOST;
+      u.healing = tileUnder === TILE.HEAL;
+      if (u.healing && u.hp < u.maxHp) {
+        u.hp = Math.min(u.maxHp, u.hp + u.maxHp * HEAL_TILE_HP_RATE * dt);
+        if (this.tick % 20 === 0) {
+          this._spawnParticles(board, u.x, u.y - 0.1, 1, '#4ade80', 0.4, 1.0, 0.08);
+        }
+      }
+
+      const speed = u.baseSpeed * (1 - u.slowFactor) * (u.boosted ? BOOST_TILE_SPEED_MULT : 1.0);
+      u.animPhase += dt * (5.2 + speed * 2.5);
 
       if (dist[ui] === 0) {
         const gx = uc + 0.5;
@@ -698,7 +773,7 @@ export class GameSimulation {
       }
     }
 
-    // Step towers
+    // Step towers (respecting Power Shrine empowered bonus!)
     for (let i = 0; i < board.towers.length; i++) {
       const t = board.towers[i];
       t.idlePhase = (t.idlePhase || 0) + dt * 3.8;
@@ -708,7 +783,7 @@ export class GameSimulation {
 
       if (t.cooldown > 0 || board.attackers.length === 0) continue;
 
-      const stats = getTowerLevelStats(t.type, t.level);
+      const stats = this.getEffectiveTowerStats(t);
       const rangeSq = stats.range * stats.range;
 
       let bestTarget = null;
@@ -802,7 +877,7 @@ export class GameSimulation {
       pt.age += dt;
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vy += 3.2 * dt; // bouncy cartoon gravity
+      pt.vy += 3.2 * dt;
       if (pt.age >= pt.duration) board.particles.splice(i, 1);
     }
     for (let i = board.popups.length - 1; i >= 0; i--) {

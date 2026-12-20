@@ -12,11 +12,13 @@ import {
   TOWER_LIST,
   ATTACKERS,
   ATTACKER_LIST,
-  ATTACK_TECH_LEVELS,
+  UNIT_LEVEL_TIERS,
   getTowerLevelStats,
   getTowerUpgradeCost,
-  getAttackTech,
-  getNextAttackTechCost,
+  getTowerBlueprintUpgradeCost,
+  getTowerDeployCost,
+  getUnitTier,
+  getUnitUpgradeCost,
 } from './constants.js';
 import { MAPS } from './maps.js';
 import { GameSimulation } from './simulation.js';
@@ -70,7 +72,7 @@ class MazeWarsApp {
         toggleEnemyView: () => this.toggleEnemyView(),
         upgradeSelected: () => this.upgradeSelectedTower(),
         sellSelected: () => this.sellSelectedTower(),
-        upgradeAttackTech: () => this.upgradeAttackTech(),
+        openAttackerUpgrades: () => this.openInfoGuide('attackers'),
       },
     });
 
@@ -106,18 +108,13 @@ class MazeWarsApp {
       aiLivesPill: q('aiLivesPill'),
       aiLivesVal: q('aiLivesVal'),
       levelPill: q('levelPill'),
-      mapNameLabel: q('mapNameLabel'),
-      pathLenLabel: q('pathLenLabel'),
       goldBox: q('goldBox'),
       goldVal: q('goldVal'),
       incomeRingFg: q('incomeRingFg'),
       incomeVal: q('incomeVal'),
       incomeSecVal: q('incomeSecVal'),
-      miniMapToggleBtn: q('miniMapToggleBtn'),
-      miniMapBadge: q('miniMapBadge'),
       viewToggleBtn: q('viewToggleBtn'),
       viewToggleText: q('viewToggleText'),
-      aiEcoLabel: q('aiEcoLabel'),
       enemyBannerBtn: q('enemyBannerBtn'),
       toastBanner: q('toastBanner'),
       towerContextBar: q('towerContextBar'),
@@ -130,17 +127,33 @@ class MazeWarsApp {
       tbSellBtn: q('tbSellBtn'),
       tbSellRefund: q('tbSellRefund'),
       tbCloseBtn: q('tbCloseBtn'),
-      btnInfo: q('btnInfo'),
       btnMute: q('btnMute'),
       btnPause: q('btnPause'),
-      attackTechBtn: q('attackTechBtn'),
-      attackTechLabel: q('attackTechLabel'),
-      attackTechCost: q('attackTechCost'),
+      attackerStatsBtn: q('attackerStatsBtn'),
+      attackerUpgradeDot: q('attackerUpgradeDot'),
+      towerStatsBtn: q('towerStatsBtn'),
+      towerUpgradeDot: q('towerUpgradeDot'),
       incBadges: {
         fry: q('incFryBadge'),
         brute: q('incBruteBadge'),
         rider: q('incRiderBadge'),
         boss: q('incBossBadge'),
+      },
+      unitLvTags: {
+        fry: q('lvFryTag'),
+        brute: q('lvBruteTag'),
+        rider: q('lvRiderTag'),
+        boss: q('lvBossTag'),
+      },
+      towerLvTags: {
+        coral: q('lvCoralTag'),
+        storm: q('lvStormTag'),
+        rex: q('lvRexTag'),
+      },
+      towerCostVals: {
+        coral: q('costCoralVal'),
+        storm: q('costStormVal'),
+        rex: q('costRexVal'),
       },
       sendButtons: {
         fry: q('sendFryBtn'),
@@ -158,6 +171,9 @@ class MazeWarsApp {
       openGuideFromTitleBtn: q('openGuideFromTitleBtn'),
       levelPickerGrid: q('levelPickerGrid'),
       infoOverlay: q('infoOverlay'),
+      infoTitle: q('infoTitle'),
+      infoGoldPill: q('infoGoldPill'),
+      infoGoldVal: q('infoGoldVal'),
       infoSubLabel: q('infoSubLabel'),
       tabTowersBtn: q('tabTowersBtn'),
       tabAttackersBtn: q('tabAttackersBtn'),
@@ -210,10 +226,13 @@ class MazeWarsApp {
   }
 
   _bindDomEvents() {
-    this.el.attackTechBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    this.el.attackerStatsBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.upgradeAttackTech();
+      this.openInfoGuide('attackers');
+    });
+    this.el.towerStatsBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.openInfoGuide('towers');
     });
 
     for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
@@ -246,10 +265,6 @@ class MazeWarsApp {
       if (this.uiState.viewingEnemy) this.toggleEnemyView();
     });
 
-    this.el.btnInfo.addEventListener('click', () => {
-      this.sound.unlock();
-      this.openInfoGuide(this.infoTab);
-    });
     this.el.openGuideFromTitleBtn.addEventListener('click', () => {
       this.sound.unlock();
       this.openInfoGuide('towers');
@@ -284,7 +299,7 @@ class MazeWarsApp {
       this._hideAllOverlays();
       this.syncSelectionUI();
       this.syncHud(true);
-      this.showToast(`Level ${this.sim.map.level}: ${this.sim.map.name}`, 'info');
+      this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
     });
 
     this.el.playAgainWinBtn.addEventListener('click', () => this.startNewCampaign(0));
@@ -296,11 +311,11 @@ class MazeWarsApp {
     if (this.sim.phase === PHASE.PLAYING && !this.sim.paused) {
       this.sim.paused = true;
       this.pausedByInfo = true;
-    } else {
+    } else if (this.el.infoOverlay.classList.contains('mw-hidden')) {
       this.pausedByInfo = false;
     }
     this.el.closeInfoDoneBtn.textContent = this.sim.phase === PHASE.PLAYING ? '▶ Back to Battle' : '← Back to Title';
-    this.renderInfoTab(tab);
+    this.renderInfoTab(tab, false);
     this.el.infoOverlay.classList.remove('mw-hidden');
   }
 
@@ -312,17 +327,58 @@ class MazeWarsApp {
     this.pausedByInfo = false;
   }
 
-  renderInfoTab(tab) {
+  upgradeIndividualAttacker(unitType) {
+    if (this.sim.phase !== PHASE.PLAYING) return;
+    const res = this.sim.dispatchCommand(0, { type: CMD.UPGRADE_UNIT_TYPE, unitType });
+    if (!res.ok) {
+      this.sound.playInvalid();
+      this.showToast(res.error || 'Cannot Upgrade!', 'error');
+      return;
+    }
+    this._processEvents();
+    this.syncHud(true);
+    this.renderInfoTab('attackers', true);
+    const def = ATTACKERS[unitType];
+    this.showToast(`⚔️ ${def.name} upgraded to Lv.${res.level}! (+4g/5s)`, 'info');
+  }
+
+  upgradeTowerBlueprint(towerType) {
+    if (this.sim.phase !== PHASE.PLAYING) return;
+    const res = this.sim.dispatchCommand(0, { type: CMD.UPGRADE_TOWER_BLUEPRINT, towerType });
+    if (!res.ok) {
+      this.sound.playInvalid();
+      this.showToast(res.error || 'Cannot Upgrade Blueprint!', 'error');
+      return;
+    }
+    this._processEvents();
+    this.syncHud(true);
+    this.renderInfoTab('towers', true);
+    const def = TOWERS[towerType];
+    this.showToast(`🛡️ New ${def.shortName}s now auto-build at Lv.${res.level}!`, 'info');
+  }
+
+  renderInfoTab(tab, preserveScroll = false) {
     this.infoTab = tab;
     const isTowers = tab === 'towers';
+    const inGame = this.sim.phase === PHASE.PLAYING;
+    const human = this.sim.boards[0];
+    const prevScroll = preserveScroll ? this.el.infoListBody.scrollTop : 0;
+
     this.el.tabTowersBtn.classList.toggle('mw-tab-active', isTowers);
     this.el.tabAttackersBtn.classList.toggle('mw-tab-active', !isTowers);
     this.el.tabTowersBtn.setAttribute('aria-selected', String(isTowers));
     this.el.tabAttackersBtn.setAttribute('aria-selected', String(!isTowers));
 
+    this.el.infoTitle.textContent = isTowers ? '🛡️ Defenses & Blueprints' : '⚔️ Attackers & Upgrades';
+    if (inGame) {
+      this.el.infoGoldPill.classList.remove('mw-hidden');
+      this.el.infoGoldVal.textContent = `${Math.floor(human.gold)}`;
+    } else {
+      this.el.infoGoldPill.classList.add('mw-hidden');
+    }
+
     const container = this.el.infoListBody;
     container.innerHTML = '';
-    container.scrollTop = 0;
 
     const barHtml = (label, pct, rank, valText, color) => `
       <div class="mw-bar-row">
@@ -334,35 +390,38 @@ class MazeWarsApp {
     `;
 
     if (isTowers) {
-      this.el.infoSubLabel.textContent = 'Upgrade towers Lv.1 → Lv.3 • Sell anytime for 75% refund';
+      this.el.infoSubLabel.textContent = inGame
+        ? 'Upgrade a tower blueprint so ALL newly placed towers spawn upgraded! Existing stay as-is.'
+        : 'Upgrade blueprints so newly built towers auto-spawn at Lv.2–3!';
+
       const towerProfiles = {
         coral: {
-          tip: 'Best cheap maze builder! High fire rate shreds Scout Frys early.',
-          bars: [
-            ['Strength', 44, 'B', '9 → 30 dmg', '#f59e0b'],
-            ['Speed', 96, 'S', '2.2 → 3.0/s', '#22c55e'],
-            ['Range', 62, 'B', '2.5 → 3.1', '#38bdf8'],
-            ['Utility', 30, 'C', 'Single Hit', '#818cf8'],
+          tip: 'Best cheap maze builder! Rapid fire shreds Scout Frys early.',
+          bars: (st) => [
+            ['Strength', Math.min(100, Math.round((st.damage / 35) * 100)), st.level === 3 ? 'A' : 'B', `${st.damage} dmg`, '#f59e0b'],
+            ['Speed', 96, 'S', `${st.fireRate.toFixed(1)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), 'B', `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', 34, 'C', 'Single Hit', '#818cf8'],
           ],
           badges: ['Cheap Wall', 'Fast DPS'],
         },
         storm: {
           tip: 'Essential choke-point tower! Slows swarms & Bosses by 35% for 2s.',
-          bars: [
-            ['Strength', 56, 'B', '12 → 40 AoE', '#f59e0b'],
-            ['Speed', 55, 'B', '1.0 → 1.3/s', '#22c55e'],
-            ['Range', 54, 'B', '2.3 → 2.8', '#38bdf8'],
+          bars: (st) => [
+            ['Strength', Math.min(100, Math.round((st.damage / 45) * 100)), st.level === 3 ? 'A' : 'B', `${st.damage} AoE`, '#f59e0b'],
+            ['Speed', 58, 'B', `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), 'B', `${st.range.toFixed(1)}`, '#38bdf8'],
             ['Utility', 100, 'S', '35% Slow+AoE', '#818cf8'],
           ],
           badges: ['AoE Splash', '35% Slow (2s)'],
         },
         rex: {
           tip: 'Volcanic boss-killer! Massive range snipes Brutes & King Titans.',
-          bars: [
-            ['Strength', 100, 'S', '56 → 190', '#ef4444'],
-            ['Speed', 34, 'C', '0.55 → 0.76/s', '#22c55e'],
-            ['Range', 100, 'S', '3.8 → 4.7', '#38bdf8'],
-            ['Utility', 60, 'B', 'Boss Sniper', '#818cf8'],
+          bars: (st) => [
+            ['Strength', 100, 'S', `${st.damage} dmg`, '#ef4444'],
+            ['Speed', 36, 'C', `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', 100, 'S', `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', 64, 'B', 'Boss Sniper', '#818cf8'],
           ],
           badges: ['Longest Range', 'Armor Breaker'],
         },
@@ -370,7 +429,28 @@ class MazeWarsApp {
 
       for (const def of TOWER_LIST) {
         const p = towerProfiles[def.id];
-        const lv = def.levels;
+        const bpLv = inGame ? human.towerBlueprints[def.id] || 1 : 1;
+        const st = getTowerLevelStats(def.id, bpLv);
+        const deployCost = getTowerDeployCost(def.id, bpLv);
+        const bpCost = getTowerBlueprintUpgradeCost(def.id, bpLv);
+        const nextSt = bpCost !== null ? getTowerLevelStats(def.id, bpLv + 1) : null;
+        const nextDeploy = bpCost !== null ? getTowerDeployCost(def.id, bpLv + 1) : deployCost;
+        const canAfford = inGame && bpCost !== null && human.gold >= bpCost;
+
+        const upgradeBlock = inGame
+          ? bpCost === null
+            ? `<div class="mw-uc-upgrade-wrap">
+                <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ Blueprint MAXED — New ${def.shortName}s spawn Lv.3 (${deployCost}g)</button>
+              </div>`
+            : `<div class="mw-uc-upgrade-wrap">
+                <button class="mw-uc-upgrade-btn" data-bp-upgrade="${def.id}" type="button" ${canAfford ? '' : 'disabled'}>
+                  <span>⬆ New ${def.shortName}s → Lv.${bpLv + 1} (${nextSt.damage} dmg)</span>
+                  <span class="mw-uc-upgrade-cost">💰 ${bpCost}g</span>
+                </button>
+                <div class="mw-uc-upgrade-note">New ${def.shortName}s deploy at Lv.${bpLv + 1} (${nextDeploy}g). Existing towers stay Lv.${bpLv} until tapped.</div>
+              </div>`
+          : `<div class="mw-uc-upgrade-note">In battle: upgrade blueprint (Lv.2: ${def.levels[1].blueprintCost}g • Lv.3: ${def.levels[2].blueprintCost}g) so new builds auto-spawn upgraded!</div>`;
+
         const card = document.createElement('div');
         card.className = 'mw-unit-card';
         card.innerHTML = `
@@ -379,61 +459,70 @@ class MazeWarsApp {
             <div class="mw-uc-meta">
               <div class="mw-uc-name-row">
                 <span class="mw-uc-name">${def.name}</span>
-                <span class="mw-uc-cost-pill">💰 ${def.cost}g</span>
+                <span class="mw-uc-cost-pill">Lv.${bpLv}/3 • ${deployCost}g</span>
               </div>
               <div class="mw-uc-role">${def.subtitle}</div>
               <div class="mw-uc-badges">
                 ${p.badges.map((b) => `<span class="mw-mini-tag">${b}</span>`).join('')}
-                <span class="mw-mini-tag mw-mini-tag-green">Lv2: ${lv[1].upgradeCost}g • Lv3: ${lv[2].upgradeCost}g</span>
+                <span class="mw-mini-tag mw-mini-tag-green">✨ Shrine: +30% DMG</span>
               </div>
             </div>
           </div>
           <div class="mw-bars-grid">
-            ${p.bars.map((b) => barHtml(...b)).join('')}
+            ${p.bars(st).map((b) => barHtml(...b)).join('')}
           </div>
+          ${upgradeBlock}
           <div class="mw-uc-tip">💡 ${p.tip}</div>
         `;
         container.appendChild(card);
-        this.renderer.renderPortrait(card.querySelector('canvas'), 'tower', def.id);
+        this.renderer.renderPortrait(card.querySelector('canvas'), 'tower', def.id, bpLv);
+
+        const upBtn = card.querySelector(`[data-bp-upgrade="${def.id}"]`);
+        if (upBtn) {
+          upBtn.addEventListener('click', () => {
+            this.sound.unlock();
+            this.upgradeTowerBlueprint(def.id);
+          });
+        }
       }
     } else {
-      const curTier = this.sim.boards[0].attackTech || 1;
-      const tech = getAttackTech(curTier);
-      this.el.infoSubLabel.textContent = `Showing stats at your current Attack Tier ${curTier} (${tech.hpMult}× HP)`;
+      this.el.infoSubLabel.textContent = inGame
+        ? 'Upgrade each attacker individually (Lv.1 → Lv.5) for huge HP, Speed & +Income!'
+        : 'Upgrade each attacker individually from Lv.1 up to Lv.5 in battle!';
 
       const unitProfiles = {
         fry: {
-          tip: 'Fastest unit & highest income-per-gold! Spam early to snowball economy.',
+          tip: 'Fastest unit & highest income-per-gold! Upgrade early to overwhelm Cloud Shooters.',
           bars: (hp, spd, inc) => [
-            ['Health', 22, 'C', `${hp} HP`, '#ef4444'],
+            ['Health', Math.min(100, Math.round((hp / 540) * 100)), hp >= 180 ? 'A' : 'C', `${hp} HP`, '#ef4444'],
             ['Speed', 100, 'S', `${spd.toFixed(1)} t/s`, '#22c55e'],
             ['Breach', 34, 'C', '-1 ❤️', '#f97316'],
             ['Eco Value', 100, 'S', `+${inc}/5s`, '#eab308'],
           ],
         },
         brute: {
-          tip: 'Heavy armored tank! Send ahead of Frys to soak Rex sniper shots.',
+          tip: 'Heavy armored tank! Upgrades give a glowing miner headlamp & giant HP wall.',
           bars: (hp, spd, inc) => [
-            ['Health', 52, 'B', `${hp} HP`, '#ef4444'],
-            ['Speed', 42, 'C', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Health', Math.min(100, Math.round((hp / 1600) * 100)), hp >= 700 ? 'S' : 'B', `${hp} HP`, '#ef4444'],
+            ['Speed', 44, 'C', `${spd.toFixed(1)} t/s`, '#22c55e'],
             ['Breach', 34, 'C', '-1 ❤️', '#f97316'],
             ['Eco Value', 86, 'A', `+${inc}/5s`, '#eab308'],
           ],
         },
         rider: {
-          tip: 'Fast elite breaker! Deals -2 ❤️ on breach & shreds weak single-target mazes.',
+          tip: 'Bioluminescent elite breaker! Deals -2 ❤️ on breach & tears through weak mazes.',
           bars: (hp, spd, inc) => [
-            ['Health', 72, 'A', `${hp} HP`, '#ef4444'],
-            ['Speed', 88, 'A', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Health', Math.min(100, Math.round((hp / 2200) * 100)), hp >= 1400 ? 'S' : 'A', `${hp} HP`, '#ef4444'],
+            ['Speed', 90, 'A', `${spd.toFixed(1)} t/s`, '#22c55e'],
             ['Breach', 68, 'A', '-2 ❤️', '#f97316'],
             ['Eco Value', 88, 'A', `+${inc}/5s`, '#eab308'],
           ],
         },
         boss: {
-          tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & breaks late-game stalemates!',
+          tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & crushes late-game stalemates!',
           bars: (hp, spd, inc) => [
             ['Health', 100, 'S', `${hp} HP`, '#ef4444'],
-            ['Speed', 54, 'B', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Speed', 56, 'B', `${spd.toFixed(1)} t/s`, '#22c55e'],
             ['Breach', 100, 'S', '-3 ❤️ BOSS', '#dc2626'],
             ['Eco Value', 94, 'S', `+${inc}/5s`, '#eab308'],
           ],
@@ -442,9 +531,32 @@ class MazeWarsApp {
 
       for (const def of ATTACKER_LIST) {
         const p = unitProfiles[def.id];
-        const hp = Math.round(def.hp * tech.hpMult);
-        const spd = def.speed * tech.speedMult;
-        const inc = Math.round(def.incomeBonus * tech.incomeMult);
+        const unitLv = inGame ? human.unitLevels[def.id] || 1 : 1;
+        const tier = getUnitTier(unitLv);
+        const hp = Math.round(def.hp * tier.hpMult);
+        const spd = def.speed * tier.speedMult;
+        const inc = Math.round(def.incomeBonus * tier.incomeMult);
+
+        const upCost = getUnitUpgradeCost(def.id, unitLv);
+        const nextTier = upCost !== null ? getUnitTier(unitLv + 1) : null;
+        const nextHp = nextTier ? Math.round(def.hp * nextTier.hpMult) : hp;
+        const nextInc = nextTier ? Math.round(def.incomeBonus * nextTier.incomeMult) : inc;
+        const canAfford = inGame && upCost !== null && human.gold >= upCost;
+
+        const upgradeBlock = inGame
+          ? upCost === null
+            ? `<div class="mw-uc-upgrade-wrap">
+                <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ ${def.shortName} MAXED (Lv.${UNIT_LEVEL_TIERS.length})</button>
+              </div>`
+            : `<div class="mw-uc-upgrade-wrap">
+                <button class="mw-uc-upgrade-btn" data-unit-upgrade="${def.id}" type="button" ${canAfford ? '' : 'disabled'}>
+                  <span>⬆ Upgrade ${def.shortName} → Lv.${unitLv + 1} (${nextHp} HP)</span>
+                  <span class="mw-uc-upgrade-cost">💰 ${upCost}g</span>
+                </button>
+                <div class="mw-uc-upgrade-note">Next Lv.${unitLv + 1}: ${hp}→${nextHp} HP • +${nextInc}g/send • Instant +4g/5s bonus!</div>
+              </div>`
+          : `<div class="mw-uc-upgrade-note">In battle: upgrade ${def.shortName} individually from Lv.1 → Lv.5 (starts at ${getUnitUpgradeCost(def.id, 1)}g).</div>`;
+
         const card = document.createElement('div');
         card.className = 'mw-unit-card';
         card.innerHTML = `
@@ -453,7 +565,7 @@ class MazeWarsApp {
             <div class="mw-uc-meta">
               <div class="mw-uc-name-row">
                 <span class="mw-uc-name">${def.isBoss ? '👑 ' : ''}${def.name}</span>
-                <span class="mw-uc-cost-pill">💰 ${def.cost}g</span>
+                <span class="mw-uc-cost-pill">Lv.${unitLv}/5 • ${def.cost}g</span>
               </div>
               <div class="mw-uc-role">${def.subtitle}</div>
               <div class="mw-uc-badges">
@@ -465,30 +577,23 @@ class MazeWarsApp {
           <div class="mw-bars-grid">
             ${p.bars(hp, spd, inc).map((b) => barHtml(...b)).join('')}
           </div>
+          ${upgradeBlock}
           <div class="mw-uc-tip">💡 ${p.tip}</div>
         `;
         container.appendChild(card);
-        this.renderer.renderPortrait(card.querySelector('canvas'), 'attacker', def.id);
-      }
+        this.renderer.renderPortrait(card.querySelector('canvas'), 'attacker', def.id, unitLv);
 
-      // Attack Tech Tier scaling summary card
-      const techCard = document.createElement('div');
-      techCard.className = 'mw-tech-card';
-      techCard.innerHTML = `
-        <div class="mw-tech-card-title">⬆ Attack Tech Upgrades (Button at Bottom-Left)</div>
-        <div class="mw-tech-tiers">
-          ${ATTACK_TECH_LEVELS.slice(1)
-            .map(
-              (t) =>
-                `<div class="mw-tech-chip"><b>T${t.level} (${t.upgradeCost}g):</b> ${t.hpMult}× HP • +${Math.round(
-                  (t.speedMult - 1) * 100
-                )}% Spd • ${t.incomeMult}× Inc</div>`
-            )
-            .join('')}
-        </div>
-      `;
-      container.appendChild(techCard);
+        const upBtn = card.querySelector(`[data-unit-upgrade="${def.id}"]`);
+        if (upBtn) {
+          upBtn.addEventListener('click', () => {
+            this.sound.unlock();
+            this.upgradeIndividualAttacker(def.id);
+          });
+        }
+      }
     }
+
+    container.scrollTop = prevScroll;
   }
 
   startNewCampaign(startLevelIndex = 0) {
@@ -504,7 +609,7 @@ class MazeWarsApp {
     this._hideAllOverlays();
     this.syncSelectionUI();
     this.syncHud(true);
-    this.showToast(`Level ${this.sim.map.level}: ${this.sim.map.name}`, 'info');
+    this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
   }
 
   showTitle() {
@@ -548,18 +653,6 @@ class MazeWarsApp {
     this.syncHud(true);
   }
 
-  upgradeAttackTech() {
-    if (this.sim.phase !== PHASE.PLAYING || this.sim.paused) return;
-    const res = this.sim.dispatchCommand(0, { type: CMD.UPGRADE_ATTACK_TECH });
-    if (!res.ok) {
-      this.sound.playInvalid();
-      this.showToast(res.error || 'Cannot Upgrade Attackers!', 'error');
-    } else {
-      this.hudDirty = true;
-      this.showToast(`⚔️ Attackers Upgraded to Tier ${res.tier}! (+HP, +Speed, +Income)`, 'info');
-    }
-  }
-
   upgradeSelectedTower() {
     if (!this.uiState.selectedTowerId) return;
     const res = this.sim.dispatchCommand(0, {
@@ -588,7 +681,7 @@ class MazeWarsApp {
     }
   }
 
-  showToast(message, kind = 'error') {
+  showToast(message, kind = 'error', durationMs = 1900) {
     const el = this.el.toastBanner;
     el.textContent = message;
     el.classList.remove('mw-hidden', 'mw-toast-info');
@@ -596,7 +689,7 @@ class MazeWarsApp {
     if (this.toastTimeout) clearTimeout(this.toastTimeout);
     this.toastTimeout = setTimeout(() => {
       el.classList.add('mw-hidden');
-    }, 1800);
+    }, durationMs);
   }
 
   _hideAllOverlays() {
@@ -625,16 +718,17 @@ class MazeWarsApp {
     }
 
     const def = TOWERS[tower.type];
-    const st = getTowerLevelStats(tower.type, tower.level);
+    const st = this.sim.getEffectiveTowerStats(tower);
     const upCost = getTowerUpgradeCost(tower.type, tower.level);
     const refund = Math.round(tower.investedGold * SELL_REFUND_RATE);
     const humanGold = this.sim.boards[0].gold;
 
-    this.el.tbName.textContent = def.name;
+    this.el.tbName.textContent = tower.empowered ? `✨ ${def.name}` : def.name;
     this.el.tbLevel.textContent = `Lv.${tower.level}/3`;
 
     let statStr = `DMG ${st.damage} • RNG ${st.range.toFixed(1)} • ${st.fireRate.toFixed(1)}/s`;
-    if (def.slowFactor > 0) statStr += ` • 35% Slow`;
+    if (tower.empowered) statStr += ' • Shrine +30%';
+    else if (def.slowFactor > 0) statStr += ' • 35% Slow';
     this.el.tbStats.textContent = statStr;
 
     if (upCost === null) {
@@ -642,8 +736,9 @@ class MazeWarsApp {
       this.el.tbUpgradeCost.textContent = 'Lv.3';
       this.el.tbUpgradeBtn.disabled = true;
     } else {
-      const nextSt = getTowerLevelStats(tower.type, tower.level + 1);
-      this.el.tbUpgradeLabel.textContent = `⬆ Lv.${tower.level + 1} (${nextSt.damage})`;
+      const nextBase = getTowerLevelStats(tower.type, tower.level + 1);
+      const nextDmg = tower.empowered ? Math.round(nextBase.damage * 1.3) : nextBase.damage;
+      this.el.tbUpgradeLabel.textContent = `⬆ Lv.${tower.level + 1} (${nextDmg})`;
       this.el.tbUpgradeCost.textContent = `${upCost}g`;
       this.el.tbUpgradeBtn.disabled = humanGold < upCost;
     }
@@ -673,34 +768,57 @@ class MazeWarsApp {
     this.el.goldVal.textContent = `${Math.floor(human.gold)}`;
     this.el.incomeVal.textContent = `+${human.income}`;
 
-    // Attack Tech Tier button state + live income badges on Send buttons
-    const tech = getAttackTech(human.attackTech);
-    const nextTechCost = getNextAttackTechCost(human.attackTech);
-    if (nextTechCost === null) {
-      this.el.attackTechLabel.textContent = `★ T${human.attackTech}`;
-      this.el.attackTechCost.textContent = 'MAX';
-      this.el.attackTechBtn.disabled = true;
-      this.el.attackTechBtn.classList.remove('mw-tech-ready', 'mw-unaffordable');
-    } else {
-      const canBuyTech = human.gold >= nextTechCost;
-      this.el.attackTechLabel.textContent = `⬆ T${human.attackTech + 1}`;
-      this.el.attackTechCost.textContent = `${nextTechCost}g`;
-      this.el.attackTechBtn.disabled = false;
-      this.el.attackTechBtn.classList.toggle('mw-unaffordable', !canBuyTech);
-      this.el.attackTechBtn.classList.toggle('mw-tech-ready', canBuyTech);
-    }
-
+    // Individual Attacker dock buttons + affordability dot on Attacker Stats/Upgrade button
+    let anyUnitUpgradeReady = false;
     for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
       const def = ATTACKERS[unitType];
+      const uLv = human.unitLevels[unitType] || 1;
+      const tier = getUnitTier(uLv);
+      const upCost = getUnitUpgradeCost(unitType, uLv);
+      if (upCost !== null && human.gold >= upCost) anyUnitUpgradeReady = true;
+
       btn.classList.toggle('mw-unaffordable', human.gold < def.cost);
       if (this.el.incBadges[unitType]) {
-        const inc = Math.round(def.incomeBonus * tech.incomeMult);
+        const inc = Math.round(def.incomeBonus * tier.incomeMult);
         this.el.incBadges[unitType].textContent = `+${inc}`;
       }
+      const lvTag = this.el.unitLvTags[unitType];
+      if (lvTag) {
+        if (uLv > 1) {
+          lvTag.textContent = `L${uLv}`;
+          lvTag.classList.remove('mw-hidden');
+        } else {
+          lvTag.classList.add('mw-hidden');
+        }
+      }
     }
+    this.el.attackerUpgradeDot.classList.toggle('mw-hidden', !anyUnitUpgradeReady);
+    this.el.attackerStatsBtn.classList.toggle('mw-stat-ready', anyUnitUpgradeReady);
+
+    // Individual Tower Blueprint dock buttons + affordability dot on Defense Stats/Upgrade button
+    let anyTowerUpgradeReady = false;
     for (const [towerType, btn] of Object.entries(this.el.buildButtons)) {
-      btn.classList.toggle('mw-unaffordable', human.gold < TOWERS[towerType].cost);
+      const bpLv = human.towerBlueprints[towerType] || 1;
+      const deployCost = getTowerDeployCost(towerType, bpLv);
+      const bpCost = getTowerBlueprintUpgradeCost(towerType, bpLv);
+      if (bpCost !== null && human.gold >= bpCost) anyTowerUpgradeReady = true;
+
+      btn.classList.toggle('mw-unaffordable', human.gold < deployCost);
+      if (this.el.towerCostVals[towerType]) {
+        this.el.towerCostVals[towerType].textContent = `${deployCost}g`;
+      }
+      const lvTag = this.el.towerLvTags[towerType];
+      if (lvTag) {
+        if (bpLv > 1) {
+          lvTag.textContent = `L${bpLv}`;
+          lvTag.classList.remove('mw-hidden');
+        } else {
+          lvTag.classList.add('mw-hidden');
+        }
+      }
     }
+    this.el.towerUpgradeDot.classList.toggle('mw-hidden', !anyTowerUpgradeReady);
+    this.el.towerStatsBtn.classList.toggle('mw-stat-ready', anyTowerUpgradeReady);
 
     if (this.uiState.selectedTowerId) {
       const tower = this.sim.getTowerById(0, this.uiState.selectedTowerId);
@@ -728,9 +846,16 @@ class MazeWarsApp {
           if (ev.playerId === 0) this.sound.playSell();
           this.hudDirty = true;
           break;
-        case 'attack_tech_upgraded':
+        case 'unit_type_upgraded':
           if (ev.playerId === 0) this.sound.playTechUpgrade();
-          else this.showToast(`⚠️ AI upgraded attackers to Tier ${ev.tier}!`, 'error');
+          else {
+            const def = ATTACKERS[ev.unitType];
+            this.showToast(`⚠️ AI upgraded ${def ? def.shortName : 'Unit'} to Lv.${ev.level}!`, 'error');
+          }
+          this.hudDirty = true;
+          break;
+        case 'tower_blueprint_upgraded':
+          if (ev.playerId === 0) this.sound.playTechUpgrade();
           this.hudDirty = true;
           break;
         case 'attacker_sent':
@@ -801,7 +926,7 @@ class MazeWarsApp {
     if (nextMap) {
       this.el.nextLevelKicker.textContent = `UP NEXT • LEVEL ${nextMap.level} / ${TOTAL_LEVELS}`;
       this.el.nextLevelName.textContent = nextMap.name;
-      this.el.nextLevelTag.textContent = nextMap.tagline;
+      this.el.nextLevelTag.textContent = `${nextMap.challenge} — ${nextMap.tagline}`;
       this.el.nextLevelBtn.textContent = `Continue to Level ${nextMap.level} →`;
     }
     this._hideAllOverlays();

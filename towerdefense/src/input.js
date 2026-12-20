@@ -197,7 +197,7 @@ export class InputController {
       else if (e.key === 'w' || e.key === 'W') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'brute' });
       else if (e.key === 'e' || e.key === 'E') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'rider' });
       else if (e.key === 'r' || e.key === 'R') this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'boss' });
-      else if (e.key === 't' || e.key === 'T') this.callbacks.upgradeAttackTech();
+      else if (e.key === 't' || e.key === 'T') this.callbacks.openAttackerUpgrades();
       else if (e.key === 'Tab') {
         e.preventDefault();
         this.callbacks.toggleEnemyView();

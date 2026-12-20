@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -56,7 +56,6 @@
               <span id="aiLivesVal">20</span>
             </span>
             <div class="mw-micro-btns">
-              <button class="mw-icon-btn" id="btnInfo" type="button" aria-label="Towers and Attackers Info" title="Info &amp; Rankings">📖</button>
               <button class="mw-icon-btn" id="btnMute" type="button" aria-label="Toggle Sound" title="Sound">🔊</button>
               <button class="mw-icon-btn" id="btnPause" type="button" aria-label="Pause Game" title="Pause">⏸</button>
             </div>
@@ -90,12 +89,12 @@
               <strong id="tbName">Cloud Shooter</strong>
               <span class="mw-tb-lv" id="tbLevel">Lv.1</span>
             </div>
-            <div class="mw-tb-stats" id="tbStats">DMG 12 &bull; RNG 2.8 &bull; 2.4/s</div>
+            <div class="mw-tb-stats" id="tbStats">DMG 9 &bull; RNG 2.5 &bull; 2.2/s</div>
           </div>
           <div class="mw-tb-actions">
             <button class="mw-tb-btn mw-tb-upgrade" id="tbUpgradeBtn" type="button">
               <span class="mw-tb-btn-main" id="tbUpgradeLabel">⬆ Lv.2</span>
-              <span class="mw-tb-btn-sub" id="tbUpgradeCost">35g</span>
+              <span class="mw-tb-btn-sub" id="tbUpgradeCost">40g</span>
             </button>
             <button class="mw-tb-btn mw-tb-sell" id="tbSellBtn" type="button">
               <span class="mw-tb-btn-main">Sell</span>
@@ -106,19 +105,21 @@
         </div>
       </main>
 
-      <!-- BOTTOM ACTION DOCK (Thumb Zone: Attack Tier Up + 4 Send Attackers + 3 Build Defenders) -->
+      <!-- BOTTOM ACTION DOCK (Thumb Zone: Attacker Stats/Upgrades + 4 Attackers | Tower Stats/Upgrades + 3 Defenders) -->
       <footer class="mw-dock">
-        <!-- Row 1: Upgrade Attackers + Send Attackers (4 buttons incl. King Titan Boss!) -->
+        <!-- Row 1: Attacker Stats & Individual Upgrades + Send Attackers -->
         <div class="mw-dock-row mw-row-send">
-          <button class="mw-tech-btn" id="attackTechBtn" type="button" title="Upgrade all attackers (+75% HP, faster, more income)">
-            <span class="mw-tech-top" id="attackTechLabel">⬆ T2</span>
-            <span class="mw-tech-cost" id="attackTechCost">80g</span>
+          <button class="mw-dock-stat-btn mw-dock-stat-send" id="attackerStatsBtn" type="button" title="Attacker Stats & Individual Upgrades">
+            <span class="mw-stat-dot mw-hidden" id="attackerUpgradeDot"></span>
+            <span class="mw-stat-ico">⚔️</span>
+            <span class="mw-stat-lbl">UPGR</span>
           </button>
           <div class="mw-btn-group mw-btn-group-4">
             <button class="mw-act-btn mw-send-btn" data-send="fry" id="sendFryBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-fry" aria-hidden="true"></span>
                 <span class="mw-btn-name">Fry</span>
+                <span class="mw-lv-chip mw-hidden" id="lvFryTag">L2</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">20g</span>
@@ -130,6 +131,7 @@
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-brute" aria-hidden="true"></span>
                 <span class="mw-btn-name">Brute</span>
+                <span class="mw-lv-chip mw-hidden" id="lvBruteTag">L2</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">55g</span>
@@ -140,7 +142,8 @@
             <button class="mw-act-btn mw-send-btn" data-send="rider" id="sendRiderBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-rider" aria-hidden="true"></span>
-                <span class="mw-btn-name">Dasher</span>
+                <span class="mw-btn-name">Dash</span>
+                <span class="mw-lv-chip mw-hidden" id="lvRiderTag">L2</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">120g</span>
@@ -151,7 +154,8 @@
             <button class="mw-act-btn mw-send-btn mw-boss-btn" data-send="boss" id="sendBossBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-boss" aria-hidden="true"></span>
-                <span class="mw-btn-name">👑 Boss</span>
+                <span class="mw-btn-name">👑Boss</span>
+                <span class="mw-lv-chip mw-hidden" id="lvBossTag">L2</span>
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost">220g</span>
@@ -161,17 +165,22 @@
           </div>
         </div>
 
-        <!-- Row 2: Build Defenders (Select tower -> tap/drag grid to maze) -->
+        <!-- Row 2: Defense Stats & Blueprint Upgrades + Build Defenders -->
         <div class="mw-dock-row mw-row-build">
-          <div class="mw-row-tag mw-tag-build">🛡️ BUILD</div>
+          <button class="mw-dock-stat-btn mw-dock-stat-build" id="towerStatsBtn" type="button" title="Tower Stats & Blueprint Upgrades">
+            <span class="mw-stat-dot mw-hidden" id="towerUpgradeDot"></span>
+            <span class="mw-stat-ico">🛡️</span>
+            <span class="mw-stat-lbl">UPGR</span>
+          </button>
           <div class="mw-btn-group">
             <button class="mw-act-btn mw-build-btn" data-build="coral" id="buildCoralBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-coral" aria-hidden="true"></span>
                 <span class="mw-btn-name">Cloud</span>
+                <span class="mw-lv-chip mw-lv-chip-tower mw-hidden" id="lvCoralTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">25g</span>
+                <span class="mw-cost" id="costCoralVal">25g</span>
                 <span class="mw-role-tag">Fast</span>
               </div>
             </button>
@@ -180,9 +189,10 @@
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-storm" aria-hidden="true"></span>
                 <span class="mw-btn-name">Storm</span>
+                <span class="mw-lv-chip mw-lv-chip-tower mw-hidden" id="lvStormTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">60g</span>
+                <span class="mw-cost" id="costStormVal">60g</span>
                 <span class="mw-role-tag">Slow AoE</span>
               </div>
             </button>
@@ -191,9 +201,10 @@
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-rex" aria-hidden="true"></span>
                 <span class="mw-btn-name">Rex</span>
+                <span class="mw-lv-chip mw-lv-chip-tower mw-hidden" id="lvRexTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">110g</span>
+                <span class="mw-cost" id="costRexVal">110g</span>
                 <span class="mw-role-tag">Sniper</span>
               </div>
             </button>
@@ -212,12 +223,12 @@
               onerror="this.style.display='none'"
             />
             <h1 class="mw-game-title">MAZE WARS</h1>
-            <p class="mw-game-sub">Fast 10-Level Cartoon SwishFish Tower Defense</p>
+            <p class="mw-game-sub">10 Distinct Worlds • Cartoon SwishFish Tower Defense</p>
           </div>
 
           <div class="mw-rules-box">
-            <div class="mw-rule"><span>🌀</span> <b>Build Your Maze:</b> Place towers directly on the cavern floor to wind enemies through a long gauntlet.</div>
-            <div class="mw-rule"><span>👑</span> <b>Upgrade &amp; Unleash Bosses:</b> Tap <b>⬆ T2–T5</b> to supercharge your attackers, boost <b>5s Income</b>, and send <b>King Titan Bosses (-3 ❤️)</b>!</div>
+            <div class="mw-rule"><span>✨</span> <b>10 Unique Realms:</b> Conquer Jungle, Glacier, Swamp, Sky Fortress &amp; Caldera with <b>Power Shrines (+30% DMG)</b>, <b>Boost Pads</b> &amp; <b>Healing Springs</b>!</div>
+            <div class="mw-rule"><span>⚔️</span> <b>Custom Upgrades:</b> Tap <b>⚔️ UPGR</b> to level up individual attackers, or <b>🛡️ UPGR</b> so newly built towers auto-spawn at Lv.2–3!</div>
             <div class="mw-rule"><span>❤️</span> <b>20 Campaign Lives:</b> Your lives persist across all 10 levels — crush the AI's 20 lives to advance!</div>
           </div>
 
@@ -237,20 +248,23 @@
         </div>
       </section>
 
-      <!-- OVERLAY: TOWERS & ATTACKERS INFO / RANKINGS GUIDE -->
+      <!-- OVERLAY: TOWERS & ATTACKERS STATS + INDIVIDUAL UPGRADES -->
       <section class="mw-overlay mw-hidden" id="infoOverlay">
         <div class="mw-card mw-info-card">
           <div class="mw-info-header">
             <div>
-              <h2 class="mw-info-title">📖 Field Guide &amp; Rankings</h2>
-              <p class="mw-info-sub" id="infoSubLabel">Compare strength, speed, range &amp; health</p>
+              <div class="mw-info-title-row">
+                <h2 class="mw-info-title" id="infoTitle">📖 Stats &amp; Upgrades</h2>
+                <span class="mw-info-gold-pill mw-hidden" id="infoGoldPill">💰 <span id="infoGoldVal">150</span>g</span>
+              </div>
+              <p class="mw-info-sub" id="infoSubLabel">Compare rankings &amp; upgrade units individually</p>
             </div>
             <button class="mw-info-close" id="closeInfoBtn" type="button" aria-label="Close Guide">✕</button>
           </div>
 
           <div class="mw-info-tabs" role="tablist">
             <button class="mw-tab-btn mw-tab-active" id="tabTowersBtn" type="button" role="tab" aria-selected="true">
-              🛡️ Towers (3)
+              🛡️ Defenses (3)
             </button>
             <button class="mw-tab-btn" id="tabAttackersBtn" type="button" role="tab" aria-selected="false">
               ⚔️ Attackers (4)

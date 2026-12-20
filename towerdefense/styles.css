@@ -349,13 +349,13 @@ html.mw-standalone .mw-overlay {
 }
 
 .mw-icon-btn {
-  width: 24px;
+  width: 30px;
   height: 26px;
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(15, 23, 42, 0.48);
   color: #f8fafc;
-  font-size: 12px;
+  font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -642,12 +642,13 @@ html.mw-standalone .mw-overlay {
   gap: 4px;
 }
 
-.mw-tech-btn {
-  flex: 0 0 54px;
+/* Dedicated Bottom-Dock Stats & Individual Upgrade Buttons */
+.mw-dock-stat-btn {
+  position: relative;
+  flex: 0 0 50px;
   min-height: 48px;
   border-radius: 11px;
   border: 2px solid #fde047;
-  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
   color: #fffbeb;
   display: flex;
   flex-direction: column;
@@ -656,40 +657,80 @@ html.mw-standalone .mw-overlay {
   gap: 1px;
   padding: 2px;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
   touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.15s ease;
 }
 
-.mw-tech-btn:active:not(:disabled) {
-  transform: scale(0.94);
+.mw-dock-stat-btn:active {
+  transform: scale(0.93);
 }
 
-.mw-tech-btn.mw-unaffordable,
-.mw-tech-btn:disabled {
-  opacity: 0.48;
-  border-color: rgba(254, 240, 138, 0.35);
-  box-shadow: none;
+.mw-dock-stat-send {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  border-color: #fde047;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.32);
 }
 
-.mw-tech-btn.mw-tech-ready {
-  animation: mwTechGlow 1.6s ease-in-out infinite;
+.mw-dock-stat-build {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+  border-color: #7dd3fc;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.32);
+}
+
+.mw-dock-stat-btn.mw-stat-ready {
+  animation: mwTechGlow 1.7s ease-in-out infinite;
 }
 
 @keyframes mwTechGlow {
   0%, 100% { box-shadow: 0 0 6px rgba(250, 204, 21, 0.45); }
-  50% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.92); }
+  50% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.95); }
 }
 
-.mw-tech-top {
-  font-size: 11px;
-  font-weight: 900;
+.mw-stat-ico {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.mw-stat-lbl {
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: 0.4px;
   line-height: 1.1;
+  color: #fef9c3;
 }
 
-.mw-tech-cost {
-  font-size: 10px;
-  font-weight: 900;
-  color: #fef08a;
+.mw-stat-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #4ade80;
+  border: 2px solid #052e16;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.9);
+}
+
+.mw-lv-chip {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 8.5px;
+  font-weight: 950;
+  line-height: 1;
+  padding: 2px 3.5px;
+  border-radius: 4px;
+  background: #fde047;
+  color: #78350f;
+}
+
+.mw-lv-chip-tower {
+  background: #bae6fd;
+  color: #0c4a6e;
+}
+
+.mw-build-btn.mw-selected .mw-lv-chip-tower {
+  background: #1c1917;
+  color: #fde047;
 }
 
 .mw-act-btn {
@@ -1311,6 +1352,88 @@ html.mw-standalone .mw-overlay {
   font-size: 10px;
   font-weight: 800;
   color: #451a03;
+}
+
+.mw-info-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mw-info-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fef08a, #facc15);
+  color: #78350f;
+  border: 1.5px solid #92400e;
+  font-size: 12px;
+  font-weight: 950;
+}
+
+.mw-uc-upgrade-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.mw-uc-upgrade-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052e16;
+  font-size: 12.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #14532d;
+  transition: transform 0.08s ease;
+}
+
+.mw-uc-upgrade-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #14532d;
+}
+
+.mw-uc-upgrade-btn:disabled {
+  opacity: 0.52;
+  background: #cbd5e1;
+  color: #334155;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.mw-uc-upgrade-btn.mw-uc-maxed {
+  background: linear-gradient(180deg, #fef08a, #f59e0b);
+  color: #451a03;
+  opacity: 0.92;
+  justify-content: center;
+}
+
+.mw-uc-upgrade-cost {
+  background: rgba(5, 46, 22, 0.16);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 950;
+  white-space: nowrap;
+}
+
+.mw-uc-upgrade-note {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.25;
 }
 
 .mw-info-done-btn {

@@ -149,7 +149,13 @@ export function validateTowerPlacement(staticGrid, towerOccupancy, attackers, sp
   if (tileType === TILE.GOAL) {
     return { valid: false, reason: 'Cannot build on Goal Line!' };
   }
-  if (tileType !== TILE.EMPTY) {
+  if (tileType === TILE.BOOST) {
+    return { valid: false, reason: 'Cannot build on Speed Boost!' };
+  }
+  if (tileType === TILE.HEAL) {
+    return { valid: false, reason: 'Cannot build on Healing Spring!' };
+  }
+  if (tileType !== TILE.EMPTY && tileType !== TILE.POWER) {
     return { valid: false, reason: 'Unbuildable Terrain!' };
   }
   if (towerOccupancy[idxOf(col, row)]) {
