@@ -2536,8 +2536,6 @@ class MazeWarsApp {
     this.el.nextLevelBtn.classList.remove('mw-next-ready');
     this.el.nextLevelBtn.textContent = '🎁 Pick a Loot Reward Above';
     this.el.lootHeading.innerHTML = '<span>🎁</span> Choose Your Victory Loot!';
-    this.el.lootClaimedBanner.classList.add('mw-hidden');
-    this.el.lootClaimedBanner.textContent = '';
 
     // Render the 3 illustrated Loot Cards!
     const grid = this.el.lootCardsGrid;
@@ -2644,13 +2642,8 @@ class MazeWarsApp {
       this.el.clearLivesTile.classList.add('mw-stat-cost');
     }
 
-    // Show celebratory confirmation strip & enable Continue button!
-    const costNote = lifeCost > 0 ? ` (-${lifeCost} ❤️)` : '';
-    const pvpBonus =
-      choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker' ? ' (Also unlocked in Online PvP!)' : '';
+    // Update heading & enable Continue button (green CLAIMED! badge on card keeps modal height steady!)
     this.el.lootHeading.innerHTML = '<span>✨</span> Loot Claimed!';
-    this.el.lootClaimedBanner.textContent = `🎉 ${choice.title}${costNote} — ${choice.desc}${pvpBonus}`;
-    this.el.lootClaimedBanner.classList.remove('mw-hidden');
 
     const nextMap = MAPS[this.sim.levelIndex + 1];
     this.el.nextLevelBtn.disabled = false;
