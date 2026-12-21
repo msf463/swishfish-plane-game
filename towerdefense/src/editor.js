@@ -709,7 +709,7 @@ class MobileLevelEditor {
   }
 
   paintAtClientPoint(clientX, clientY) {
-    const tile = this.renderer.screenToTile(clientX, clientY);
+    const tile = this.renderer.screenToGrid(clientX, clientY);
     if (!tile) return;
     const key = `${tile.col},${tile.row}:${this.activeBrush}`;
     if (key === this.lastPaintedKey) return;
@@ -1019,11 +1019,15 @@ class MobileLevelEditor {
     this.el.undoBtn.addEventListener('click', () => this.undo());
     this.el.resetWorldBtn.addEventListener('click', () => this.resetCurrentWorld());
 
-    // Touch & pointer drag-to-paint on the live board canvas
+    // Touch & pointer drag-to-paint on the live board canvas (iOS Safari hardened!)
     const cv = this.el.editorCanvas;
     cv.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      cv.setPointerCapture?.(e.pointerId);
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if unsupported
+      }
       this.isPainting = true;
       this.lastPaintedKey = null;
       this.strokePushedUndo = false;
@@ -1034,6 +1038,13 @@ class MobileLevelEditor {
       e.preventDefault();
       this.paintAtClientPoint(e.clientX, e.clientY);
     });
+    // Explicitly prevent iOS Safari rubber-band scroll while dragging across the canvas
+    cv.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) e.preventDefault();
+    }, { passive: false });
+    cv.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1) e.preventDefault();
+    }, { passive: false });
     const endPaint = () => {
       this.isPainting = false;
       this.lastPaintedKey = null;

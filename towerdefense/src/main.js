@@ -45,7 +45,7 @@ import {
 } from './online.js?v=27';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v29';
+const APP_BUILD = 'v30';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
