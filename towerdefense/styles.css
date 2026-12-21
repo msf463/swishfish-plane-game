@@ -644,6 +644,34 @@ html.mw-standalone .mw-overlay {
   gap: 4px;
 }
 
+.mw-btn-group-5 {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+
+.mw-btn-group-5 .mw-act-btn {
+  padding: 4px 3px;
+}
+
+.mw-btn-group-5 .mw-unit-ico {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+}
+
+.mw-btn-group-5 .mw-btn-name {
+  font-size: 9.5px;
+}
+
+.mw-btn-group-5 .mw-cost {
+  font-size: 9.5px;
+}
+
+.mw-btn-group-5 .mw-inc-badge {
+  font-size: 8px;
+  padding: 1px 2.5px;
+}
+
 /* Dedicated Bottom-Dock Stats & Individual Upgrade Buttons */
 .mw-dock-stat-btn {
   position: relative;
@@ -851,10 +879,22 @@ html.mw-standalone .mw-overlay {
 .mw-ico-fry { background: radial-gradient(circle at 35% 35%, #cbd5e1, #475569); }
 .mw-ico-brute { background: radial-gradient(circle at 35% 35%, #fde047, #92400e); border-radius: 4px; }
 .mw-ico-rider { background: radial-gradient(circle at 35% 35%, #67e8f9, #0e7490); }
+.mw-ico-drake { background: radial-gradient(circle at 35% 35%, #fef08a, #ea580c); border-radius: 4px; }
 .mw-ico-boss { background: radial-gradient(circle at 35% 35%, #fde047, #dc2626); border-radius: 4px; }
 .mw-ico-coral { background: radial-gradient(circle at 35% 35%, #fef9c3, #f59e0b); }
 .mw-ico-storm { background: radial-gradient(circle at 35% 35%, #e0e7ff, #6366f1); }
 .mw-ico-rex { background: radial-gradient(circle at 35% 35%, #fed7aa, #ea580c); }
+.mw-ico-prism { background: radial-gradient(circle at 35% 35%, #ccfbf1, #0d9488); transform: rotate(45deg); border-radius: 3px; }
+
+.mw-drake-btn {
+  background: linear-gradient(180deg, rgba(234, 88, 12, 0.78), rgba(154, 52, 18, 0.9));
+  border-color: #fdba74;
+}
+
+.mw-prism-btn {
+  background: linear-gradient(180deg, rgba(13, 148, 136, 0.78), rgba(17, 94, 89, 0.9));
+  border-color: #5eead4;
+}
 
 /* ==================== OVERLAYS (SWISHFISH STORYBOOK PARCHMENT CARDS) ==================== */
 .mw-overlay {
@@ -1460,4 +1500,316 @@ html.mw-standalone .mw-overlay {
   min-height: 48px;
   flex: 0 0 auto;
   touch-action: manipulation;
+}
+
+/* ==================== VICTORY CELEBRATION & POST-ROUND LOOT DRAFT ==================== */
+.mw-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.mw-clear-card {
+  position: relative;
+  z-index: 42;
+  max-width: 396px;
+  max-height: 94%;
+  padding: 13px 12px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: mwVictoryPop 0.48s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes mwVictoryPop {
+  0% { opacity: 0; transform: scale(0.76) translateY(24px); }
+  70% { opacity: 1; transform: scale(1.03) translateY(-3px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.mw-victory-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.mw-trophy-burst {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.mw-trophy-rays {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0.52) 0deg 20deg,
+    transparent 20deg 45deg,
+    rgba(251, 146, 60, 0.45) 45deg 65deg,
+    transparent 65deg 90deg,
+    rgba(250, 204, 21, 0.52) 90deg 110deg,
+    transparent 110deg 135deg,
+    rgba(251, 146, 60, 0.45) 135deg 155deg,
+    transparent 155deg 180deg,
+    rgba(250, 204, 21, 0.52) 180deg 200deg,
+    transparent 200deg 225deg,
+    rgba(251, 146, 60, 0.45) 225deg 245deg,
+    transparent 245deg 270deg,
+    rgba(250, 204, 21, 0.52) 270deg 290deg,
+    transparent 290deg 315deg,
+    rgba(251, 146, 60, 0.45) 315deg 335deg,
+    transparent 335deg 360deg
+  );
+  animation: mwSpinSlow 7s linear infinite;
+}
+
+@keyframes mwSpinSlow {
+  to { transform: rotate(360deg); }
+}
+
+.mw-trophy-ico {
+  position: relative;
+  z-index: 2;
+  font-size: 36px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 4px rgba(120, 53, 15, 0.35));
+  animation: mwTrophyBounce 1.5s ease-in-out infinite;
+}
+
+@keyframes mwTrophyBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-6px) scale(1.12) rotate(-4deg); }
+  65% { transform: translateY(-3px) scale(1.06) rotate(4deg); }
+}
+
+.mw-clear-stats {
+  margin: 6px 0 8px;
+}
+
+.mw-stat-tile.mw-stat-boosted {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fef9c3, #fde68a);
+  animation: mwStatPop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes mwStatPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+/* Loot Draft Section */
+.mw-loot-section {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #d97706;
+  border-radius: 16px;
+  padding: 9px 8px 10px;
+  margin-bottom: 9px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.75);
+}
+
+.mw-loot-heading {
+  font-size: 13px;
+  font-weight: 950;
+  color: #78350f;
+  margin-bottom: 8px;
+  letter-spacing: 0.2px;
+}
+
+.mw-loot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mw-loot-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 7px 5px 8px;
+  border-radius: 14px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 0 rgba(23, 37, 51, 0.25);
+  transition: transform 0.14s ease, opacity 0.25s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  animation: mwLootDeal 0.45s cubic-bezier(0.2, 1.32, 0.35, 1) both;
+}
+
+.mw-loot-card:nth-child(1) { animation-delay: 0.08s; }
+.mw-loot-card:nth-child(2) { animation-delay: 0.20s; }
+.mw-loot-card:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes mwLootDeal {
+  0% { opacity: 0; transform: translateY(20px) scale(0.8); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mw-loot-card::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  left: -80%;
+  width: 55%;
+  height: 180%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  transform: rotate(22deg);
+  pointer-events: none;
+  animation: mwCardShimmer 2.8s ease-in-out infinite;
+}
+
+.mw-loot-card:nth-child(2)::after { animation-delay: 0.6s; }
+.mw-loot-card:nth-child(3)::after { animation-delay: 1.2s; }
+
+@keyframes mwCardShimmer {
+  0%, 60% { left: -80%; }
+  100% { left: 150%; }
+}
+
+.mw-loot-card:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.mw-loot-card.mw-loot-picked {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.6), 0 6px 18px rgba(245, 158, 11, 0.45);
+  animation: mwLootClaimPop 0.5s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+  z-index: 3;
+}
+
+@keyframes mwLootClaimPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.11) translateY(-5px); }
+  100% { transform: scale(1.04) translateY(-2px); }
+}
+
+.mw-loot-card.mw-loot-dimmed {
+  opacity: 0.38;
+  transform: scale(0.92);
+  filter: grayscale(0.45);
+  pointer-events: none;
+}
+
+.mw-loot-card.mw-loot-dimmed::after {
+  display: none;
+}
+
+.mw-loot-badge {
+  font-size: 8.5px;
+  font-weight: 950;
+  letter-spacing: 0.4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #ffffff;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.mw-loot-art {
+  width: 68px;
+  height: 68px;
+  border-radius: 13px;
+  border: 2px solid var(--ink);
+  display: block;
+  flex: 0 0 auto;
+}
+
+.mw-loot-title {
+  font-size: 11.5px;
+  font-weight: 950;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.mw-loot-sub {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  line-height: 1.15;
+}
+
+.mw-loot-stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  color: #ffffff;
+  border: 2px solid #052e16;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 9.5px;
+  font-weight: 950;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  animation: mwClaimStamp 0.32s cubic-bezier(0.22, 1.5, 0.36, 1) both;
+}
+
+@keyframes mwClaimStamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.1) rotate(-20deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+}
+
+.mw-loot-reward-banner {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #dcfce7, #fef9c3);
+  border: 1.5px solid #22c55e;
+  color: #14532d;
+  font-size: 11.5px;
+  font-weight: 900;
+  animation: mwLootDeal 0.3s ease both;
+}
+
+.mw-next-compact {
+  padding: 7px 10px;
+  margin-bottom: 10px;
+}
+
+.mw-next-btn:disabled {
+  opacity: 0.58;
+  background: #cbd5e1;
+  color: #475569;
+  box-shadow: 0 3px 0 #64748b;
+  cursor: not-allowed;
+}
+
+.mw-next-btn.mw-next-ready {
+  animation: mwNextReady 1.3s ease-in-out infinite;
+}
+
+@keyframes mwNextReady {
+  0%, 100% { box-shadow: 0 4px 0 #78350f, 0 0 8px rgba(250, 204, 21, 0.45); }
+  50% { box-shadow: 0 4px 0 #78350f, 0 0 20px rgba(250, 204, 21, 0.95); }
+}
+
+.mw-uc-locked-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 900;
+  text-align: center;
 }

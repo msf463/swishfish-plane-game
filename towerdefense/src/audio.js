@@ -119,6 +119,9 @@ export class SoundEngine {
     } else if (towerType === 'rex') {
       this._tone(190, 72, 0.14, 'sawtooth', 0.065);
       this._noise(0.11, 0.055, 520);
+    } else if (towerType === 'prism') {
+      this._tone(960, 1480, 0.075, 'triangle', 0.055);
+      this._tone(1320, 660, 0.07, 'sine', 0.04, 0.03);
     }
   }
 
@@ -145,6 +148,11 @@ export class SoundEngine {
   playLevelClear() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, i) => this._tone(n, n, 0.18, 'triangle', 0.12, i * 0.09));
+  }
+
+  playLootClaim() {
+    const notes = [587.33, 739.99, 880, 1174.66, 1479.98];
+    notes.forEach((n, i) => this._tone(n, n * 1.01, 0.19, 'sine', 0.13, i * 0.065));
   }
 
   playVictory() {

@@ -418,6 +418,235 @@ export class GameRenderer {
     }
   }
 
+  /**
+   * Renders custom hand-inked cartoon artwork onto the Post-Round Victory Loot Cards!
+   * Supports: 'lives' (Ruby Heart Potion), 'gold' (Overflowing Treasure Chest), 'tower', and 'attacker'.
+   */
+  renderLootArt(canvas, art) {
+    if (!canvas || !art) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    ctx.clearRect(0, 0, w, h);
+
+    // Radiant sunburst cartoon backdrop
+    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.56);
+    if (art.type === 'lives') {
+      bg.addColorStop(0, '#fff1f2');
+      bg.addColorStop(1, '#fda4af');
+    } else if (art.type === 'gold') {
+      bg.addColorStop(0, '#fef9c3');
+      bg.addColorStop(1, '#f59e0b');
+    } else if (art.type === 'tower' && art.id === 'prism') {
+      bg.addColorStop(0, '#f0fdfa');
+      bg.addColorStop(1, '#2dd4bf');
+    } else if (art.type === 'attacker' && art.id === 'drake') {
+      bg.addColorStop(0, '#fff7ed');
+      bg.addColorStop(1, '#fb923c');
+    } else {
+      bg.addColorStop(0, '#fef9c3');
+      bg.addColorStop(1, '#a855f7');
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(2, 2, w - 4, h - 4, 16);
+    ctx.fill();
+
+    // Subtle cartoon sunburst rays behind icon
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    for (let k = 0; k < 10; k++) {
+      ctx.rotate((Math.PI * 2) / 10);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-w * 0.08, -w * 0.52);
+      ctx.lineTo(w * 0.08, -w * 0.52);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (art.type === 'lives') {
+      // DELUXE CARTOON RUBY HEART POTION FLASK (+5 LIVES!)
+      ctx.save();
+      ctx.translate(cx, cy + 4);
+      const s = w * 0.34;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(136, 19, 55, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.92, s * 0.78, s * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wooden cork stopper
+      ctx.fillStyle = '#b45309';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.24, -s * 1.18, s * 0.48, s * 0.34, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glass bottle neck & rim
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.34, -s * 0.92, s * 0.68, s * 0.24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Round glass flask filled with glowing ruby potion
+      const fg = ctx.createRadialGradient(-s * 0.22, -s * 0.1, 2, 0, s * 0.15, s * 0.92);
+      fg.addColorStop(0, '#fb7185');
+      fg.addColorStop(0.55, '#e11d48');
+      fg.addColorStop(1, '#881337');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, s * 0.14, s * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy crescent reflection on glass
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.34, -s * 0.12, s * 0.16, s * 0.34, 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp golden-trimmed Heart emblem in center of flask!
+      const drawHeart = (hx, hy, hr, fill, stroke) => {
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, hr * 0.75);
+        ctx.bezierCurveTo(-hr * 1.1, hr * 0.1, -hr * 1.05, -hr * 0.85, 0, -hr * 0.32);
+        ctx.bezierCurveTo(hr * 1.05, -hr * 0.85, hr * 1.1, hr * 0.1, 0, hr * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawHeart(0, s * 0.18, s * 0.46, '#fef08a', '#78350f');
+      // Floating sparkle hearts around flask
+      drawHeart(-s * 0.86, -s * 0.56, s * 0.22, '#f43f5e', '#4c0519');
+      drawHeart(s * 0.84, -s * 0.44, s * 0.19, '#fb7185', '#4c0519');
+      ctx.restore();
+    } else if (art.type === 'gold') {
+      // DELUXE OVERFLOWING GOLDEN WAR CHEST (+100 COINS!)
+      ctx.save();
+      ctx.translate(cx, cy + 8);
+      const s = w * 0.34;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.78, s * 0.96, s * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Open arched wooden chest lid tilted behind
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.88, -s * 0.95, s * 1.76, s * 0.68, [14, 14, 4, 4]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-s * 0.86, -s * 0.72, s * 1.72, s * 0.14);
+
+      // Overflowing heap of gleaming gold coins!
+      const coins = [
+        [-0.48, -0.28], [-0.18, -0.44], [0.16, -0.42], [0.46, -0.26],
+        [-0.32, -0.18], [0, -0.26], [0.32, -0.18], [0, -0.58],
+      ];
+      for (const [ox, oy] of coins) {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ox * s, oy * s, s * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.arc(ox * s - s * 0.06, oy * s - s * 0.06, s * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Chunky front chest base with gold straps & padlock
+      const cg = ctx.createLinearGradient(0, -s * 0.15, 0, s * 0.72);
+      cg.addColorStop(0, '#b45309');
+      cg.addColorStop(1, '#78350f');
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.88, -s * 0.14, s * 1.76, s * 0.86, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-s * 0.62, -s * 0.12, s * 0.2, s * 0.82);
+      ctx.fillRect(s * 0.42, -s * 0.12, s * 0.2, s * 0.82);
+      ctx.fillRect(-s * 0.86, -s * 0.14, s * 1.72, s * 0.16);
+
+      // Center gleaming diamond lock
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.18, -s * 0.08, s * 0.36, s * 0.42, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sparkle stars above coins
+      const drawStar = (sx, sy, sr) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const rad = k % 2 === 0 ? sr : sr * 0.35;
+          const a = (k * Math.PI) / 4;
+          if (k === 0) ctx.moveTo(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad);
+          else ctx.lineTo(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawStar(-s * 0.78, -s * 0.68, s * 0.24);
+      drawStar(s * 0.78, -s * 0.62, s * 0.22);
+      drawStar(0, -s * 0.96, s * 0.18);
+      ctx.restore();
+    } else if (art.type === 'tower') {
+      this._drawTowerSprite(ctx, art.id, art.level || 2, cx, cy + 2, w * 0.76, -0.35, 0, 1.1);
+    } else if (art.type === 'attacker') {
+      const fake = {
+        id: 1,
+        type: art.id,
+        tier: art.level || 2,
+        isBoss: art.id === 'boss',
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 1,
+        hp: 100,
+        maxHp: 100,
+        radius: art.id === 'boss' ? 0.34 : 0.34,
+        slowTimer: 0,
+        hitFlash: 0,
+        boosted: false,
+        healing: false,
+        animPhase: 0.5,
+      };
+      ctx.save();
+      this._drawAttackerBody(ctx, fake, cx, cy + (art.id === 'boss' ? 5 : 2), w * 0.86, 0, Math.PI / 2);
+      ctx.restore();
+    }
+  }
+
   render(sim, uiState, dt) {
     this._syncSizeIfNeeded();
     this.time += dt;
@@ -1813,6 +2042,77 @@ export class GameRenderer {
       ctx.fill();
 
       ctx.restore();
+    } else if (type === 'prism') {
+      // UNLOCKABLE DELUXE CARTOON PEARL PRISM (Chain Lightning Spire!)
+      const sx = cx + kickX * 0.5;
+      const sy = cy + kickY * 0.5 + floatY;
+
+      // Glowing aqua energy halo
+      const haloR = r * (0.94 + Math.sin(this.time * 6 + idlePhase) * 0.08);
+      const hg = ctx.createRadialGradient(sx, sy, 2, sx, sy, haloR);
+      hg.addColorStop(0, 'rgba(94, 234, 212, 0.72)');
+      hg.addColorStop(0.65, 'rgba(20, 184, 166, 0.25)');
+      hg.addColorStop(1, 'rgba(20, 184, 166, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Orbiting electric pearls (2 at Lv.1, 3 at Lv.2, 4 at Lv.3!)
+      const orbCount = level + 1;
+      for (let k = 0; k < orbCount; k++) {
+        const a = this.time * 2.8 + (k * Math.PI * 2) / orbCount + idlePhase;
+        const ox = sx + Math.cos(a) * r * 0.74;
+        const oy = sy + Math.sin(a) * r * 0.54;
+        ctx.fillStyle = level === 3 ? '#fef08a' : '#99f6e4';
+        ctx.strokeStyle = '#134e4a';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Golden coral cradle ring at base of crystal
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + r * 0.36, r * 0.48, r * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tall faceted aquamarine-gold crystal prism diamond!
+      const cg = ctx.createLinearGradient(sx - r * 0.4, sy - r * 0.85, sx + r * 0.4, sy + r * 0.4);
+      cg.addColorStop(0, '#ecfeff');
+      cg.addColorStop(0.42, level === 3 ? '#fde047' : '#2dd4bf');
+      cg.addColorStop(1, '#0f766e');
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = '#134e4a';
+      ctx.lineWidth = 2.1;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - r * 0.88);
+      ctx.lineTo(sx + r * 0.46, sy - r * 0.08);
+      ctx.lineTo(sx, sy + r * 0.48);
+      ctx.lineTo(sx - r * 0.46, sy - r * 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner crystal facet sheen & glowing electric core
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - r * 0.82);
+      ctx.lineTo(sx - r * 0.04, sy + r * 0.36);
+      ctx.lineTo(sx - r * 0.38, sy - r * 0.08);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(sx, sy - r * 0.1, r * (0.14 + recoil * 0.14), 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -2305,6 +2605,100 @@ export class GameRenderer {
       ctx.arc(r * 0.26, r * 0.48, r * 0.07, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else if (u.type === 'drake') {
+      // UNLOCKABLE WINGED MAGMA DRAKE (Slow-Immune Fire Flyer, -2 ❤️!)
+      ctx.save();
+      ctx.rotate(angle - Math.PI / 2);
+      const flap = Math.sin(u.animPhase * 2.8) * r * 0.34;
+      const tailWag = Math.sin(u.animPhase * 2.2) * r * 0.36;
+
+      // Fiery slow-immunity heat shimmer ring
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Blazing flame-tipped drake tail
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.55);
+      ctx.quadraticCurveTo(tailWag * 0.5, -r * 1.0, tailWag, -r * 1.48);
+      ctx.quadraticCurveTo(tailWag * 0.3 + r * 0.24, -r * 1.0, 0, -r * 0.55);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(tailWag, -r * 1.46, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wide flapping cartoon ember bat-wings!
+      ctx.fillStyle = lv >= 3 ? '#facc15' : '#fb923c';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.9;
+      ctx.lineJoin = 'round';
+      // Left wing
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, r * 0.14);
+      ctx.lineTo(-r * 1.38, -r * 0.12 + flap);
+      ctx.quadraticCurveTo(-r * 1.08, -r * 0.58 + flap, -r * 0.78, -r * 0.48 + flap * 0.6);
+      ctx.lineTo(-r * 0.45, -r * 0.28);
+      ctx.closePath();
+      // Right wing
+      ctx.moveTo(r * 0.42, r * 0.14);
+      ctx.lineTo(r * 1.38, -r * 0.12 + flap);
+      ctx.quadraticCurveTo(r * 1.08, -r * 0.58 + flap, r * 0.78, -r * 0.48 + flap * 0.6);
+      ctx.lineTo(r * 0.45, -r * 0.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Armored crimson-orange drake torso
+      const dg = ctx.createRadialGradient(-r * 0.16, r * 0.15, 2, 0, 0, r);
+      dg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#fb923c');
+      dg.addColorStop(0.6, u.hitFlash > 0 ? '#ffffff' : '#ea580c');
+      dg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#9a3412');
+      ctx.fillStyle = dg;
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.72, r * 0.96, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden armored belly plates & curved horns
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.16, r * 0.36, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.28, r * 0.38);
+      ctx.lineTo(-r * 0.72, -r * 0.22);
+      ctx.moveTo(r * 0.28, r * 0.38);
+      ctx.lineTo(r * 0.72, -r * 0.22);
+      ctx.stroke();
+
+      // Fierce glowing amber eyes
+      ctx.fillStyle = '#fef9c3';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(-r * 0.24, r * 0.46, r * 0.16, 0, Math.PI * 2);
+      ctx.arc(r * 0.24, r * 0.46, r * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath();
+      ctx.arc(-r * 0.24, r * 0.49, r * 0.065, 0, Math.PI * 2);
+      ctx.arc(r * 0.24, r * 0.49, r * 0.065, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else if (u.type === 'boss') {
       // COLOSSAL CROWNED KING TITAN BOSS (-3 LIVES!)
       const pulse = 1 + Math.sin(this.time * 7) * 0.055;
@@ -2537,7 +2931,48 @@ export class GameRenderer {
     const cy = oy + e.y * ts;
 
     ctx.save();
-    if (e.kind === 'storm_splash') {
+    if (e.kind === 'chain_lightning' && e.points && e.points.length >= 2) {
+      // Outer glowing aqua bolt + bright white-gold electric core jumping across every target!
+      const drawArc = (width, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let k = 0; k < e.points.length - 1; k++) {
+          const p0 = e.points[k];
+          const p1 = e.points[k + 1];
+          const x0 = ox + p0.x * ts;
+          const y0 = oy + p0.y * ts;
+          const x1 = ox + p1.x * ts;
+          const y1 = oy + p1.y * ts;
+          const mx = (x0 + x1) / 2;
+          const my = (y0 + y1) / 2;
+          const dx = x1 - x0;
+          const dy = y1 - y0;
+          const len = Math.hypot(dx, dy) || 1;
+          const jitter = Math.sin(this.time * 65 + k * 7) * 7;
+          const jx = mx - (dy / len) * jitter;
+          const jy = my + (dx / len) * jitter;
+          if (k === 0) ctx.moveTo(x0, y0);
+          ctx.lineTo(jx, jy);
+          ctx.lineTo(x1, y1);
+        }
+        ctx.stroke();
+      };
+      ctx.globalAlpha = Math.min(1, inv * 1.25);
+      drawArc(6.2, 'rgba(45, 212, 191, 0.72)');
+      drawArc(2.6, '#fef9c3');
+      // Impact spark flashes on each chained enemy
+      for (let k = 1; k < e.points.length; k++) {
+        const px = ox + e.points[k].x * ts;
+        const py = oy + e.points[k].y * ts;
+        ctx.fillStyle = `rgba(153, 246, 228, ${inv})`;
+        ctx.beginPath();
+        ctx.arc(px, py, ts * 0.26 * (0.6 + t * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (e.kind === 'storm_splash') {
       const r = e.radius * ts * (0.4 + t * 0.65);
       ctx.fillStyle = `rgba(129, 140, 248, ${0.30 * inv})`;
       ctx.strokeStyle = `rgba(224, 231, 255, ${0.92 * inv})`;

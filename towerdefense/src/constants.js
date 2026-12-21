@@ -135,11 +135,33 @@ export const TOWERS = {
       { level: 3, upgradeCost: 240, blueprintCost: 340, deployCost: 350, damage: 190, range: 4.7, fireRate: 0.76 },
     ],
   },
+  prism: {
+    id: 'prism',
+    name: 'Pearl Prism',
+    shortName: 'Prism',
+    subtitle: 'Chain Lightning (3–5 Hits)',
+    cost: 85,
+    unlockable: true,
+    color: '#14b8a6',
+    accent: '#99f6e4',
+    ink: '#134e4a',
+    projectileSpeed: 15.0,
+    splashRadius: 0,
+    slowFactor: 0,
+    slowDuration: 0,
+    chainRange: 2.35,
+    chainFalloff: 0.68,
+    levels: [
+      { level: 1, upgradeCost: 0,   blueprintCost: 0,   deployCost: 85,  damage: 22, range: 3.10, fireRate: 1.25, chainTargets: 3 },
+      { level: 2, upgradeCost: 115, blueprintCost: 175, deployCost: 155, damage: 42, range: 3.45, fireRate: 1.45, chainTargets: 4 },
+      { level: 3, upgradeCost: 195, blueprintCost: 280, deployCost: 270, damage: 74, range: 3.85, fireRate: 1.65, chainTargets: 5 },
+    ],
+  },
 };
 
-export const TOWER_LIST = [TOWERS.coral, TOWERS.storm, TOWERS.rex];
+export const TOWER_LIST = [TOWERS.coral, TOWERS.storm, TOWERS.rex, TOWERS.prism];
 
-// 4 Sendable Attacker Units — individually upgradeable from Lv.1 to Lv.5!
+// 5 Sendable Attacker Units (4 base + 1 unlockable Magma Drake) — individually upgradeable Lv.1 to Lv.5!
 export const ATTACKERS = {
   fry: {
     id: 'fry',
@@ -192,6 +214,25 @@ export const ATTACKERS = {
     accent: '#22d3ee',
     ink: '#083344',
   },
+  drake: {
+    id: 'drake',
+    name: 'Magma Drake',
+    shortName: 'Drake',
+    subtitle: 'Slow-Immune Flyer (-2 ❤️)',
+    cost: 165,
+    unlockable: true,
+    slowImmune: true,
+    upgradeBaseCost: 125,
+    incomeBonus: 32,
+    bounty: Math.max(1, Math.round(165 * KILL_BOUNTY_RATE)),
+    hp: 920,
+    speed: 1.98,
+    lifeDamage: 2,
+    radius: 0.40,
+    color: '#ea580c',
+    accent: '#fde047',
+    ink: '#431407',
+  },
   boss: {
     id: 'boss',
     name: 'King Titan',
@@ -212,7 +253,7 @@ export const ATTACKERS = {
   },
 };
 
-export const ATTACKER_LIST = [ATTACKERS.fry, ATTACKERS.brute, ATTACKERS.rider, ATTACKERS.boss];
+export const ATTACKER_LIST = [ATTACKERS.fry, ATTACKERS.brute, ATTACKERS.rider, ATTACKERS.drake, ATTACKERS.boss];
 
 export function getTowerLevelStats(towerType, level) {
   const def = TOWERS[towerType];
@@ -236,4 +277,130 @@ export function getTowerBlueprintUpgradeCost(towerType, currentBlueprintLevel) {
 export function getTowerDeployCost(towerType, blueprintLevel) {
   const st = getTowerLevelStats(towerType, blueprintLevel);
   return st ? st.deployCost : TOWERS[towerType].cost;
+}
+
+/**
+ * Generates the 3 post-round Victory Loot options for the campaign draft between levels:
+ *  1) +5 Extra Campaign Lives
+ *  2) +100 Extra Starting Coins (next round)
+ *  3) Unlock a brand-new character (Pearl Prism tower or Magma Drake attacker) OR a permanent campaign upgrade!
+ */
+export function generatePostRoundLoot(perks, clearedLevel) {
+  const livesChoice = {
+    id: 'extra_lives',
+    kind: 'lives',
+    badge: 'SURVIVAL',
+    title: '+5 Extra Lives',
+    subtitle: 'Heart Potion',
+    desc: 'Restore +5 persistent Campaign Lives right now!',
+    accent: '#ef4444',
+    bgGrad: ['#fff1f2', '#fecdd3'],
+    art: { type: 'lives' },
+  };
+
+  const goldChoice = {
+    id: 'extra_gold',
+    kind: 'gold',
+    badge: 'HEAD START',
+    title: '+100 Start Coins',
+    subtitle: 'Golden War Chest',
+    desc: 'Begin the next round with +100 bonus Gold (250g+ total)!',
+    accent: '#eab308',
+    bgGrad: ['#fefce8', '#fef08a'],
+    art: { type: 'gold' },
+  };
+
+  // Slot 3: Unlock Pearl Prism -> Unlock Magma Drake -> Permanent Campaign Upgrades!
+  let heroChoice = null;
+  if (!perks.unlockedTowers.prism) {
+    heroChoice = {
+      id: 'unlock_prism',
+      kind: 'unlock_tower',
+      targetId: 'prism',
+      badge: 'NEW TOWER!',
+      title: 'Pearl Prism',
+      subtitle: 'Chain Lightning',
+      desc: 'Unlock new defender! Zaps 3–5 enemies at once with bouncing lightning.',
+      accent: '#14b8a6',
+      bgGrad: ['#f0fdfa', '#99f6e4'],
+      art: { type: 'tower', id: 'prism', level: 2 },
+    };
+  } else if (!perks.unlockedAttackers.drake) {
+    heroChoice = {
+      id: 'unlock_drake',
+      kind: 'unlock_attacker',
+      targetId: 'drake',
+      badge: 'NEW ATTACKER!',
+      title: 'Magma Drake',
+      subtitle: 'Slow-Immune Flyer',
+      desc: 'Unlock new winged attacker! Ignores Storm slow, -2 ❤️ breach & +32g/5s!',
+      accent: '#ea580c',
+      bgGrad: ['#fff7ed', '#fed7aa'],
+      art: { type: 'attacker', id: 'drake', level: 2 },
+    };
+  } else {
+    // Rotating pool of permanent campaign-wide upgrades!
+    const upgradePool = [];
+    const towerCandidates = ['coral', 'storm', 'rex', 'prism'];
+    for (const tid of towerCandidates) {
+      const cur = perks.startTowerBlueprints[tid] || 1;
+      if (cur < 3) {
+        const def = TOWERS[tid];
+        upgradePool.push({
+          id: `perm_tower_${tid}_${cur + 1}`,
+          kind: 'perm_tower_bp',
+          targetId: tid,
+          nextLevel: cur + 1,
+          badge: 'PERMANENT',
+          title: `${def.shortName} Lv.${cur + 1}`,
+          subtitle: 'Starter Blueprint',
+          desc: `Start EVERY remaining level with ${def.name}s already at Lv.${cur + 1}!`,
+          accent: '#0284c7',
+          bgGrad: ['#f0f9ff', '#bae6fd'],
+          art: { type: 'tower', id: tid, level: cur + 1 },
+        });
+      }
+    }
+    const unitCandidates = ['fry', 'brute', 'rider', 'drake', 'boss'];
+    for (const uid of unitCandidates) {
+      const cur = perks.startUnitLevels[uid] || 1;
+      if (cur < 4) {
+        const def = ATTACKERS[uid];
+        upgradePool.push({
+          id: `perm_unit_${uid}_${cur + 1}`,
+          kind: 'perm_unit_lv',
+          targetId: uid,
+          nextLevel: cur + 1,
+          badge: 'PERMANENT',
+          title: `${def.shortName} Lv.${cur + 1}`,
+          subtitle: 'Veteran Unit',
+          desc: `Start EVERY remaining level with ${def.name}s already upgraded to Lv.${cur + 1}!`,
+          accent: '#9333ea',
+          bgGrad: ['#faf5ff', '#e9d5ff'],
+          art: { type: 'attacker', id: uid, level: cur + 1 },
+        });
+      }
+    }
+
+    if (upgradePool.length > 0) {
+      // Deterministic variety by clearedLevel so rounds alternate between Tower & Attacker permanent upgrades!
+      const pickIdx = (clearedLevel * 3 + perks.claimedCount * 2) % upgradePool.length;
+      heroChoice = upgradePool[pickIdx];
+    } else {
+      heroChoice = {
+        id: 'perm_income_charter',
+        kind: 'perm_income',
+        amount: 10,
+        badge: 'PERMANENT',
+        title: '+10g/5s Charter',
+        subtitle: 'Royal Economy',
+        desc: 'Permanently start EVERY remaining level with +10 extra base income!',
+        accent: '#16a34a',
+        bgGrad: ['#f0fdf4', '#bbf7d0'],
+        art: { type: 'gold' },
+      };
+    }
+  }
+
+  return [livesChoice, goldChoice, heroChoice];
 }

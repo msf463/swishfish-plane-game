@@ -3,6 +3,7 @@
 import {
   FIXED_DT,
   MAX_FRAME_DT,
+  START_GOLD,
   INCOME_INTERVAL,
   SELL_REFUND_RATE,
   TOTAL_LEVELS,
@@ -19,16 +20,183 @@ import {
   getTowerDeployCost,
   getUnitTier,
   getUnitUpgradeCost,
-} from './constants.js';
+} from './constants.js?v=9';
 import { MAPS } from './maps.js';
-import { GameSimulation } from './simulation.js';
-import { AIController } from './ai.js?v=8';
-import { SoundEngine } from './audio.js';
+import { GameSimulation } from './simulation.js?v=9';
+import { AIController } from './ai.js?v=9';
+import { SoundEngine } from './audio.js?v=9';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js';
+import { GameRenderer } from './renderer.js?v=9';
 import { InputController } from './input.js';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
+
+/**
+ * Lightweight 60fps Cartoon Celebration Overlay Renderer:
+ * Launches falling victory confetti ribbons/stars on win AND themed hearts/coins/stars bursts on Loot selection!
+ */
+class VictoryFxController {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas ? canvas.getContext('2d') : null;
+    this.particles = [];
+    this.w = 390;
+    this.h = 844;
+    this.dpr = 1;
+  }
+
+  _syncSize() {
+    if (!this.canvas || !this.canvas.parentElement) return;
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width));
+    const h = Math.max(200, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (w !== this.w || h !== this.h || dpr !== this.dpr || this.canvas.width !== Math.round(w * dpr)) {
+      this.w = w;
+      this.h = h;
+      this.dpr = dpr;
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
+    }
+  }
+
+  clear() {
+    this.particles = [];
+    if (this.ctx) {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+  }
+
+  launchVictoryConfetti() {
+    this._syncSize();
+    const colors = ['#facc15', '#fb923c', '#4ade80', '#38bdf8', '#f472b6', '#a78bfa', '#ffffff'];
+    for (let i = 0; i < 70; i++) {
+      const side = i % 2 === 0 ? 0.15 : 0.85;
+      const spreadX = (Math.random() - 0.5) * this.w * 0.85;
+      this.particles.push({
+        shape: i % 4 === 0 ? 'star' : 'ribbon',
+        x: this.w * side + spreadX * 0.45,
+        y: -12 - Math.random() * 60,
+        vx: (Math.random() - 0.5) * 210,
+        vy: 85 + Math.random() * 195,
+        gravity: 220,
+        size: 6 + Math.random() * 6,
+        color: colors[i % colors.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+        age: 0,
+        duration: 1.9 + Math.random() * 1.4,
+      });
+    }
+  }
+
+  launchLootBurst(clientX, clientY, kind) {
+    this._syncSize();
+    if (!this.canvas) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const ox = clientX - rect.left;
+    const oy = clientY - rect.top;
+
+    const palette =
+      kind === 'lives'
+        ? ['#f43f5e', '#fb7185', '#fef08a', '#fda4af']
+        : kind === 'gold'
+        ? ['#fde047', '#facc15', '#f59e0b', '#fef9c3']
+        : ['#2dd4bf', '#fde047', '#fb923c', '#a855f7', '#38bdf8'];
+    const shape = kind === 'lives' ? 'heart' : kind === 'gold' ? 'coin' : 'star';
+
+    for (let i = 0; i < 42; i++) {
+      const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.3;
+      const spd = 95 + Math.random() * 230;
+      this.particles.push({
+        shape: i % 3 === 0 ? 'star' : shape,
+        x: ox,
+        y: oy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 90,
+        gravity: 360,
+        size: 7 + Math.random() * 6,
+        color: palette[i % palette.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 12,
+        age: 0,
+        duration: 0.95 + Math.random() * 0.65,
+      });
+    }
+  }
+
+  stepAndRender(dt) {
+    if (!this.ctx || this.particles.length === 0) return;
+    this._syncSize();
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.w, this.h);
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.age += dt;
+      if (p.age >= p.duration) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+
+      const alpha = p.age > p.duration * 0.68 ? Math.max(0, 1 - (p.age - p.duration * 0.68) / (p.duration * 0.32)) : 1;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+
+      if (p.shape === 'ribbon') {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.7, -p.size * 0.35, p.size * 1.4, p.size * 0.7);
+      } else if (p.shape === 'coin') {
+        const stretch = Math.max(0.25, Math.abs(Math.cos(p.rot * 1.6)));
+        ctx.scale(stretch, 1);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.shape === 'heart') {
+        const r = p.size * 0.7;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#881337';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.7);
+        ctx.bezierCurveTo(-r * 1.1, r * 0.1, -r * 1.0, -r * 0.8, 0, -r * 0.3);
+        ctx.bezierCurveTo(r * 1.0, -r * 0.8, r * 1.1, r * 0.1, 0, r * 0.7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Sparkle star
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const rad = k % 2 === 0 ? p.size * 0.85 : p.size * 0.36;
+          const a = (k * Math.PI) / 4;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
 
 class MazeWarsApp {
   constructor() {
@@ -58,6 +226,7 @@ class MazeWarsApp {
 
     this._cacheDom();
     this.renderer = new GameRenderer(this.el.canvas, this.el.miniCanvas, this.assets);
+    this.victoryFx = new VictoryFxController(this.el.victoryFxCanvas);
     this.input = new InputController({
       canvas: this.el.canvas,
       renderer: this.renderer,
@@ -98,6 +267,7 @@ class MazeWarsApp {
       new ResizeObserver(() => this.renderer.resize()).observe(this.el.canvas.parentElement);
     }
 
+    this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
 
@@ -142,38 +312,46 @@ class MazeWarsApp {
       attackerUpgradeDot: q('attackerUpgradeDot'),
       towerStatsBtn: q('towerStatsBtn'),
       towerUpgradeDot: q('towerUpgradeDot'),
+      sendBtnGroup: q('sendBtnGroup'),
+      buildBtnGroup: q('buildBtnGroup'),
       incBadges: {
         fry: q('incFryBadge'),
         brute: q('incBruteBadge'),
         rider: q('incRiderBadge'),
+        drake: q('incDrakeBadge'),
         boss: q('incBossBadge'),
       },
       unitLvTags: {
         fry: q('lvFryTag'),
         brute: q('lvBruteTag'),
         rider: q('lvRiderTag'),
+        drake: q('lvDrakeTag'),
         boss: q('lvBossTag'),
       },
       towerLvTags: {
         coral: q('lvCoralTag'),
         storm: q('lvStormTag'),
         rex: q('lvRexTag'),
+        prism: q('lvPrismTag'),
       },
       towerCostVals: {
         coral: q('costCoralVal'),
         storm: q('costStormVal'),
         rex: q('costRexVal'),
+        prism: q('costPrismVal'),
       },
       sendButtons: {
         fry: q('sendFryBtn'),
         brute: q('sendBruteBtn'),
         rider: q('sendRiderBtn'),
+        drake: q('sendDrakeBtn'),
         boss: q('sendBossBtn'),
       },
       buildButtons: {
         coral: q('buildCoralBtn'),
         storm: q('buildStormBtn'),
         rex: q('buildRexBtn'),
+        prism: q('buildPrismBtn'),
       },
       titleOverlay: q('titleOverlay'),
       startCampaignBtn: q('startCampaignBtn'),
@@ -195,10 +373,17 @@ class MazeWarsApp {
       restartCampaignFromPauseBtn: q('restartCampaignFromPauseBtn'),
       quitToTitleBtn: q('quitToTitleBtn'),
       levelClearOverlay: q('levelClearOverlay'),
+      levelClearCard: q('levelClearCard'),
+      victoryFxCanvas: q('victoryFxCanvas'),
       clearTitle: q('clearTitle'),
+      clearLivesTile: q('clearLivesTile'),
       clearLivesVal: q('clearLivesVal'),
-      clearIncomeVal: q('clearIncomeVal'),
+      clearGoldTile: q('clearGoldTile'),
+      clearStartGoldVal: q('clearStartGoldVal'),
       clearKillsVal: q('clearKillsVal'),
+      lootHeading: q('lootHeading'),
+      lootCardsGrid: q('lootCardsGrid'),
+      lootClaimedBanner: q('lootClaimedBanner'),
       nextLevelKicker: q('nextLevelKicker'),
       nextLevelName: q('nextLevelName'),
       nextLevelTag: q('nextLevelTag'),
@@ -340,7 +525,9 @@ class MazeWarsApp {
     this.el.quitToTitleBtn.addEventListener('click', () => this.showTitle());
 
     this.el.nextLevelBtn.addEventListener('click', () => {
+      if (this.el.nextLevelBtn.disabled) return;
       this.sound.unlock();
+      this.victoryFx.clear();
       this.uiState.viewingEnemy = false;
       this.uiState.selectedTowerId = null;
       this.uiState.hoverTile = null;
@@ -348,6 +535,7 @@ class MazeWarsApp {
       this.sim.advanceToNextLevel();
       this.ai.reset(this.sim.levelIndex);
       this._hideAllOverlays();
+      this.syncUnlockVisibility();
       this.syncSelectionUI();
       this.syncHud(true);
       this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
@@ -480,19 +668,37 @@ class MazeWarsApp {
           ],
           badges: ['Longest Range', 'Armor Breaker'],
         },
+        prism: {
+          tip: 'Unlock via Victory Loot! Bounces crackling Chain Lightning across 3–5 enemies at once!',
+          bars: (st) => [
+            ['Strength', Math.min(100, Math.round((st.damage / 75) * 100)), st.level >= 2 ? 'S' : 'A', `${st.damage} ×${st.chainTargets || 3}`, '#14b8a6'],
+            ['Speed', 74, 'A', `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), 'A', `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', 96, 'S', `${st.chainTargets || 3}-Hit Chain`, '#818cf8'],
+          ],
+          badges: ['Chain Lightning', 'Multi-Target'],
+        },
       };
+
+      const unlockedTowerCount = TOWER_LIST.filter(
+        (t) => !t.unlockable || this.sim.campaignPerks.unlockedTowers[t.id]
+      ).length;
+      this.el.tabTowersBtn.textContent = `🛡️ Defenses (${unlockedTowerCount})`;
 
       for (const def of TOWER_LIST) {
         const p = towerProfiles[def.id];
+        const isLocked = !!def.unlockable && !this.sim.campaignPerks.unlockedTowers[def.id];
         const bpLv = inGame ? human.towerBlueprints[def.id] || 1 : 1;
         const st = getTowerLevelStats(def.id, bpLv);
         const deployCost = getTowerDeployCost(def.id, bpLv);
         const bpCost = getTowerBlueprintUpgradeCost(def.id, bpLv);
         const nextSt = bpCost !== null ? getTowerLevelStats(def.id, bpLv + 1) : null;
         const nextDeploy = bpCost !== null ? getTowerDeployCost(def.id, bpLv + 1) : deployCost;
-        const canAfford = inGame && bpCost !== null && human.gold >= bpCost;
+        const canAfford = inGame && !isLocked && bpCost !== null && human.gold >= bpCost;
 
-        const upgradeBlock = inGame
+        const upgradeBlock = isLocked
+          ? `<div class="mw-uc-locked-pill">🔒 Win a Round to Unlock via Victory Loot!</div>`
+          : inGame
           ? bpCost === null
             ? `<div class="mw-uc-upgrade-wrap">
                 <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ Blueprint MAXED — New ${def.shortName}s spawn Lv.3 (${deployCost}g)</button>
@@ -513,8 +719,8 @@ class MazeWarsApp {
             <canvas class="mw-uc-portrait" width="108" height="108"></canvas>
             <div class="mw-uc-meta">
               <div class="mw-uc-name-row">
-                <span class="mw-uc-name">${def.name}</span>
-                <span class="mw-uc-cost-pill">Lv.${bpLv}/3 • ${deployCost}g</span>
+                <span class="mw-uc-name">${isLocked ? '🔒 ' : ''}${def.name}</span>
+                <span class="mw-uc-cost-pill">${isLocked ? 'LOOT UNLOCK' : `Lv.${bpLv}/3 • ${deployCost}g`}</span>
               </div>
               <div class="mw-uc-role">${def.subtitle}</div>
               <div class="mw-uc-badges">
@@ -573,6 +779,15 @@ class MazeWarsApp {
             ['Eco Value', 88, 'A', `+${inc}/5s`, '#eab308'],
           ],
         },
+        drake: {
+          tip: 'Unlock via Victory Loot! Immune to Storm Cloud slow — flies straight past slow traps!',
+          bars: (hp, spd, inc) => [
+            ['Health', Math.min(100, Math.round((hp / 2600) * 100)), hp >= 1500 ? 'S' : 'A', `${hp} HP`, '#ef4444'],
+            ['Speed', 86, 'A', `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Breach', 70, 'A', '-2 ❤️', '#f97316'],
+            ['Eco Value', 92, 'S', `+${inc}/5s`, '#eab308'],
+          ],
+        },
         boss: {
           tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & crushes late-game stalemates!',
           bars: (hp, spd, inc) => [
@@ -584,8 +799,14 @@ class MazeWarsApp {
         },
       };
 
+      const unlockedUnitCount = ATTACKER_LIST.filter(
+        (u) => !u.unlockable || this.sim.campaignPerks.unlockedAttackers[u.id]
+      ).length;
+      this.el.tabAttackersBtn.textContent = `⚔️ Attackers (${unlockedUnitCount})`;
+
       for (const def of ATTACKER_LIST) {
         const p = unitProfiles[def.id];
+        const isLocked = !!def.unlockable && !this.sim.campaignPerks.unlockedAttackers[def.id];
         const unitLv = inGame ? human.unitLevels[def.id] || 1 : 1;
         const tier = getUnitTier(unitLv);
         const hp = Math.round(def.hp * tier.hpMult);
@@ -596,9 +817,11 @@ class MazeWarsApp {
         const nextTier = upCost !== null ? getUnitTier(unitLv + 1) : null;
         const nextHp = nextTier ? Math.round(def.hp * nextTier.hpMult) : hp;
         const nextInc = nextTier ? Math.round(def.incomeBonus * nextTier.incomeMult) : inc;
-        const canAfford = inGame && upCost !== null && human.gold >= upCost;
+        const canAfford = inGame && !isLocked && upCost !== null && human.gold >= upCost;
 
-        const upgradeBlock = inGame
+        const upgradeBlock = isLocked
+          ? `<div class="mw-uc-locked-pill">🔒 Win Rounds to Unlock via Victory Loot!</div>`
+          : inGame
           ? upCost === null
             ? `<div class="mw-uc-upgrade-wrap">
                 <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ ${def.shortName} MAXED (Lv.${UNIT_LEVEL_TIERS.length})</button>
@@ -619,13 +842,14 @@ class MazeWarsApp {
             <canvas class="mw-uc-portrait" width="108" height="108"></canvas>
             <div class="mw-uc-meta">
               <div class="mw-uc-name-row">
-                <span class="mw-uc-name">${def.isBoss ? '👑 ' : ''}${def.name}</span>
-                <span class="mw-uc-cost-pill">Lv.${unitLv}/5 • ${def.cost}g</span>
+                <span class="mw-uc-name">${isLocked ? '🔒 ' : def.isBoss ? '👑 ' : ''}${def.name}</span>
+                <span class="mw-uc-cost-pill">${isLocked ? 'LOOT UNLOCK' : `Lv.${unitLv}/5 • ${def.cost}g`}</span>
               </div>
               <div class="mw-uc-role">${def.subtitle}</div>
               <div class="mw-uc-badges">
                 <span class="mw-mini-tag mw-mini-tag-green">+${inc}g / 5s Income</span>
                 <span class="mw-mini-tag ${def.lifeDamage >= 2 ? 'mw-mini-tag-red' : ''}">-${def.lifeDamage} ❤️ Breach</span>
+                ${def.slowImmune ? '<span class="mw-mini-tag">🔥 Slow-Immune</span>' : ''}
               </div>
             </div>
           </div>
@@ -651,7 +875,32 @@ class MazeWarsApp {
     container.scrollTop = prevScroll;
   }
 
+  syncUnlockVisibility() {
+    const perks = this.sim.campaignPerks;
+    const prismUnlocked = !!perks.unlockedTowers.prism;
+    const drakeUnlocked = !!perks.unlockedAttackers.drake;
+
+    if (this.el.buildButtons.prism) {
+      this.el.buildButtons.prism.classList.toggle('mw-hidden', !prismUnlocked);
+    }
+    if (this.el.buildBtnGroup) {
+      this.el.buildBtnGroup.classList.toggle('mw-btn-group-4', prismUnlocked);
+    }
+
+    if (this.el.sendButtons.drake) {
+      this.el.sendButtons.drake.classList.toggle('mw-hidden', !drakeUnlocked);
+    }
+    if (this.el.sendBtnGroup) {
+      this.el.sendBtnGroup.classList.toggle('mw-btn-group-5', drakeUnlocked);
+      this.el.sendBtnGroup.classList.toggle('mw-btn-group-4', !drakeUnlocked);
+    }
+
+    this.el.tabTowersBtn.textContent = `🛡️ Defenses (${prismUnlocked ? 4 : 3})`;
+    this.el.tabAttackersBtn.textContent = `⚔️ Attackers (${drakeUnlocked ? 5 : 4})`;
+  }
+
   startNewCampaign(startLevelIndex = 0) {
+    this.victoryFx.clear();
     this.uiState.viewingEnemy = false;
     this.uiState.selectedBuildType = 'coral';
     this.uiState.selectedTowerId = null;
@@ -662,6 +911,7 @@ class MazeWarsApp {
     this.sim.startCampaign(startLevelIndex);
     this.ai.reset(startLevelIndex);
     this._hideAllOverlays();
+    this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
     this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
@@ -840,6 +1090,7 @@ class MazeWarsApp {
     let anyUnitUpgradeReady = false;
     for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
       const def = ATTACKERS[unitType];
+      if (!btn || (def.unlockable && !this.sim.campaignPerks.unlockedAttackers[unitType])) continue;
       const uLv = human.unitLevels[unitType] || 1;
       const tier = getUnitTier(uLv);
       const upCost = getUnitUpgradeCost(unitType, uLv);
@@ -866,6 +1117,8 @@ class MazeWarsApp {
     // Individual Tower Blueprint dock buttons + affordability dot on Defense Stats/Upgrade button
     let anyTowerUpgradeReady = false;
     for (const [towerType, btn] of Object.entries(this.el.buildButtons)) {
+      const def = TOWERS[towerType];
+      if (!btn || (def.unlockable && !this.sim.campaignPerks.unlockedTowers[towerType])) continue;
       const bpLv = human.towerBlueprints[towerType] || 1;
       const deployCost = getTowerDeployCost(towerType, bpLv);
       const bpCost = getTowerBlueprintUpgradeCost(towerType, bpLv);
@@ -984,21 +1237,121 @@ class MazeWarsApp {
   }
 
   _showLevelClearOverlay() {
+    this.input.resetPointerState();
     const human = this.sim.boards[0];
     const nextMap = MAPS[this.sim.levelIndex + 1];
+    const startGoldNext = START_GOLD + this.sim.campaignPerks.bonusStartGold;
+
     this.el.clearTitle.textContent = `${this.sim.map.name} Cleared!`;
     this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
-    this.el.clearIncomeVal.textContent = `+${human.income}/5s`;
+    this.el.clearStartGoldVal.textContent = `💰 ${startGoldNext}g`;
     this.el.clearKillsVal.textContent = `${human.kills}`;
+    this.el.clearLivesTile.classList.remove('mw-stat-boosted');
+    this.el.clearGoldTile.classList.remove('mw-stat-boosted');
 
     if (nextMap) {
       this.el.nextLevelKicker.textContent = `UP NEXT • LEVEL ${nextMap.level} / ${TOTAL_LEVELS}`;
       this.el.nextLevelName.textContent = nextMap.name;
-      this.el.nextLevelTag.textContent = `${nextMap.challenge} — ${nextMap.tagline}`;
-      this.el.nextLevelBtn.textContent = `Continue to Level ${nextMap.level} →`;
+      this.el.nextLevelTag.textContent = nextMap.challenge;
     }
+
+    // Lock Continue button until player picks their 1 of 3 Victory Loot Rewards!
+    this.el.nextLevelBtn.disabled = true;
+    this.el.nextLevelBtn.classList.remove('mw-next-ready');
+    this.el.nextLevelBtn.textContent = '🎁 Pick a Loot Reward Above';
+    this.el.lootHeading.innerHTML = '<span>🎁</span> Choose Your Victory Loot!';
+    this.el.lootClaimedBanner.classList.add('mw-hidden');
+    this.el.lootClaimedBanner.textContent = '';
+
+    // Render the 3 illustrated Loot Cards!
+    const grid = this.el.lootCardsGrid;
+    grid.innerHTML = '';
+    const choices = this.sim.pendingLootChoices || [];
+    choices.forEach((choice) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'mw-loot-card';
+      card.dataset.lootId = choice.id;
+      card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
+      card.innerHTML = `
+        <span class="mw-loot-badge" style="background:${choice.accent}">${choice.badge}</span>
+        <canvas class="mw-loot-art" width="136" height="136"></canvas>
+        <span class="mw-loot-title">${choice.title}</span>
+        <span class="mw-loot-sub">${choice.subtitle}</span>
+      `;
+      grid.appendChild(card);
+      this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
+
+      const pickHandler = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._handleLootPick(choice, card);
+      };
+      card.addEventListener('touchend', pickHandler, { passive: false });
+      card.addEventListener('click', pickHandler);
+    });
+
     this._hideAllOverlays();
     this.el.levelClearOverlay.classList.remove('mw-hidden');
+
+    // Replay bouncy card entrance & launch full-screen celebratory confetti!
+    this.el.levelClearCard.style.animation = 'none';
+    void this.el.levelClearCard.offsetWidth;
+    this.el.levelClearCard.style.animation = '';
+    this.victoryFx.clear();
+    this.victoryFx.launchVictoryConfetti();
+  }
+
+  _handleLootPick(choice, cardEl) {
+    if (this.sim.claimedLootChoice) return;
+    this.sound.unlock();
+    const res = this.sim.claimLootChoice(choice.id);
+    if (!res.ok) return;
+
+    this.sound.playLootClaim();
+
+    // Animate picked card + stamp CLAIMED! ribbon + dim other two cards
+    const allCards = this.el.lootCardsGrid.querySelectorAll('.mw-loot-card');
+    allCards.forEach((el) => {
+      el.disabled = true;
+      if (el === cardEl) {
+        el.classList.add('mw-loot-picked');
+        const stamp = document.createElement('span');
+        stamp.className = 'mw-loot-stamp';
+        stamp.textContent = '✓ CLAIMED!';
+        el.appendChild(stamp);
+      } else {
+        el.classList.add('mw-loot-dimmed');
+      }
+    });
+
+    // Fire celebratory hearts / coins / electric stars right from the chosen card!
+    const rect = cardEl.getBoundingClientRect();
+    this.victoryFx.launchLootBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, choice.kind);
+
+    // Bounce updated stat tiles live
+    const human = this.sim.boards[0];
+    if (choice.kind === 'lives') {
+      this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
+      this.el.clearLivesTile.classList.add('mw-stat-boosted');
+    } else if (choice.kind === 'gold') {
+      const nextGold = START_GOLD + this.sim.campaignPerks.bonusStartGold;
+      this.el.clearStartGoldVal.textContent = `💰 ${nextGold}g`;
+      this.el.clearGoldTile.classList.add('mw-stat-boosted');
+    }
+
+    // Show celebratory confirmation strip & enable Continue button!
+    this.el.lootHeading.innerHTML = '<span>✨</span> Loot Claimed!';
+    this.el.lootClaimedBanner.textContent = `🎉 ${choice.title} — ${choice.desc}`;
+    this.el.lootClaimedBanner.classList.remove('mw-hidden');
+
+    const nextMap = MAPS[this.sim.levelIndex + 1];
+    this.el.nextLevelBtn.disabled = false;
+    this.el.nextLevelBtn.classList.add('mw-next-ready');
+    this.el.nextLevelBtn.textContent = nextMap ? `▶ Continue to Level ${nextMap.level} →` : '▶ Continue →';
+
+    this.syncUnlockVisibility();
+    this.syncHud(true);
   }
 
   _showVictoryOverlay() {
@@ -1038,6 +1391,7 @@ class MazeWarsApp {
     }
 
     this.renderer.render(this.sim, this.uiState, rawDt);
+    this.victoryFx.stepAndRender(rawDt);
     requestAnimationFrame((t) => this._frame(t));
   }
 }

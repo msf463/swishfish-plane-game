@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -105,7 +105,7 @@
         </div>
       </main>
 
-      <!-- BOTTOM ACTION DOCK (Thumb Zone: Attacker Stats/Upgrades + 4 Attackers | Tower Stats/Upgrades + 3 Defenders) -->
+      <!-- BOTTOM ACTION DOCK (Thumb Zone: Attacker Stats/Upgrades + Attackers | Tower Stats/Upgrades + Defenders) -->
       <footer class="mw-dock">
         <!-- Row 1: Attacker Stats & Individual Upgrades + Send Attackers -->
         <div class="mw-dock-row mw-row-send">
@@ -114,7 +114,7 @@
             <span class="mw-stat-ico">⚔️</span>
             <span class="mw-stat-lbl">UPGR</span>
           </button>
-          <div class="mw-btn-group mw-btn-group-4">
+          <div class="mw-btn-group mw-btn-group-4" id="sendBtnGroup">
             <button class="mw-act-btn mw-send-btn" data-send="fry" id="sendFryBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-fry" aria-hidden="true"></span>
@@ -151,6 +151,18 @@
               </div>
             </button>
 
+            <button class="mw-act-btn mw-send-btn mw-drake-btn mw-hidden" data-send="drake" id="sendDrakeBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-drake" aria-hidden="true"></span>
+                <span class="mw-btn-name">Drake</span>
+                <span class="mw-lv-chip mw-hidden" id="lvDrakeTag">L2</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost">165g</span>
+                <span class="mw-inc-badge" id="incDrakeBadge">+32</span>
+              </div>
+            </button>
+
             <button class="mw-act-btn mw-send-btn mw-boss-btn" data-send="boss" id="sendBossBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-boss" aria-hidden="true"></span>
@@ -172,7 +184,7 @@
             <span class="mw-stat-ico">🛡️</span>
             <span class="mw-stat-lbl">UPGR</span>
           </button>
-          <div class="mw-btn-group">
+          <div class="mw-btn-group" id="buildBtnGroup">
             <button class="mw-act-btn mw-build-btn" data-build="coral" id="buildCoralBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-coral" aria-hidden="true"></span>
@@ -193,7 +205,7 @@
               </div>
               <div class="mw-btn-meta">
                 <span class="mw-cost" id="costStormVal">60g</span>
-                <span class="mw-role-tag">Slow AoE</span>
+                <span class="mw-role-tag">Slow</span>
               </div>
             </button>
 
@@ -206,6 +218,18 @@
               <div class="mw-btn-meta">
                 <span class="mw-cost" id="costRexVal">110g</span>
                 <span class="mw-role-tag">Sniper</span>
+              </div>
+            </button>
+
+            <button class="mw-act-btn mw-build-btn mw-prism-btn mw-hidden" data-build="prism" id="buildPrismBtn" type="button">
+              <div class="mw-btn-top">
+                <span class="mw-unit-ico mw-ico-prism" aria-hidden="true"></span>
+                <span class="mw-btn-name">Prism</span>
+                <span class="mw-lv-chip mw-lv-chip-tower mw-hidden" id="lvPrismTag">L2</span>
+              </div>
+              <div class="mw-btn-meta">
+                <span class="mw-cost" id="costPrismVal">85g</span>
+                <span class="mw-role-tag">Chain</span>
               </div>
             </button>
           </div>
@@ -292,32 +316,51 @@
         </div>
       </section>
 
-      <!-- OVERLAY: LEVEL CLEAR TRANSITION -->
+      <!-- OVERLAY: LEVEL CLEAR + ANIMATED VICTORY LOOT DRAFT -->
       <section class="mw-overlay mw-hidden" id="levelClearOverlay">
-        <div class="mw-card mw-clear-card">
-          <div class="mw-badge-pill mw-badge-win">LEVEL CLEARED!</div>
-          <h2 class="mw-ov-title" id="clearTitle">Coral Shallows Conquered</h2>
-          <div class="mw-stats-grid">
-            <div class="mw-stat-tile">
-              <span class="mw-st-label">Campaign Lives</span>
+        <canvas class="mw-fx-canvas" id="victoryFxCanvas" aria-hidden="true"></canvas>
+        <div class="mw-card mw-clear-card" id="levelClearCard">
+          <div class="mw-victory-banner">
+            <div class="mw-trophy-burst" aria-hidden="true">
+              <span class="mw-trophy-rays"></span>
+              <span class="mw-trophy-ico">🏆</span>
+            </div>
+            <div class="mw-badge-pill mw-badge-win">★ ROUND VICTORY! ★</div>
+            <h2 class="mw-ov-title" id="clearTitle">Crystal Cave Conquered!</h2>
+          </div>
+
+          <div class="mw-stats-grid mw-clear-stats">
+            <div class="mw-stat-tile" id="clearLivesTile">
+              <span class="mw-st-label">Lives</span>
               <strong class="mw-st-val" id="clearLivesVal">❤️ 20</strong>
             </div>
-            <div class="mw-stat-tile">
-              <span class="mw-st-label">Peak Income</span>
-              <strong class="mw-st-val" id="clearIncomeVal">+45/6s</strong>
+            <div class="mw-stat-tile" id="clearGoldTile">
+              <span class="mw-st-label">Next Start</span>
+              <strong class="mw-st-val" id="clearStartGoldVal">💰 150g</strong>
             </div>
             <div class="mw-stat-tile">
-              <span class="mw-st-label">Enemies Defeated</span>
+              <span class="mw-st-label">Kills</span>
               <strong class="mw-st-val" id="clearKillsVal">32</strong>
             </div>
           </div>
-          <div class="mw-next-preview">
-            <div class="mw-np-kicker" id="nextLevelKicker">UP NEXT &bull; LEVEL 2 / 10</div>
-            <div class="mw-np-name" id="nextLevelName">Sunlit Atoll</div>
-            <div class="mw-np-tag" id="nextLevelTag">Anchor your zig-zag walls to the coral outcroppings.</div>
+
+          <!-- LOOT SECTION: Pick 1 of 3 Illustrated Campaign Rewards! -->
+          <div class="mw-loot-section" id="lootSection">
+            <div class="mw-loot-heading" id="lootHeading">
+              <span>🎁</span> Choose Your Victory Loot!
+            </div>
+            <div class="mw-loot-grid" id="lootCardsGrid"></div>
+            <div class="mw-loot-reward-banner mw-hidden" id="lootClaimedBanner"></div>
           </div>
-          <button class="mw-primary-btn" id="nextLevelBtn" type="button">
-            Continue to Level 2 →
+
+          <div class="mw-next-preview mw-next-compact">
+            <div class="mw-np-kicker" id="nextLevelKicker">UP NEXT &bull; LEVEL 2 / 10</div>
+            <div class="mw-np-name" id="nextLevelName">Palm Jungle</div>
+            <div class="mw-np-tag" id="nextLevelTag">🌴 Palm Tree Jungle with Speed Boosts!</div>
+          </div>
+
+          <button class="mw-primary-btn mw-next-btn" id="nextLevelBtn" type="button" disabled>
+            🎁 Pick a Loot Reward Above
           </button>
         </div>
       </section>
@@ -376,6 +419,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=8"></script>
+  <script type="module" src="src/main.js?v=9"></script>
 </body>
 </html>

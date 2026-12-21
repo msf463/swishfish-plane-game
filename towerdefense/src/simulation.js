@@ -29,6 +29,7 @@ import {
   getTowerDeployCost,
   getUnitTier,
   getUnitUpgradeCost,
+  generatePostRoundLoot,
 } from './constants.js';
 import { MAPS } from './maps.js';
 import {
@@ -67,15 +68,35 @@ export class GameSimulation {
     this.totalSent = 0;
     this.campaignTime = 0;
     this.paused = false;
+    this.campaignPerks = this._defaultCampaignPerks();
+    this.pendingLootChoices = [];
+    this.claimedLootChoice = null;
 
     this.map = MAPS[0];
     this.boards = [this._createBoard(0, MAPS[0], HUMAN_START_LIVES), this._createBoard(1, MAPS[0], AI_START_LIVES)];
   }
 
+  _defaultCampaignPerks() {
+    return {
+      bonusStartGold: 0,
+      bonusBaseIncome: 0,
+      unlockedTowers: { coral: true, storm: true, rex: true, prism: false },
+      unlockedAttackers: { fry: true, brute: true, rider: true, drake: false, boss: true },
+      startTowerBlueprints: { coral: 1, storm: 1, rex: 1, prism: 1 },
+      startUnitLevels: { fry: 1, brute: 1, rider: 1, drake: 1, boss: 1 },
+      claimedCount: 0,
+    };
+  }
+
   _createBoard(playerId, map, lives) {
     const isAi = playerId === 1;
-    const startGold = isAi ? Math.round(START_GOLD * map.ai.goldMult) : START_GOLD;
-    const baseIncome = isAi ? Math.round(BASE_INCOME * map.ai.incomeMult) : BASE_INCOME;
+    const perks = this.campaignPerks;
+    const startGold = isAi
+      ? Math.round(START_GOLD * map.ai.goldMult)
+      : START_GOLD + (perks ? perks.bonusStartGold : 0);
+    const baseIncome = isAi
+      ? Math.round(BASE_INCOME * map.ai.incomeMult)
+      : BASE_INCOME + (perks ? perks.bonusBaseIncome : 0);
     const occupancy = new Uint8Array(GRID_COLS * GRID_ROWS);
     const flowField = computeFlowField(map.grid, occupancy);
     const previewPaths = extractSpawnPreviewPaths(map.grid, flowField, map.spawnGroups);
@@ -87,9 +108,13 @@ export class GameSimulation {
       gold: startGold,
       income: baseIncome,
       // Individual attacker levels (Lv.1..5)
-      unitLevels: { fry: 1, brute: 1, rider: 1, boss: 1 },
+      unitLevels: isAi
+        ? { fry: 1, brute: 1, rider: 1, drake: 1, boss: 1 }
+        : { ...perks.startUnitLevels },
       // Individual tower blueprint levels (Lv.1..3 — new towers default to this level; existing stay as-is!)
-      towerBlueprints: { coral: 1, storm: 1, rex: 1 },
+      towerBlueprints: isAi
+        ? { coral: 1, storm: 1, rex: 1, prism: 1 }
+        : { ...perks.startTowerBlueprints },
       incomeTicks: 0,
       unitsSent: 0,
       kills: 0,
@@ -106,7 +131,7 @@ export class GameSimulation {
       pathLength: basePathLength,
       basePathLength,
       spawnCursor: 0,
-      sendCooldowns: { fry: 0, brute: 0, rider: 0, boss: 0 },
+      sendCooldowns: { fry: 0, brute: 0, rider: 0, drake: 0, boss: 0 },
       leakFlashTimer: 0,
       incomeFlashTimer: 0,
       screenShake: 0,
@@ -118,6 +143,9 @@ export class GameSimulation {
     this.totalKills = 0;
     this.totalSent = 0;
     this.campaignTime = 0;
+    this.campaignPerks = this._defaultCampaignPerks();
+    this.pendingLootChoices = [];
+    this.claimedLootChoice = null;
     this.loadLevel(startLevelIndex, true);
     this.phase = PHASE.PLAYING;
     this.paused = false;
@@ -141,6 +169,55 @@ export class GameSimulation {
       this._createBoard(0, this.map, humanLives),
       this._createBoard(1, this.map, AI_START_LIVES),
     ];
+    // Consume one-round starting gold bonus once applied to the newly loaded round
+    if (!isFreshCampaign) {
+      this.campaignPerks.bonusStartGold = 0;
+    }
+  }
+
+  claimLootChoice(choiceId) {
+    if (this.phase !== PHASE.LEVEL_CLEAR || this.claimedLootChoice) {
+      return { ok: false, error: 'Loot already claimed' };
+    }
+    const choice = this.pendingLootChoices.find((c) => c.id === choiceId);
+    if (!choice) return { ok: false, error: 'Invalid loot choice' };
+
+    const perks = this.campaignPerks;
+    switch (choice.kind) {
+      case 'lives':
+        this.boards[0].lives += 5;
+        this.humanCampaignLives = this.boards[0].lives;
+        break;
+      case 'gold':
+        perks.bonusStartGold += 100;
+        break;
+      case 'unlock_tower':
+        perks.unlockedTowers[choice.targetId] = true;
+        break;
+      case 'unlock_attacker':
+        perks.unlockedAttackers[choice.targetId] = true;
+        break;
+      case 'perm_tower_bp':
+        perks.startTowerBlueprints[choice.targetId] = Math.max(
+          perks.startTowerBlueprints[choice.targetId] || 1,
+          choice.nextLevel
+        );
+        break;
+      case 'perm_unit_lv':
+        perks.startUnitLevels[choice.targetId] = Math.max(
+          perks.startUnitLevels[choice.targetId] || 1,
+          choice.nextLevel
+        );
+        break;
+      case 'perm_income':
+        perks.bonusBaseIncome += choice.amount || 10;
+        break;
+    }
+
+    perks.claimedCount += 1;
+    this.claimedLootChoice = choice;
+    this._emit('loot_claimed', { choice });
+    return { ok: true, choice };
   }
 
   advanceToNextLevel() {
@@ -149,6 +226,8 @@ export class GameSimulation {
       return;
     }
     this.humanCampaignLives = this.boards[0].lives;
+    this.pendingLootChoices = [];
+    this.claimedLootChoice = null;
     this.loadLevel(this.levelIndex + 1, false);
     this.phase = PHASE.PLAYING;
     this.paused = false;
@@ -326,6 +405,9 @@ export class GameSimulation {
   _cmdPlaceTower(board, towerType, col, row) {
     const def = TOWERS[towerType];
     if (!def) return { ok: false, error: 'Unknown tower' };
+    if (board.id === 0 && def.unlockable && !this.campaignPerks.unlockedTowers[towerType]) {
+      return { ok: false, error: `${def.name} Locked!` };
+    }
 
     const check = validateTowerPlacement(
       this.map.grid,
@@ -498,6 +580,9 @@ export class GameSimulation {
   _cmdSendAttacker(senderBoard, unitType) {
     const def = ATTACKERS[unitType];
     if (!def) return { ok: false, error: 'Unknown unit' };
+    if (senderBoard.id === 0 && def.unlockable && !this.campaignPerks.unlockedAttackers[unitType]) {
+      return { ok: false, error: `${def.name} Locked!` };
+    }
 
     if ((senderBoard.sendCooldowns[unitType] || 0) > 0) {
       return { ok: false, error: 'Cooldown' };
@@ -539,6 +624,7 @@ export class GameSimulation {
       type: unitType,
       tier: unitLevel,
       isBoss: !!def.isBoss,
+      slowImmune: !!def.slowImmune,
       lifeDamage: def.lifeDamage || 1,
       x: startX,
       y: startY,
@@ -659,13 +745,15 @@ export class GameSimulation {
         this._emit('campaign_victory', { livesRemaining: human.lives });
       } else {
         this.phase = PHASE.LEVEL_CLEAR;
+        this.pendingLootChoices = generatePostRoundLoot(this.campaignPerks, this.levelIndex + 1);
+        this.claimedLootChoice = null;
         this._emit('level_clear', { level: this.levelIndex + 1, livesRemaining: human.lives });
       }
     }
   }
 
   _stepBoard(board, dt) {
-    for (const key of ['fry', 'brute', 'rider', 'boss']) {
+    for (const key of ['fry', 'brute', 'rider', 'drake', 'boss']) {
       if (board.sendCooldowns[key] > 0) {
         board.sendCooldowns[key] = Math.max(0, board.sendCooldowns[key] - dt);
       }
@@ -815,24 +903,29 @@ export class GameSimulation {
 
         const muzzleX = t.x + Math.cos(t.aimAngle) * 0.28;
         const muzzleY = t.y + Math.sin(t.aimAngle) * 0.28;
-        board.projectiles.push({
-          id: this.nextEntityId++,
-          towerId: t.id,
-          towerType: t.type,
-          level: t.level,
-          x: muzzleX,
-          y: muzzleY,
-          targetId: bestTarget.id,
-          targetX: bestTarget.x,
-          targetY: bestTarget.y,
-          speed: def.projectileSpeed,
-          damage: stats.damage,
-          splashRadius: stats.splashRadius || def.splashRadius || 0,
-          slowFactor: def.slowFactor || 0,
-          slowDuration: def.slowDuration || 0,
-          color: def.color,
-          accent: def.accent,
-        });
+
+        if (t.type === 'prism') {
+          this._firePrismChain(board, t, stats, def, muzzleX, muzzleY, bestTarget);
+        } else {
+          board.projectiles.push({
+            id: this.nextEntityId++,
+            towerId: t.id,
+            towerType: t.type,
+            level: t.level,
+            x: muzzleX,
+            y: muzzleY,
+            targetId: bestTarget.id,
+            targetX: bestTarget.x,
+            targetY: bestTarget.y,
+            speed: def.projectileSpeed,
+            damage: stats.damage,
+            splashRadius: stats.splashRadius || def.splashRadius || 0,
+            slowFactor: def.slowFactor || 0,
+            slowDuration: def.slowDuration || 0,
+            color: def.color,
+            accent: def.accent,
+          });
+        }
 
         this._emit('tower_fired', { playerId: board.id, towerType: t.type, level: t.level });
       }
@@ -927,12 +1020,65 @@ export class GameSimulation {
     }
   }
 
+  _firePrismChain(board, tower, stats, def, startX, startY, firstTarget) {
+    const maxHits = stats.chainTargets || 3;
+    const chainRangeSq = (def.chainRange || 2.35) * (def.chainRange || 2.35);
+    const falloff = def.chainFalloff || 0.68;
+
+    const hitIds = new Set();
+    const chainList = [];
+    let current = firstTarget;
+    let dmg = stats.damage;
+
+    while (current && chainList.length < maxHits) {
+      hitIds.add(current.id);
+      chainList.push({ unit: current, x: current.x, y: current.y, damage: dmg });
+
+      // Find nearest un-zapped attacker within chain range
+      let nextUnit = null;
+      let bestDistSq = chainRangeSq;
+      for (let k = 0; k < board.attackers.length; k++) {
+        const cand = board.attackers[k];
+        if (cand.hp <= 0 || hitIds.has(cand.id)) continue;
+        const dx = cand.x - current.x;
+        const dy = cand.y - current.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= bestDistSq) {
+          bestDistSq = dSq;
+          nextUnit = cand;
+        }
+      }
+      current = nextUnit;
+      dmg *= falloff;
+    }
+
+    const points = [{ x: startX, y: startY }, ...chainList.map((c) => ({ x: c.x, y: c.y }))];
+    board.effects.push({
+      kind: 'chain_lightning',
+      x: startX,
+      y: startY,
+      points,
+      color: '#2dd4bf',
+      age: 0,
+      duration: 0.24,
+      radius: 0.5,
+    });
+
+    for (let k = 0; k < chainList.length; k++) {
+      const entry = chainList[k];
+      this._spawnParticles(board, entry.x, entry.y, 4, '#5eead4', 0.9, 2.5, 0.08);
+      if (entry.unit.hp > 0) {
+        this._damageAttacker(board, entry.unit, entry.damage, tower, 0, 0);
+      }
+    }
+  }
+
   _damageAttacker(board, attacker, amount, tower, slowFactor, slowDuration) {
     attacker.hp -= amount;
     attacker.hitFlash = 0.13;
     if (tower) tower.totalDamage += amount;
 
-    if (slowFactor > 0 && slowDuration > 0) {
+    if (slowFactor > 0 && slowDuration > 0 && !attacker.slowImmune) {
       attacker.slowFactor = Math.max(attacker.slowFactor, slowFactor);
       attacker.slowTimer = Math.max(attacker.slowTimer, slowDuration);
     }
