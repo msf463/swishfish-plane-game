@@ -900,3 +900,133 @@ html, body {
   background: linear-gradient(180deg, #fde047, #f59e0b);
   color: #451a03;
 }
+
+/* ==================== PUBLISH LIVE BUTTON & MODAL (v31) ==================== */
+.ed-publish-btn {
+  border-color: #fde047;
+  background: linear-gradient(180deg, #f97316, #ea580c);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.35);
+}
+
+.ed-icon-only-btn {
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.ed-live-dot {
+  font-size: 9px;
+  font-weight: 950;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dcfce7;
+  border: 1px solid #16a34a;
+  color: #14532d;
+}
+
+.ed-pub-auth,
+.ed-pub-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ed-pub-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #334155;
+  font-weight: 600;
+}
+
+.ed-pub-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ed-pub-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ed-action-publish {
+  width: 100%;
+  min-height: 48px;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+
+.ed-action-publish:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ed-pub-summary {
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  padding: 10px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.ed-pub-summary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.ed-pub-msg {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.ed-pub-msg-ok {
+  background: #dcfce7;
+  border: 1.5px solid #16a34a;
+  color: #14532d;
+}
+
+.ed-pub-msg-err {
+  background: #fee2e2;
+  border: 1.5px solid #dc2626;
+  color: #991b1b;
+}
+
+.ed-pub-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.ed-pub-link-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 850;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.ed-pub-revert-btn {
+  color: #b91c1c;
+}
+

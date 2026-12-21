@@ -27,8 +27,8 @@ import {
   getUnitSendCost,
   getUnitUpgradeCost,
 } from './constants.js?v=27';
-import { MAPS } from './maps.js?v=29';
-import { GameSimulation } from './simulation.js?v=29';
+import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
+import { GameSimulation } from './simulation.js?v=31';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
@@ -45,7 +45,7 @@ import {
 } from './online.js?v=27';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v30';
+const APP_BUILD = 'v31';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1111,6 +1111,16 @@ class MazeWarsApp {
       this.renderProfileSummary();
       this._checkInviteRoomParam();
     });
+    if (!testMapParam) {
+      loadPublishedMapsFromCloud({ applyToLiveMaps: true }).then((res) => {
+        if (res?.changed) {
+          this._buildLevelPicker();
+          if (this.sim.phase === PHASE.TITLE) {
+            this.sim.loadLevel(this.sim.levelIndex, true);
+          }
+        }
+      });
+    }
 
     window.__SWISHFISH_MAZE_WARS__ = this;
 

@@ -10,6 +10,7 @@
 //   '+' = HEALING SPRING (Walkable, unbuildable: Enemies regen +8% HP/sec — maze around it!)
 
 import { GRID_COLS, GRID_ROWS, TILE } from './constants.js';
+import { SUPABASE_CONFIG } from '../../src/config.js';
 
 function parseLayout(rows) {
   if (rows.length !== GRID_ROWS) {
@@ -514,6 +515,7 @@ const RAW_MAPS = [
 RAW_MAPS[6].layout[5] = '#..***..#';
 
 export const CUSTOM_MAPS_STORAGE_KEY = 'mw_custom_maps_v1';
+export const PUBLISHED_MAPS_CACHE_KEY = 'mw_published_maps_cache_v1';
 
 export { parseLayout, RAW_MAPS };
 
@@ -528,39 +530,131 @@ export function buildMapFromRaw(raw) {
   };
 }
 
-function loadPlaytestCustomOverrides() {
+function mergeOverrideIntoRaw(baseRaw, override) {
+  if (!override || !Array.isArray(override.layout) || override.layout.length !== GRID_ROWS) {
+    return null;
+  }
   try {
-    if (typeof window === 'undefined' || !window.location?.search) return null;
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has('testMap')) return null;
-    const rawJson = localStorage.getItem(CUSTOM_MAPS_STORAGE_KEY);
-    if (!rawJson) return null;
-    const parsed = JSON.parse(rawJson);
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    return buildMapFromRaw({
+      ...baseRaw,
+      name: override.name || baseRaw.name,
+      biome: override.biome || baseRaw.biome,
+      challenge: override.challenge || baseRaw.challenge,
+      tagline: override.tagline || baseRaw.tagline,
+      tip: override.tip || baseRaw.tip,
+      ai: override.ai ? { ...baseRaw.ai, ...override.ai } : baseRaw.ai,
+      layout: override.layout,
+    });
   } catch {
     return null;
   }
 }
 
-const playtestOverrides = loadPlaytestCustomOverrides();
+function loadJsonStorage(key) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function isTestMapSession() {
+  try {
+    return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('testMap');
+  } catch {
+    return false;
+  }
+}
+
+const cachedPublished = loadJsonStorage(PUBLISHED_MAPS_CACHE_KEY);
+const localDraftOverrides = isTestMapSession() ? loadJsonStorage(CUSTOM_MAPS_STORAGE_KEY) : null;
 
 export const MAPS = RAW_MAPS.map((raw) => {
-  const override = playtestOverrides?.[String(raw.level)];
-  if (override && Array.isArray(override.layout) && override.layout.length === GRID_ROWS) {
-    try {
-      return buildMapFromRaw({
-        ...raw,
-        name: override.name || raw.name,
-        biome: override.biome || raw.biome,
-        challenge: override.challenge || raw.challenge,
-        tagline: override.tagline || raw.tagline,
-        tip: override.tip || raw.tip,
-        ai: override.ai ? { ...raw.ai, ...override.ai } : raw.ai,
-        layout: override.layout,
-      });
-    } catch {
-      // Fallback to default map if override is malformed
+  const pubOv =
+    cachedPublished && typeof cachedPublished === 'object' ? cachedPublished[String(raw.level)] : null;
+  const draftOv =
+    localDraftOverrides && typeof localDraftOverrides === 'object' ? localDraftOverrides[String(raw.level)] : null;
+  const merged = mergeOverrideIntoRaw(raw, draftOv) || mergeOverrideIntoRaw(raw, pubOv);
+  return merged || buildMapFromRaw(raw);
+});
+
+/**
+ * Applies a map of { [level]: overrideObj } or array of override objects onto MAPS in-place
+ * so every module (GameSimulation, AIController, UI) immediately uses the latest published maps!
+ */
+export function applyMapOverrides(listOrMap, { resetMissingToDefault = true } = {}) {
+  const byLevel = {};
+  if (Array.isArray(listOrMap)) {
+    for (const item of listOrMap) {
+      if (item && item.level >= 1 && item.level <= RAW_MAPS.length) {
+        byLevel[String(item.level)] = item;
+      }
+    }
+  } else if (listOrMap && typeof listOrMap === 'object') {
+    Object.assign(byLevel, listOrMap);
+  }
+
+  let changed = false;
+  for (let i = 0; i < RAW_MAPS.length; i++) {
+    const raw = RAW_MAPS[i];
+    const ov = byLevel[String(raw.level)];
+    const nextMap = ov ? mergeOverrideIntoRaw(raw, ov) : resetMissingToDefault ? buildMapFromRaw(raw) : null;
+    if (!nextMap) continue;
+    const prevSig = `${MAPS[i].name}|${MAPS[i].biome}|${MAPS[i].layout.join(',')}|${MAPS[i].tagline}|${MAPS[i].tip}`;
+    const nextSig = `${nextMap.name}|${nextMap.biome}|${nextMap.layout.join(',')}|${nextMap.tagline}|${nextMap.tip}`;
+    if (prevSig !== nextSig) {
+      MAPS[i] = nextMap;
+      changed = true;
     }
   }
-  return buildMapFromRaw(raw);
-});
+  return changed;
+}
+
+/**
+ * Fetches live published maps from Supabase (mw_get_published_maps), caches locally,
+ * and updates MAPS in-place (skipped during ?testMap local draft playtesting).
+ */
+export async function loadPublishedMapsFromCloud({ applyToLiveMaps = true } = {}) {
+  if (!SUPABASE_CONFIG?.url || !SUPABASE_CONFIG?.anonKey) {
+    return { ok: false, maps: [], changed: false };
+  }
+  try {
+    const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/rpc/mw_get_published_maps`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_CONFIG.anonKey,
+        Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    if (!res.ok) return { ok: false, maps: [], changed: false };
+    const data = await res.json();
+    const list = Array.isArray(data?.maps) ? data.maps : [];
+    const byLevel = {};
+    for (const m of list) {
+      if (m && m.level >= 1 && m.level <= RAW_MAPS.length) {
+        byLevel[String(m.level)] = m;
+      }
+    }
+    try {
+      if (Object.keys(byLevel).length > 0) {
+        localStorage.setItem(PUBLISHED_MAPS_CACHE_KEY, JSON.stringify(byLevel));
+      } else {
+        localStorage.removeItem(PUBLISHED_MAPS_CACHE_KEY);
+      }
+    } catch {
+      // ignore storage failure
+    }
+    let changed = false;
+    if (applyToLiveMaps && !isTestMapSession()) {
+      changed = applyMapOverrides(byLevel, { resetMissingToDefault: true });
+    }
+    return { ok: true, maps: list, byLevel, changed };
+  } catch {
+    return { ok: false, maps: [], changed: false };
+  }
+}

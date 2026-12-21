@@ -11,7 +11,7 @@
   <title>SwishFish Maze Wars — Mobile Level Editor</title>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="editor.css?v=30" />
+  <link rel="stylesheet" href="editor.css?v=31" />
 </head>
 <body>
   <div class="ed-shell">
@@ -21,12 +21,13 @@
         <a class="ed-pill-btn ed-home-btn" href="index.html" title="Back to Game">🏠</a>
         <div class="ed-mode-tabs" role="tablist">
           <button class="ed-tab-btn ed-tab-active" id="tabGalleryBtn" type="button" role="tab">🗺️ All 10</button>
-          <button class="ed-tab-btn" id="tabEditorBtn" type="button" role="tab">🎨 Editor</button>
+          <button class="ed-tab-btn" id="tabEditorBtn" type="button" role="tab">🎨 Edit</button>
         </div>
       </div>
       <div class="ed-top-right">
-        <button class="ed-pill-btn ed-play-btn" id="playtestBtn" type="button">▶ Test</button>
-        <button class="ed-pill-btn ed-export-btn" id="openExportBtn" type="button">📋 Export</button>
+        <button class="ed-pill-btn ed-play-btn" id="playtestBtn" type="button" title="Playtest on this device">▶ Test</button>
+        <button class="ed-pill-btn ed-publish-btn" id="openPublishBtn" type="button" title="Publish Live to Game">🚀 Publish</button>
+        <button class="ed-pill-btn ed-export-btn ed-icon-only-btn" id="openExportBtn" type="button" title="Export JSON or PNG">📋</button>
       </div>
     </header>
 
@@ -175,11 +176,65 @@
         <div class="ed-ref-list" id="campaignPowersRef"></div>
       </section>
 
-      <footer class="ed-footer-ver">SwishFish Maze Wars Level Editor &bull; v30</footer>
+      <footer class="ed-footer-ver">SwishFish Maze Wars Level Editor &bull; v31</footer>
     </main>
 
     <!-- TOAST -->
     <div class="ed-toast ed-hidden" id="edToast" role="status" aria-live="polite"></div>
+
+    <!-- PUBLISH LIVE MODAL (SUPABASE + SWISHFISH ADMIN AUTH) -->
+    <section class="ed-overlay ed-hidden" id="publishOverlay" role="dialog" aria-modal="true">
+      <div class="ed-modal-card">
+        <div class="ed-modal-head">
+          <div>
+            <h2>🚀 Publish Live to Game</h2>
+            <p id="publishModalSub">Push your edited world(s) live to swishfish.com/towerdefense!</p>
+          </div>
+          <button class="ed-close-btn" id="closePublishBtn" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <!-- View A: Admin Sign-In (only shown if not already signed into SwishFish Admin) -->
+        <div class="ed-pub-auth ed-hidden" id="pubAuthView">
+          <p class="ed-pub-note">Enter your <b>SwishFish Admin Password</b> once (same password as Admin Portal &amp; Story Studio) to unlock live publishing on this device.</p>
+          <form class="ed-pub-form" id="pubLoginForm">
+            <input
+              type="password"
+              id="pubPasswordInput"
+              class="ed-pub-input"
+              placeholder="SwishFish Admin Password"
+              autocomplete="current-password"
+              required
+            />
+            <button class="ed-action-btn ed-action-publish" id="pubLoginSubmitBtn" type="submit">
+              🔓 Unlock Live Publishing
+            </button>
+          </form>
+          <div class="ed-pub-msg ed-hidden" id="pubAuthMsg"></div>
+        </div>
+
+        <!-- View B: Ready to Publish -->
+        <div class="ed-pub-ready ed-hidden" id="pubReadyView">
+          <div class="ed-export-tabs">
+            <button class="ed-exp-tab ed-exp-active" id="pubScopeCurrentBtn" type="button">This World (<span id="pubCurrentWorldLbl">W1</span>)</button>
+            <button class="ed-exp-tab" id="pubScopeAllBtn" type="button">All Drafts (<span id="pubDraftCountLbl">0</span>)</button>
+          </div>
+
+          <div class="ed-pub-summary" id="pubSummaryBox"></div>
+          <div class="ed-pub-msg ed-hidden" id="pubActionMsg"></div>
+
+          <button class="ed-action-btn ed-action-publish" id="confirmPublishBtn" type="button">
+            🚀 Publish Live Now
+          </button>
+
+          <div class="ed-pub-secondary-row">
+            <button class="ed-pub-link-btn ed-pub-revert-btn" id="unpublishCurrentBtn" type="button">
+              ↺ Revert World to Built-In Default
+            </button>
+            <button class="ed-pub-link-btn" id="pubSignOutBtn" type="button">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- EXPORT & SCREENSHOT MODAL -->
     <section class="ed-overlay ed-hidden" id="exportOverlay" role="dialog" aria-modal="true">
@@ -187,7 +242,7 @@
         <div class="ed-modal-head">
           <div>
             <h2>📋 Export &amp; Screenshots</h2>
-            <p>Copy your edits and paste them in chat to push live!</p>
+            <p>Download PNG maps or copy raw JSON anytime!</p>
           </div>
           <button class="ed-close-btn" id="closeExportBtn" type="button" aria-label="Close">✕</button>
         </div>
@@ -207,6 +262,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/editor.js?v=30"></script>
+  <script type="module" src="src/editor.js?v=31"></script>
 </body>
 </html>

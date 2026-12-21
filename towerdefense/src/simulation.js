@@ -41,7 +41,7 @@ import {
   getUnitUpgradeCost,
   generatePostRoundLoot,
 } from './constants.js?v=27';
-import { MAPS } from './maps.js?v=29';
+import { MAPS } from './maps.js?v=31';
 import {
   idxOf,
   inBounds,

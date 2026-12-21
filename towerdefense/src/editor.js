@@ -1,9 +1,19 @@
-// SwishFish Maze Wars — Mobile-First Visual Level Editor & All-10-Worlds Gallery (v29)
+// SwishFish Maze Wars — Mobile-First Visual Level Editor & Live Cloud Publisher (v31)
 import { GRID_COLS, GRID_ROWS, TILE, POWERUPS } from './constants.js?v=27';
-import { RAW_MAPS, CUSTOM_MAPS_STORAGE_KEY, buildMapFromRaw } from './maps.js?v=29';
+import {
+  RAW_MAPS,
+  CUSTOM_MAPS_STORAGE_KEY,
+  PUBLISHED_MAPS_CACHE_KEY,
+  buildMapFromRaw,
+  loadPublishedMapsFromCloud,
+} from './maps.js?v=31';
+import { SUPABASE_CONFIG } from '../../src/config.js';
 import { computeFlowField, extractSpawnPreviewPaths, getAveragePathLength } from './pathfinding.js';
 import { AssetManager } from './assets.js';
 import { GameRenderer } from './renderer.js?v=29';
+
+const ADMIN_SESSION_LS_KEY = 'swishfish_admin_session_v1';
+const ADMIN_SESSION_SS_KEY = 'swishfish_admin_session_tmp_v1';
 
 const BIOME_OPTIONS = [
   { id: 'cave', label: '💎 Crystal Cave' },
@@ -114,6 +124,55 @@ function cloneRaw(raw) {
   };
 }
 
+function mergeRawOverride(def, ov) {
+  if (!ov || !Array.isArray(ov.layout) || ov.layout.length !== GRID_ROWS) {
+    return cloneRaw(def);
+  }
+  return {
+    ...cloneRaw(def),
+    name: ov.name || def.name,
+    biome: ov.biome || def.biome,
+    challenge: ov.challenge || def.challenge,
+    tagline: ov.tagline || def.tagline,
+    tip: ov.tip || def.tip,
+    ai: ov.ai ? { ...cloneRaw(def).ai, ...ov.ai } : cloneRaw(def).ai,
+    layout: [...ov.layout],
+  };
+}
+
+function mapsDiffer(a, b) {
+  return (
+    a.name !== b.name ||
+    a.biome !== b.biome ||
+    (a.tagline || '') !== (b.tagline || '') ||
+    (a.tip || '') !== (b.tip || '') ||
+    Number(a.ai?.maxUnitLevel || 1) !== Number(b.ai?.maxUnitLevel || 1) ||
+    Number(a.ai?.maxTowerLevel || 1) !== Number(b.ai?.maxTowerLevel || 1) ||
+    Boolean(a.ai?.allowBoss) !== Boolean(b.ai?.allowBoss) ||
+    Number(a.ai?.goldMult || 1) !== Number(b.ai?.goldMult || 1) ||
+    a.layout.join('|') !== b.layout.join('|')
+  );
+}
+
+function serializeMapPayload(m) {
+  return {
+    level: m.level,
+    name: m.name,
+    biome: m.biome,
+    challenge: m.challenge || '',
+    tagline: m.tagline || '',
+    tip: m.tip || '',
+    ai: {
+      maxUnitLevel: m.ai.maxUnitLevel,
+      maxTowerLevel: m.ai.maxTowerLevel,
+      allowBoss: Boolean(m.ai.allowBoss),
+      goldMult: m.ai.goldMult,
+      incomeMult: m.ai.incomeMult,
+    },
+    layout: [...m.layout],
+  };
+}
+
 function countChars(layout) {
   const counts = { '*': 0, '>': 0, '+': 0, '~': 0, '#': 0, '.': 0, S: 0, G: 0 };
   for (const row of layout) {
@@ -125,9 +184,9 @@ function countChars(layout) {
   return counts;
 }
 
-function loadSavedOverrides() {
+function loadJsonKey(key) {
   try {
-    const raw = localStorage.getItem(CUSTOM_MAPS_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -136,35 +195,90 @@ function loadSavedOverrides() {
   }
 }
 
-function saveOverrides(overrides) {
+function saveJsonKey(key, obj) {
   try {
-    if (Object.keys(overrides).length === 0) {
-      localStorage.removeItem(CUSTOM_MAPS_STORAGE_KEY);
+    if (!obj || Object.keys(obj).length === 0) {
+      localStorage.removeItem(key);
     } else {
-      localStorage.setItem(CUSTOM_MAPS_STORAGE_KEY, JSON.stringify(overrides));
+      localStorage.setItem(key, JSON.stringify(obj));
     }
   } catch {
     // ignore storage quota issues
   }
 }
 
+function getStoredAdminToken() {
+  try {
+    return localStorage.getItem(ADMIN_SESSION_LS_KEY) || sessionStorage.getItem(ADMIN_SESSION_SS_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function storeAdminToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(ADMIN_SESSION_LS_KEY, token);
+      sessionStorage.removeItem(ADMIN_SESSION_SS_KEY);
+    } else {
+      localStorage.removeItem(ADMIN_SESSION_LS_KEY);
+      sessionStorage.removeItem(ADMIN_SESSION_SS_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function callSupabaseRpc(fnName, body = {}) {
+  if (!SUPABASE_CONFIG?.url || !SUPABASE_CONFIG?.anonKey) {
+    return { ok: false, error: 'Supabase is not configured.' };
+  }
+  try {
+    const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/rpc/${fnName}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_CONFIG.anonKey,
+        Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: data?.message || data?.error || `Request failed (${res.status})` };
+    }
+    return data && typeof data === 'object' ? data : { ok: false, error: 'Unexpected server response.' };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Network error while contacting Supabase.' };
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 class MobileLevelEditor {
   constructor() {
     this.defaults = RAW_MAPS.map(cloneRaw);
-    this.savedOverrides = loadSavedOverrides();
+    this.publishedMaps = loadJsonKey(PUBLISHED_MAPS_CACHE_KEY);
+    this.savedOverrides = loadJsonKey(CUSTOM_MAPS_STORAGE_KEY);
+    this.adminToken = getStoredAdminToken();
+    this.publishScope = 'current';
+    this.isPublishing = false;
+
     this.maps = this.defaults.map((def) => {
-      const ov = this.savedOverrides[String(def.level)];
-      if (ov && Array.isArray(ov.layout) && ov.layout.length === GRID_ROWS) {
-        return {
-          ...cloneRaw(def),
-          name: ov.name || def.name,
-          biome: ov.biome || def.biome,
-          challenge: ov.challenge || def.challenge,
-          tagline: ov.tagline || def.tagline,
-          tip: ov.tip || def.tip,
-          ai: ov.ai ? { ...def.ai, ...ov.ai } : cloneRaw(def).ai,
-          layout: [...ov.layout],
-        };
+      const key = String(def.level);
+      const draftOv = this.savedOverrides[key];
+      const pubOv = this.publishedMaps[key];
+      if (draftOv && Array.isArray(draftOv.layout) && draftOv.layout.length === GRID_ROWS) {
+        return mergeRawOverride(def, draftOv);
+      }
+      if (pubOv && Array.isArray(pubOv.layout) && pubOv.layout.length === GRID_ROWS) {
+        return mergeRawOverride(def, pubOv);
       }
       return cloneRaw(def);
     });
@@ -191,6 +305,9 @@ class MobileLevelEditor {
     this.renderGallery();
     this.selectWorld(0, false);
 
+    // Refresh live published maps from Supabase in background without clobbering unsaved drafts
+    this._syncPublishedFromCloud();
+
     // Subtle 30fps preview animation loop while editor is visible
     this._lastFrame = performance.now();
     const tick = (now) => {
@@ -204,12 +321,44 @@ class MobileLevelEditor {
     requestAnimationFrame(tick);
   }
 
+  async _syncPublishedFromCloud() {
+    const res = await loadPublishedMapsFromCloud({ applyToLiveMaps: false });
+    if (!res.ok) return;
+    this.publishedMaps = res.byLevel || {};
+    let anyChanged = false;
+    let currentChanged = false;
+    this.defaults.forEach((def, idx) => {
+      const key = String(def.level);
+      if (this.savedOverrides[key]) return; // preserve unsaved local draft
+      const pubOv = this.publishedMaps[key];
+      const next = pubOv ? mergeRawOverride(def, pubOv) : cloneRaw(def);
+      if (mapsDiffer(this.maps[idx], next)) {
+        this.maps[idx] = next;
+        anyChanged = true;
+        if (idx === this.currentIndex) currentChanged = true;
+      }
+    });
+    this._refreshWorldSelect();
+    if (currentChanged) {
+      this._syncEditorForm();
+      this._renderBrushes();
+      this._rebuildAndSyncState();
+    }
+    if (anyChanged || this.activeView === 'gallery') {
+      this.renderGallery();
+    }
+    if (!this.el.publishOverlay.classList.contains('ed-hidden')) {
+      this._refreshPublishModal();
+    }
+  }
+
   _cacheDom() {
     const q = (id) => document.getElementById(id);
     return {
       tabGalleryBtn: q('tabGalleryBtn'),
       tabEditorBtn: q('tabEditorBtn'),
       playtestBtn: q('playtestBtn'),
+      openPublishBtn: q('openPublishBtn'),
       openExportBtn: q('openExportBtn'),
       galleryView: q('galleryView'),
       editorView: q('editorView'),
@@ -242,6 +391,23 @@ class MobileLevelEditor {
       editAiEco: q('editAiEco'),
       campaignPowersRef: q('campaignPowersRef'),
       edToast: q('edToast'),
+      publishOverlay: q('publishOverlay'),
+      closePublishBtn: q('closePublishBtn'),
+      pubAuthView: q('pubAuthView'),
+      pubLoginForm: q('pubLoginForm'),
+      pubPasswordInput: q('pubPasswordInput'),
+      pubLoginSubmitBtn: q('pubLoginSubmitBtn'),
+      pubAuthMsg: q('pubAuthMsg'),
+      pubReadyView: q('pubReadyView'),
+      pubScopeCurrentBtn: q('pubScopeCurrentBtn'),
+      pubCurrentWorldLbl: q('pubCurrentWorldLbl'),
+      pubScopeAllBtn: q('pubScopeAllBtn'),
+      pubDraftCountLbl: q('pubDraftCountLbl'),
+      pubSummaryBox: q('pubSummaryBox'),
+      pubActionMsg: q('pubActionMsg'),
+      confirmPublishBtn: q('confirmPublishBtn'),
+      unpublishCurrentBtn: q('unpublishCurrentBtn'),
+      pubSignOutBtn: q('pubSignOutBtn'),
       exportOverlay: q('exportOverlay'),
       closeExportBtn: q('closeExportBtn'),
       expCurrentBtn: q('expCurrentBtn'),
@@ -260,56 +426,51 @@ class MobileLevelEditor {
     this._refreshWorldSelect();
   }
 
+  _baselineFor(idx) {
+    const def = this.defaults[idx];
+    const pub = this.publishedMaps[String(def.level)];
+    return pub ? mergeRawOverride(def, pub) : def;
+  }
+
+  isWorldLive(idx) {
+    return Boolean(this.publishedMaps[String(this.maps[idx].level)]);
+  }
+
+  isWorldDraft(idx) {
+    return mapsDiffer(this.maps[idx], this._baselineFor(idx));
+  }
+
+  _getDraftIndices() {
+    const out = [];
+    for (let i = 0; i < this.maps.length; i++) {
+      if (this.isWorldDraft(i)) out.push(i);
+    }
+    return out;
+  }
+
   _refreshWorldSelect() {
     this.el.worldSelect.innerHTML = this.maps
       .map((m, idx) => {
-        const edited = this.isMapEdited(idx) ? ' ★' : '';
-        return `<option value="${idx}">World ${m.level}: ${m.name}${edited}</option>`;
+        const suffix = this.isWorldDraft(idx) ? ' ★' : this.isWorldLive(idx) ? ' ●' : '';
+        return `<option value="${idx}">World ${m.level}: ${m.name}${suffix}</option>`;
       })
       .join('');
     this.el.worldSelect.value = String(this.currentIndex);
   }
 
   isMapEdited(idx) {
-    const cur = this.maps[idx];
-    const def = this.defaults[idx];
-    return (
-      cur.name !== def.name ||
-      cur.biome !== def.biome ||
-      cur.tagline !== def.tagline ||
-      cur.tip !== def.tip ||
-      cur.ai.maxUnitLevel !== def.ai.maxUnitLevel ||
-      cur.ai.maxTowerLevel !== def.ai.maxTowerLevel ||
-      Boolean(cur.ai.allowBoss) !== Boolean(def.ai.allowBoss) ||
-      Number(cur.ai.goldMult) !== Number(def.ai.goldMult) ||
-      cur.layout.join('|') !== def.layout.join('|')
-    );
+    return mapsDiffer(this.maps[idx], this.defaults[idx]);
   }
 
   _persistCurrent(idx = this.currentIndex) {
     const cur = this.maps[idx];
     const key = String(cur.level);
-    if (this.isMapEdited(idx)) {
-      this.savedOverrides[key] = {
-        level: cur.level,
-        name: cur.name,
-        biome: cur.biome,
-        challenge: cur.challenge,
-        tagline: cur.tagline,
-        tip: cur.tip,
-        ai: {
-          maxUnitLevel: cur.ai.maxUnitLevel,
-          maxTowerLevel: cur.ai.maxTowerLevel,
-          allowBoss: cur.ai.allowBoss,
-          goldMult: cur.ai.goldMult,
-          incomeMult: cur.ai.incomeMult,
-        },
-        layout: [...cur.layout],
-      };
+    if (this.isWorldDraft(idx)) {
+      this.savedOverrides[key] = serializeMapPayload(cur);
     } else {
       delete this.savedOverrides[key];
     }
-    saveOverrides(this.savedOverrides);
+    saveJsonKey(CUSTOM_MAPS_STORAGE_KEY, this.savedOverrides);
     this._refreshWorldSelect();
   }
 
@@ -426,7 +587,8 @@ class MobileLevelEditor {
 
       thumbRenderer.render({ map: st.map, boards: [st.board] }, { viewingEnemy: false }, 0);
       const imgUrl = offCanvas.toDataURL('image/png');
-      const edited = this.isMapEdited(idx);
+      const isDraft = this.isWorldDraft(idx);
+      const isLive = this.isWorldLive(idx);
 
       const pills = [];
       if (st.counts['*'] > 0) {
@@ -454,14 +616,20 @@ class MobileLevelEditor {
       }
       pills.push(`<span class="ed-tile-stat">${st.valid ? `Path ${st.pathLen.toFixed(0)}` : '⚠️ Blocked'}</span>`);
 
+      const statusBadge = isDraft
+        ? '<span class="ed-edited-dot">DRAFT</span>'
+        : isLive
+          ? '<span class="ed-live-dot">LIVE</span>'
+          : '';
+
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `ed-world-card${edited ? ' ed-world-edited' : ''}`;
+      card.className = `ed-world-card${isDraft ? ' ed-world-edited' : ''}`;
       card.dataset.worldIdx = String(idx);
       card.innerHTML = `
         <div class="ed-card-head">
           <span class="ed-card-lv">World ${rawMap.level}</span>
-          ${edited ? '<span class="ed-edited-dot">EDITED</span>' : ''}
+          ${statusBadge}
         </div>
         <div class="ed-card-name">${rawMap.name}</div>
         <img class="ed-card-thumb" src="${imgUrl}" alt="World ${rawMap.level} ${rawMap.name}" />
@@ -787,34 +955,284 @@ class MobileLevelEditor {
   }
 
   resetAllWorlds() {
-    this.maps = this.defaults.map(cloneRaw);
+    this.maps = this.defaults.map((def, idx) => cloneRaw(this._baselineFor(idx)));
     this.undoStacks = Array.from({ length: this.maps.length }, () => []);
     this.savedOverrides = {};
-    saveOverrides({});
+    saveJsonKey(CUSTOM_MAPS_STORAGE_KEY, {});
     this._refreshWorldSelect();
     this._syncEditorForm();
     this._renderBrushes();
     this._rebuildAndSyncState();
     this.renderGallery();
-    this.showToast('↺ All 10 worlds restored to defaults');
+    const hasLive = Object.keys(this.publishedMaps).length > 0;
+    this.showToast(
+      hasLive
+        ? '↺ Cleared local drafts (live published worlds kept)'
+        : '↺ All 10 worlds restored to defaults'
+    );
+  }
+
+  _showPubMsg(el, text, isErr = false) {
+    if (!text) {
+      el.classList.add('ed-hidden');
+      el.textContent = '';
+      el.className = 'ed-pub-msg ed-hidden';
+      return;
+    }
+    el.textContent = text;
+    el.className = `ed-pub-msg ${isErr ? 'ed-pub-msg-err' : 'ed-pub-msg-ok'}`;
+  }
+
+  openPublishModal() {
+    this.adminToken = getStoredAdminToken();
+    const drafts = this._getDraftIndices();
+    this.publishScope = drafts.length > 1 ? 'all' : 'current';
+    this._showPubMsg(this.el.pubAuthMsg, '');
+    this._showPubMsg(this.el.pubActionMsg, '');
+    this._syncPublishAuthView();
+    this._refreshPublishModal();
+    this.el.publishOverlay.classList.remove('ed-hidden');
+    if (!this.adminToken) {
+      setTimeout(() => this.el.pubPasswordInput?.focus(), 60);
+    }
+  }
+
+  _syncPublishAuthView() {
+    const authed = Boolean(this.adminToken);
+    this.el.pubAuthView.classList.toggle('ed-hidden', authed);
+    this.el.pubReadyView.classList.toggle('ed-hidden', !authed);
+  }
+
+  _getPublishTargetIndices() {
+    if (this.publishScope === 'all') {
+      return this._getDraftIndices();
+    }
+    return [this.currentIndex];
+  }
+
+  _refreshPublishModal() {
+    const cur = this.maps[this.currentIndex];
+    const drafts = this._getDraftIndices();
+    this.el.pubCurrentWorldLbl.textContent = `W${cur.level}`;
+    this.el.pubDraftCountLbl.textContent = String(drafts.length);
+    this.el.pubScopeCurrentBtn.classList.toggle('ed-exp-active', this.publishScope === 'current');
+    this.el.pubScopeAllBtn.classList.toggle('ed-exp-active', this.publishScope === 'all');
+
+    const targets = this._getPublishTargetIndices();
+    const isCurLive = this.isWorldLive(this.currentIndex);
+    this.el.unpublishCurrentBtn.classList.toggle('ed-hidden', !isCurLive);
+    this.el.unpublishCurrentBtn.textContent = `↺ Revert W${cur.level} to Built-In Default`;
+
+    if (targets.length === 0) {
+      this.el.pubSummaryBox.innerHTML =
+        'No unpublished drafts right now. Edit any world or tap <b>This World</b> to republish the current map.';
+      this.el.confirmPublishBtn.disabled = true;
+      this.el.confirmPublishBtn.textContent = '🚀 Publish Live Now';
+      return;
+    }
+
+    const checks = targets.map((idx) => {
+      const m = this.maps[idx];
+      const st = this._buildPreviewState(m);
+      return { idx, m, st };
+    });
+    const blocked = checks.filter((c) => !c.st.valid);
+
+    if (targets.length === 1) {
+      const { idx, m, st } = checks[0];
+      const statusText = this.isWorldDraft(idx)
+        ? '🟡 Local draft ready to go live'
+        : this.isWorldLive(idx)
+          ? '🟢 Already live (will re-save)'
+          : '⚪ Matches built-in default';
+      const pathLine = st.valid
+        ? `✅ Path valid (${st.pathLen.toFixed(1)} tiles)`
+        : '⚠️ BLOCKED PATH! Open a path from Spawn → Goal first.';
+      this.el.pubSummaryBox.innerHTML = `
+        <div><strong>World ${m.level}: ${escapeHtml(m.name)}</strong> (${escapeHtml(m.biome)})</div>
+        <div>${statusText}</div>
+        <div>${pathLine}</div>
+        <div>Tiles: ★${st.counts['*']} &bull; &gt;${st.counts['>']} &bull; +${st.counts['+']} &bull; ~${st.counts['~']}</div>
+      `;
+      this.el.confirmPublishBtn.textContent = `🚀 Publish World ${m.level} Live`;
+    } else {
+      const rows = checks
+        .map(
+          ({ m, st }) =>
+            `<li><strong>W${m.level}: ${escapeHtml(m.name)}</strong> — ${
+              st.valid ? `✓ Path ${st.pathLen.toFixed(0)}` : '⚠️ BLOCKED'
+            }</li>`
+        )
+        .join('');
+      this.el.pubSummaryBox.innerHTML = `
+        <div><strong>${targets.length} Draft Worlds Ready to Publish Live:</strong></div>
+        <ul>${rows}</ul>
+      `;
+      this.el.confirmPublishBtn.textContent = `🚀 Publish All ${targets.length} Worlds Live`;
+    }
+
+    this.el.confirmPublishBtn.disabled = this.isPublishing || blocked.length > 0;
+  }
+
+  async _handleAdminLogin(e) {
+    e.preventDefault();
+    const pw = this.el.pubPasswordInput.value;
+    if (!pw) return;
+    this.el.pubLoginSubmitBtn.disabled = true;
+    this.el.pubLoginSubmitBtn.textContent = 'Unlocking...';
+    this._showPubMsg(this.el.pubAuthMsg, '');
+
+    const res = await callSupabaseRpc('sf_admin_login', { p_password: pw });
+    this.el.pubLoginSubmitBtn.disabled = false;
+    this.el.pubLoginSubmitBtn.textContent = '🔓 Unlock Live Publishing';
+
+    if (!res.ok || !res.session_token) {
+      this._showPubMsg(this.el.pubAuthMsg, res.error || 'Incorrect admin password.', true);
+      return;
+    }
+
+    this.el.pubPasswordInput.value = '';
+    this.adminToken = res.session_token;
+    storeAdminToken(res.session_token);
+    this._syncPublishAuthView();
+    this._refreshPublishModal();
+    this.showToast('🔓 Live publishing unlocked!');
+  }
+
+  async _handlePublishLive() {
+    if (this.isPublishing || !this.adminToken) return;
+    const targets = this._getPublishTargetIndices();
+    if (targets.length === 0) return;
+
+    const payloads = [];
+    for (const idx of targets) {
+      const m = this.maps[idx];
+      const st = this._buildPreviewState(m);
+      if (!st.valid) {
+        this._showPubMsg(
+          this.el.pubActionMsg,
+          `⚠️ World ${m.level} has a blocked Spawn → Goal path! Fix it before publishing.`,
+          true
+        );
+        return;
+      }
+      payloads.push(serializeMapPayload(m));
+    }
+
+    this.isPublishing = true;
+    this.el.confirmPublishBtn.disabled = true;
+    this.el.confirmPublishBtn.textContent = 'Publishing Live...';
+    this._showPubMsg(this.el.pubActionMsg, '');
+
+    const res = await callSupabaseRpc('mw_publish_maps', {
+      p_session_token: this.adminToken,
+      p_maps: payloads,
+    });
+
+    this.isPublishing = false;
+
+    if (!res.ok) {
+      const errMsg = res.error || 'Could not publish maps.';
+      if (/session|sign in|expired|unauthorized/i.test(errMsg)) {
+        this.adminToken = '';
+        storeAdminToken('');
+        this._syncPublishAuthView();
+        this._showPubMsg(this.el.pubAuthMsg, errMsg, true);
+      } else {
+        this._showPubMsg(this.el.pubActionMsg, errMsg, true);
+      }
+      this._refreshPublishModal();
+      return;
+    }
+
+    const updatedAt = res.updated_at || new Date().toISOString();
+    for (const p of payloads) {
+      const key = String(p.level);
+      this.publishedMaps[key] = { ...p, updated_at: updatedAt };
+      delete this.savedOverrides[key];
+    }
+    saveJsonKey(PUBLISHED_MAPS_CACHE_KEY, this.publishedMaps);
+    saveJsonKey(CUSTOM_MAPS_STORAGE_KEY, this.savedOverrides);
+
+    this._refreshWorldSelect();
+    this.renderGallery();
+    this._refreshPublishModal();
+
+    const label =
+      payloads.length === 1
+        ? `World ${payloads[0].level} (${payloads[0].name})`
+        : `${payloads.length} worlds`;
+    this._showPubMsg(
+      this.el.pubActionMsg,
+      `✅ Published ${label} live! Every player on swishfish.com/towerdefense now loads your updated map.`
+    );
+    this.showToast(`🚀 ${label} published live!`, 2800);
+  }
+
+  async _handleUnpublishCurrent() {
+    if (this.isPublishing || !this.adminToken) return;
+    const m = this.maps[this.currentIndex];
+    const key = String(m.level);
+
+    this.isPublishing = true;
+    this.el.unpublishCurrentBtn.disabled = true;
+    this._showPubMsg(this.el.pubActionMsg, '');
+
+    const res = await callSupabaseRpc('mw_unpublish_map', {
+      p_session_token: this.adminToken,
+      p_level: m.level,
+    });
+
+    this.isPublishing = false;
+    this.el.unpublishCurrentBtn.disabled = false;
+
+    if (!res.ok) {
+      const errMsg = res.error || 'Could not revert world.';
+      if (/session|sign in|expired|unauthorized/i.test(errMsg)) {
+        this.adminToken = '';
+        storeAdminToken('');
+        this._syncPublishAuthView();
+        this._showPubMsg(this.el.pubAuthMsg, errMsg, true);
+      } else {
+        this._showPubMsg(this.el.pubActionMsg, errMsg, true);
+      }
+      this._refreshPublishModal();
+      return;
+    }
+
+    delete this.publishedMaps[key];
+    delete this.savedOverrides[key];
+    saveJsonKey(PUBLISHED_MAPS_CACHE_KEY, this.publishedMaps);
+    saveJsonKey(CUSTOM_MAPS_STORAGE_KEY, this.savedOverrides);
+
+    this.maps[this.currentIndex] = cloneRaw(this.defaults[this.currentIndex]);
+    this.undoStacks[this.currentIndex] = [];
+    this._refreshWorldSelect();
+    this._syncEditorForm();
+    this._renderBrushes();
+    this._rebuildAndSyncState();
+    this.renderGallery();
+    this._refreshPublishModal();
+
+    this._showPubMsg(this.el.pubActionMsg, `↺ World ${m.level} reverted to built-in default live!`);
+    this.showToast(`↺ World ${m.level} reverted to default`, 2600);
+  }
+
+  _handleAdminSignOut() {
+    const tok = this.adminToken;
+    this.adminToken = '';
+    storeAdminToken('');
+    this._showPubMsg(this.el.pubActionMsg, '');
+    this._showPubMsg(this.el.pubAuthMsg, '');
+    this._syncPublishAuthView();
+    if (tok) {
+      callSupabaseRpc('sf_admin_logout', { p_session_token: tok }).catch(() => {});
+    }
+    this.showToast('🔒 Signed out of live publishing');
   }
 
   _buildExportPayload(mode) {
-    const formatOne = (m) => ({
-      level: m.level,
-      name: m.name,
-      biome: m.biome,
-      tagline: m.tagline,
-      tip: m.tip,
-      ai: {
-        maxUnitLevel: m.ai.maxUnitLevel,
-        maxTowerLevel: m.ai.maxTowerLevel,
-        allowBoss: Boolean(m.ai.allowBoss),
-        goldMult: m.ai.goldMult,
-        incomeMult: m.ai.incomeMult,
-      },
-      layout: m.layout,
-    });
+    const formatOne = (m) => serializeMapPayload(m);
 
     if (mode === 'changed') {
       const changed = this.maps.filter((_, i) => this.isMapEdited(i)).map(formatOne);
@@ -964,6 +1382,26 @@ class MobileLevelEditor {
       this._persistCurrent();
       window.location.href = `index.html?testMap=${m.level}`;
     });
+
+    this.el.openPublishBtn.addEventListener('click', () => this.openPublishModal());
+    this.el.closePublishBtn.addEventListener('click', () => this.el.publishOverlay.classList.add('ed-hidden'));
+    this.el.publishOverlay.addEventListener('click', (e) => {
+      if (e.target === this.el.publishOverlay) this.el.publishOverlay.classList.add('ed-hidden');
+    });
+    this.el.pubLoginForm.addEventListener('submit', (e) => this._handleAdminLogin(e));
+    this.el.pubScopeCurrentBtn.addEventListener('click', () => {
+      this.publishScope = 'current';
+      this._showPubMsg(this.el.pubActionMsg, '');
+      this._refreshPublishModal();
+    });
+    this.el.pubScopeAllBtn.addEventListener('click', () => {
+      this.publishScope = 'all';
+      this._showPubMsg(this.el.pubActionMsg, '');
+      this._refreshPublishModal();
+    });
+    this.el.confirmPublishBtn.addEventListener('click', () => this._handlePublishLive());
+    this.el.unpublishCurrentBtn.addEventListener('click', () => this._handleUnpublishCurrent());
+    this.el.pubSignOutBtn.addEventListener('click', () => this._handleAdminSignOut());
 
     this.el.openExportBtn.addEventListener('click', () => this.openExportModal());
     this.el.closeExportBtn.addEventListener('click', () => this.el.exportOverlay.classList.add('ed-hidden'));
