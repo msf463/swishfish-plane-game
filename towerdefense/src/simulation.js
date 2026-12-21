@@ -358,6 +358,15 @@ export class GameSimulation {
     const choice = this.pendingLootChoices.find((c) => c.id === choiceId);
     if (!choice) return { ok: false, error: 'Invalid loot choice' };
 
+    const lifeCost = Number(choice.lifeCost) || 0;
+    if (lifeCost > 0) {
+      if (this.boards[0].lives <= lifeCost) {
+        return { ok: false, error: `Need at least ${lifeCost + 1} ❤️ to claim this!` };
+      }
+      this.boards[0].lives -= lifeCost;
+      this.humanCampaignLives = this.boards[0].lives;
+    }
+
     const perks = this.campaignPerks;
     switch (choice.kind) {
       case 'lives':

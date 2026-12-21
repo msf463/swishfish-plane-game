@@ -402,5 +402,10 @@ export function generatePostRoundLoot(perks, clearedLevel) {
     }
   }
 
+  // Unlocking a character or permanent upgrade costs 5 Campaign Lives (risk vs. reward!)
+  if (heroChoice) {
+    heroChoice.lifeCost = 5;
+  }
+
   return [livesChoice, goldChoice, heroChoice];
 }

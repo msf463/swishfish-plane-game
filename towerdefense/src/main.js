@@ -20,9 +20,9 @@ import {
   getTowerDeployCost,
   getUnitTier,
   getUnitUpgradeCost,
-} from './constants.js?v=10';
+} from './constants.js?v=11';
 import { MAPS } from './maps.js';
-import { GameSimulation } from './simulation.js?v=10';
+import { GameSimulation } from './simulation.js?v=11';
 import { AIController, buildRankedAiProfile } from './ai.js?v=10';
 import { SoundEngine } from './audio.js?v=10';
 import { AssetManager } from './assets.js';
@@ -2167,7 +2167,7 @@ class MazeWarsApp {
     this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
     this.el.clearStartGoldVal.textContent = `💰 ${startGoldNext}g`;
     this.el.clearKillsVal.textContent = `${human.kills}`;
-    this.el.clearLivesTile.classList.remove('mw-stat-boosted');
+    this.el.clearLivesTile.classList.remove('mw-stat-boosted', 'mw-stat-cost');
     this.el.clearGoldTile.classList.remove('mw-stat-boosted');
 
     if (this.el.clearRankBadge) {
@@ -2211,16 +2211,26 @@ class MazeWarsApp {
     grid.innerHTML = '';
     const choices = this.sim.pendingLootChoices || [];
     choices.forEach((choice) => {
+      const lifeCost = Number(choice.lifeCost) || 0;
+      const cantAffordLives = lifeCost > 0 && human.lives <= lifeCost;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'mw-loot-card';
+      card.className = `mw-loot-card${cantAffordLives ? ' mw-loot-unaffordable' : ''}`;
       card.dataset.lootId = choice.id;
+      card.disabled = cantAffordLives;
       card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
+      const costPillHtml =
+        lifeCost > 0
+          ? `<span class="mw-loot-cost${cantAffordLives ? ' mw-loot-cost-locked' : ''}">${
+              cantAffordLives ? `Need ${lifeCost + 1}+ ❤️` : `Costs -${lifeCost} ❤️`
+            }</span>`
+          : '';
       card.innerHTML = `
         <span class="mw-loot-badge" style="background:${choice.accent}">${choice.badge}</span>
         <canvas class="mw-loot-art" width="136" height="136"></canvas>
         <span class="mw-loot-title">${choice.title}</span>
         <span class="mw-loot-sub">${choice.subtitle}</span>
+        ${costPillHtml}
       `;
       grid.appendChild(card);
       this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
@@ -2228,6 +2238,7 @@ class MazeWarsApp {
       const pickHandler = (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (cantAffordLives) return;
         this._handleLootPick(choice, card);
       };
       card.addEventListener('touchend', pickHandler, { passive: false });
@@ -2249,7 +2260,11 @@ class MazeWarsApp {
     if (this.sim.claimedLootChoice) return;
     this.sound.unlock();
     const res = this.sim.claimLootChoice(choice.id);
-    if (!res.ok) return;
+    if (!res.ok) {
+      this.sound.playInvalid();
+      this.showToast(res.error || 'Cannot claim loot!', 'error');
+      return;
+    }
 
     this.sound.playLootClaim();
 
@@ -2282,6 +2297,7 @@ class MazeWarsApp {
 
     // Bounce updated stat tiles live
     const human = this.sim.boards[0];
+    const lifeCost = Number(choice.lifeCost) || 0;
     if (choice.kind === 'lives') {
       this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
       this.el.clearLivesTile.classList.add('mw-stat-boosted');
@@ -2290,12 +2306,17 @@ class MazeWarsApp {
       this.el.clearStartGoldVal.textContent = `💰 ${nextGold}g`;
       this.el.clearGoldTile.classList.add('mw-stat-boosted');
     }
+    if (lifeCost > 0) {
+      this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
+      this.el.clearLivesTile.classList.add('mw-stat-cost');
+    }
 
     // Show celebratory confirmation strip & enable Continue button!
+    const costNote = lifeCost > 0 ? ` (-${lifeCost} ❤️)` : '';
     const pvpBonus =
       choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker' ? ' (Also unlocked in Online PvP!)' : '';
     this.el.lootHeading.innerHTML = '<span>✨</span> Loot Claimed!';
-    this.el.lootClaimedBanner.textContent = `🎉 ${choice.title} — ${choice.desc}${pvpBonus}`;
+    this.el.lootClaimedBanner.textContent = `🎉 ${choice.title}${costNote} — ${choice.desc}${pvpBonus}`;
     this.el.lootClaimedBanner.classList.remove('mw-hidden');
 
     const nextMap = MAPS[this.sim.levelIndex + 1];
