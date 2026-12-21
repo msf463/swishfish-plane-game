@@ -73,6 +73,7 @@ const RAW_MAPS = [
     biome: 'cave',
     challenge: '✨ Build towers on Gold Shrines (*) for +30% DMG & +20% Range!',
     tagline: 'Open crystal cavern — claim the 2 Power Shrines & weave your maze!',
+    tip: 'Place your first towers on the two Gold Shrines, then zig-zag Cloud Shooters across the cavern to stretch the path.',
     ai: {
       goldMult: 0.85,
       incomeMult: 0.85,
@@ -116,6 +117,7 @@ const RAW_MAPS = [
     biome: 'jungle',
     challenge: '⚡ Wind Gust Pads (>) boost enemy speed +55% — block the fast flanks!',
     tagline: 'Tropical palm jungle! Force enemies off the fast windy side trails.',
+    tip: 'Wall off the outer Wind Gust lanes early so attackers are forced through the slow center under your Gold Shrine tower.',
     ai: {
       goldMult: 0.96,
       incomeMult: 0.96,
@@ -159,6 +161,7 @@ const RAW_MAPS = [
     biome: 'mine',
     challenge: '✨ Claim the central Gold Ore Shrines (*) to guard both mine shafts!',
     tagline: 'Twin underground mine galleries — snipe across the crystal chasm.',
+    tip: 'A Rex Sniper or Storm Cloud on the center Gold Shrines can cover both left and right mine tunnels at once.',
     ai: {
       goldMult: 1.0,
       incomeMult: 1.0,
@@ -203,6 +206,7 @@ const RAW_MAPS = [
     biome: 'canyon',
     challenge: '⚡ Canyon Rapids (>) launch attackers down the center gorge!',
     tagline: 'Red-rock desert cliffs & high-speed canyon currents — chill them!',
+    tip: 'Storm Clouds counter the fast center gorge — watch out, the AI can now summon King Titan Bosses!',
     ai: {
       goldMult: 1.0,
       incomeMult: 1.0,
@@ -246,6 +250,7 @@ const RAW_MAPS = [
     biome: 'ice_cave',
     challenge: '❄️ Ice Slides (>) rocket enemies +55% faster — counter with Storm Slow!',
     tagline: 'Glacial ice slopes! Slow attackers with Storm Clouds before they slide.',
+    tip: 'Place Storm Clouds near the upper and mid bottlenecks to cancel the +55% Ice Slide rush before Dashers slip past.',
     ai: {
       goldMult: 1.02,
       incomeMult: 1.02,
@@ -290,6 +295,7 @@ const RAW_MAPS = [
     biome: 'grotto',
     challenge: '💚 Healing Springs (+) regenerate enemies +8% HP/s — steer them away!',
     tagline: 'Fairy-tale mushroom swamp! Block paths through the Healing Springs.',
+    tip: 'Build walls to divert attackers away from the green Healing Springs and stack heavy DPS on the triple center Gold Shrines.',
     ai: {
       goldMult: 1.05,
       incomeMult: 1.04,
@@ -333,6 +339,7 @@ const RAW_MAPS = [
     biome: 'ruins',
     challenge: '🏛️ Dual Corner Spawns! Hold both temple flanks around the 3 Sun Shrines!',
     tagline: 'Ancient golden pyramid ruins — enemies pour from both upper corners!',
+    tip: 'Both upper corners spawn units simultaneously — anchor the 3 center Sun Shrines with Storm & Rex to lock down the merge.',
     ai: {
       goldMult: 1.08,
       incomeMult: 1.08,
@@ -376,6 +383,7 @@ const RAW_MAPS = [
     biome: 'moa_grotto',
     challenge: '🪸 Dual Abyssal Tunnels + Healing Kelp (+) — upgrade Rex & Storm!',
     tagline: 'Bioluminescent deep-sea reef! Don’t let Bosses heal in the kelp pools.',
+    tip: 'Upgrade Rex Snipers early to melt Bosses before they cross the Healing Kelp pools, and pressure the AI with upgraded attackers.',
     ai: {
       goldMult: 1.14,
       incomeMult: 1.14,
@@ -420,6 +428,7 @@ const RAW_MAPS = [
     biome: 'sky_fortress',
     challenge: '☁️ Sky Bridges with Gust Boosts (>) & Golden Cloud Shrines (*)!',
     tagline: 'Floating celestial islands! Defend the sky-bridges high above the clouds.',
+    tip: 'Snipers on the 3 central Gold Shrines fire right over open clouds — pair them with Storm slow to stop fast sky-bridge pushes.',
     ai: {
       goldMult: 1.20,
       incomeMult: 1.20,
@@ -463,6 +472,7 @@ const RAW_MAPS = [
     biome: 'caldera',
     challenge: '🌋 FINAL GAUNTLET! Dual Magma Gates, Speed Vents (>), Lava & 3 Shrines (*)!',
     tagline: 'Swishasaurus Rex’s volcanic throne — master shrines, slows & Lv.5 Titans!',
+    tip: 'Every hazard collides here: claim all 3 Gold Shrines, steer foes off the Healing Spring, and rush income to overwhelm Rex!',
     ai: {
       goldMult: 1.26,
       incomeMult: 1.26,

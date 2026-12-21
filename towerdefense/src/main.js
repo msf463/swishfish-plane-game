@@ -7,6 +7,7 @@ import {
   INCOME_INTERVAL,
   SELL_REFUND_RATE,
   TOTAL_LEVELS,
+  TILE,
   CMD,
   PHASE,
   TOWERS,
@@ -21,7 +22,7 @@ import {
   getUnitTier,
   getUnitUpgradeCost,
 } from './constants.js?v=11';
-import { MAPS } from './maps.js';
+import { MAPS } from './maps.js?v=21';
 import { GameSimulation } from './simulation.js?v=11';
 import { AIController, buildRankedAiProfile } from './ai.js?v=10';
 import { SoundEngine } from './audio.js?v=10';
@@ -39,7 +40,19 @@ import {
 } from './online.js?v=14';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v20';
+const APP_BUILD = 'v21';
+const BIOME_ICONS = {
+  cave: '💎',
+  jungle: '🌴',
+  mine: '⛏️',
+  canyon: '🏜️',
+  ice_cave: '❄️',
+  grotto: '🍄',
+  ruins: '🏛️',
+  moa_grotto: '🪸',
+  sky_fortress: '☁️',
+  caldera: '🌋',
+};
 
 /**
  * Lightweight 60fps Cartoon Celebration Overlay Renderer:
@@ -989,6 +1002,7 @@ class MazeWarsApp {
     this.hudDirty = true;
     this.infoTab = 'towers';
     this.pausedByInfo = false;
+    this.pausedByLevelIntro = false;
     this.infoClosedAt = 0;
     this.viewToggledAt = 0;
 
@@ -1257,6 +1271,19 @@ class MazeWarsApp {
       infoListBody: q('infoListBody'),
       closeInfoBtn: q('closeInfoBtn'),
       closeInfoDoneBtn: q('closeInfoDoneBtn'),
+      levelIntroOverlay: q('levelIntroOverlay'),
+      introWorldIcon: q('introWorldIcon'),
+      introWorldKicker: q('introWorldKicker'),
+      introWorldTitle: q('introWorldTitle'),
+      introWorldDesc: q('introWorldDesc'),
+      introLivesVal: q('introLivesVal'),
+      introGoldVal: q('introGoldVal'),
+      introOppLabel: q('introOppLabel'),
+      introOppVal: q('introOppVal'),
+      introFeaturesList: q('introFeaturesList'),
+      introTipBox: q('introTipBox'),
+      introTipText: q('introTipText'),
+      startLevelIntroBtn: q('startLevelIntroBtn'),
       pauseOverlay: q('pauseOverlay'),
       pauseTitle: q('pauseTitle'),
       pauseMapSummary: q('pauseMapSummary'),
@@ -1314,25 +1341,13 @@ class MazeWarsApp {
     if (this.el.mwVersionTag) {
       this.el.mwVersionTag.textContent = APP_BUILD;
     }
-    const biomeIcons = {
-      cave: '💎',
-      jungle: '🌴',
-      mine: '⛏️',
-      canyon: '🏜️',
-      ice_cave: '❄️',
-      grotto: '🍄',
-      ruins: '🏛️',
-      moa_grotto: '🪸',
-      sky_fortress: '☁️',
-      caldera: '🌋',
-    };
     this.el.levelPickerGrid.innerHTML = '';
     MAPS.forEach((m, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mw-world-card-btn';
       btn.title = `Level ${m.level}: ${m.name}`;
-      const ico = biomeIcons[m.biome] || '🗺️';
+      const ico = BIOME_ICONS[m.biome] || '🗺️';
       btn.innerHTML = `
         <span class="mw-world-num-badge">${ico}</span>
         <span class="mw-world-card-meta">
@@ -1685,6 +1700,10 @@ class MazeWarsApp {
     });
     this.el.pvpBackTitleBtn.addEventListener('click', () => this.showTitle());
 
+    if (this.el.startLevelIntroBtn) {
+      this.el.startLevelIntroBtn.addEventListener('click', () => this.closeLevelIntroAndStart());
+    }
+
     this.el.nextLevelBtn.addEventListener('click', () => {
       if (this.el.nextLevelBtn.disabled) return;
       this.sound.unlock();
@@ -1699,7 +1718,7 @@ class MazeWarsApp {
       this.syncUnlockVisibility();
       this.syncSelectionUI();
       this.syncHud(true);
-      this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
+      this.openLevelIntro();
     });
 
     this.el.playAgainWinBtn.addEventListener('click', () => this.startNewCampaign(0));
@@ -1729,7 +1748,7 @@ class MazeWarsApp {
     if (this.el.infoOverlay.classList.contains('mw-hidden')) return;
     this.infoClosedAt = performance.now();
     this.el.infoOverlay.classList.add('mw-hidden');
-    if (this.pausedByInfo && this.sim.phase === PHASE.PLAYING) {
+    if (this.pausedByInfo && !this.pausedByLevelIntro && this.sim.phase === PHASE.PLAYING) {
       this.sim.paused = false;
     }
     this.pausedByInfo = false;
@@ -2081,7 +2100,146 @@ class MazeWarsApp {
     this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
-    this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
+    this.openLevelIntro();
+  }
+
+  openLevelIntro() {
+    if (!this.el.levelIntroOverlay || !this.sim.map) return;
+    const map = this.sim.map;
+    const humanBoard = this.sim.boards[0];
+    const isRankedAi = this.sim.matchMode === 'ranked_ai';
+
+    // Pause simulation strictly until player explicitly taps Start!
+    this.input.resetPointerState();
+    this.sim.paused = true;
+    this.pausedByLevelIntro = true;
+
+    // Count map special tiles directly from the live grid
+    let powerCount = 0;
+    let boostCount = 0;
+    let healCount = 0;
+    let hazardCount = 0;
+    for (let r = 0; r < map.grid.length; r++) {
+      const row = map.grid[r];
+      for (let c = 0; c < row.length; c++) {
+        const t = row[c];
+        if (t === TILE.POWER) powerCount++;
+        else if (t === TILE.BOOST) boostCount++;
+        else if (t === TILE.HEAL) healCount++;
+        else if (t === TILE.CURRENT) hazardCount++;
+      }
+    }
+    const dualSpawns = (map.spawnGroups?.length || 1) > 1;
+
+    this.el.introWorldIcon.textContent = BIOME_ICONS[map.biome] || '🗺️';
+    this.el.introWorldKicker.textContent = isRankedAi
+      ? `🤖 RANKED AI MATCH • WORLD ${map.level}`
+      : `WORLD ${map.level} OF ${TOTAL_LEVELS} • CAMPAIGN`;
+    this.el.introWorldTitle.textContent = map.name;
+    this.el.introWorldDesc.textContent = map.tagline || map.challenge || '';
+
+    this.el.introLivesVal.textContent = `❤️ ${humanBoard ? humanBoard.lives : 20}`;
+    this.el.introGoldVal.textContent = `💰 ${humanBoard ? Math.floor(humanBoard.gold) : START_GOLD}g`;
+    if (isRankedAi && this.sim.matchMeta) {
+      this.el.introOppLabel.textContent = 'Rival';
+      this.el.introOppVal.textContent = `${this.sim.matchMeta.opponentName} (${this.sim.matchMeta.opponentMmr})`;
+    } else {
+      this.el.introOppLabel.textContent = 'AI Threat';
+      const maxLv = map.ai?.maxUnitLevel || 1;
+      const bossTag = map.ai?.allowBoss ? ' • 👑 Boss' : '';
+      this.el.introOppVal.textContent = `Lv.${maxLv}${bossTag}`;
+    }
+
+    // Build Map Specials list
+    const features = [];
+    if (powerCount > 0) {
+      features.push({
+        cls: 'mw-intro-feat-shrine',
+        ico: '✨',
+        title: `${powerCount} Gold Power Shrine${powerCount > 1 ? 's' : ''}`,
+        desc: 'Build towers on glowing gold star tiles for +30% DMG & +20% Range.',
+      });
+    }
+    if (boostCount > 0) {
+      features.push({
+        cls: 'mw-intro-feat-boost',
+        ico: '⚡',
+        title: `${boostCount} Speed Boost Pad${boostCount > 1 ? 's' : ''}`,
+        desc: 'Enemies sprint +55% faster across chevron pads — wall around or slow them!',
+      });
+    }
+    if (healCount > 0) {
+      features.push({
+        cls: 'mw-intro-feat-heal',
+        ico: '💚',
+        title: `${healCount} Healing Spring${healCount > 1 ? 's' : ''}`,
+        desc: 'Enemies regenerate +8% HP/sec on green cross tiles — force paths away!',
+      });
+    }
+    if (dualSpawns) {
+      features.push({
+        cls: 'mw-intro-feat-gates',
+        ico: '🚪',
+        title: 'Dual Spawn Gates',
+        desc: 'Attackers enter from 2 separate upper portals — guard both lanes!',
+      });
+    }
+    if (hazardCount > 0 && features.length < 3) {
+      features.push({
+        cls: '',
+        ico: '🌊',
+        title: 'Chasms & Hazard Pools',
+        desc: 'Unwalkable terrain gaps — towers shoot right over them while enemies detour.',
+      });
+    }
+    if (features.length === 0) {
+      features.push({
+        cls: '',
+        ico: '🧱',
+        title: 'Open Maze Arena',
+        desc: 'Place towers directly on floor tiles to weave a long, winding kill zone.',
+      });
+    }
+
+    this.el.introFeaturesList.innerHTML = features
+      .map(
+        (f) => `
+          <div class="mw-intro-feat ${f.cls}">
+            <span class="mw-intro-feat-ico" aria-hidden="true">${f.ico}</span>
+            <div class="mw-intro-feat-body">
+              <strong>${f.title}</strong>
+              <span>${f.desc}</span>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+
+    if (map.tip) {
+      this.el.introTipText.textContent = map.tip;
+      this.el.introTipBox.classList.remove('mw-hidden');
+    } else {
+      this.el.introTipBox.classList.add('mw-hidden');
+    }
+
+    this.el.startLevelIntroBtn.textContent = isRankedAi
+      ? '▶ Start Ranked Match'
+      : `▶ Start Level ${map.level}`;
+
+    // Hide any lingering toast before presenting the modal
+    if (this.el.toastBanner) this.el.toastBanner.classList.add('mw-hidden');
+    this.el.levelIntroOverlay.classList.remove('mw-hidden');
+  }
+
+  closeLevelIntroAndStart() {
+    if (!this.el.levelIntroOverlay || this.el.levelIntroOverlay.classList.contains('mw-hidden')) return;
+    this.sound.unlock();
+    this.sound.playUpgrade();
+    this.el.levelIntroOverlay.classList.add('mw-hidden');
+    this.pausedByLevelIntro = false;
+    if (this.sim.phase === PHASE.PLAYING) {
+      this.sim.paused = false;
+    }
   }
 
   _initAutoUpdateCheck() {
@@ -2204,6 +2362,7 @@ class MazeWarsApp {
 
   togglePause(forceState) {
     if (this.sim.phase !== PHASE.PLAYING) return;
+    if (this.pausedByLevelIntro) return;
     this.input.resetPointerState();
     const isLivePvp = this.sim.isHumanPvp();
     const isComp = this.sim.isCompetitiveMode();
@@ -2809,7 +2968,7 @@ class MazeWarsApp {
     this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
-    this.showToast(`🤖 Ranked vs ${opp.name} (${opp.mmr} MMR) • ${this.sim.map.name}`, 'info', 3000);
+    this.openLevelIntro();
   }
 
   startHumanPvpMatch(match, mySlot) {
@@ -3078,6 +3237,8 @@ class MazeWarsApp {
     this.el.leaderboardOverlay.classList.add('mw-hidden');
     this.el.accountOverlay.classList.add('mw-hidden');
     this.el.infoOverlay.classList.add('mw-hidden');
+    if (this.el.levelIntroOverlay) this.el.levelIntroOverlay.classList.add('mw-hidden');
+    this.pausedByLevelIntro = false;
     this.el.pauseOverlay.classList.add('mw-hidden');
     this.el.levelClearOverlay.classList.add('mw-hidden');
     this.el.pvpResultOverlay.classList.add('mw-hidden');

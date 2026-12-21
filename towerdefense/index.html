@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=5" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -365,7 +365,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v20</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v21</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -790,6 +790,52 @@
         </div>
       </section>
 
+      <!-- OVERLAY: LEVEL BRIEFING / WORLD INTRO (Pauses game until Start is tapped) -->
+      <section class="mw-overlay mw-hidden" id="levelIntroOverlay" role="dialog" aria-modal="true" aria-labelledby="introWorldTitle">
+        <div class="mw-card mw-intro-card">
+          <div class="mw-intro-hero">
+            <div class="mw-intro-ico-wrap" id="introWorldIcon" aria-hidden="true">💎</div>
+            <div class="mw-intro-head-copy">
+              <div class="mw-intro-kicker" id="introWorldKicker">WORLD 1 / 10 &bull; CAMPAIGN</div>
+              <h2 class="mw-intro-title" id="introWorldTitle">Crystal Cave</h2>
+            </div>
+          </div>
+
+          <p class="mw-intro-desc" id="introWorldDesc">
+            Open crystal cavern — claim the 2 Power Shrines &amp; weave your maze!
+          </p>
+
+          <div class="mw-intro-stats-strip">
+            <div class="mw-intro-stat">
+              <span class="mw-intro-stat-lbl">Lives</span>
+              <strong class="mw-intro-stat-val" id="introLivesVal">❤️ 20</strong>
+            </div>
+            <div class="mw-intro-stat">
+              <span class="mw-intro-stat-lbl">Start Gold</span>
+              <strong class="mw-intro-stat-val" id="introGoldVal">💰 150g</strong>
+            </div>
+            <div class="mw-intro-stat">
+              <span class="mw-intro-stat-lbl" id="introOppLabel">Opponent</span>
+              <strong class="mw-intro-stat-val" id="introOppVal">🤖 Lv.1 AI</strong>
+            </div>
+          </div>
+
+          <div class="mw-intro-section-lbl">🗺️ Map Specials &amp; Hazards</div>
+          <div class="mw-intro-features" id="introFeaturesList"></div>
+
+          <div class="mw-intro-tip-box" id="introTipBox">
+            <span class="mw-intro-tip-ico" aria-hidden="true">💡</span>
+            <p class="mw-intro-tip-text" id="introTipText">
+              Place your first towers on the two Gold Shrines, then zig-zag Cloud Shooters across the cavern.
+            </p>
+          </div>
+
+          <button class="mw-primary-btn mw-intro-start-btn" id="startLevelIntroBtn" type="button">
+            ▶ Start Level 1
+          </button>
+        </div>
+      </section>
+
       <!-- OVERLAY: PAUSE / LIVE MATCH MENU -->
       <section class="mw-overlay mw-hidden" id="pauseOverlay">
         <div class="mw-card">
@@ -952,6 +998,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=20"></script>
+  <script type="module" src="src/main.js?v=21"></script>
 </body>
 </html>
