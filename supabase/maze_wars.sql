@@ -198,7 +198,7 @@ as $$
   );
 $$;
 
--- RPC 1: Sync / Load Maze Wars Profile (shares SwishFish Username from public.swishfish_saves!)
+-- RPC 1: Sync / Load Maze Wars Profile (verified SwishFish Username + PIN accounts only — guests never pollute leaderboard!)
 create or replace function public.mw_sync_profile(
   p_device_secret text,
   p_username text default '',
@@ -222,18 +222,30 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Invalid device secret');
   end if;
 
-  -- Pull canonical SwishFish username & PIN state from shared swishfish_saves table if present
+  select count(*) into v_queue_count
+  from public.maze_wars_queue
+  where last_ping > now() - interval '25 seconds';
+
+  -- Pull canonical SwishFish username & PIN state from shared swishfish_saves table
   select username, (pin_hash is not null and length(pin_hash) > 0)
   into v_save_uname, v_has_pin
   from public.swishfish_saves
   where device_secret = v_secret
   limit 1;
 
-  v_uname := coalesce(
-    nullif(trim(coalesce(v_save_uname, '')), ''),
-    nullif(left(trim(coalesce(p_username, '')), 16), ''),
-    'Fish' || upper(substr(md5(v_secret), 1, 4))
-  );
+  -- Anonymous guests without a claimed SwishFish Username + PIN do NOT get added to maze_wars_profiles!
+  if not coalesce(v_has_pin, false) or nullif(trim(coalesce(v_save_uname, '')), '') is null then
+    return jsonb_build_object(
+      'ok', true,
+      'has_pin', false,
+      'is_guest', true,
+      'rank', null,
+      'queue_count', v_queue_count,
+      'profile', null
+    );
+  end if;
+
+  v_uname := left(trim(v_save_uname), 16);
 
   insert into public.maze_wars_profiles (
     device_secret,
@@ -251,11 +263,7 @@ begin
     now()
   )
   on conflict (device_secret) do update set
-    username = case
-      when nullif(trim(coalesce(v_save_uname, '')), '') is not null then trim(v_save_uname)
-      when nullif(left(trim(coalesce(p_username, '')), 16), '') is not null then left(trim(p_username), 16)
-      else public.maze_wars_profiles.username
-    end,
+    username = v_uname,
     -- Unlocks are sticky permanent once earned!
     unlocked_assets = jsonb_build_object(
       'prism', coalesce((public.maze_wars_profiles.unlocked_assets->>'prism')::boolean, false)
@@ -266,17 +274,22 @@ begin
     updated_at = now()
   returning * into v_row;
 
-  select count(*) + 1 into v_rank
-  from public.maze_wars_profiles
-  where overall_mmr > v_row.overall_mmr;
-
-  select count(*) into v_queue_count
-  from public.maze_wars_queue
-  where last_ping > now() - interval '25 seconds';
+  -- Compute exact rank strictly among verified PIN accounts matching leaderboard tie-break order
+  select r.rk into v_rank
+  from (
+    select
+      p.id,
+      row_number() over (order by p.overall_mmr desc, p.pvp_wins desc, p.campaign_score desc, p.created_at asc) as rk
+    from public.maze_wars_profiles p
+    join public.swishfish_saves s on s.device_secret = p.device_secret
+    where s.pin_hash is not null and length(s.pin_hash) > 0
+  ) r
+  where r.id = v_row.id;
 
   return jsonb_build_object(
     'ok', true,
-    'has_pin', coalesce(v_has_pin, false),
+    'has_pin', true,
+    'is_guest', false,
     'rank', v_rank,
     'queue_count', v_queue_count,
     'profile', public.mw_profile_to_json(v_row)
@@ -323,6 +336,10 @@ begin
   where device_secret = v_secret
   for update;
 
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Create a SwishFish Username + PIN to save ranked progress.');
+  end if;
+
   v_old_mmr := v_row.overall_mmr;
   v_times := coalesce(v_row.campaign_best_times, '{}'::jsonb);
   v_lives := coalesce(v_row.campaign_best_lives, '{}'::jsonb);
@@ -366,7 +383,7 @@ begin
 end;
 $$;
 
--- RPC 3: Fetch Top 50 Leaderboard ('overall' | 'pvp' | 'campaign') + caller's own rank
+-- RPC 3: Fetch Top 50 Leaderboard ('overall' | 'pvp' | 'campaign') — verified SwishFish Username + PIN players ONLY!
 create or replace function public.mw_get_leaderboard(
   p_device_secret text default '',
   p_tab text default 'overall'
@@ -388,70 +405,90 @@ begin
     select coalesce(jsonb_agg(item), '[]'::jsonb) into v_rows
     from (
       select jsonb_build_object(
-        'rank', row_number() over (order by pvp_elo desc, pvp_wins desc, overall_mmr desc),
-        'username', username,
-        'overall_mmr', overall_mmr,
-        'pvp_elo', pvp_elo,
-        'campaign_score', campaign_score,
-        'highest_level_cleared', highest_level_cleared,
-        'pvp_wins', pvp_wins,
-        'pvp_losses', pvp_losses,
-        'pvp_ranked_wins', pvp_ranked_wins,
-        'ai_ranked_wins', ai_ranked_wins,
-        'is_me', (device_secret = v_secret)
+        'rank', row_number() over (order by p.pvp_elo desc, p.pvp_wins desc, p.overall_mmr desc, p.created_at asc),
+        'username', p.username,
+        'overall_mmr', p.overall_mmr,
+        'pvp_elo', p.pvp_elo,
+        'campaign_score', p.campaign_score,
+        'highest_level_cleared', p.highest_level_cleared,
+        'pvp_wins', p.pvp_wins,
+        'pvp_losses', p.pvp_losses,
+        'pvp_ranked_wins', p.pvp_ranked_wins,
+        'ai_ranked_wins', p.ai_ranked_wins,
+        'is_me', (p.device_secret = v_secret)
       ) as item
-      from public.maze_wars_profiles
-      order by pvp_elo desc, pvp_wins desc, overall_mmr desc
+      from public.maze_wars_profiles p
+      join public.swishfish_saves s on s.device_secret = p.device_secret
+      where s.pin_hash is not null and length(s.pin_hash) > 0
+      order by p.pvp_elo desc, p.pvp_wins desc, p.overall_mmr desc, p.created_at asc
       limit 50
     ) t;
   elsif v_tab = 'campaign' then
     select coalesce(jsonb_agg(item), '[]'::jsonb) into v_rows
     from (
       select jsonb_build_object(
-        'rank', row_number() over (order by campaign_score desc, highest_level_cleared desc, overall_mmr desc),
-        'username', username,
-        'overall_mmr', overall_mmr,
-        'pvp_elo', pvp_elo,
-        'campaign_score', campaign_score,
-        'highest_level_cleared', highest_level_cleared,
-        'pvp_wins', pvp_wins,
-        'pvp_losses', pvp_losses,
-        'pvp_ranked_wins', pvp_ranked_wins,
-        'ai_ranked_wins', ai_ranked_wins,
-        'is_me', (device_secret = v_secret)
+        'rank', row_number() over (order by p.campaign_score desc, p.highest_level_cleared desc, p.overall_mmr desc, p.created_at asc),
+        'username', p.username,
+        'overall_mmr', p.overall_mmr,
+        'pvp_elo', p.pvp_elo,
+        'campaign_score', p.campaign_score,
+        'highest_level_cleared', p.highest_level_cleared,
+        'pvp_wins', p.pvp_wins,
+        'pvp_losses', p.pvp_losses,
+        'pvp_ranked_wins', p.pvp_ranked_wins,
+        'ai_ranked_wins', p.ai_ranked_wins,
+        'is_me', (p.device_secret = v_secret)
       ) as item
-      from public.maze_wars_profiles
-      order by campaign_score desc, highest_level_cleared desc, overall_mmr desc
+      from public.maze_wars_profiles p
+      join public.swishfish_saves s on s.device_secret = p.device_secret
+      where s.pin_hash is not null and length(s.pin_hash) > 0
+      order by p.campaign_score desc, p.highest_level_cleared desc, p.overall_mmr desc, p.created_at asc
       limit 50
     ) t;
   else
     select coalesce(jsonb_agg(item), '[]'::jsonb) into v_rows
     from (
       select jsonb_build_object(
-        'rank', row_number() over (order by overall_mmr desc, pvp_wins desc, campaign_score desc),
-        'username', username,
-        'overall_mmr', overall_mmr,
-        'pvp_elo', pvp_elo,
-        'campaign_score', campaign_score,
-        'highest_level_cleared', highest_level_cleared,
-        'pvp_wins', pvp_wins,
-        'pvp_losses', pvp_losses,
-        'pvp_ranked_wins', pvp_ranked_wins,
-        'ai_ranked_wins', ai_ranked_wins,
-        'is_me', (device_secret = v_secret)
+        'rank', row_number() over (order by p.overall_mmr desc, p.pvp_wins desc, p.campaign_score desc, p.created_at asc),
+        'username', p.username,
+        'overall_mmr', p.overall_mmr,
+        'pvp_elo', p.pvp_elo,
+        'campaign_score', p.campaign_score,
+        'highest_level_cleared', p.highest_level_cleared,
+        'pvp_wins', p.pvp_wins,
+        'pvp_losses', p.pvp_losses,
+        'pvp_ranked_wins', p.pvp_ranked_wins,
+        'ai_ranked_wins', p.ai_ranked_wins,
+        'is_me', (p.device_secret = v_secret)
       ) as item
-      from public.maze_wars_profiles
-      order by overall_mmr desc, pvp_wins desc, campaign_score desc
+      from public.maze_wars_profiles p
+      join public.swishfish_saves s on s.device_secret = p.device_secret
+      where s.pin_hash is not null and length(s.pin_hash) > 0
+      order by p.overall_mmr desc, p.pvp_wins desc, p.campaign_score desc, p.created_at asc
       limit 50
     ) t;
   end if;
 
   if length(v_secret) >= 16 then
-    select * into v_me from public.maze_wars_profiles where device_secret = v_secret limit 1;
+    select p.* into v_me
+    from public.maze_wars_profiles p
+    join public.swishfish_saves s on s.device_secret = p.device_secret
+    where p.device_secret = v_secret
+      and s.pin_hash is not null
+      and length(s.pin_hash) > 0
+    limit 1;
+
     if found then
-      select count(*) + 1 into v_my_rank
-      from public.maze_wars_profiles
-      where overall_mmr > v_me.overall_mmr;
+      select r.rk into v_my_rank
+      from (
+        select
+          p.id,
+          row_number() over (order by p.overall_mmr desc, p.pvp_wins desc, p.campaign_score desc, p.created_at asc) as rk
+        from public.maze_wars_profiles p
+        join public.swishfish_saves s on s.device_secret = p.device_secret
+        where s.pin_hash is not null and length(s.pin_hash) > 0
+      ) r
+      where r.id = v_me.id;
     end if;
   end if;
 
@@ -517,9 +554,12 @@ begin
     );
   end if;
 
-  -- Ensure profile exists
+  -- Ensure verified profile exists
   perform public.mw_sync_profile(v_secret, '', null);
   select * into v_me from public.maze_wars_profiles where device_secret = v_secret limit 1;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Create a SwishFish Username + PIN before joining Ranked PvP.');
+  end if;
 
   -- Upsert into queue
   insert into public.maze_wars_queue (device_secret, profile_id, username, overall_mmr, unlocked_assets, joined_at, last_ping)
@@ -644,6 +684,9 @@ begin
 
   perform public.mw_sync_profile(v_secret, '', null);
   select * into v_me from public.maze_wars_profiles where device_secret = v_secret limit 1;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Create a SwishFish Username + PIN before creating a room.');
+  end if;
 
   for v_try in 1..12 loop
     v_code :=
@@ -698,6 +741,9 @@ begin
 
   perform public.mw_sync_profile(v_secret, '', null);
   select * into v_me from public.maze_wars_profiles where device_secret = v_secret limit 1;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Create a SwishFish Username + PIN before joining a room.');
+  end if;
 
   select * into v_match
   from public.maze_wars_matches
@@ -942,6 +988,9 @@ begin
 
   perform public.mw_sync_profile(v_secret, '', null);
   select * into v_me from public.maze_wars_profiles where device_secret = v_secret for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Create a SwishFish Username + PIN to record Ranked AI matches.');
+  end if;
 
   v_exp := 1.0 / (1.0 + power(10.0, (v_ai_rating - v_me.overall_mmr)::numeric / 400.0));
   -- Ranked AI uses 20 K-factor (meaningful climb, while beating real humans pays higher!)

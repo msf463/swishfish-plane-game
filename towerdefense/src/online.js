@@ -490,8 +490,15 @@ export class MazeOnlineClient {
     };
   }
 
+  isSignedIn() {
+    return Boolean(this.hasPin && (this.profile?.username || this.accountMeta?.username));
+  }
+
   getDisplayName() {
-    return this.profile?.username || this.accountMeta?.username || 'SwishPlayer';
+    if (this.hasPin && (this.profile?.username || this.accountMeta?.username)) {
+      return this.profile?.username || this.accountMeta?.username;
+    }
+    return 'New Player';
   }
 
   getOverallMmr() {
@@ -537,16 +544,23 @@ export class MazeOnlineClient {
         p_username: usernameOverride || this.accountMeta?.username || '',
         p_unlocked_assets: this.localUnlocks,
       });
-      if (data?.ok && data.profile) {
-        this.profile = data.profile;
-        this.hasPin = Boolean(data.has_pin);
-        this.rank = data.rank || null;
+      if (data?.ok) {
         this.queueCount = Number(data.queue_count) || 0;
-        if (data.profile.unlocked_assets) {
-          this._saveLocalUnlocks(data.profile.unlocked_assets);
-        }
-        if (this.hasPin && data.profile.username) {
-          await this._persistAccountMeta({ username: data.profile.username, hasPin: true });
+        if (data.has_pin && data.profile) {
+          this.profile = data.profile;
+          this.hasPin = true;
+          this.rank = data.rank || null;
+          if (data.profile.unlocked_assets) {
+            this._saveLocalUnlocks(data.profile.unlocked_assets);
+          }
+          if (data.profile.username) {
+            await this._persistAccountMeta({ username: data.profile.username, hasPin: true });
+          }
+        } else {
+          // Anonymous guest: never placed on leaderboard until they claim a SwishFish Username + PIN!
+          this.profile = null;
+          this.hasPin = false;
+          this.rank = null;
         }
         this.onChange?.();
         return data;

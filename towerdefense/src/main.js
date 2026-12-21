@@ -35,7 +35,7 @@ import {
   getNextRankTier,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=10';
+} from './online.js?v=14';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
 
@@ -753,7 +753,10 @@ class MazeWarsApp {
       btn.title = `Level ${m.level}: ${m.name}`;
       btn.addEventListener('click', () => {
         this.sound.unlock();
-        this.startNewCampaign(idx);
+        this.requireAccountThen(
+          () => this.startNewCampaign(idx),
+          `Pick a SwishFish Username + 4-digit PIN (or sign in) to start Level ${m.level} and save your rank!`
+        );
       });
       this.el.levelPickerGrid.appendChild(btn);
     });
@@ -858,7 +861,10 @@ class MazeWarsApp {
 
     this.el.startCampaignBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.startNewCampaign(0);
+      this.requireAccountThen(
+        () => this.startNewCampaign(0),
+        'Create a SwishFish Username + 4-digit PIN (or sign in with your Plane Game account) to start your Campaign & join the Global Leaderboard!'
+      );
     });
     this.el.resumeBtn.addEventListener('click', () => this.togglePause(false));
     this.el.restartCampaignFromPauseBtn.addEventListener('click', () => this.startNewCampaign(0));
@@ -893,6 +899,7 @@ class MazeWarsApp {
     this.el.openAccountBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       this.sound.unlock();
+      this.pendingAfterAuth = null;
       this.openAccountModal();
     });
     if (this.el.titleProfileCard) {
@@ -903,7 +910,10 @@ class MazeWarsApp {
     }
     this.el.openMpBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.openMultiplayerHub();
+      this.requireAccountThen(
+        () => this.openMultiplayerHub(),
+        'Create a SwishFish Username + 4-digit PIN (or sign in) to battle online in Ranked PvP, Friend Rooms & Ranked AI!'
+      );
     });
     this.el.openLeaderboardBtn.addEventListener('click', () => {
       this.sound.unlock();
@@ -1465,14 +1475,16 @@ class MazeWarsApp {
       this.el.titleMmrVal.textContent = `${mmr}`;
     }
     if (this.el.titleRankSub) {
-      this.el.titleRankSub.textContent = !p
+      this.el.titleRankSub.textContent = !this.online.ready
         ? '🏆 Syncing...'
+        : !this.online.isSignedIn()
+        ? '🔒 Sign In to Rank'
         : this.online.rank
         ? `🏆 Global #${this.online.rank}`
         : '🏆 Unranked';
     }
     if (this.el.openAccountBtn) {
-      this.el.openAccountBtn.textContent = this.online.hasPin ? '👤 Switch' : '👤 Sign In';
+      this.el.openAccountBtn.textContent = this.online.isSignedIn() ? '👤 Switch' : '👤 Sign In';
     }
 
     // Next-League Progress Bar
@@ -1530,6 +1542,15 @@ class MazeWarsApp {
     }
   }
 
+  requireAccountThen(actionFn, promptMessage = '') {
+    if (this.online.isSignedIn()) {
+      actionFn();
+      return;
+    }
+    this.pendingAfterAuth = actionFn;
+    this.openAccountModal(promptMessage);
+  }
+
   _checkInviteRoomParam() {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -1538,36 +1559,40 @@ class MazeWarsApp {
         // Clear query param cleanly without reloading so refresh doesn't re-trigger
         const cleanUrl = `${window.location.origin}${window.location.pathname}`;
         window.history.replaceState({}, '', cleanUrl);
-        this.openMultiplayerHub();
-        this.el.friendCodeInput.value = room;
-        this.joinFriendRoom(room);
+        this.requireAccountThen(() => {
+          this.openMultiplayerHub();
+          this.el.friendCodeInput.value = room;
+          this.joinFriendRoom(room);
+        }, `Sign in or create a SwishFish Username + 4-digit PIN to join Friend Room ${room}!`);
       }
     } catch {
       // ignore
     }
   }
 
-  openAccountModal() {
+  openAccountModal(customPrompt = '') {
     this.el.acctFormMsg.classList.add('mw-hidden');
     this.el.acctFormMsg.classList.remove('mw-msg-ok');
     this.el.acctPinInput.value = '';
-    if (this.online.hasPin) {
+    if (this.online.isSignedIn()) {
       const name = this.online.getDisplayName();
       this.el.acctUsernameInput.value = name;
       this.el.acctCurrentStatus.textContent = `✓ Signed in as ${name} — synced with SwishFish: The Plane Game & Global Rankings!`;
       this.el.acctSubmitBtn.textContent = '✓ Switch / Sign Into Account';
       this.el.acctSwitchBtn.classList.remove('mw-hidden');
     } else {
-      this.el.acctUsernameInput.value = this.online.profile?.username?.startsWith('Fish') ? '' : this.online.getDisplayName();
+      this.el.acctUsernameInput.value = '';
       this.el.acctCurrentStatus.textContent =
-        'Enter your existing SwishFish Username + 4-digit PIN (from Plane Game) or create a brand new one right here!';
-      this.el.acctSubmitBtn.textContent = '✓ Claim Username / Sign In';
+        customPrompt ||
+        'Create your SwishFish Username + 4-digit PIN (or sign in with your Plane Game account) to save progress & appear on Global Rankings!';
+      this.el.acctSubmitBtn.textContent = this.pendingAfterAuth ? '✓ Save Username & Start!' : '✓ Claim Username / Sign In';
       this.el.acctSwitchBtn.classList.add('mw-hidden');
     }
     this.el.accountOverlay.classList.remove('mw-hidden');
   }
 
   closeAccountModal() {
+    this.pendingAfterAuth = null;
     this.el.accountOverlay.classList.add('mw-hidden');
   }
 
@@ -1585,7 +1610,7 @@ class MazeWarsApp {
     if (!res.ok) {
       this.el.acctFormMsg.textContent = res.error || 'Could not sign in.';
       this.el.acctFormMsg.classList.remove('mw-hidden');
-      this.el.acctSubmitBtn.textContent = '✓ Claim Username / Sign In';
+      this.el.acctSubmitBtn.textContent = this.pendingAfterAuth ? '✓ Save Username & Start!' : '✓ Claim Username / Sign In';
       return;
     }
 
@@ -1596,7 +1621,15 @@ class MazeWarsApp {
     this.el.acctFormMsg.classList.add('mw-msg-ok');
     this.el.acctFormMsg.classList.remove('mw-hidden');
     this.renderProfileSummary();
-    setTimeout(() => this.closeAccountModal(), 1000);
+
+    const nextAction = this.pendingAfterAuth;
+    this.pendingAfterAuth = null;
+    setTimeout(() => {
+      this.el.accountOverlay.classList.add('mw-hidden');
+      if (typeof nextAction === 'function') {
+        nextAction();
+      }
+    }, 650);
   }
 
   async handleAccountSwitch() {
@@ -1628,22 +1661,37 @@ class MazeWarsApp {
       return;
     }
 
-    const me = data.me || this.online.profile;
+    const signedIn = this.online.isSignedIn();
+    const me = signedIn ? data.me || this.online.profile : null;
     const myMmr = Number(me?.overall_mmr) || 1000;
     const myTier = getRankTier(myMmr);
     this.el.lbMyTier.textContent = `${myTier.emoji} ${myTier.name}`;
     this.el.lbMyTier.style.background = myTier.bg;
     this.el.lbMyTier.style.color = myTier.color;
-    this.el.lbMyName.textContent = me?.username || this.online.getDisplayName();
-    this.el.lbMyRank.textContent = data.my_rank ? `#${data.my_rank}` : '#--';
-    this.el.lbMyMmr.textContent = `${myMmr}`;
-    this.el.lbMyPvpRec.textContent = `${me?.pvp_wins || 0}-${me?.pvp_losses || 0}`;
-    this.el.lbMyRankedRec.textContent = `${me?.pvp_ranked_wins || 0}-${me?.pvp_ranked_losses || 0}`;
-    this.el.lbMyCampScore.textContent = `${me?.campaign_score || 0}/600`;
+    this.el.lbMyName.textContent = signedIn ? me?.username || this.online.getDisplayName() : 'Not Signed In';
+    this.el.lbMyRank.textContent = signedIn && data.my_rank ? `#${data.my_rank}` : 'Unranked';
+    this.el.lbMyMmr.textContent = signedIn ? `${myMmr}` : '--';
+    this.el.lbMyPvpRec.textContent = signedIn ? `${me?.pvp_wins || 0}-${me?.pvp_losses || 0}` : '--';
+    this.el.lbMyRankedRec.textContent = signedIn ? `${me?.pvp_ranked_wins || 0}-${me?.pvp_ranked_losses || 0}` : '--';
+    this.el.lbMyCampScore.textContent = signedIn ? `${me?.campaign_score || 0}/600` : '--';
 
     const entries = data.entries || [];
+    const guestBanner = !signedIn
+      ? `<div class="mw-lb-guest-cta">
+           <span>🔒 Sign in with a SwishFish Username + PIN to join the Global Leaderboard!</span>
+           <button type="button" class="mw-pc-acct-btn" id="lbSignInNowBtn">👤 Sign In</button>
+         </div>`
+      : '';
+
     if (entries.length === 0) {
-      this.el.lbListBody.innerHTML = '<div class="mw-lb-loading">No ranked players yet — play a match to claim #1!</div>';
+      this.el.lbListBody.innerHTML = `${guestBanner}<div class="mw-lb-loading">No ranked players yet — claim a username to claim #1!</div>`;
+      const btn = document.getElementById('lbSignInNowBtn');
+      if (btn) {
+        btn.addEventListener('click', () => {
+          this.closeLeaderboard();
+          this.openAccountModal();
+        });
+      }
       return;
     }
 
@@ -1679,7 +1727,14 @@ class MazeWarsApp {
         `;
       })
       .join('');
-    this.el.lbListBody.innerHTML = rowsHtml;
+    this.el.lbListBody.innerHTML = guestBanner + rowsHtml;
+    const btn = document.getElementById('lbSignInNowBtn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        this.closeLeaderboard();
+        this.openAccountModal();
+      });
+    }
   }
 
   _setMpView(view) {
