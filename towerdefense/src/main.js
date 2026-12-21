@@ -22,7 +22,7 @@ import {
 } from './constants.js';
 import { MAPS } from './maps.js';
 import { GameSimulation } from './simulation.js';
-import { AIController } from './ai.js';
+import { AIController } from './ai.js?v=8';
 import { SoundEngine } from './audio.js';
 import { AssetManager } from './assets.js';
 import { GameRenderer } from './renderer.js';

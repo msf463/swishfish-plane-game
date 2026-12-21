@@ -20,6 +20,9 @@ export class AIController {
     this.playerId = playerId;
     this.thinkTimer = 0.45;
     this.savingForPush = false;
+    this.savingTimer = 0;
+    this.timeSinceLastSend = 0;
+    this.upgradeCooldown = 0;
     this.pushQueue = [];
     this.blueprintCursor = 0;
     this.lastLevelIndex = -1;
@@ -29,6 +32,9 @@ export class AIController {
     this.lastLevelIndex = levelIndex;
     this.thinkTimer = 0.4;
     this.savingForPush = false;
+    this.savingTimer = 0;
+    this.timeSinceLastSend = 0;
+    this.upgradeCooldown = 6;
     this.pushQueue = [];
     this.blueprintCursor = 0;
   }
@@ -38,6 +44,10 @@ export class AIController {
     if (sim.levelIndex !== this.lastLevelIndex) {
       this.reset(sim.levelIndex);
     }
+
+    this.timeSinceLastSend += dt;
+    if (this.savingForPush) this.savingTimer += dt;
+    if (this.upgradeCooldown > 0) this.upgradeCooldown -= dt;
 
     this.thinkTimer -= dt;
     if (this.thinkTimer > 0) return;
@@ -53,12 +63,14 @@ export class AIController {
       });
       if (res.ok) {
         this.pushQueue.shift();
+        this.timeSinceLastSend = 0;
         this.thinkTimer = 0.18;
         return;
       }
       if (board.gold < ATTACKERS[nextUnit].cost) {
         this.pushQueue = [];
         this.savingForPush = false;
+        this.savingTimer = 0;
       }
     }
 
@@ -90,29 +102,56 @@ export class AIController {
       if (this._tryUpgradeBestTower(sim, board)) return;
     }
 
-    // 3. Upgrade individual attacker unit levels on Lv 2+ so AI offense scales cleanly!
-    if (maxUnitLevel > 1 && sim.elapsed > 18 && sim.rng() < 0.34) {
-      if (this._tryUpgradeUnitType(sim, board, maxUnitLevel)) return;
-    }
-
-    // 4. Upgrade a tower blueprint on mid/late levels
-    if (sim.levelIndex >= 3 && board.towers.length >= 5 && sim.rng() < 0.18) {
-      if (this._tryUpgradeBlueprint(sim, board)) return;
-    }
-
-    // 5. Execute wave / Boss push when saved up
+    // 3. Execute wave / Boss push when saving (evaluated BEFORE optional upgrades so upgrades never drain push gold!)
     if (this.savingForPush) {
-      const pushCost = board.income >= 60 && aiCfg.allowBoss !== false ? ATTACKERS.boss.cost + 40 : aiCfg.wavePushThreshold;
+      const pushCost =
+        board.income >= 60 && aiCfg.allowBoss !== false
+          ? ATTACKERS.boss.cost + 40
+          : aiCfg.wavePushThreshold;
       if (board.gold >= pushCost) {
         this._queueWavePush(sim, board, aiCfg);
         this.savingForPush = false;
+        this.savingTimer = 0;
         this.thinkTimer = 0.18;
         return;
       }
-      return;
+      // Safety valve: never deadlock saving for more than 12s — launch whatever wave we can afford!
+      if (this.savingTimer >= 12) {
+        this.savingForPush = false;
+        this.savingTimer = 0;
+        if (board.gold >= ATTACKERS.brute.cost) {
+          this._queueWavePush(sim, board, aiCfg);
+          this.thinkTimer = 0.18;
+          return;
+        }
+      } else {
+        return;
+      }
     }
 
-    // 6. Balance maze expansion vs. offense
+    // 4. Pressure guarantee: never go quiet for long without attacking the player!
+    const maxQuietSec = sim.levelIndex >= 5 ? 5.5 : 8.0;
+    if (!criticalThreat && this.timeSinceLastSend >= maxQuietSec && board.gold >= ATTACKERS.fry.cost) {
+      if (this._trySendEcoOrPressure(sim, board, aiCfg)) return;
+    }
+
+    // 5. Upgrade individual attacker unit levels (with cooldown so AI actually sends upgraded units!)
+    if (this.upgradeCooldown <= 0 && maxUnitLevel > 1 && sim.elapsed > 18 && sim.rng() < 0.28) {
+      if (this._tryUpgradeUnitType(sim, board, maxUnitLevel)) {
+        this.upgradeCooldown = 9.5;
+        return;
+      }
+    }
+
+    // 6. Upgrade a tower blueprint on mid/late levels (with cooldown)
+    if (this.upgradeCooldown <= 0 && sim.levelIndex >= 3 && board.towers.length >= 5 && sim.rng() < 0.16) {
+      if (this._tryUpgradeBlueprint(sim, board)) {
+        this.upgradeCooldown = 11.0;
+        return;
+      }
+    }
+
+    // 7. Balance maze expansion vs. offense
     const desiredTowers = Math.min(maxTowers, 4 + Math.floor(sim.elapsed / 14) + sim.levelIndex);
     if (board.towers.length < desiredTowers && sim.rng() > aiCfg.ecoFocus) {
       if (board.towers.length >= 4 && sim.rng() < aiCfg.upgradeBias) {
@@ -121,16 +160,17 @@ export class AIController {
       if (this._tryBuildNextTower(sim, board, false)) return;
     }
 
-    // 7. Save for big wave push
-    if (sim.elapsed > 18 && board.income >= 28 && sim.rng() < 0.28 * aiCfg.aggression) {
+    // 8. Save for big wave / Boss push (only when income can reach pushCost quickly!)
+    if (sim.elapsed > 18 && board.income >= 32 && sim.rng() < 0.24 * aiCfg.aggression) {
       this.savingForPush = true;
+      this.savingTimer = 0;
       return;
     }
 
-    // 8. Standard eco & pressure sending
+    // 9. Standard eco & pressure sending
     if (this._trySendEcoOrPressure(sim, board, aiCfg)) return;
 
-    // 9. Spare gold fallback
+    // 10. Spare gold fallback
     if (this._tryUpgradeBestTower(sim, board)) return;
     if (board.towers.length < maxTowers) {
       this._tryBuildNextTower(sim, board, false);
@@ -211,16 +251,28 @@ export class AIController {
     const allowBoss = aiCfg.allowBoss !== false;
 
     if (allowBoss && board.gold >= ATTACKERS.boss.cost && (sim.elapsed > 40 || level >= 4) && r < 0.35 + aiCfg.aggression * 0.25) {
-      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'boss' }).ok) return true;
+      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'boss' }).ok) {
+        this.timeSinceLastSend = 0;
+        return true;
+      }
     }
     if (board.gold >= ATTACKERS.rider.cost && (sim.elapsed > 20 || level >= 3) && r < 0.32 + aiCfg.aggression * 0.25) {
-      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'rider' }).ok) return true;
+      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'rider' }).ok) {
+        this.timeSinceLastSend = 0;
+        return true;
+      }
     }
     if (board.gold >= ATTACKERS.brute.cost && (sim.elapsed > 8 || level >= 2) && r < 0.45 + aiCfg.aggression * 0.2) {
-      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'brute' }).ok) return true;
+      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'brute' }).ok) {
+        this.timeSinceLastSend = 0;
+        return true;
+      }
     }
     if (board.gold >= ATTACKERS.fry.cost) {
-      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'fry' }).ok) return true;
+      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'fry' }).ok) {
+        this.timeSinceLastSend = 0;
+        return true;
+      }
     }
     return false;
   }
