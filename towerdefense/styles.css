@@ -3482,17 +3482,17 @@ html.mw-standalone .mw-title-shell {
 .mw-world-list-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
 }
 
 .mw-world-card-btn {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 8px;
+  padding: 7px 7px;
   border-radius: 13px;
   background: #ffffff;
   border: 2px solid #cbd5e1;
@@ -3504,21 +3504,26 @@ html.mw-standalone .mw-title-shell {
   transition: transform 0.08s ease, border-color 0.12s ease;
 }
 
+.mw-world-card-btn.mw-world-cleared {
+  border-color: #22c55e;
+  background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+}
+
 .mw-world-card-btn:active {
   transform: translateY(2px) scale(0.97);
 }
 
 .mw-world-num-badge {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
   border: 2px solid #0284c7;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
-  flex: 0 0 30px;
+  font-size: 14px;
+  flex: 0 0 28px;
 }
 
 .mw-world-card-meta {
@@ -3526,21 +3531,42 @@ html.mw-standalone .mw-title-shell {
   flex: 1 1 auto;
 }
 
+.mw-world-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
 .mw-world-card-lv {
   display: block;
-  font-size: 9px;
+  font-size: 8.6px;
   font-weight: 900;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.35px;
   text-transform: uppercase;
   color: #0284c7;
+  white-space: nowrap;
+}
+
+.mw-world-score-pill {
+  font-size: 8.4px;
+  font-weight: 950;
+  color: #166534;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  padding: 0 4px;
+  border-radius: 999px;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .mw-world-card-name {
   display: block;
-  font-size: 11.2px;
+  font-size: 10.6px;
   font-weight: 950;
   color: #0f172a;
   line-height: 1.15;
+  margin-top: 1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4102,10 +4128,74 @@ html.mw-standalone .mw-title-shell {
   line-height: 1.35;
 }
 
-.mw-intro-start-btn {
+.mw-intro-best-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 10px;
+  margin-bottom: 9px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 2px 0 rgba(180, 83, 9, 0.22);
+  text-align: center;
+}
+
+.mw-intro-best-banner.mw-best-cleared {
+  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+  border-color: #22c55e;
+  box-shadow: 0 2px 0 rgba(21, 128, 61, 0.22);
+}
+
+.mw-intro-best-main {
+  font-size: 13px;
+  font-weight: 950;
+  color: #78350f;
+  line-height: 1.15;
+}
+
+.mw-intro-best-banner.mw-best-cleared .mw-intro-best-main {
+  color: #14532d;
+}
+
+.mw-intro-best-sub {
+  font-size: 10.8px;
+  font-weight: 800;
+  color: #92400e;
+  line-height: 1.2;
+}
+
+.mw-intro-best-banner.mw-best-cleared .mw-intro-best-sub {
+  color: #166534;
+}
+
+.mw-intro-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
   width: 100%;
+}
+
+.mw-intro-back-btn {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 104px;
   min-height: 48px;
-  font-size: 16px;
+  padding: 0 14px;
+  margin-top: 0;
+  font-size: 13.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mw-intro-start-btn {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 48px;
+  font-size: 15.5px;
   font-weight: 950;
   letter-spacing: 0.2px;
   margin-top: 0;

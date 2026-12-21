@@ -11,6 +11,7 @@ const IDB_STORE = 'kv';
 const CACHE_ID_STORE = 'swishfish-identity-v1';
 const CACHE_SECRET_URL = '/__sf_device_secret__';
 const MW_UNLOCKS_KEY = 'swishfish_mw_unlocks_v1';
+const MW_LEVEL_RECORDS_KEY = 'swishfish_mw_level_records_v1';
 
 export const RANK_TIERS = [
   { id: 'bronze', name: 'Bronze', emoji: '🐚', min: 0, max: 1049, color: '#e2a36b', bg: 'rgba(180, 112, 58, 0.28)' },
@@ -40,6 +41,29 @@ export function formatTimeShort(sec) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+export function getLevelMaxScore(level) {
+  const lv = Math.max(1, Math.min(10, Number(level) || 1));
+  return 27 + lv * 6;
+}
+
+export function getLevelParSec(level) {
+  const lv = Math.max(1, Math.min(10, Number(level) || 1));
+  return 65 + lv * 10;
+}
+
+export function computeLevelCampaignScore(level, timeSec, livesLeft) {
+  const lv = Math.max(1, Math.min(10, Number(level) || 1));
+  const t = Math.max(10, Number(timeSec) || 300);
+  const lives = Math.max(1, Math.min(25, Number(livesLeft) || 1));
+  const maxPts = getLevelMaxScore(lv);
+  const par = getLevelParSec(lv);
+  const basePts = maxPts * 0.4;
+  const speedEff = Math.min(1.0, Math.max(0.15, (par * 2.2 - t) / (par * 1.2)));
+  const speedPts = maxPts * 0.45 * speedEff;
+  const lifePts = maxPts * 0.15 * Math.min(1.0, lives / 20.0);
+  return Math.min(maxPts, Math.round(basePts + speedPts + lifePts));
 }
 
 const RANKED_AI_ROSTER = [
@@ -379,6 +403,7 @@ export class MazeOnlineClient {
     this.deviceSecret = this._loadDeviceSecretSync();
     this.accountMeta = this._loadAccountMetaSync();
     this.localUnlocks = this._loadLocalUnlocks();
+    this.localLevelRecords = this._loadLocalLevelRecords();
     this.profile = null;
     this.hasPin = Boolean(this.accountMeta?.hasPin);
     this.rank = null;
@@ -457,6 +482,61 @@ export class MazeOnlineClient {
     } catch {
       // ignore
     }
+  }
+
+  _loadLocalLevelRecords() {
+    try {
+      const raw = localStorage.getItem(MW_LEVEL_RECORDS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  }
+
+  _saveLocalLevelRecord(level, durationSec, livesLeft) {
+    const key = String(Math.max(1, Math.min(10, Number(level) || 1)));
+    const sec = Math.max(1, Math.round((Number(durationSec) || 60) * 10) / 10);
+    const lives = Math.max(1, Math.min(25, Math.round(Number(livesLeft) || 1)));
+    const prev = this.localLevelRecords[key] || {};
+    const bestTime = prev.bestTime != null ? Math.min(prev.bestTime, sec) : sec;
+    const bestLives = prev.bestLives != null ? Math.max(prev.bestLives, lives) : lives;
+    this.localLevelRecords[key] = { bestTime, bestLives };
+    try {
+      localStorage.setItem(MW_LEVEL_RECORDS_KEY, JSON.stringify(this.localLevelRecords));
+    } catch {
+      // ignore
+    }
+  }
+
+  getLevelBestRecord(level) {
+    const lv = Math.max(1, Math.min(10, Number(level) || 1));
+    const key = String(lv);
+    const maxScore = getLevelMaxScore(lv);
+    const parSec = getLevelParSec(lv);
+
+    const pTimes = this.profile?.campaign_best_times || {};
+    const pLives = this.profile?.campaign_best_lives || {};
+    const localRec = this.localLevelRecords?.[key] || null;
+
+    const remoteTime = pTimes[key] != null ? Number(pTimes[key]) : null;
+    const remoteLives = pLives[key] != null ? Number(pLives[key]) : null;
+    const localTime = localRec?.bestTime != null ? Number(localRec.bestTime) : null;
+    const localLives = localRec?.bestLives != null ? Number(localRec.bestLives) : null;
+
+    const times = [remoteTime, localTime].filter((v) => v != null && Number.isFinite(v));
+    const livesArr = [remoteLives, localLives].filter((v) => v != null && Number.isFinite(v));
+
+    if (times.length === 0) {
+      return { cleared: false, bestScore: 0, maxScore, bestTime: null, bestLives: null, parSec };
+    }
+    const bestTime = Math.min(...times);
+    const bestLives = livesArr.length > 0 ? Math.max(...livesArr) : 1;
+    const bestScore = computeLevelCampaignScore(lv, bestTime, bestLives);
+    return { cleared: true, bestScore, maxScore, bestTime, bestLives, parSec };
   }
 
   async _persistDeviceSecret(secret) {
@@ -621,6 +701,12 @@ export class MazeOnlineClient {
   async switchAccount() {
     await this._persistAccountMeta({ username: '', hasPin: false });
     await this._persistDeviceSecret(generateDeviceSecret());
+    this.localLevelRecords = {};
+    try {
+      localStorage.removeItem(MW_LEVEL_RECORDS_KEY);
+    } catch {
+      // ignore
+    }
     this.profile = null;
     this.rank = null;
     await this.syncProfile();
@@ -633,6 +719,7 @@ export class MazeOnlineClient {
   }
 
   async recordCampaignClear(level, durationSec, livesLeft, unlocks = null) {
+    this._saveLocalLevelRecord(level, durationSec, livesLeft);
     if (unlocks) this._saveLocalUnlocks(unlocks);
     if (!this.deviceSecret) return null;
     try {

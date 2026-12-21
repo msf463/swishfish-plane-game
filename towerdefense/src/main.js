@@ -38,10 +38,10 @@ import {
   getNextRankTier,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=14';
+} from './online.js?v=25';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v24';
+const APP_BUILD = 'v25';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1006,6 +1006,8 @@ class MazeWarsApp {
     this.lastDockIconLevel = {};
     this.pausedByInfo = false;
     this.pausedByLevelIntro = false;
+    this.introPreviewLevelIndex = null;
+    this.introBackTarget = null;
     this.infoClosedAt = 0;
     this.viewToggledAt = 0;
 
@@ -1285,6 +1287,9 @@ class MazeWarsApp {
       introWorldIcon: q('introWorldIcon'),
       introWorldKicker: q('introWorldKicker'),
       introWorldTitle: q('introWorldTitle'),
+      introBestBanner: q('introBestBanner'),
+      introBestScoreLine: q('introBestScoreLine'),
+      introBestSubLine: q('introBestSubLine'),
       introWorldDesc: q('introWorldDesc'),
       introLivesVal: q('introLivesVal'),
       introGoldVal: q('introGoldVal'),
@@ -1293,6 +1298,7 @@ class MazeWarsApp {
       introFeaturesList: q('introFeaturesList'),
       introTipBox: q('introTipBox'),
       introTipText: q('introTipText'),
+      backFromLevelIntroBtn: q('backFromLevelIntroBtn'),
       startLevelIntroBtn: q('startLevelIntroBtn'),
       pauseOverlay: q('pauseOverlay'),
       pauseTitle: q('pauseTitle'),
@@ -1355,23 +1361,27 @@ class MazeWarsApp {
     MAPS.forEach((m, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'mw-world-card-btn';
+      const best = this.online?.getLevelBestRecord ? this.online.getLevelBestRecord(m.level) : null;
+      btn.className = `mw-world-card-btn${best?.cleared ? ' mw-world-cleared' : ''}`;
       btn.title = `Level ${m.level}: ${m.name}`;
       const ico = BIOME_ICONS[m.biome] || '🗺️';
+      const scoreBadge = best?.cleared
+        ? `<span class="mw-world-score-pill">⭐ ${best.bestScore}/${best.maxScore}</span>`
+        : '';
       btn.innerHTML = `
         <span class="mw-world-num-badge">${ico}</span>
         <span class="mw-world-card-meta">
-          <span class="mw-world-card-lv">World ${m.level}</span>
+          <span class="mw-world-card-top">
+            <span class="mw-world-card-lv">World ${m.level}</span>
+            ${scoreBadge}
+          </span>
           <span class="mw-world-card-name">${m.name}</span>
         </span>
       `;
       btn.addEventListener('click', () => {
         this.sound.unlock();
         if (this.el.levelsOverlay) this.el.levelsOverlay.classList.add('mw-hidden');
-        this.requireAccountThen(
-          () => this.startNewCampaign(idx),
-          `Pick a SwishFish Username + 4-digit PIN (or sign in) to start Level ${m.level} and save your rank!`
-        );
+        this.openLevelPreview(idx);
       });
       this.el.levelPickerGrid.appendChild(btn);
     });
@@ -1603,6 +1613,7 @@ class MazeWarsApp {
     if (this.el.openLevelsBtn && this.el.levelsOverlay) {
       this.el.openLevelsBtn.addEventListener('click', () => {
         this.sound.unlock();
+        this._buildLevelPicker();
         this.el.levelsOverlay.classList.remove('mw-hidden');
       });
       const closeLevels = () => this.el.levelsOverlay.classList.add('mw-hidden');
@@ -1710,6 +1721,9 @@ class MazeWarsApp {
     });
     this.el.pvpBackTitleBtn.addEventListener('click', () => this.showTitle());
 
+    if (this.el.backFromLevelIntroBtn) {
+      this.el.backFromLevelIntroBtn.addEventListener('click', () => this.backFromLevelIntro());
+    }
     if (this.el.startLevelIntroBtn) {
       this.el.startLevelIntroBtn.addEventListener('click', () => this.closeLevelIntroAndStart());
     }
@@ -2221,7 +2235,7 @@ class MazeWarsApp {
     this.el.tabAttackersBtn.textContent = `⚔️ Attackers (${drakeUnlocked ? 5 : 4})`;
   }
 
-  startNewCampaign(startLevelIndex = 0) {
+  startNewCampaign(startLevelIndex = 0, { skipIntro = false } = {}) {
     this._cleanupOnlineSession();
     this.victoryFx.clear();
     this.uiState.viewingEnemy = false;
@@ -2238,10 +2252,32 @@ class MazeWarsApp {
     this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
-    this.openLevelIntro();
+    if (!skipIntro) {
+      this.openLevelIntro({ backTarget: startLevelIndex === 0 ? 'title' : null });
+    }
   }
 
-  openLevelIntro() {
+  openLevelPreview(levelIndex) {
+    const idx = Math.max(0, Math.min(MAPS.length - 1, Number(levelIndex) || 0));
+    const map = MAPS[idx];
+    if (!this.el.levelIntroOverlay || !map) return;
+
+    this.introPreviewLevelIndex = idx;
+    this.introBackTarget = 'levels';
+    this.pausedByLevelIntro = false;
+
+    this._renderLevelIntroCard({
+      map,
+      isRankedAi: false,
+      isPreview: true,
+      lives: 20,
+      startGold: START_GOLD,
+      backTarget: 'levels',
+    });
+    this.el.levelIntroOverlay.classList.remove('mw-hidden');
+  }
+
+  openLevelIntro({ backTarget = null } = {}) {
     if (!this.el.levelIntroOverlay || !this.sim.map) return;
     const map = this.sim.map;
     const humanBoard = this.sim.boards[0];
@@ -2251,7 +2287,23 @@ class MazeWarsApp {
     this.input.resetPointerState();
     this.sim.paused = true;
     this.pausedByLevelIntro = true;
+    this.introPreviewLevelIndex = null;
+    this.introBackTarget = isRankedAi ? null : backTarget;
 
+    this._renderLevelIntroCard({
+      map,
+      isRankedAi,
+      isPreview: false,
+      lives: humanBoard ? humanBoard.lives : 20,
+      startGold: humanBoard ? Math.floor(humanBoard.gold) : START_GOLD,
+      backTarget: this.introBackTarget,
+    });
+
+    if (this.el.toastBanner) this.el.toastBanner.classList.add('mw-hidden');
+    this.el.levelIntroOverlay.classList.remove('mw-hidden');
+  }
+
+  _renderLevelIntroCard({ map, isRankedAi = false, isPreview = false, lives = 20, startGold = START_GOLD, backTarget = null }) {
     // Count map special tiles directly from the live grid
     let powerCount = 0;
     let boostCount = 0;
@@ -2276,8 +2328,26 @@ class MazeWarsApp {
     this.el.introWorldTitle.textContent = map.name;
     this.el.introWorldDesc.textContent = map.tagline || map.challenge || '';
 
-    this.el.introLivesVal.textContent = `❤️ ${humanBoard ? humanBoard.lives : 20}`;
-    this.el.introGoldVal.textContent = `💰 ${humanBoard ? Math.floor(humanBoard.gold) : START_GOLD}g`;
+    // Personal Best Score Banner for this world
+    if (this.el.introBestBanner) {
+      if (isRankedAi) {
+        this.el.introBestBanner.classList.add('mw-hidden');
+      } else {
+        const best = this.online.getLevelBestRecord(map.level);
+        this.el.introBestBanner.classList.remove('mw-hidden');
+        this.el.introBestBanner.classList.toggle('mw-best-cleared', best.cleared);
+        if (best.cleared) {
+          this.el.introBestScoreLine.textContent = `🏆 Best Score: ${best.bestScore} / ${best.maxScore} pts`;
+          this.el.introBestSubLine.textContent = `⚡ Fastest ${formatTimeShort(best.bestTime)} • ❤️ ${best.bestLives} Lives Saved`;
+        } else {
+          this.el.introBestScoreLine.textContent = `🏆 Best Score: -- / ${best.maxScore} pts`;
+          this.el.introBestSubLine.textContent = `Not cleared yet • Target Par ${formatTimeShort(best.parSec)}`;
+        }
+      }
+    }
+
+    this.el.introLivesVal.textContent = `❤️ ${lives}`;
+    this.el.introGoldVal.textContent = `💰 ${startGold}g`;
     if (isRankedAi && this.sim.matchMeta) {
       this.el.introOppLabel.textContent = 'Rival';
       this.el.introOppVal.textContent = `${this.sim.matchMeta.opponentName} (${this.sim.matchMeta.opponentMmr})`;
@@ -2360,21 +2430,71 @@ class MazeWarsApp {
       this.el.introTipBox.classList.add('mw-hidden');
     }
 
+    if (this.el.backFromLevelIntroBtn) {
+      if (backTarget === 'levels') {
+        this.el.backFromLevelIntroBtn.textContent = '← Levels';
+        this.el.backFromLevelIntroBtn.classList.remove('mw-hidden');
+      } else if (backTarget === 'title') {
+        this.el.backFromLevelIntroBtn.textContent = '← Title';
+        this.el.backFromLevelIntroBtn.classList.remove('mw-hidden');
+      } else {
+        this.el.backFromLevelIntroBtn.classList.add('mw-hidden');
+      }
+    }
+
     this.el.startLevelIntroBtn.textContent = isRankedAi
       ? '▶ Start Ranked Match'
+      : isPreview
+      ? `▶ Play Level ${map.level}`
       : `▶ Start Level ${map.level}`;
+  }
 
-    // Hide any lingering toast before presenting the modal
-    if (this.el.toastBanner) this.el.toastBanner.classList.add('mw-hidden');
-    this.el.levelIntroOverlay.classList.remove('mw-hidden');
+  backFromLevelIntro() {
+    if (!this.el.levelIntroOverlay || this.el.levelIntroOverlay.classList.contains('mw-hidden')) return;
+    this.sound.unlock();
+    this.sound.playToggleView();
+    const target = this.introBackTarget;
+    this.el.levelIntroOverlay.classList.add('mw-hidden');
+    this.introPreviewLevelIndex = null;
+    this.introBackTarget = null;
+    this.pausedByLevelIntro = false;
+
+    if (target === 'levels') {
+      if (this.sim.phase !== PHASE.TITLE) {
+        this.showTitle();
+      }
+      this._buildLevelPicker();
+      if (this.el.levelsOverlay) this.el.levelsOverlay.classList.remove('mw-hidden');
+    } else {
+      this.showTitle();
+    }
   }
 
   closeLevelIntroAndStart() {
     if (!this.el.levelIntroOverlay || this.el.levelIntroOverlay.classList.contains('mw-hidden')) return;
     this.sound.unlock();
+
+    // Launched directly from Select World preview modal!
+    if (this.introPreviewLevelIndex !== null) {
+      const idx = this.introPreviewLevelIndex;
+      const lv = MAPS[idx]?.level || idx + 1;
+      this.el.levelIntroOverlay.classList.add('mw-hidden');
+      this.introPreviewLevelIndex = null;
+      this.introBackTarget = null;
+      this.requireAccountThen(
+        () => {
+          this.sound.playUpgrade();
+          this.startNewCampaign(idx, { skipIntro: true });
+        },
+        `Pick a SwishFish Username + 4-digit PIN (or sign in) to play Level ${lv} and save your best score!`
+      );
+      return;
+    }
+
     this.sound.playUpgrade();
     this.el.levelIntroOverlay.classList.add('mw-hidden');
     this.pausedByLevelIntro = false;
+    this.introBackTarget = null;
     if (this.sim.phase === PHASE.PLAYING) {
       this.sim.paused = false;
     }
@@ -3379,6 +3499,8 @@ class MazeWarsApp {
     this.el.infoOverlay.classList.add('mw-hidden');
     if (this.el.levelIntroOverlay) this.el.levelIntroOverlay.classList.add('mw-hidden');
     this.pausedByLevelIntro = false;
+    this.introPreviewLevelIndex = null;
+    this.introBackTarget = null;
     this.el.pauseOverlay.classList.add('mw-hidden');
     this.el.levelClearOverlay.classList.add('mw-hidden');
     this.el.pvpResultOverlay.classList.add('mw-hidden');
