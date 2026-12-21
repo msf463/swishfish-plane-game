@@ -2551,131 +2551,317 @@ html.mw-standalone .mw-overlay {
   animation: mwStatPop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
-/* ==================== FUN ARCADE TITLE SCREEN & RULES MODAL ==================== */
+/* ==================== FULL-SCREEN ANIMATED TITLE SCREEN & PRESTIGIOUS RANKING MODULE ==================== */
 .mw-title-overlay {
-  padding: 12px;
-  background: radial-gradient(circle at 50% 18%, rgba(14, 116, 144, 0.72), rgba(3, 18, 32, 0.92) 72%);
-}
-
-.mw-title-card {
-  max-width: 378px;
-  padding: 12px 13px 13px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, #fffef9 0%, #f1f7fc 100%);
-  border: 3px solid #0f2942;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58), inset 0 2px 0 #ffffff;
-}
-
-.mw-title-hero {
-  position: relative;
-  height: 154px;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 2.5px solid #0f2942;
-  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 42%, #0284c7 68%, #0369a1 100%);
-  box-shadow: inset 0 -10px 24px rgba(7, 36, 68, 0.45), 0 4px 0 rgba(15, 41, 66, 0.22);
-  margin-bottom: 9px;
-  display: flex;
-  align-items: flex-start;
+  padding: 0;
+  background: #0284c7;
+  align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
-.mw-hero-canvas {
+.mw-title-bg-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   pointer-events: none;
+  z-index: 0;
 }
 
-.mw-hero-foreground {
+.mw-title-shell {
   position: relative;
   z-index: 2;
+  width: 100%;
+  max-width: 392px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(14px, env(safe-area-inset-top)) 15px max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 11px;
+  text-align: center;
+}
+
+/* Floating Hero Brand Header over full animated sky */
+.mw-hero-header {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 8px;
+  padding: 2px 0 4px;
   pointer-events: none;
 }
 
-.mw-title-hero .mw-brand-logo {
-  width: 132px;
-  margin: 0 auto -2px;
-  filter: drop-shadow(0 2px 4px rgba(3, 22, 42, 0.45));
+.mw-hero-header .mw-brand-logo {
+  width: 168px;
+  margin: 0 auto -4px;
+  filter: drop-shadow(0 4px 8px rgba(3, 22, 42, 0.48));
 }
 
-.mw-title-hero .mw-game-title {
+.mw-hero-header .mw-game-title {
   margin: 0;
-  font-size: 32px;
+  font-size: 38px;
   line-height: 1.02;
   font-weight: 950;
-  letter-spacing: 1.4px;
+  letter-spacing: 1.8px;
   color: #fef08a;
-  -webkit-text-stroke: 3.5px #0c2d48;
+  -webkit-text-stroke: 4px #0b2540;
   paint-order: stroke fill;
-  text-shadow: 0 3px 0 #0c2d48, 0 5px 12px rgba(2, 20, 40, 0.5);
+  text-shadow: 0 4px 0 #0b2540, 0 8px 18px rgba(2, 20, 40, 0.55);
   animation: mwTitleBob 2.8s ease-in-out infinite;
 }
 
 @keyframes mwTitleBob {
   0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-2.5px) scale(1.02); }
+  50% { transform: translateY(-3px) scale(1.025); }
 }
 
 .mw-hero-tag {
-  margin-top: 3px;
-  padding: 2px 10px;
+  margin-top: 5px;
+  padding: 3px 13px;
   border-radius: 999px;
-  background: rgba(7, 30, 52, 0.72);
-  border: 1.5px solid rgba(254, 240, 138, 0.7);
+  background: rgba(7, 29, 52, 0.78);
+  border: 1.5px solid rgba(254, 240, 138, 0.78);
   color: #ffffff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.45px;
+  box-shadow: 0 3px 10px rgba(3, 18, 36, 0.35);
 }
 
-/* Compact Rank Bar */
-.mw-profile-compact {
-  padding: 7px 9px;
-  margin-bottom: 9px;
-  border-radius: 13px;
+/* Prestigious League & Ranking Showcase Module */
+.mw-rank-showcase {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 11px 12px 10px;
+  background: linear-gradient(160deg, rgba(11, 35, 62, 0.94) 0%, rgba(6, 20, 39, 0.96) 100%);
+  border: 2.5px solid #f59e0b;
+  box-shadow: 0 10px 26px rgba(2, 16, 34, 0.52), inset 0 1px 0 rgba(254, 240, 138, 0.4);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
 }
 
-.mw-pc-right-group {
+.mw-rs-shine {
+  position: absolute;
+  top: -30%;
+  left: -70%;
+  width: 45%;
+  height: 170%;
+  background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.14), transparent);
+  transform: rotate(20deg);
+  pointer-events: none;
+  animation: mwCardShimmer 5.2s ease-in-out infinite;
+}
+
+.mw-rs-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mw-rs-crest {
+  width: 52px;
+  height: 54px;
+  flex: 0 0 52px;
+  border-radius: 14px 14px 20px 20px;
+  background: linear-gradient(180deg, rgba(226, 163, 107, 0.36) 0%, rgba(120, 62, 22, 0.55) 100%);
+  border: 2px solid #e2a36b;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.mw-rs-crest-ico {
+  font-size: 22px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+}
+
+.mw-rs-crest-lbl {
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: 0.6px;
+  color: #fef3c7;
+  text-transform: uppercase;
+}
+
+.mw-rs-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mw-rs-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mw-rs-name {
+  font-size: 16px;
+  font-weight: 950;
+  color: #ffffff;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-rs-verified {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 10px;
+  font-weight: 950;
+  flex: 0 0 16px;
+}
+
+.mw-rs-rank-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
-.mw-profile-compact .mw-pc-mmr-box {
+.mw-rs-global-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 2px 7px;
-  border-radius: 9px;
-}
-
-.mw-profile-compact .mw-pc-mmr-val {
-  font-size: 13.5px;
-}
-
-.mw-profile-compact .mw-pc-acct-btn {
-  padding: 4px 8px;
-  min-height: 28px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
   font-size: 10.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mw-rs-acct-btn {
+  padding: 2px 8px;
+  min-height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.6);
+  background: rgba(14, 165, 233, 0.22);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.mw-rs-acct-btn:active {
+  transform: scale(0.95);
+}
+
+.mw-rs-mmr-medal {
+  flex: 0 0 auto;
+  min-width: 62px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  border: 2px solid #78350f;
+  box-shadow: 0 3px 0 #78350f, inset 0 1px 0 #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.mw-rs-mmr-val {
+  font-size: 17px;
+  font-weight: 950;
+  line-height: 1.02;
+  color: #451a03;
+}
+
+.mw-rs-mmr-lbl {
+  font-size: 8.5px;
+  font-weight: 950;
+  letter-spacing: 0.7px;
+  color: #78350f;
+}
+
+/* Next League Progress Track */
+.mw-rs-progress-wrap {
+  margin-top: 8px;
+}
+
+.mw-rs-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 850;
+  color: #bae6fd;
+  margin-bottom: 3px;
+}
+
+.mw-rs-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  overflow: hidden;
+}
+
+.mw-rs-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #facc15 100%);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Competitive Stats Footer Strip */
+.mw-rs-footer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.mw-rs-stat-chip {
+  text-align: center;
+  padding: 3px 4px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  font-weight: 900;
+  color: #e0f2fe;
+  white-space: nowrap;
 }
 
 /* Big Playful Arcade Buttons */
 .mw-title-btns {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-bottom: 9px;
+  gap: 8px;
 }
 
 .mw-hero-play-btn {
   position: relative;
   overflow: hidden;
-  min-height: 52px;
+  min-height: 54px;
   padding: 7px 14px;
   display: flex;
   flex-direction: column;
@@ -2685,7 +2871,7 @@ html.mw-standalone .mw-overlay {
   background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
   color: #052e16;
   border: 2.5px solid #052e16;
-  box-shadow: 0 4px 0 #14532d;
+  box-shadow: 0 5px 0 #14532d, 0 8px 20px rgba(3, 24, 42, 0.35);
 }
 
 .mw-hero-play-btn:active {
@@ -2696,11 +2882,11 @@ html.mw-standalone .mw-overlay {
 .mw-hero-mp-btn {
   position: relative;
   overflow: hidden;
-  min-height: 52px;
+  min-height: 54px;
   padding: 7px 14px;
   background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%);
   border: 2.5px solid #1e1b4b;
-  box-shadow: 0 4px 0 #1e1b4b;
+  box-shadow: 0 5px 0 #1e1b4b, 0 8px 20px rgba(3, 24, 42, 0.35);
 }
 
 .mw-hero-play-btn::after,
@@ -2722,7 +2908,7 @@ html.mw-standalone .mw-overlay {
 }
 
 .mw-cta-main {
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 950;
   line-height: 1.1;
   letter-spacing: 0.2px;
@@ -2731,18 +2917,18 @@ html.mw-standalone .mw-overlay {
 .mw-cta-sub {
   font-size: 10px;
   font-weight: 850;
-  opacity: 0.85;
+  opacity: 0.86;
 }
 
 /* 3-Button Utility Strip (Ranks / Units / Rules) */
 .mw-title-row-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 7px;
 }
 
 .mw-mini-nav-btn {
-  min-height: 44px;
+  min-height: 46px;
   padding: 5px 4px;
   display: flex;
   flex-direction: column;
@@ -2751,7 +2937,8 @@ html.mw-standalone .mw-overlay {
   gap: 1px;
   font-size: 11.5px;
   font-weight: 900;
-  border-radius: 12px;
+  border-radius: 13px;
+  box-shadow: 0 3px 0 rgba(12, 34, 58, 0.55);
 }
 
 .mw-nav-ico {
@@ -2765,15 +2952,28 @@ html.mw-standalone .mw-overlay {
   border-color: #0369a1;
 }
 
-.mw-title-card .mw-level-picker {
-  margin-top: 2px;
-  padding-top: 7px;
-  border-top: 1.5px dashed #cbd5e1;
+/* Translucent Deep-Ocean World Jump Strip */
+.mw-level-picker-glass {
+  background: rgba(7, 29, 52, 0.74);
+  border: 2px solid rgba(125, 211, 252, 0.42);
+  border-radius: 16px;
+  padding: 8px 10px 10px;
+  box-shadow: 0 8px 20px rgba(2, 16, 34, 0.35);
 }
 
-.mw-title-card .mw-lp-label {
-  font-size: 10.5px;
-  margin-bottom: 5px;
+.mw-level-picker-glass .mw-lp-label {
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 900;
+  margin-bottom: 6px;
+}
+
+.mw-level-picker-glass .mw-lp-btn {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #0c2d48;
+  color: #0c2d48;
+  font-weight: 950;
+  box-shadow: 0 2px 0 rgba(7, 29, 52, 0.6);
 }
 
 /* Rules Modal Cards */

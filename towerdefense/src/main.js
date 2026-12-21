@@ -32,6 +32,7 @@ import {
   MazeOnlineClient,
   RealtimeMatchChannel,
   getRankTier,
+  getNextRankTier,
   pickRankedAiOpponent,
   formatTimeShort,
 } from './online.js?v=10';
@@ -206,8 +207,9 @@ class VictoryFxController {
 }
 
 /**
- * Animated Cartoon Ocean-Sky Hero Banner on the Title Screen:
- * Floating clouds, sunlit turquoise waves, rising sparkles/bubbles, bobbing SwishFish towers & zooming attackers!
+ * Full-Screen Animated Cartoon Ocean-Sky Background for the Title Screen:
+ * Sunlit sky rays, drifting fluffy clouds, layered turquoise-to-deep-ocean waves,
+ * swaying coral/kelp silhouettes, shimmering bubbles, and playful SwishFish characters!
  */
 class TitleHeroAnimator {
   constructor(canvas, renderer) {
@@ -215,21 +217,22 @@ class TitleHeroAnimator {
     this.ctx = canvas ? canvas.getContext('2d') : null;
     this.renderer = renderer;
     this.t = 0;
-    this.w = 340;
-    this.h = 154;
+    this.w = 390;
+    this.h = 844;
     this.dpr = 1;
     this.sprites = {};
-    this.bubbles = Array.from({ length: 16 }, (_, i) => ({
-      x: (i * 29 + 15) % 340,
-      y: (i * 19 + 40) % 154,
-      r: 2.2 + (i % 4) * 1.4,
-      spd: 14 + (i % 5) * 6,
-      wob: i * 1.1,
+    this.bubbles = Array.from({ length: 28 }, (_, i) => ({
+      x: (i * 47 + 19) % 420,
+      y: (i * 61 + 30) % 860,
+      r: 2.4 + (i % 5) * 1.5,
+      spd: 18 + (i % 6) * 7,
+      wob: i * 1.25,
     }));
     this.clouds = [
-      { x: 42, y: 28, s: 0.9, spd: 9 },
-      { x: 265, y: 22, s: 1.05, spd: 6.5 },
-      { x: 160, y: 42, s: 0.72, spd: 11 },
+      { x: 48, y: 54, s: 1.05, spd: 8.5 },
+      { x: 290, y: 38, s: 1.2, spd: 6.0 },
+      { x: 175, y: 92, s: 0.82, spd: 10.5 },
+      { x: 340, y: 126, s: 0.72, spd: 7.5 },
     ];
     this._buildSprites();
   }
@@ -239,8 +242,10 @@ class TitleHeroAnimator {
     const specs = [
       ['coral', 'tower', 'coral', 2],
       ['prism', 'tower', 'prism', 2],
+      ['storm', 'tower', 'storm', 2],
       ['rex', 'tower', 'rex', 2],
       ['fry', 'attacker', 'fry', 2],
+      ['rider', 'attacker', 'rider', 2],
       ['drake', 'attacker', 'drake', 2],
     ];
     for (const [key, kind, id, lv] of specs) {
@@ -255,8 +260,8 @@ class TitleHeroAnimator {
   _syncSize() {
     if (!this.canvas || !this.canvas.parentElement) return;
     const rect = this.canvas.parentElement.getBoundingClientRect();
-    const w = Math.max(220, Math.floor(rect.width));
-    const h = Math.max(110, Math.floor(rect.height));
+    const w = Math.max(280, Math.floor(rect.width));
+    const h = Math.max(400, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (w !== this.w || h !== this.h || dpr !== this.dpr || this.canvas.width !== Math.round(w * dpr)) {
       this.w = w;
@@ -267,16 +272,16 @@ class TitleHeroAnimator {
     }
   }
 
-  _drawBadgeSprite(ctx, key, cx, cy, size, rot = 0) {
+  _drawBadgeSprite(ctx, key, cx, cy, size, rot = 0, alpha = 0.94) {
     const img = this.sprites[key];
     if (!img) return;
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(cx, cy);
     ctx.rotate(rot);
-    // Soft white sticker rim for crisp cartoon pop!
     ctx.beginPath();
     ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#0c2d48';
@@ -293,57 +298,60 @@ class TitleHeroAnimator {
     const ctx = this.ctx;
     const w = this.w;
     const h = this.h;
+    const horizon = h * 0.27;
 
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // 1. Vibrant cartoon sky-to-lagoon gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#38bdf8');
-    sky.addColorStop(0.55, '#0ea5e9');
-    sky.addColorStop(1, '#0369a1');
-    ctx.fillStyle = sky;
+    // 1. Full-screen sunny sky-to-deep-reef gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#38bdf8');
+    bg.addColorStop(0.24, '#0ea5e9');
+    bg.addColorStop(0.54, '#0284c7');
+    bg.addColorStop(0.82, '#035388');
+    bg.addColorStop(1, '#072442');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle sunlit rays from top center
+    // 2. Rotating sunlit god-rays from top sky
     ctx.save();
-    ctx.translate(w * 0.5, -10);
-    for (let i = -2; i <= 2; i++) {
+    ctx.translate(w * 0.5, -24);
+    for (let i = -3; i <= 3; i++) {
       ctx.save();
-      ctx.rotate(i * 0.28 + Math.sin(this.t * 0.4 + i) * 0.04);
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.12)';
+      ctx.rotate(i * 0.24 + Math.sin(this.t * 0.35 + i) * 0.035);
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.10)';
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(-22, h * 1.4);
-      ctx.lineTo(22, h * 1.4);
+      ctx.lineTo(-32, h * 0.95);
+      ctx.lineTo(32, h * 0.95);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
     ctx.restore();
 
-    // 2. Drifting fluffy cartoon clouds
+    // 3. Drifting cartoon clouds across the upper sky
     for (const cl of this.clouds) {
       cl.x += cl.spd * dt;
-      if (cl.x > w + 50) cl.x = -50;
+      if (cl.x > w + 70) cl.x = -70;
       ctx.save();
       ctx.translate(cl.x, cl.y);
       ctx.scale(cl.s, cl.s);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.beginPath();
-      ctx.arc(-14, 2, 11, 0, Math.PI * 2);
-      ctx.arc(0, -3, 14, 0, Math.PI * 2);
-      ctx.arc(15, 2, 10, 0, Math.PI * 2);
+      ctx.arc(-16, 3, 12, 0, Math.PI * 2);
+      ctx.arc(0, -4, 16, 0, Math.PI * 2);
+      ctx.arc(17, 3, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 3. Layered animated cartoon ocean waves along bottom half
+    // 4. Layered animated ocean waves cascading down the screen
     const drawWave = (yBase, amp, freq, phase, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w + 8; x += 8) {
+      for (let x = 0; x <= w + 10; x += 10) {
         const y = yBase + Math.sin(x * freq + this.t * phase) * amp;
         ctx.lineTo(x, y);
       }
@@ -351,40 +359,65 @@ class TitleHeroAnimator {
       ctx.closePath();
       ctx.fill();
     };
-    drawWave(h - 46, 4.5, 0.032, 1.8, 'rgba(14, 165, 233, 0.55)');
-    drawWave(h - 32, 3.8, 0.04, -2.3, 'rgba(2, 132, 199, 0.75)');
-    drawWave(h - 18, 3.0, 0.048, 2.7, 'rgba(7, 89, 133, 0.88)');
+    drawWave(horizon, 7, 0.022, 1.4, 'rgba(56, 189, 248, 0.42)');
+    drawWave(horizon + 26, 6, 0.026, -1.9, 'rgba(14, 165, 233, 0.45)');
+    drawWave(h * 0.56, 8, 0.019, 1.5, 'rgba(3, 105, 161, 0.48)');
+    drawWave(h * 0.76, 7, 0.024, -1.7, 'rgba(7, 56, 98, 0.62)');
+    drawWave(h * 0.90, 5, 0.03, 2.0, 'rgba(6, 32, 61, 0.85)');
 
-    // 4. Rising playful ocean bubbles
+    // 5. Gentle swaying seafloor kelp silhouettes along the bottom edges
+    const kelpSpots = [24, 58, w - 58, w - 22];
+    ctx.strokeStyle = 'rgba(13, 148, 136, 0.35)';
+    ctx.lineCap = 'round';
+    for (let k = 0; k < kelpSpots.length; k++) {
+      const kx = kelpSpots[k];
+      const kh = 54 + (k % 2) * 24;
+      const sway = Math.sin(this.t * 1.6 + k * 1.4) * 10;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(kx, h + 4);
+      ctx.quadraticCurveTo(kx + sway, h - kh * 0.55, kx - sway * 0.5, h - kh);
+      ctx.stroke();
+    }
+
+    // 6. Rising sparkling bubbles across the whole ocean
     for (const b of this.bubbles) {
       b.y -= b.spd * dt;
-      if (b.y < -8) {
-        b.y = h + 6;
-        b.x = (b.x + 73) % w;
+      if (b.y < -12) {
+        b.y = h + 10;
+        b.x = (b.x + 89) % w;
       }
-      const bx = b.x + Math.sin(this.t * 2.2 + b.wob) * 4;
+      const bx = b.x + Math.sin(this.t * 2.0 + b.wob) * 5;
       ctx.beginPath();
       ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.26)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
 
-    // 5. Playful SwishFish attackers zooming across the lower reef!
-    const fryX = ((this.t * 48) % (w + 90)) - 45;
-    const fryY = h - 18 + Math.sin(this.t * 5.2) * 3;
-    this._drawBadgeSprite(ctx, 'fry', fryX, fryY, 30, Math.sin(this.t * 6) * 0.14);
+    // 7. Playful SwishFish defenders & attackers floating/swimming around the full screen!
+    // Upper-left & upper-right flanking sky guardians
+    this._drawBadgeSprite(ctx, 'coral', 34, horizon - 14 + Math.sin(this.t * 2.8) * 5, 44, Math.sin(this.t * 2.1) * 0.08, 0.92);
+    this._drawBadgeSprite(ctx, 'rex', w - 34, horizon - 14 + Math.sin(this.t * 2.6 + 1.8) * 5, 44, -Math.sin(this.t * 2.3) * 0.08, 0.92);
 
-    const drakeX = w + 45 - ((this.t * 34 + 140) % (w + 90));
-    const drakeY = h - 22 + Math.cos(this.t * 4.4) * 3.5;
-    this._drawBadgeSprite(ctx, 'drake', drakeX, drakeY, 34, Math.cos(this.t * 5) * 0.12);
+    // Mid-ocean swimming Scout Fry & Storm Rider
+    const fryX = ((this.t * 44) % (w + 100)) - 50;
+    const fryY = horizon + 26 + Math.sin(this.t * 4.5) * 6;
+    this._drawBadgeSprite(ctx, 'fry', fryX, fryY, 32, Math.sin(this.t * 5) * 0.12, 0.85);
 
-    // 6. Flanking bobbing SwishFish Defenders (Cloud & Prism left, Rex right — center tagline stays crisp!)
-    this._drawBadgeSprite(ctx, 'prism', 72, h - 22 + Math.sin(this.t * 3.6 + 1.1) * 3, 34, Math.sin(this.t * 2.8) * 0.07);
-    this._drawBadgeSprite(ctx, 'coral', 32, h - 28 + Math.sin(this.t * 3.1) * 4, 44, Math.sin(this.t * 2.2) * 0.08);
-    this._drawBadgeSprite(ctx, 'rex', w - 34, h - 28 + Math.sin(this.t * 2.9 + 2.1) * 4, 44, -Math.sin(this.t * 2.4) * 0.08);
+    const riderX = w + 55 - ((this.t * 36 + 160) % (w + 110));
+    const riderY = h * 0.63 + Math.cos(this.t * 3.8) * 7;
+    this._drawBadgeSprite(ctx, 'rider', riderX, riderY, 36, Math.cos(this.t * 4.2) * 0.1, 0.72);
+
+    // Deep-reef gliding Magma Drake & flanking Pearl Prism / Storm Cloud near bottom
+    const drakeX = ((this.t * 30 + 210) % (w + 110)) - 55;
+    const drakeY = h - 34 + Math.sin(this.t * 3.4) * 5;
+    this._drawBadgeSprite(ctx, 'drake', drakeX, drakeY, 38, Math.sin(this.t * 4) * 0.1, 0.82);
+
+    this._drawBadgeSprite(ctx, 'prism', 30, h - 42 + Math.sin(this.t * 3.1 + 0.8) * 4, 38, Math.sin(this.t * 2.6) * 0.07, 0.78);
+    this._drawBadgeSprite(ctx, 'storm', w - 30, h - 42 + Math.cos(this.t * 2.9) * 4, 38, -Math.cos(this.t * 2.4) * 0.07, 0.78);
 
     ctx.restore();
   }
@@ -575,11 +608,20 @@ class MazeWarsApp {
       },
       titleOverlay: q('titleOverlay'),
       titleHeroCanvas: q('titleHeroCanvas'),
-      titleTierBadge: q('titleTierBadge'),
+      titleProfileCard: q('titleProfileCard'),
+      titleTierCrest: q('titleTierCrest'),
+      titleTierIco: q('titleTierIco'),
+      titleTierName: q('titleTierName'),
       titleUsername: q('titleUsername'),
+      titleVerifiedDot: q('titleVerifiedDot'),
       titleRankSub: q('titleRankSub'),
       titleMmrVal: q('titleMmrVal'),
-      titleStatsSummary: q('titleStatsSummary'),
+      titleProgressLeft: q('titleProgressLeft'),
+      titleProgressRight: q('titleProgressRight'),
+      titleProgressFill: q('titleProgressFill'),
+      titlePvpStat: q('titlePvpStat'),
+      titleRankedStat: q('titleRankedStat'),
+      titleCampStat: q('titleCampStat'),
       titleUnlocksStrip: q('titleUnlocksStrip'),
       openAccountBtn: q('openAccountBtn'),
       startCampaignBtn: q('startCampaignBtn'),
@@ -847,11 +889,18 @@ class MazeWarsApp {
       });
     };
 
-    // Title Screen -> Account, Multiplayer Hub, Global Rankings, Rules
-    this.el.openAccountBtn.addEventListener('click', () => {
+    // Title Screen -> Account, Ranking Card, Multiplayer Hub, Global Rankings, Rules
+    this.el.openAccountBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       this.sound.unlock();
       this.openAccountModal();
     });
+    if (this.el.titleProfileCard) {
+      this.el.titleProfileCard.addEventListener('click', () => {
+        this.sound.unlock();
+        this.openLeaderboard('overall');
+      });
+    }
     this.el.openMpBtn.addEventListener('click', () => {
       this.sound.unlock();
       this.openMultiplayerHub();
@@ -1391,44 +1440,71 @@ class MazeWarsApp {
     const p = this.online.profile;
     const mmr = this.online.getOverallMmr();
     const tier = getRankTier(mmr);
+    const nextTier = getNextRankTier(mmr);
     const uname = this.online.getDisplayName();
     const unlocks = this.online.getUnlockedAssets();
 
-    if (this.el.titleTierBadge) {
-      this.el.titleTierBadge.textContent = `${tier.emoji} ${tier.name}`;
-      this.el.titleTierBadge.style.background = tier.bg;
-      this.el.titleTierBadge.style.color = tier.color;
+    if (this.el.titleTierCrest) {
+      this.el.titleTierCrest.style.background = `linear-gradient(180deg, ${tier.bg} 0%, rgba(10, 22, 40, 0.85) 100%)`;
+      this.el.titleTierCrest.style.borderColor = tier.color;
+    }
+    if (this.el.titleTierIco) {
+      this.el.titleTierIco.textContent = tier.emoji;
+    }
+    if (this.el.titleTierName) {
+      this.el.titleTierName.textContent = tier.name.toUpperCase();
+      this.el.titleTierName.style.color = tier.color;
     }
     if (this.el.titleUsername) {
       this.el.titleUsername.textContent = uname;
+    }
+    if (this.el.titleVerifiedDot) {
+      this.el.titleVerifiedDot.classList.toggle('mw-hidden', !this.online.hasPin);
     }
     if (this.el.titleMmrVal) {
       this.el.titleMmrVal.textContent = `${mmr}`;
     }
     if (this.el.titleRankSub) {
-      if (!p) {
-        this.el.titleRankSub.textContent = 'Syncing SwishFish profile...';
-      } else {
-        const rankStr = this.online.rank ? `Global #${this.online.rank}` : 'Unranked';
-        const pinTag = this.online.hasPin ? ' • ✓ PIN Synced' : ' • Guest';
-        this.el.titleRankSub.textContent = `${rankStr}${pinTag}`;
-      }
-    }
-    if (this.el.titleStatsSummary) {
-      const w = p?.pvp_wins || 0;
-      const l = p?.pvp_losses || 0;
-      const rw = p?.pvp_ranked_wins || 0;
-      const rl = p?.pvp_ranked_losses || 0;
-      const lv = p?.highest_level_cleared || 0;
-      this.el.titleStatsSummary.textContent = `PvP ${w}-${l} • vs Ranked ${rw}-${rl} • Campaign ${lv}/10`;
+      this.el.titleRankSub.textContent = !p
+        ? '🏆 Syncing...'
+        : this.online.rank
+        ? `🏆 Global #${this.online.rank}`
+        : '🏆 Unranked';
     }
     if (this.el.openAccountBtn) {
-      this.el.openAccountBtn.textContent = this.online.hasPin ? `👤 ${uname}` : '👤 Set Name / PIN';
+      this.el.openAccountBtn.textContent = this.online.hasPin ? '👤 Switch' : '👤 Sign In';
     }
+
+    // Next-League Progress Bar
+    if (this.el.titleProgressLeft && this.el.titleProgressRight && this.el.titleProgressFill) {
+      this.el.titleProgressLeft.textContent = `${tier.emoji} ${tier.name} League`;
+      if (nextTier) {
+        const floor = tier.id === 'bronze' ? 850 : tier.min;
+        const span = Math.max(1, nextTier.min - floor);
+        const pct = Math.max(8, Math.min(98, Math.round(((mmr - floor) / span) * 100)));
+        const needed = Math.max(1, nextTier.min - mmr);
+        this.el.titleProgressRight.textContent = `${needed} MMR to ${nextTier.emoji} ${nextTier.name}`;
+        this.el.titleProgressFill.style.width = `${pct}%`;
+      } else {
+        this.el.titleProgressRight.textContent = '👑 Top League Reached!';
+        this.el.titleProgressFill.style.width = '100%';
+      }
+    }
+
+    // Crisp Competitive Stat Chips
+    const w = p?.pvp_wins || 0;
+    const l = p?.pvp_losses || 0;
+    const rw = p?.pvp_ranked_wins || 0;
+    const rl = p?.pvp_ranked_losses || 0;
+    const lv = p?.highest_level_cleared || 0;
+    if (this.el.titlePvpStat) this.el.titlePvpStat.textContent = `⚔️ PvP ${w}-${l}`;
+    if (this.el.titleRankedStat) this.el.titleRankedStat.textContent = `🏅 Ranked ${rw}-${rl}`;
+    if (this.el.titleCampStat) this.el.titleCampStat.textContent = `🗺️ ${lv}/10`;
+
     if (this.el.titleUnlocksStrip) {
       const chips = [];
-      if (unlocks.prism) chips.push('<span class="mw-unlock-chip">💎 Pearl Prism Unlocked</span>');
-      if (unlocks.drake) chips.push('<span class="mw-unlock-chip mw-unlock-chip-drake">🐉 Magma Drake Unlocked</span>');
+      if (unlocks.prism) chips.push('<span class="mw-unlock-chip">💎 Pearl Prism Ready</span>');
+      if (unlocks.drake) chips.push('<span class="mw-unlock-chip mw-unlock-chip-drake">🐉 Magma Drake Ready</span>');
       if (chips.length > 0) {
         this.el.titleUnlocksStrip.innerHTML = chips.join('');
         this.el.titleUnlocksStrip.classList.remove('mw-hidden');

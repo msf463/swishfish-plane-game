@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -239,46 +239,69 @@
         </div>
       </footer>
 
-      <!-- OVERLAY: FUN ARCADE TITLE SCREEN -->
+      <!-- OVERLAY: FULL-SCREEN ANIMATED TITLE SCREEN -->
       <section class="mw-overlay mw-title-overlay" id="titleOverlay">
-        <div class="mw-card mw-title-card">
-          <!-- Animated Cartoon Hero Showcase -->
-          <div class="mw-title-hero">
-            <canvas class="mw-hero-canvas" id="titleHeroCanvas" aria-hidden="true"></canvas>
-            <div class="mw-hero-foreground">
-              <img
-                src="../assets/art/swishfish-brand-logo.webp"
-                alt="SwishFish"
-                class="mw-brand-logo"
-                onerror="this.style.display='none'"
-              />
-              <h1 class="mw-game-title">MAZE WARS</h1>
-              <div class="mw-hero-tag">Build • Maze • Battle Online!</div>
-            </div>
+        <canvas class="mw-title-bg-canvas" id="titleHeroCanvas" aria-hidden="true"></canvas>
+        <div class="mw-title-shell">
+          <!-- Floating Hero Brand Header -->
+          <div class="mw-hero-header">
+            <img
+              src="../assets/art/swishfish-brand-logo.webp"
+              alt="SwishFish"
+              class="mw-brand-logo"
+              onerror="this.style.display='none'"
+            />
+            <h1 class="mw-game-title">MAZE WARS</h1>
+            <div class="mw-hero-tag">Build • Maze • Battle Online!</div>
           </div>
 
-          <!-- Sleek Compact SwishFish Rank & Account Pill -->
-          <div class="mw-profile-card mw-profile-compact" id="titleProfileCard">
-            <div class="mw-pc-top">
-              <div class="mw-pc-id">
-                <span class="mw-tier-badge" id="titleTierBadge">🐚 Bronze</span>
-                <div class="mw-pc-name-wrap">
-                  <strong class="mw-pc-name" id="titleUsername">SwishPlayer</strong>
-                  <span class="mw-pc-rank-sub" id="titleRankSub">Syncing rank...</span>
+          <!-- Prestigious League & Ranking Showcase Module -->
+          <div class="mw-rank-showcase" id="titleProfileCard">
+            <div class="mw-rs-shine" aria-hidden="true"></div>
+            <div class="mw-rs-top">
+              <div class="mw-rs-crest" id="titleTierCrest">
+                <span class="mw-rs-crest-ico" id="titleTierIco">🐚</span>
+                <span class="mw-rs-crest-lbl" id="titleTierName">BRONZE</span>
+              </div>
+
+              <div class="mw-rs-identity">
+                <div class="mw-rs-name-row">
+                  <strong class="mw-rs-name" id="titleUsername">SwishPlayer</strong>
+                  <span class="mw-rs-verified mw-hidden" id="titleVerifiedDot" title="SwishFish PIN Synced">✓</span>
+                </div>
+                <div class="mw-rs-rank-row">
+                  <span class="mw-rs-global-pill" id="titleRankSub">🏆 Global #--</span>
+                  <button class="mw-rs-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
                 </div>
               </div>
-              <div class="mw-pc-right-group">
-                <div class="mw-pc-mmr-box">
-                  <span class="mw-pc-mmr-val" id="titleMmrVal">1000</span>
-                  <span class="mw-pc-mmr-lbl">MMR</span>
-                </div>
-                <button class="mw-pc-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
+
+              <div class="mw-rs-mmr-medal">
+                <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
+                <span class="mw-rs-mmr-lbl">MMR</span>
               </div>
+            </div>
+
+            <!-- Next League Progress Track -->
+            <div class="mw-rs-progress-wrap">
+              <div class="mw-rs-progress-meta">
+                <span id="titleProgressLeft">🐚 Bronze League</span>
+                <span id="titleProgressRight">50 MMR to 🦈 Silver</span>
+              </div>
+              <div class="mw-rs-progress-track">
+                <div class="mw-rs-progress-fill" id="titleProgressFill" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- Clean Competitive Stats Strip -->
+            <div class="mw-rs-footer">
+              <span class="mw-rs-stat-chip" id="titlePvpStat">⚔️ PvP 0-0</span>
+              <span class="mw-rs-stat-chip" id="titleRankedStat">🏅 Ranked 0-0</span>
+              <span class="mw-rs-stat-chip" id="titleCampStat">🗺️ 0/10</span>
             </div>
             <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
           </div>
 
-          <!-- Primary Play CTAs -->
+          <!-- Primary Arcade CTAs -->
           <div class="mw-title-btns">
             <button class="mw-primary-btn mw-hero-play-btn" id="startCampaignBtn" type="button">
               <span class="mw-cta-main">▶ Play Campaign</span>
@@ -306,8 +329,9 @@
             </div>
           </div>
 
-          <div class="mw-level-picker">
-            <div class="mw-lp-label">🗺️ Quick Jump to World (1–10):</div>
+          <!-- Sleek Translucent World Jump Bar -->
+          <div class="mw-level-picker mw-level-picker-glass">
+            <div class="mw-lp-label">🗺️ Quick Jump to World (1–10)</div>
             <div class="mw-lp-grid" id="levelPickerGrid"></div>
           </div>
         </div>
@@ -783,6 +807,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=12"></script>
+  <script type="module" src="src/main.js?v=13"></script>
 </body>
 </html>
