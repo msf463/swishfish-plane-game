@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=4" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -297,10 +297,11 @@
                 </div>
               </div>
 
-              <div class="mw-rs-mmr-medal">
+              <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="What is MMR? Tap to learn how MMR works">
+                <span class="mw-rs-mmr-q" aria-hidden="true">?</span>
                 <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
                 <span class="mw-rs-mmr-lbl">MMR</span>
-              </div>
+              </button>
             </div>
 
             <!-- Next League Progress Track -->
@@ -423,6 +424,100 @@
           <button class="mw-primary-btn mw-info-done-btn" id="closeRulesDoneBtn" type="button">
             Got It! Let's Play
           </button>
+        </div>
+      </section>
+
+      <!-- OVERLAY: WHAT IS MMR? FUN EXPLAINER MODAL -->
+      <section class="mw-overlay mw-hidden" id="mmrInfoOverlay">
+        <div class="mw-card mw-info-card mw-mmr-modal-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title">⚡ What Is MMR?</h2>
+              <p class="mw-info-sub">Your official SwishFish Maze Master power rating!</p>
+            </div>
+            <button class="mw-info-close" id="closeMmrInfoBtn" type="button" aria-label="Close MMR Guide">✕</button>
+          </div>
+
+          <div class="mw-mmr-hero-banner">
+            <div class="mw-mmr-hero-crest" id="mmrModalCrestIco">🐚</div>
+            <div class="mw-mmr-hero-copy">
+              <div class="mw-mmr-hero-score" id="mmrModalScoreLine">Bronze League &bull; 1000 MMR</div>
+              <div class="mw-mmr-hero-next" id="mmrModalNextLine">Only 50 more MMR to jump into 🦈 Silver League!</div>
+            </div>
+          </div>
+
+          <div class="mw-info-scroll mw-mmr-scroll">
+            <div class="mw-mmr-section">
+              <div class="mw-mmr-section-head"><span>🧠</span> The Big Idea</div>
+              <p>
+                <b>MMR</b> stands for <b>Matchmaking Rating</b> — think of it like your Reef Trophy Power! Every player starts at <b>1000 MMR</b> and levels up by building clever mazes, crushing fast speedruns, and out-battling rival fish.
+              </p>
+            </div>
+
+            <div class="mw-mmr-section">
+              <div class="mw-mmr-section-head"><span>🚀</span> How You Earn MMR</div>
+              <div class="mw-mmr-bullets">
+                <div class="mw-mmr-bullet">
+                  <span class="mw-mmr-bullet-ico">🗺️</span>
+                  <div>
+                    <strong>Campaign Speedruns (up to +390 MMR!)</strong>
+                    <span>Every world (1–10) you conquer boosts your score — beating levels <b>faster</b> with more <b>❤️ Lives left</b> awards massive bonus points!</span>
+                  </div>
+                </div>
+                <div class="mw-mmr-bullet">
+                  <span class="mw-mmr-bullet-ico">⚔️</span>
+                  <div>
+                    <strong>Win Online Ranked PvP</strong>
+                    <span>Out-maze live human opponents to rack up PvP rating. Take down a higher-ranked shark for a juicy <b>Giant-Slayer bonus</b>!</span>
+                  </div>
+                </div>
+                <div class="mw-mmr-bullet">
+                  <span class="mw-mmr-bullet-ico">🤖</span>
+                  <div>
+                    <strong>Beat Ranked AI Bosses</strong>
+                    <span>Climb anytime against skill-matched AI rivals — from <i>BubblesBot</i> all the way up to <i>AbyssOverlord</i>!</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mw-mmr-section">
+              <div class="mw-mmr-section-head"><span>🎁</span> What MMR Gets You</div>
+              <div class="mw-mmr-bullets">
+                <div class="mw-mmr-bullet">
+                  <span class="mw-mmr-bullet-ico">🎯</span>
+                  <div>
+                    <strong>Fair, Nail-Biting Battles</strong>
+                    <span>Automatically pairs you with players &amp; Ranked AI near your exact skill level — no boring mismatches!</span>
+                  </div>
+                </div>
+                <div class="mw-mmr-bullet">
+                  <span class="mw-mmr-bullet-ico">🏅</span>
+                  <div>
+                    <strong>Glowing League Crests</strong>
+                    <span>Unlock prestige badges as you climb through all 6 SwishFish Leagues right on your home screen.</span>
+                  </div>
+                </div>
+                <div class="mw-mmr-bullet">
+                  <span class="mw-mmr-bullet-ico">👑</span>
+                  <div>
+                    <strong>Global Leaderboard Fame</strong>
+                    <span>Flex your rank worldwide under your shared SwishFish username and prove who rules the reef!</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mw-mmr-section">
+              <div class="mw-mmr-section-head"><span>🏆</span> The 6 SwishFish Leagues</div>
+              <div class="mw-mmr-league-grid" id="mmrLeagueGrid"></div>
+            </div>
+          </div>
+
+          <div class="mw-mmr-actions">
+            <button class="mw-secondary-btn mw-rank-btn" id="mmrToLeaderboardBtn" type="button">🏆 Rankings</button>
+            <button class="mw-primary-btn mw-mmr-done-btn" id="closeMmrInfoDoneBtn" type="button">Got It! 🚀</button>
+          </div>
         </div>
       </section>
 
@@ -828,6 +923,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=16"></script>
+  <script type="module" src="src/main.js?v=17"></script>
 </body>
 </html>

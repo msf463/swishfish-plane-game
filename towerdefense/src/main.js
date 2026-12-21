@@ -31,6 +31,7 @@ import { InputController } from './input.js';
 import {
   MazeOnlineClient,
   RealtimeMatchChannel,
+  RANK_TIERS,
   getRankTier,
   getNextRankTier,
   pickRankedAiOpponent,
@@ -1164,6 +1165,7 @@ class MazeWarsApp {
       titleUsername: q('titleUsername'),
       titleVerifiedDot: q('titleVerifiedDot'),
       titleRankSub: q('titleRankSub'),
+      titleMmrMedal: q('titleMmrMedal'),
       titleMmrVal: q('titleMmrVal'),
       titleProgressLeft: q('titleProgressLeft'),
       titleProgressRight: q('titleProgressRight'),
@@ -1181,6 +1183,14 @@ class MazeWarsApp {
       rulesOverlay: q('rulesOverlay'),
       closeRulesBtn: q('closeRulesBtn'),
       closeRulesDoneBtn: q('closeRulesDoneBtn'),
+      mmrInfoOverlay: q('mmrInfoOverlay'),
+      closeMmrInfoBtn: q('closeMmrInfoBtn'),
+      closeMmrInfoDoneBtn: q('closeMmrInfoDoneBtn'),
+      mmrToLeaderboardBtn: q('mmrToLeaderboardBtn'),
+      mmrModalCrestIco: q('mmrModalCrestIco'),
+      mmrModalScoreLine: q('mmrModalScoreLine'),
+      mmrModalNextLine: q('mmrModalNextLine'),
+      mmrLeagueGrid: q('mmrLeagueGrid'),
       levelPickerGrid: q('levelPickerGrid'),
       pvpConnBanner: q('pvpConnBanner'),
       mpOverlay: q('mpOverlay'),
@@ -1494,6 +1504,13 @@ class MazeWarsApp {
         }
       });
     }
+    if (this.el.titleMmrMedal) {
+      this.el.titleMmrMedal.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.sound.unlock();
+        this.openMmrInfo();
+      });
+    }
     if (this.el.titleProfileCard) {
       this.el.titleProfileCard.addEventListener('click', () => {
         this.sound.unlock();
@@ -1521,6 +1538,18 @@ class MazeWarsApp {
     this.el.rulesOverlay.addEventListener('click', (e) => {
       if (e.target === this.el.rulesOverlay) closeRules();
     });
+
+    if (this.el.mmrInfoOverlay) {
+      bindFastAction(this.el.closeMmrInfoBtn, () => this.closeMmrInfo());
+      bindFastAction(this.el.closeMmrInfoDoneBtn, () => this.closeMmrInfo());
+      bindFastAction(this.el.mmrToLeaderboardBtn, () => {
+        this.closeMmrInfo();
+        this.openLeaderboard('overall');
+      });
+      this.el.mmrInfoOverlay.addEventListener('click', (e) => {
+        if (e.target === this.el.mmrInfoOverlay) this.closeMmrInfo();
+      });
+    }
 
     // Multiplayer Hub controls
     bindFastAction(this.el.closeMpBtn, () => this.closeMultiplayerHub());
@@ -2098,6 +2127,49 @@ class MazeWarsApp {
   }
 
   // ==================== ONLINE PROFILE, ACCOUNT, LEADERBOARD & MULTIPLAYER ====================
+
+  openMmrInfo() {
+    if (!this.el.mmrInfoOverlay) return;
+    const mmr = this.online.getOverallMmr();
+    const tier = getRankTier(mmr);
+    const nextTier = getNextRankTier(mmr);
+
+    if (this.el.mmrModalCrestIco) {
+      this.el.mmrModalCrestIco.textContent = tier.emoji;
+    }
+    if (this.el.mmrModalScoreLine) {
+      this.el.mmrModalScoreLine.textContent = `${tier.name} League • ${mmr} MMR`;
+    }
+    if (this.el.mmrModalNextLine) {
+      if (nextTier) {
+        const needed = Math.max(1, nextTier.min - mmr);
+        this.el.mmrModalNextLine.textContent = `Only ${needed} more MMR to level up into ${nextTier.emoji} ${nextTier.name} League!`;
+      } else {
+        this.el.mmrModalNextLine.textContent = '👑 Top of the Reef! You reached the highest Legend League!';
+      }
+    }
+    if (this.el.mmrLeagueGrid) {
+      this.el.mmrLeagueGrid.innerHTML = RANK_TIERS.map((t) => {
+        const isCurrent = t.id === tier.id;
+        return `
+          <div class="mw-mmr-league-chip ${isCurrent ? 'mw-is-current' : ''}">
+            ${isCurrent ? '<span class="mw-mmr-you-tag">YOU</span>' : ''}
+            <span class="mw-mmr-lc-ico">${t.emoji}</span>
+            <span class="mw-mmr-lc-name">${t.name}</span>
+            <span class="mw-mmr-lc-min">${t.min === 0 ? 'Start' : `${t.min}+`}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    this.el.mmrInfoOverlay.classList.remove('mw-hidden');
+  }
+
+  closeMmrInfo() {
+    if (this.el.mmrInfoOverlay) {
+      this.el.mmrInfoOverlay.classList.add('mw-hidden');
+    }
+  }
 
   renderProfileSummary() {
     const p = this.online.profile;
@@ -2890,6 +2962,7 @@ class MazeWarsApp {
     if (this.el.splashOverlay) this.el.splashOverlay.classList.add('mw-hidden');
     this.el.titleOverlay.classList.add('mw-hidden');
     this.el.rulesOverlay.classList.add('mw-hidden');
+    if (this.el.mmrInfoOverlay) this.el.mmrInfoOverlay.classList.add('mw-hidden');
     this.el.mpOverlay.classList.add('mw-hidden');
     this.el.leaderboardOverlay.classList.add('mw-hidden');
     this.el.accountOverlay.classList.add('mw-hidden');
