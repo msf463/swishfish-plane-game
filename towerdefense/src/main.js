@@ -28,7 +28,7 @@ import { GameSimulation } from './simulation.js?v=24';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=10';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=24';
+import { GameRenderer } from './renderer.js?v=26';
 import { InputController } from './input.js';
 import {
   MazeOnlineClient,
@@ -41,7 +41,7 @@ import {
 } from './online.js?v=25';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v25';
+const APP_BUILD = 'v26';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -2358,12 +2358,13 @@ class MazeWarsApp {
       this.el.introOppVal.textContent = `Lv.${maxLv}${bossTag}`;
     }
 
-    // Build Map Specials list
+    // Build Map Specials list using ACTUAL live-rendered biome game tile icons!
     const features = [];
     if (powerCount > 0) {
       features.push({
         cls: 'mw-intro-feat-shrine',
-        ico: '✨',
+        tileType: TILE.POWER,
+        fallbackIco: '✨',
         title: `${powerCount} Gold Power Shrine${powerCount > 1 ? 's' : ''}`,
         desc: 'Build towers on glowing gold star tiles for +30% DMG & +20% Range.',
       });
@@ -2371,7 +2372,8 @@ class MazeWarsApp {
     if (boostCount > 0) {
       features.push({
         cls: 'mw-intro-feat-boost',
-        ico: '⚡',
+        tileType: TILE.BOOST,
+        fallbackIco: '⚡',
         title: `${boostCount} Speed Boost Pad${boostCount > 1 ? 's' : ''}`,
         desc: 'Enemies sprint +55% faster across chevron pads — wall around or slow them!',
       });
@@ -2379,7 +2381,8 @@ class MazeWarsApp {
     if (healCount > 0) {
       features.push({
         cls: 'mw-intro-feat-heal',
-        ico: '💚',
+        tileType: TILE.HEAL,
+        fallbackIco: '💚',
         title: `${healCount} Healing Spring${healCount > 1 ? 's' : ''}`,
         desc: 'Enemies regenerate +8% HP/sec on green cross tiles — force paths away!',
       });
@@ -2387,7 +2390,8 @@ class MazeWarsApp {
     if (dualSpawns) {
       features.push({
         cls: 'mw-intro-feat-gates',
-        ico: '🚪',
+        tileType: TILE.SPAWN,
+        fallbackIco: '🚪',
         title: 'Dual Spawn Gates',
         desc: 'Attackers enter from 2 separate upper portals — guard both lanes!',
       });
@@ -2395,7 +2399,8 @@ class MazeWarsApp {
     if (hazardCount > 0 && features.length < 3) {
       features.push({
         cls: '',
-        ico: '🌊',
+        tileType: TILE.CURRENT,
+        fallbackIco: '🌊',
         title: 'Chasms & Hazard Pools',
         desc: 'Unwalkable terrain gaps — towers shoot right over them while enemies detour.',
       });
@@ -2403,24 +2408,32 @@ class MazeWarsApp {
     if (features.length === 0) {
       features.push({
         cls: '',
-        ico: '🧱',
+        tileType: TILE.EMPTY,
+        fallbackIco: '🧱',
         title: 'Open Maze Arena',
         desc: 'Place towers directly on floor tiles to weave a long, winding kill zone.',
       });
     }
 
     this.el.introFeaturesList.innerHTML = features
-      .map(
-        (f) => `
+      .map((f) => {
+        const tileUrl =
+          this.renderer && typeof this.renderer.renderTileIconDataUrl === 'function'
+            ? this.renderer.renderTileIconDataUrl(f.tileType, map.biome)
+            : '';
+        const iconMarkup = tileUrl
+          ? `<img class="mw-intro-feat-tile" src="${tileUrl}" alt="" aria-hidden="true" />`
+          : `<span class="mw-intro-feat-ico" aria-hidden="true">${f.fallbackIco}</span>`;
+        return `
           <div class="mw-intro-feat ${f.cls}">
-            <span class="mw-intro-feat-ico" aria-hidden="true">${f.ico}</span>
+            ${iconMarkup}
             <div class="mw-intro-feat-body">
               <strong>${f.title}</strong>
               <span>${f.desc}</span>
             </div>
           </div>
-        `
-      )
+        `;
+      })
       .join('');
 
     if (map.tip) {

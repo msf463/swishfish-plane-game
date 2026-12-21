@@ -4044,8 +4044,8 @@ html.mw-standalone .mw-title-shell {
 
 .mw-intro-feat {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   padding: 7px 9px;
   border-radius: 11px;
   border: 2px solid #cbd5e1;
@@ -4078,6 +4078,16 @@ html.mw-standalone .mw-title-shell {
   line-height: 1.15;
   flex: 0 0 22px;
   text-align: center;
+}
+
+.mw-intro-feat-tile {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 9px;
+  display: block;
+  object-fit: contain;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
 }
 
 .mw-intro-feat-body {

@@ -561,6 +561,207 @@ export class GameRenderer {
   }
 
   /**
+   * Generates a crisp HiDPI data-URL of an actual in-game biome tile (Power Shrine, Speed Boost,
+   * Healing Spring, Spawn Gate, Hazard Chasm/Lava/Clouds, or Floor) for the World Briefing cards!
+   */
+  renderTileIconDataUrl(tileType, biome = 'cave') {
+    if (typeof document === 'undefined') return '';
+    if (!this._tileIconCache) this._tileIconCache = {};
+    const cacheKey = `${biome}:${tileType}`;
+    if (this._tileIconCache[cacheKey]) return this._tileIconCache[cacheKey];
+
+    const size = 76;
+    const pad = 2;
+    const ts = size - pad * 2;
+    const x = pad;
+    const y = pad;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const palette = BIOME_PALETTES[biome] || BIOME_PALETTES.cave;
+    const savedTime = this.time;
+    this.time = 0.65;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, ts, ts, 12);
+    ctx.clip();
+
+    // Base biome floor tile + subtle bevel
+    ctx.fillStyle = palette.floorA;
+    ctx.fillRect(x, y, ts, ts);
+    if (palette.tileBevelHi) {
+      ctx.fillStyle = palette.tileBevelHi;
+      ctx.fillRect(x, y, ts, Math.max(2, ts * 0.08));
+    }
+    if (palette.tileBevelLo) {
+      ctx.fillStyle = palette.tileBevelLo;
+      ctx.fillRect(x, y + ts - Math.max(2, ts * 0.08), ts, Math.max(2, ts * 0.08));
+    }
+
+    if (tileType === TILE.POWER) {
+      const pg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 3, x + ts / 2, y + ts / 2, ts * 0.62);
+      pg.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
+      pg.addColorStop(0.65, 'rgba(250, 204, 21, 0.54)');
+      pg.addColorStop(1, 'rgba(217, 119, 6, 0.28)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, ts - 6, ts - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.8)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(x + ts / 2, y + ts / 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const rad = k % 2 === 0 ? ts * 0.30 : ts * 0.14;
+        const a = (k * Math.PI) / 4;
+        if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, ts * 0.075, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (tileType === TILE.BOOST) {
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.52)';
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, ts - 6, ts - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(8, 47, 73, 0.72)';
+      ctx.lineWidth = 3.6;
+      ctx.stroke();
+      ctx.strokeStyle = palette.boostColor || '#7dd3fc';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const ys = [y + ts * 0.24, y + ts * 0.52];
+      for (const yy of ys) {
+        ctx.strokeStyle = 'rgba(8, 47, 73, 0.62)';
+        ctx.lineWidth = 6.2;
+        ctx.beginPath();
+        ctx.moveTo(x + ts * 0.26, yy);
+        ctx.lineTo(x + ts * 0.5, yy + ts * 0.21);
+        ctx.lineTo(x + ts * 0.74, yy);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(x + ts * 0.26, yy);
+        ctx.lineTo(x + ts * 0.5, yy + ts * 0.21);
+        ctx.lineTo(x + ts * 0.74, yy);
+        ctx.stroke();
+      }
+    } else if (tileType === TILE.HEAL) {
+      const hg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 3, x + ts / 2, y + ts / 2, ts * 0.58);
+      hg.addColorStop(0, 'rgba(134, 239, 172, 0.90)');
+      hg.addColorStop(1, 'rgba(16, 185, 129, 0.42)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, ts - 6, ts - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(5, 46, 22, 0.72)';
+      ctx.lineWidth = 3.6;
+      ctx.stroke();
+      ctx.strokeStyle = '#86efac';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(220, 252, 231, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(x + ts / 2, y + ts / 2, ts * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const s = ts * 0.24;
+      const cx = x + ts / 2;
+      const cy = y + ts / 2;
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - s * 0.36, cy - s, s * 0.72, s * 2, 4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(cx - s, cy - s * 0.36, s * 2, s * 0.72, 4);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(cx - s * 0.36, cy - s, s * 0.72, s * 2, 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(cx - s, cy - s * 0.36, s * 2, s * 0.72, 4);
+      ctx.fill();
+    } else if (tileType === TILE.SPAWN) {
+      const sg = ctx.createLinearGradient(x, y, x, y + ts);
+      sg.addColorStop(0, 'rgba(14, 165, 233, 0.85)');
+      sg.addColorStop(1, 'rgba(56, 189, 248, 0.45)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, ts - 6, ts - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(12, 74, 110, 0.55)';
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(x + ts * 0.25, y + ts * 0.34);
+      ctx.lineTo(x + ts * 0.5, y + ts * 0.64);
+      ctx.lineTo(x + ts * 0.75, y + ts * 0.34);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(x + ts * 0.25, y + ts * 0.34);
+      ctx.lineTo(x + ts * 0.5, y + ts * 0.64);
+      ctx.lineTo(x + ts * 0.75, y + ts * 0.34);
+      ctx.stroke();
+    } else if (tileType === TILE.CURRENT) {
+      const miniGrid = [[TILE.CURRENT]];
+      this._drawHazardTile(ctx, miniGrid, x, y, ts, palette, 0, 0);
+    } else {
+      ctx.strokeStyle = palette.gridLine;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 4, y + 4, ts - 8, ts - 8);
+    }
+
+    ctx.restore();
+
+    // Crisp outer cartoon badge border so the tile icon stands out cleanly on light cards
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(x, y, ts, ts, 12);
+    ctx.stroke();
+
+    this.time = savedTime;
+    const url = c.toDataURL('image/png');
+    this._tileIconCache[cacheKey] = url;
+    return url;
+  }
+
+  /**
    * Renders custom hand-inked cartoon artwork onto the Post-Round Victory Loot Cards!
    * Supports: 'lives' (Ruby Heart Potion), 'gold' (Overflowing Treasure Chest), 'tower', and 'attacker'.
    */
@@ -1000,7 +1201,7 @@ export class GameRenderer {
   }
 
   _tileAt(grid, c, r) {
-    if (r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) return -1;
+    if (!grid || r < 0 || r >= grid.length || c < 0 || !grid[r] || c >= grid[r].length) return -1;
     return grid[r][c];
   }
 
