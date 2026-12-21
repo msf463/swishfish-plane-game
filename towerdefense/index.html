@@ -6,14 +6,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Maze Wars" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-  <meta name="theme-color" content="#061e32" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#12362a" />
   <title>SwishFish Maze Wars — Competitive Tower Defense</title>
+  <link rel="preload" as="image" href="../assets/art/splash-welcome.jpg?v=4" />
+  <link rel="preload" as="image" href="../assets/art/swishfish-brand-logo.webp" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
-  <link rel="manifest" href="manifest.json?v=3" />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="manifest" href="manifest.json?v=4" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -239,20 +241,40 @@
         </div>
       </footer>
 
-      <!-- OVERLAY: FULL-SCREEN ANIMATED TITLE SCREEN -->
-      <section class="mw-overlay mw-title-overlay" id="titleOverlay">
-        <canvas class="mw-title-bg-canvas" id="titleHeroCanvas" aria-hidden="true"></canvas>
+      <!-- OVERLAY: SWISHFISH ADVENTURES LANDING SPLASH SCREEN -->
+      <section class="mw-overlay mw-splash" id="splashOverlay">
+        <div class="mw-splash-brand-stage">
+          <img
+            class="mw-splash-brand-img"
+            src="../assets/art/swishfish-brand-logo.webp"
+            alt="SwishFish"
+            onerror="this.src='../assets/art/swishfish-brand-logo.png'"
+          />
+          <div id="splashStamp" class="mw-splash-stamp">ADVENTURES</div>
+        </div>
+        <div class="mw-splash-footer">
+          <div class="mw-splash-only">only available at:</div>
+          <div class="mw-splash-url">www.swishfish.com</div>
+          <div class="mw-splash-tap">Tap anywhere to enter</div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: LIVE INTERACTIVE MAP TITLE SCREEN -->
+      <section class="mw-overlay mw-title-overlay mw-hidden" id="titleOverlay">
+        <canvas class="mw-title-bg-canvas" id="titleHeroCanvas"></canvas>
         <div class="mw-title-shell">
-          <!-- Floating Hero Brand Header -->
-          <div class="mw-hero-header">
-            <img
-              src="../assets/art/swishfish-brand-logo.webp"
-              alt="SwishFish"
-              class="mw-brand-logo"
-              onerror="this.style.display='none'"
-            />
-            <h1 class="mw-game-title">MAZE WARS</h1>
-            <div class="mw-hero-tag">Build • Maze • Battle Online!</div>
+          <!-- Animated Playful Cartoon MAZE WARS Logo (tappable!) -->
+          <div class="mw-logo-stage" id="mazeLogoEmblem" role="button" tabindex="0" aria-label="Maze Wars">
+            <span class="mw-logo-spark mw-spark-1" aria-hidden="true">✦</span>
+            <span class="mw-logo-spark mw-spark-2" aria-hidden="true">★</span>
+            <span class="mw-logo-spark mw-spark-3" aria-hidden="true">✦</span>
+            <div class="mw-logo-row mw-logo-maze" aria-hidden="true">
+              <span class="mw-logo-ch" style="--i:0">M</span><span class="mw-logo-ch" style="--i:1">A</span><span class="mw-logo-ch" style="--i:2">Z</span><span class="mw-logo-ch" style="--i:3">E</span>
+            </div>
+            <div class="mw-logo-row mw-logo-wars" aria-hidden="true">
+              <span class="mw-logo-ch" style="--i:4">W</span><span class="mw-logo-ch" style="--i:5">A</span><span class="mw-logo-ch" style="--i:6">R</span><span class="mw-logo-ch" style="--i:7">S</span>
+            </div>
+            <div class="mw-hero-tag">⚔️ Build • Maze • Tap the Map!</div>
           </div>
 
           <!-- Prestigious League & Ranking Showcase Module -->
@@ -806,6 +828,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=15"></script>
+  <script type="module" src="src/main.js?v=16"></script>
 </body>
 </html>

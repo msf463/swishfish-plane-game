@@ -6,8 +6,8 @@
   "scope": "/towerdefense/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#061e32",
-  "theme_color": "#061e32",
+  "background_color": "#12362a",
+  "theme_color": "#12362a",
   "icons": [
     {
       "src": "./assets/icons/icon-192.png?v=3",

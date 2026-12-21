@@ -207,9 +207,10 @@ class VictoryFxController {
 }
 
 /**
- * Full-Screen Animated Cartoon Ocean-Sky Background for the Title Screen:
- * Sunlit sky rays, drifting fluffy clouds, layered turquoise-to-deep-ocean waves,
- * swaying coral/kelp silhouettes, shimmering bubbles, and playful SwishFish characters!
+ * Interactive Live Cartoon Game-Map Background for the Title Screen:
+ * Renders a full-bleed emerald/turquoise checkered Maze Wars board with rock maze walls,
+ * Power Shrines, Speed Pads, animated dashed path, Treasure Chest, real in-game tower tiles
+ * (no circles!), marching cartoon attackers, live projectiles/chain lightning, AND tap-anywhere FX!
  */
 class TitleHeroAnimator {
   constructor(canvas, renderer) {
@@ -220,41 +221,143 @@ class TitleHeroAnimator {
     this.w = 390;
     this.h = 844;
     this.dpr = 1;
-    this.sprites = {};
-    this.bubbles = Array.from({ length: 28 }, (_, i) => ({
-      x: (i * 47 + 19) % 420,
-      y: (i * 61 + 30) % 860,
-      r: 2.4 + (i % 5) * 1.5,
-      spd: 18 + (i % 6) * 7,
-      wob: i * 1.25,
-    }));
-    this.clouds = [
-      { x: 48, y: 54, s: 1.05, spd: 8.5 },
-      { x: 290, y: 38, s: 1.2, spd: 6.0 },
-      { x: 175, y: 92, s: 0.82, spd: 10.5 },
-      { x: 340, y: 126, s: 0.72, spd: 7.5 },
-    ];
-    this._buildSprites();
+    this.cols = 9;
+    this.rows = 19;
+    this.ts = 44;
+    this.ox = 0;
+    this.oy = 0;
+
+    // 9x19 symmetrical cartoon maze layout (rock walls, shrines, speed pads, winding path)
+    this.walls = new Set();
+    this.mushrooms = [];
+    this.lilypads = [];
+    this.shrines = [];
+    this.boosts = [];
+    this.towers = [];
+    this.waypoints = [];
+    this.attackers = [];
+    this.projectiles = [];
+    this.lightnings = [];
+    this.particles = [];
+    this.ripples = [];
+    this.popups = [];
+    this.tilePops = new Map();
+    this.spawnTimer = 0.2;
+    this.nextId = 1;
+
+    this._buildMapScene();
   }
 
-  _buildSprites() {
-    if (!this.renderer || typeof document === 'undefined') return;
-    const specs = [
-      ['coral', 'tower', 'coral', 2],
-      ['prism', 'tower', 'prism', 2],
-      ['storm', 'tower', 'storm', 2],
-      ['rex', 'tower', 'rex', 2],
-      ['fry', 'attacker', 'fry', 2],
-      ['rider', 'attacker', 'rider', 2],
-      ['drake', 'attacker', 'drake', 2],
+  _buildMapScene() {
+    // Rich cartoon maze obstacles framed nicely around the outer edges & mid-corridors
+    const wallCoords = [
+      [0, 1], [1, 1], [7, 1], [8, 1],
+      [0, 4], [1, 4], [7, 4], [8, 4],
+      [3, 5], [4, 5], [5, 5],
+      [0, 8], [8, 8],
+      [2, 9], [6, 9],
+      [0, 12], [1, 12], [7, 12], [8, 12],
+      [3, 13], [4, 13], [5, 13],
+      [0, 16], [1, 16], [7, 16], [8, 16],
     ];
-    for (const [key, kind, id, lv] of specs) {
-      const c = document.createElement('canvas');
-      c.width = 96;
-      c.height = 96;
-      this.renderer.renderPortrait(c, kind, id, lv);
-      this.sprites[key] = c;
-    }
+    this.walls.clear();
+    for (const [c, r] of wallCoords) this.walls.add(`${c},${r}`);
+
+    this.mushrooms = [
+      { c: 0, r: 1, color: '#ef4444' },
+      { c: 8, r: 1, color: '#a855f7' },
+      { c: 1, r: 4, color: '#ef4444' },
+      { c: 7, r: 4, color: '#a855f7' },
+      { c: 4, r: 5, color: '#ef4444' },
+      { c: 0, r: 12, color: '#a855f7' },
+      { c: 8, r: 12, color: '#ef4444' },
+      { c: 1, r: 16, color: '#ef4444' },
+      { c: 7, r: 16, color: '#a855f7' },
+    ];
+
+    this.lilypads = [
+      { c: 2, r: 2, ang: 0.4 },
+      { c: 6, r: 3, ang: 2.1 },
+      { c: 1, r: 7, ang: 1.2 },
+      { c: 7, r: 10, ang: 3.8 },
+      { c: 2, r: 15, ang: 0.8 },
+      { c: 3, r: 17, ang: 2.9 },
+    ];
+
+    this.shrines = [
+      { c: 1, r: 2 },
+      { c: 7, r: 2 },
+      { c: 1, r: 17 },
+      { c: 7, r: 17 },
+    ];
+
+    this.boosts = [
+      { c: 2, r: 6 },
+      { c: 6, r: 11 },
+      { c: 2, r: 14 },
+    ];
+
+    // Real in-game cartoon towers sitting directly on square map tiles (NO circles!)
+    this.towers = [
+      { id: 1, type: 'coral', level: 2, c: 1, r: 2, aim: 0.3, recoil: 0, cd: 0.4, pop: 0, range: 3.4, empowered: true },
+      { id: 2, type: 'rex', level: 2, c: 7, r: 2, aim: 2.5, recoil: 0, cd: 1.1, pop: 0, range: 4.5, empowered: true },
+      { id: 3, type: 'prism', level: 2, c: 1, r: 17, aim: -0.4, recoil: 0, cd: 0.7, pop: 0, range: 4.2, empowered: true },
+      { id: 4, type: 'storm', level: 2, c: 7, r: 17, aim: -2.5, recoil: 0, cd: 0.9, pop: 0, range: 4.0, empowered: true },
+      { id: 5, type: 'coral', level: 3, c: 0, r: 10, aim: 0.2, recoil: 0, cd: 0.6, pop: 0, range: 3.4, empowered: false },
+      { id: 6, type: 'prism', level: 2, c: 8, r: 6, aim: 2.8, recoil: 0, cd: 0.8, pop: 0, range: 3.6, empowered: false },
+    ];
+
+    // Winding snake maze path from top Spawn down to bottom Goal Chest
+    this.waypoints = [
+      { x: 4.5, y: 0.3 },
+      { x: 4.5, y: 3.5 },
+      { x: 2.5, y: 3.5 },
+      { x: 2.5, y: 6.5 },
+      { x: 6.5, y: 6.5 },
+      { x: 6.5, y: 11.5 },
+      { x: 2.5, y: 11.5 },
+      { x: 2.5, y: 14.5 },
+      { x: 6.5, y: 14.5 },
+      { x: 6.5, y: 17.5 },
+      { x: 4.5, y: 17.5 },
+      { x: 4.5, y: 18.2 },
+    ];
+
+    // Pre-populate 4 playful marching attackers along the maze right on load
+    this.attackers = [];
+    const starters = [
+      { type: 'fry', seg: 1, dist: 0.4 },
+      { type: 'brute', seg: 3, dist: 1.5 },
+      { type: 'rider', seg: 6, dist: 1.0 },
+      { type: 'drake', seg: 8, dist: 1.2 },
+    ];
+    for (const s of starters) this._spawnDemoAttacker(s.type, s.seg);
+  }
+
+  _spawnDemoAttacker(forceType = null, startSeg = 0) {
+    if (this.attackers.length >= 10) return;
+    const pool = ['fry', 'fry', 'brute', 'rider', 'drake'];
+    const type = forceType || pool[Math.floor(Math.random() * pool.length)];
+    const start = this.waypoints[Math.min(startSeg, this.waypoints.length - 2)];
+    const speeds = { fry: 1.9, brute: 1.05, rider: 1.65, drake: 1.55 };
+    const hps = { fry: 42, brute: 115, rider: 80, drake: 92 };
+    this.attackers.push({
+      id: this.nextId++,
+      type,
+      tier: 2,
+      x: start.x,
+      y: start.y,
+      seg: startSeg,
+      hp: hps[type] || 60,
+      maxHp: hps[type] || 60,
+      speed: speeds[type] || 1.4,
+      slowTimer: 0,
+      hitFlash: 0,
+      walkPhase: Math.random() * 6,
+      angle: Math.PI / 2,
+      radius: type === 'brute' ? 0.34 : 0.28,
+      slowImmune: type === 'drake',
+    });
   }
 
   _syncSize() {
@@ -270,154 +373,592 @@ class TitleHeroAnimator {
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
     }
+    // Fit 9 columns edge-to-edge cleanly while covering full height!
+    this.ts = Math.max(w / this.cols, h / this.rows);
+    this.ox = (w - this.cols * this.ts) / 2;
+    this.oy = (h - this.rows * this.ts) / 2;
   }
 
-  _drawBadgeSprite(ctx, key, cx, cy, size, rot = 0, alpha = 0.94) {
-    const img = this.sprites[key];
-    if (!img) return;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(cx, cy);
-    ctx.rotate(rot);
+  _burst(wx, wy, count, colors, speed = 2.6) {
+    if (this.particles.length > 90) return;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 0.7 + Math.random() * speed;
+      this.particles.push({
+        x: wx,
+        y: wy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 0.5,
+        color: colors[i % colors.length],
+        size: 0.08 + Math.random() * 0.09,
+        age: 0,
+        dur: 0.35 + Math.random() * 0.3,
+      });
+    }
+  }
+
+  /**
+   * Interactive Tap-Anywhere Magic on the Title Map!
+   * Fires chain lightning, tile bounce, sparkles, tower volleys, and playful popups!
+   */
+  handleTap(clientX, clientY, fromLogo = false) {
+    if (!this.canvas) return;
+    this._syncSize();
+    const rect = this.canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const wx = (px - this.ox) / this.ts;
+    const wy = (py - this.oy) / this.ts;
+    const tc = Math.max(0, Math.min(this.cols - 1, Math.floor(wx)));
+    const tr = Math.max(0, Math.min(this.rows - 1, Math.floor(wy)));
+
+    // Bounce tapped tile
+    this.tilePops.set(`${tc},${tr}`, 1.0);
+
+    // Expanding magic ripple ring
+    this.ripples.push({
+      x: wx,
+      y: wy,
+      color: fromLogo ? '#fde047' : '#5eead4',
+      age: 0,
+      dur: 0.52,
+      maxR: fromLogo ? 2.4 : 1.55,
+    });
+
+    // Sparkle explosion
+    this._burst(
+      wx,
+      wy,
+      fromLogo ? 22 : 13,
+      fromLogo ? ['#fde047', '#6ee7b7', '#38bdf8', '#fb923c', '#ffffff'] : ['#5eead4', '#fde047', '#38bdf8', '#ffffff'],
+      fromLogo ? 3.8 : 2.7
+    );
+
+    // Find nearest tower and fire a celebratory bolt straight to the tap!
+    let nearestTower = null;
+    let bestD = Infinity;
+    for (const tw of this.towers) {
+      const d = Math.hypot(tw.c + 0.5 - wx, tw.r + 0.5 - wy);
+      if (d < bestD) {
+        bestD = d;
+        nearestTower = tw;
+      }
+    }
+    if (nearestTower) {
+      nearestTower.pop = 1.0;
+      nearestTower.recoil = 1.0;
+      nearestTower.aim = Math.atan2(wy - (nearestTower.r + 0.5), wx - (nearestTower.c + 0.5));
+      this.lightnings.push({
+        points: [
+          { x: nearestTower.c + 0.5, y: nearestTower.r + 0.5 },
+          { x: wx, y: wy },
+        ],
+        color: nearestTower.type === 'rex' ? '#fb923c' : nearestTower.type === 'storm' ? '#a5b4fc' : '#2dd4bf',
+        age: 0,
+        dur: 0.3,
+      });
+    }
+
+    // Zap any marching attacker near the tap!
+    let hitAny = false;
+    for (let i = this.attackers.length - 1; i >= 0; i--) {
+      const u = this.attackers[i];
+      if (Math.hypot(u.x - wx, u.y - wy) <= 1.75) {
+        hitAny = true;
+        u.hp -= 45;
+        u.hitFlash = 0.2;
+        this._burst(u.x, u.y, 8, ['#fde047', '#fb923c', '#ffffff'], 2.4);
+        if (u.hp <= 0) {
+          this.attackers.splice(i, 1);
+          this.popups.push({ text: '+10g', x: u.x, y: u.y - 0.3, color: '#fde047', age: 0, dur: 0.85 });
+        }
+      }
+    }
+
+    if (fromLogo) {
+      this.popups.push({ text: '⚔️ MAZE WARS!', x: wx, y: wy - 0.35, color: '#fde047', age: 0, dur: 0.95 });
+      this._spawnDemoAttacker('drake', 0);
+    } else if (!hitAny) {
+      const words = ['⚡ ZAP!', '✨ POW!', '★ BOOST!', '💥 BOOM!'];
+      this.popups.push({
+        text: words[Math.floor(Math.random() * words.length)],
+        x: wx,
+        y: wy - 0.25,
+        color: '#fef08a',
+        age: 0,
+        dur: 0.8,
+      });
+      if (this.attackers.length < 7) this._spawnDemoAttacker(null, 0);
+    }
+  }
+
+  _stepSim(dt) {
+    // Spawn playful waves
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnTimer = 1.65;
+      this._spawnDemoAttacker(null, 0);
+    }
+
+    // Step tile bounces
+    for (const [k, v] of this.tilePops.entries()) {
+      const nv = v - dt * 3.2;
+      if (nv <= 0) this.tilePops.delete(k);
+      else this.tilePops.set(k, nv);
+    }
+
+    // Step attackers along maze waypoints
+    for (let i = this.attackers.length - 1; i >= 0; i--) {
+      const u = this.attackers[i];
+      if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
+      if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
+      const spd = u.speed * (u.slowTimer > 0 && !u.slowImmune ? 0.65 : 1.0);
+      u.walkPhase += dt * spd * 4.5;
+
+      const target = this.waypoints[u.seg + 1];
+      if (!target) {
+        // Reached treasure chest: pop sparkles & loop!
+        this._burst(u.x, u.y, 7, ['#fde047', '#f59e0b', '#ffffff'], 2.0);
+        this.attackers.splice(i, 1);
+        continue;
+      }
+      const dx = target.x - u.x;
+      const dy = target.y - u.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= spd * dt + 0.05) {
+        u.x = target.x;
+        u.y = target.y;
+        u.seg += 1;
+      } else {
+        u.angle = Math.atan2(dy, dx);
+        u.x += (dx / d) * spd * dt;
+        u.y += (dy / d) * spd * dt;
+      }
+    }
+
+    // Step live towers aiming & firing
+    for (const tw of this.towers) {
+      if (tw.recoil > 0) tw.recoil = Math.max(0, tw.recoil - dt * 4);
+      if (tw.pop > 0) tw.pop = Math.max(0, tw.pop - dt * 3.5);
+      tw.cd -= dt;
+      if (tw.cd > 0) continue;
+
+      let best = null;
+      let bestDist = tw.range;
+      const tx = tw.c + 0.5;
+      const ty = tw.r + 0.5;
+      for (const u of this.attackers) {
+        const d = Math.hypot(u.x - tx, u.y - ty);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = u;
+        }
+      }
+      if (!best) continue;
+
+      tw.aim = Math.atan2(best.y - ty, best.x - tx);
+      tw.recoil = 1.0;
+
+      if (tw.type === 'prism') {
+        tw.cd = 1.05;
+        const pts = [{ x: tx, y: ty }, { x: best.x, y: best.y }];
+        best.hp -= 22;
+        best.hitFlash = 0.14;
+        this._burst(best.x, best.y, 4, ['#5eead4', '#ffffff'], 1.8);
+        // Bounce lightning to a 2nd attacker if nearby
+        for (const u2 of this.attackers) {
+          if (u2 !== best && Math.hypot(u2.x - best.x, u2.y - best.y) < 2.8) {
+            pts.push({ x: u2.x, y: u2.y });
+            u2.hp -= 15;
+            u2.hitFlash = 0.14;
+            break;
+          }
+        }
+        this.lightnings.push({ points: pts, color: '#2dd4bf', age: 0, dur: 0.25 });
+      } else {
+        tw.cd = tw.type === 'coral' ? 0.55 : tw.type === 'storm' ? 1.15 : 1.35;
+        this.projectiles.push({
+          type: tw.type,
+          x: tx,
+          y: ty,
+          targetId: best.id,
+          tx: best.x,
+          ty: best.y,
+          speed: tw.type === 'rex' ? 9.5 : 7.2,
+          color: tw.type === 'coral' ? '#fde047' : tw.type === 'storm' ? '#a5b4fc' : '#fb923c',
+        });
+      }
+    }
+
+    // Step projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      const u = this.attackers.find((a) => a.id === p.targetId);
+      if (u) {
+        p.tx = u.x;
+        p.ty = u.y;
+      }
+      const dx = p.tx - p.x;
+      const dy = p.ty - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= p.speed * dt + 0.14) {
+        if (u) {
+          u.hp -= p.type === 'rex' ? 38 : p.type === 'storm' ? 18 : 14;
+          u.hitFlash = 0.14;
+          if (p.type === 'storm') u.slowTimer = 1.8;
+        }
+        this._burst(p.tx, p.ty, p.type === 'coral' ? 3 : 6, [p.color, '#ffffff'], 2.0);
+        if (p.type === 'storm') {
+          this.ripples.push({ x: p.tx, y: p.ty, color: '#a5b4fc', age: 0, dur: 0.34, maxR: 1.05 });
+        }
+        this.projectiles.splice(i, 1);
+      } else {
+        p.x += (dx / d) * p.speed * dt;
+        p.y += (dy / d) * p.speed * dt;
+      }
+    }
+
+    // Clean defeated attackers with gold burst
+    for (let i = this.attackers.length - 1; i >= 0; i--) {
+      const u = this.attackers[i];
+      if (u.hp <= 0) {
+        this._burst(u.x, u.y, 9, ['#fde047', '#fb923c', '#ffffff'], 2.5);
+        this.popups.push({ text: '+6g', x: u.x, y: u.y - 0.25, color: '#fde047', age: 0, dur: 0.75 });
+        this.attackers.splice(i, 1);
+      }
+    }
+
+    // Step FX
+    for (let i = this.lightnings.length - 1; i >= 0; i--) {
+      this.lightnings[i].age += dt;
+      if (this.lightnings[i].age >= this.lightnings[i].dur) this.lightnings.splice(i, 1);
+    }
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      this.ripples[i].age += dt;
+      if (this.ripples[i].age >= this.ripples[i].dur) this.ripples.splice(i, 1);
+    }
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.age += dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 3.5 * dt;
+      if (pt.age >= pt.dur) this.particles.splice(i, 1);
+    }
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      this.popups[i].age += dt;
+      if (this.popups[i].age >= this.popups[i].dur) this.popups.splice(i, 1);
+    }
+  }
+
+  _drawRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
-    ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#0c2d48';
-    ctx.stroke();
-    ctx.clip();
-    ctx.drawImage(img, -size * 0.5, -size * 0.5, size, size);
-    ctx.restore();
+    ctx.roundRect(x, y, w, h, r);
   }
 
   stepAndRender(dt) {
     if (!this.ctx) return;
     this._syncSize();
     this.t += dt;
+    this._stepSim(dt);
+
     const ctx = this.ctx;
-    const w = this.w;
-    const h = this.h;
-    const horizon = h * 0.27;
+    const ts = this.ts;
+    const ox = this.ox;
+    const oy = this.oy;
 
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // 1. Full-screen sunny sky-to-deep-reef gradient
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#38bdf8');
-    bg.addColorStop(0.24, '#0ea5e9');
-    bg.addColorStop(0.54, '#0284c7');
-    bg.addColorStop(0.82, '#035388');
-    bg.addColorStop(1, '#072442');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+    // 1. Vibrant checkered cartoon Maze Wars terrain tiles!
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const x = ox + c * ts;
+        const y = oy + r * ts;
+        const isEven = (c + r) % 2 === 0;
+        ctx.fillStyle = isEven ? '#5db87a' : '#4fa874';
+        ctx.fillRect(x, y, ts + 0.5, ts + 0.5);
 
-    // 2. Rotating sunlit god-rays from top sky
-    ctx.save();
-    ctx.translate(w * 0.5, -24);
-    for (let i = -3; i <= 3; i++) {
+        // Subtle tile border grid lines matching actual game board
+        ctx.strokeStyle = 'rgba(13, 45, 34, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, ts - 1, ts - 1);
+
+        // Tap bounce highlight on tapped tile!
+        const pop = this.tilePops.get(`${c},${r}`);
+        if (pop) {
+          ctx.fillStyle = `rgba(254, 240, 138, ${pop * 0.45})`;
+          ctx.fillRect(x + 2, y + 2, ts - 4, ts - 4);
+        }
+      }
+    }
+
+    // 2. Top Spawn Chevrons (cols 3,4,5 row 0)
+    for (const sc of [3, 4, 5]) {
+      const x = ox + sc * ts;
+      const y = oy + 0 * ts;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.58)';
+      ctx.fillRect(x + 2, y + 2, ts - 4, ts - 4);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + ts * 0.28, y + ts * 0.34);
+      ctx.lineTo(x + ts * 0.5, y + ts * 0.62);
+      ctx.lineTo(x + ts * 0.72, y + ts * 0.34);
+      ctx.stroke();
+    }
+
+    // 3. Cute cartoon lilypads
+    for (const lp of this.lilypads) {
+      const cx = ox + (lp.c + 0.5) * ts;
+      const cy = oy + (lp.r + 0.5) * ts;
       ctx.save();
-      ctx.rotate(i * 0.24 + Math.sin(this.t * 0.35 + i) * 0.035);
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.10)';
+      ctx.translate(cx, cy);
+      ctx.rotate(lp.ang + Math.sin(this.t * 1.4 + lp.c) * 0.08);
+      ctx.fillStyle = '#14b8a6';
+      ctx.strokeStyle = '#0f3f3a';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(-32, h * 0.95);
-      ctx.lineTo(32, h * 0.95);
+      ctx.arc(0, 0, ts * 0.3, 0.35, Math.PI * 2 - 0.35);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
+
+    // 4. Speed Boost Pads (>)
+    for (const bp of this.boosts) {
+      const x = ox + bp.c * ts;
+      const y = oy + bp.r * ts;
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.42)';
+      this._drawRoundRect(ctx, x + 3, y + 3, ts - 6, ts - 6, 7);
+      ctx.fill();
+      const pulse = 0.55 + 0.45 * Math.sin(this.t * 5 + bp.r);
+      ctx.strokeStyle = `rgba(224, 242, 254, ${pulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x + ts * 0.34, y + ts * 0.26);
+      ctx.lineTo(x + ts * 0.66, y + ts * 0.5);
+      ctx.lineTo(x + ts * 0.34, y + ts * 0.74);
+      ctx.stroke();
+    }
+
+    // 5. Golden Power Shrines (★)
+    for (const sh of this.shrines) {
+      const x = ox + sh.c * ts;
+      const y = oy + sh.r * ts;
+      const glow = 0.32 + 0.16 * Math.sin(this.t * 3.6 + sh.c);
+      ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+      this._drawRoundRect(ctx, x + 2, y + 2, ts - 4, ts - 4, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // 6. Chunky cartoon mossy Rock Maze Walls + colorful mushrooms
+    for (const key of this.walls) {
+      const [c, r] = key.split(',').map(Number);
+      const x = ox + c * ts;
+      const y = oy + r * ts;
+      ctx.fillStyle = '#1e3a34';
+      this._drawRoundRect(ctx, x + 2, y + 2, ts - 4, ts - 4, 8);
+      ctx.fill();
+      ctx.fillStyle = '#33594e';
+      this._drawRoundRect(ctx, x + 4, y + 3, ts - 8, ts - 10, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#0c1f1c';
+      ctx.lineWidth = 2;
+      this._drawRoundRect(ctx, x + 2, y + 2, ts - 4, ts - 4, 8);
+      ctx.stroke();
+    }
+    for (const m of this.mushrooms) {
+      const cx = ox + (m.c + 0.5) * ts;
+      const cy = oy + (m.r + 0.52) * ts;
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(cx - 3.5, cy, 7, 7);
+      ctx.fillStyle = m.color;
+      ctx.strokeStyle = '#172533';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8.5, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - 3, cy - 3.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(cx + 3, cy - 2.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 7. Animated golden dashed maze path
+    ctx.save();
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([8, 8]);
+    ctx.lineDashOffset = -this.t * 26;
+    ctx.beginPath();
+    for (let i = 0; i < this.waypoints.length; i++) {
+      const px = ox + this.waypoints[i].x * ts;
+      const py = oy + this.waypoints[i].y * ts;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
     ctx.restore();
 
-    // 3. Drifting cartoon clouds across the upper sky
-    for (const cl of this.clouds) {
-      cl.x += cl.spd * dt;
-      if (cl.x > w + 70) cl.x = -70;
+    // 8. Bottom Golden Goal Treasure Chest (col 4, row 18)
+    {
+      const gx = ox + 4 * ts;
+      const gy = oy + 17.65 * ts;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+      this._drawRoundRect(ctx, gx - 2, gy - 2, ts + 4, ts + 4, 10);
+      ctx.fill();
+      // Cartoon chest body
+      ctx.fillStyle = '#b45309';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.2;
+      this._drawRoundRect(ctx, gx + 5, gy + 8, ts - 10, ts - 14, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(gx + 5, gy + ts * 0.44, ts - 10, 5);
+      ctx.fillRect(gx + ts * 0.5 - 4, gy + ts * 0.36, 8, 10);
+      ctx.strokeRect(gx + ts * 0.5 - 4, gy + ts * 0.36, 8, 10);
+    }
+
+    // 9. Real In-Game Cartoon Towers on Square Rounded Tiles (NO circles!)
+    for (const tw of this.towers) {
+      const x = ox + tw.c * ts;
+      const y = oy + tw.r * ts;
+      const cx = x + ts * 0.5;
+      const cy = y + ts * 0.5;
+      const scale = 1 + tw.pop * 0.18;
+
       ctx.save();
-      ctx.translate(cl.x, cl.y);
-      ctx.scale(cl.s, cl.s);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      // Crisp square rounded cartoon tower pedestal tile (exact gameplay tile look!)
+      ctx.fillStyle = tw.empowered ? '#fef9c3' : '#f1f5f9';
+      ctx.strokeStyle = '#0f2233';
+      ctx.lineWidth = 2.2;
+      this._drawRoundRect(ctx, -ts * 0.44, -ts * 0.44, ts * 0.88, ts * 0.88, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      if (this.renderer && typeof this.renderer._drawTowerSprite === 'function') {
+        this.renderer._drawTowerSprite(ctx, tw.type, tw.level, 0, 1, ts * 0.94, tw.aim, tw.recoil, this.t * 2.2 + tw.id);
+      }
+      ctx.restore();
+    }
+
+    // 10. Real In-Game Cartoon Attackers marching along the maze!
+    for (const u of this.attackers) {
+      const ux = ox + u.x * ts;
+      const uy = oy + u.y * ts;
+      const bob = Math.sin(u.walkPhase) * 2.2;
+      const wobble = Math.sin(u.walkPhase * 0.8) * 0.12;
+      if (this.renderer && typeof this.renderer._drawAttackerBody === 'function') {
+        ctx.save();
+        this.renderer._drawAttackerBody(ctx, u, ux, uy + bob, ts * 0.96, wobble, u.angle);
+        ctx.restore();
+      }
+    }
+
+    // 11. Live Projectiles
+    for (const p of this.projectiles) {
+      const px = ox + p.x * ts;
+      const py = oy + p.y * ts;
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(-16, 3, 12, 0, Math.PI * 2);
-      ctx.arc(0, -4, 16, 0, Math.PI * 2);
-      ctx.arc(17, 3, 11, 0, Math.PI * 2);
+      ctx.arc(px, py, p.type === 'rex' ? 6.5 : 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 12. Crackling Chain Lightning Arcs
+    for (const ln of this.lightnings) {
+      const alpha = 1 - ln.age / ln.dur;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ln.color;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k < ln.points.length - 1; k++) {
+        const ax = ox + ln.points[k].x * ts;
+        const ay = oy + ln.points[k].y * ts;
+        const bx = ox + ln.points[k + 1].x * ts;
+        const by = oy + ln.points[k + 1].y * ts;
+        const mx = (ax + bx) * 0.5 + (Math.random() - 0.5) * 14;
+        const my = (ay + by) * 0.5 + (Math.random() - 0.5) * 14;
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 13. Expanding Tap & Splash Ripples
+    for (const rp of this.ripples) {
+      const prog = rp.age / rp.dur;
+      ctx.save();
+      ctx.globalAlpha = 1 - prog;
+      ctx.strokeStyle = rp.color;
+      ctx.lineWidth = 3 * (1 - prog * 0.5);
+      ctx.beginPath();
+      ctx.arc(ox + rp.x * ts, oy + rp.y * ts, prog * rp.maxR * ts, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 14. Sparkle Particles
+    for (const pt of this.particles) {
+      const alpha = 1 - pt.age / pt.dur;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(ox + pt.x * ts, oy + pt.y * ts, pt.size * ts, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 4. Layered animated ocean waves cascading down the screen
-    const drawWave = (yBase, amp, freq, phase, color) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w + 10; x += 10) {
-        const y = yBase + Math.sin(x * freq + this.t * phase) * amp;
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-    };
-    drawWave(horizon, 7, 0.022, 1.4, 'rgba(56, 189, 248, 0.42)');
-    drawWave(horizon + 26, 6, 0.026, -1.9, 'rgba(14, 165, 233, 0.45)');
-    drawWave(h * 0.56, 8, 0.019, 1.5, 'rgba(3, 105, 161, 0.48)');
-    drawWave(h * 0.76, 7, 0.024, -1.7, 'rgba(7, 56, 98, 0.62)');
-    drawWave(h * 0.90, 5, 0.03, 2.0, 'rgba(6, 32, 61, 0.85)');
-
-    // 5. Gentle swaying seafloor kelp silhouettes along the bottom edges
-    const kelpSpots = [24, 58, w - 58, w - 22];
-    ctx.strokeStyle = 'rgba(13, 148, 136, 0.35)';
-    ctx.lineCap = 'round';
-    for (let k = 0; k < kelpSpots.length; k++) {
-      const kx = kelpSpots[k];
-      const kh = 54 + (k % 2) * 24;
-      const sway = Math.sin(this.t * 1.6 + k * 1.4) * 10;
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(kx, h + 4);
-      ctx.quadraticCurveTo(kx + sway, h - kh * 0.55, kx - sway * 0.5, h - kh);
-      ctx.stroke();
+    // 15. Cheeky Floating Popups
+    for (const pop of this.popups) {
+      const prog = pop.age / pop.dur;
+      const px = ox + pop.x * ts;
+      const py = oy + (pop.y - prog * 0.9) * ts;
+      ctx.save();
+      ctx.globalAlpha = 1 - prog;
+      ctx.font = '900 13px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(pop.text, px, py);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, px, py);
+      ctx.restore();
     }
 
-    // 6. Rising sparkling bubbles across the whole ocean
-    for (const b of this.bubbles) {
-      b.y -= b.spd * dt;
-      if (b.y < -12) {
-        b.y = h + 10;
-        b.x = (b.x + 89) % w;
-      }
-      const bx = b.x + Math.sin(this.t * 2.0 + b.wob) * 5;
-      ctx.beginPath();
-      ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.26)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // 7. Playful SwishFish defenders & attackers floating/swimming around the full screen!
-    // Upper-left & upper-right flanking sky guardians
-    this._drawBadgeSprite(ctx, 'coral', 34, horizon - 14 + Math.sin(this.t * 2.8) * 5, 44, Math.sin(this.t * 2.1) * 0.08, 0.92);
-    this._drawBadgeSprite(ctx, 'rex', w - 34, horizon - 14 + Math.sin(this.t * 2.6 + 1.8) * 5, 44, -Math.sin(this.t * 2.3) * 0.08, 0.92);
-
-    // Mid-ocean swimming Scout Fry & Storm Rider
-    const fryX = ((this.t * 44) % (w + 100)) - 50;
-    const fryY = horizon + 26 + Math.sin(this.t * 4.5) * 6;
-    this._drawBadgeSprite(ctx, 'fry', fryX, fryY, 32, Math.sin(this.t * 5) * 0.12, 0.85);
-
-    const riderX = w + 55 - ((this.t * 36 + 160) % (w + 110));
-    const riderY = h * 0.63 + Math.cos(this.t * 3.8) * 7;
-    this._drawBadgeSprite(ctx, 'rider', riderX, riderY, 36, Math.cos(this.t * 4.2) * 0.1, 0.72);
-
-    // Deep-reef gliding Magma Drake & flanking Pearl Prism / Storm Cloud near bottom
-    const drakeX = ((this.t * 30 + 210) % (w + 110)) - 55;
-    const drakeY = h - 34 + Math.sin(this.t * 3.4) * 5;
-    this._drawBadgeSprite(ctx, 'drake', drakeX, drakeY, 38, Math.sin(this.t * 4) * 0.1, 0.82);
-
-    this._drawBadgeSprite(ctx, 'prism', 30, h - 42 + Math.sin(this.t * 3.1 + 0.8) * 4, 38, Math.sin(this.t * 2.6) * 0.07, 0.78);
-    this._drawBadgeSprite(ctx, 'storm', w - 30, h - 42 + Math.cos(this.t * 2.9) * 4, 38, -Math.cos(this.t * 2.4) * 0.07, 0.78);
+    // Subtle soft radial vignette so the center UI buttons read crisply over the vibrant live map!
+    const vig = ctx.createRadialGradient(this.w * 0.5, this.h * 0.48, this.w * 0.25, this.w * 0.5, this.h * 0.5, this.h * 0.65);
+    vig.addColorStop(0, 'rgba(7, 26, 28, 0.24)');
+    vig.addColorStop(1, 'rgba(6, 22, 26, 0.52)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, this.w, this.h);
 
     ctx.restore();
   }
@@ -517,6 +1058,11 @@ class MazeWarsApp {
     this.syncSelectionUI();
     this.syncHud(true);
 
+    this._splashTimers = [];
+    this._splashActive = false;
+    this._stampAudio = null;
+    this.playSplashIntro();
+
     this.online.onChange = () => this.renderProfileSummary();
     this.renderProfileSummary();
     this.online.init().then(() => {
@@ -606,8 +1152,11 @@ class MazeWarsApp {
         rex: q('buildRexBtn'),
         prism: q('buildPrismBtn'),
       },
+      splashOverlay: q('splashOverlay'),
+      splashStamp: q('splashStamp'),
       titleOverlay: q('titleOverlay'),
       titleHeroCanvas: q('titleHeroCanvas'),
+      mazeLogoEmblem: q('mazeLogoEmblem'),
       titleProfileCard: q('titleProfileCard'),
       titleTierCrest: q('titleTierCrest'),
       titleTierIco: q('titleTierIco'),
@@ -902,6 +1451,49 @@ class MazeWarsApp {
       this.pendingAfterAuth = null;
       this.openAccountModal();
     });
+    if (this.el.splashOverlay) {
+      this.el.splashOverlay.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.sound.unlock();
+        this.finishSplash();
+      });
+    }
+    if (this.el.titleOverlay) {
+      this.el.titleOverlay.addEventListener('pointerdown', (e) => {
+        if (e.target === this.el.titleHeroCanvas || e.target === this.el.titleOverlay) {
+          this.sound.unlock();
+          if (this.titleHero) {
+            this.titleHero.handleTap(e.clientX, e.clientY, false);
+          }
+          this.sound.playSend();
+        }
+      });
+    }
+    if (this.el.mazeLogoEmblem) {
+      const triggerLogoBoing = () => {
+        this.sound.unlock();
+        const el = this.el.mazeLogoEmblem;
+        el.classList.remove('mw-logo-boing');
+        void el.offsetWidth;
+        el.classList.add('mw-logo-boing');
+        const rect = el.getBoundingClientRect();
+        if (this.titleHero) {
+          this.titleHero.handleTap(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, true);
+        }
+        this.sound.playUpgrade();
+      };
+      this.el.mazeLogoEmblem.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerLogoBoing();
+      });
+      this.el.mazeLogoEmblem.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          triggerLogoBoing();
+        }
+      });
+    }
     if (this.el.titleProfileCard) {
       this.el.titleProfileCard.addEventListener('click', () => {
         this.sound.unlock();
@@ -1400,6 +1992,67 @@ class MazeWarsApp {
     this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
   }
 
+  _clearSplashTimers() {
+    if (!this._splashTimers) return;
+    while (this._splashTimers.length > 0) {
+      clearTimeout(this._splashTimers.pop());
+    }
+  }
+
+  playSplashIntro() {
+    const splash = this.el.splashOverlay;
+    const stamp = this.el.splashStamp;
+    if (!splash) {
+      this.el.titleOverlay.classList.remove('mw-hidden');
+      return;
+    }
+
+    this._clearSplashTimers();
+    this._splashActive = true;
+    this.el.titleOverlay.classList.add('mw-hidden');
+    splash.classList.remove('mw-hidden', 'mw-splash-shake');
+    if (stamp) stamp.classList.remove('mw-stamped');
+
+    try {
+      this._stampAudio = new Audio('../assets/audio/adventuresStampPreload.wav');
+      this._stampAudio.volume = 0.72;
+    } catch {
+      this._stampAudio = null;
+    }
+
+    // Slam the red ADVENTURES stamp down onto the SwishFish brand logo
+    this._splashTimers.push(
+      setTimeout(() => {
+        if (!this._splashActive) return;
+        if (stamp) stamp.classList.add('mw-stamped');
+        splash.classList.add('mw-splash-shake');
+        if (this._stampAudio && !this.sound.muted) {
+          this._stampAudio.currentTime = 0;
+          this._stampAudio.play().catch(() => {});
+        }
+      }, 850)
+    );
+
+    // Transition cleanly into the interactive live Maze Wars title screen
+    this._splashTimers.push(
+      setTimeout(() => {
+        this.finishSplash();
+      }, 2350)
+    );
+  }
+
+  finishSplash() {
+    this._clearSplashTimers();
+    this._splashActive = false;
+    if (this.el.splashOverlay) {
+      this.el.splashOverlay.classList.add('mw-hidden');
+      this.el.splashOverlay.classList.remove('mw-splash-shake');
+    }
+    if (this.sim.phase === PHASE.TITLE) {
+      this.el.titleOverlay.classList.remove('mw-hidden');
+    }
+  }
+
   showTitle() {
     this._cleanupOnlineSession();
     this.sim.phase = PHASE.TITLE;
@@ -1559,6 +2212,7 @@ class MazeWarsApp {
         // Clear query param cleanly without reloading so refresh doesn't re-trigger
         const cleanUrl = `${window.location.origin}${window.location.pathname}`;
         window.history.replaceState({}, '', cleanUrl);
+        this.finishSplash();
         this.requireAccountThen(() => {
           this.openMultiplayerHub();
           this.el.friendCodeInput.value = room;
@@ -2231,6 +2885,9 @@ class MazeWarsApp {
   }
 
   _hideAllOverlays() {
+    this._clearSplashTimers();
+    this._splashActive = false;
+    if (this.el.splashOverlay) this.el.splashOverlay.classList.add('mw-hidden');
     this.el.titleOverlay.classList.add('mw-hidden');
     this.el.rulesOverlay.classList.add('mw-hidden');
     this.el.mpOverlay.classList.add('mw-hidden');
