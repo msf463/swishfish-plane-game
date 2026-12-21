@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -51,7 +51,7 @@
 
         <div class="mw-top-right">
           <div class="mw-right-col">
-            <span class="mw-pill mw-pill-enemy" id="aiLivesPill" title="AI Opponent Lives">
+            <span class="mw-pill mw-pill-enemy" id="aiLivesPill" title="Opponent Lives">
               <span class="mw-ico">💀</span>
               <span id="aiLivesVal">20</span>
             </span>
@@ -78,6 +78,9 @@
         <button class="mw-enemy-banner mw-hidden" id="enemyBannerBtn" type="button">
           👁️ WATCHING AI BASE &bull; Tap to Return to My Base
         </button>
+
+        <!-- Live PvP Reconnect / Match Status Pill -->
+        <div class="mw-conn-banner mw-hidden" id="pvpConnBanner"></div>
 
         <!-- Toast Alert (e.g., Cannot Block Path!) -->
         <div class="mw-toast mw-hidden" id="toastBanner" role="status" aria-live="polite"></div>
@@ -236,7 +239,7 @@
         </div>
       </footer>
 
-      <!-- OVERLAY: TITLE / CAMPAIGN START -->
+      <!-- OVERLAY: TITLE / CAMPAIGN & ONLINE HUB -->
       <section class="mw-overlay" id="titleOverlay">
         <div class="mw-card mw-title-card">
           <div class="mw-brand-wrap">
@@ -247,27 +250,261 @@
               onerror="this.style.display='none'"
             />
             <h1 class="mw-game-title">MAZE WARS</h1>
-            <p class="mw-game-sub">10 Distinct Worlds • Cartoon SwishFish Tower Defense</p>
+            <p class="mw-game-sub">10 Worlds • Ranked PvP &amp; Campaign Tower Defense</p>
           </div>
 
-          <div class="mw-rules-box">
-            <div class="mw-rule"><span>✨</span> <b>10 Unique Realms:</b> Conquer Jungle, Glacier, Swamp, Sky Fortress &amp; Caldera with <b>Power Shrines (+30% DMG)</b>, <b>Boost Pads</b> &amp; <b>Healing Springs</b>!</div>
-            <div class="mw-rule"><span>⚔️</span> <b>Custom Upgrades:</b> Tap <b>⚔️ UPGR</b> to level up individual attackers, or <b>🛡️ UPGR</b> so newly built towers auto-spawn at Lv.2–3!</div>
-            <div class="mw-rule"><span>❤️</span> <b>20 Campaign Lives:</b> Your lives persist across all 10 levels — crush the AI's 20 lives to advance!</div>
+          <!-- Shared SwishFish Rank & Profile Card -->
+          <div class="mw-profile-card" id="titleProfileCard">
+            <div class="mw-pc-top">
+              <div class="mw-pc-id">
+                <span class="mw-tier-badge" id="titleTierBadge">🐚 Bronze</span>
+                <div class="mw-pc-name-wrap">
+                  <strong class="mw-pc-name" id="titleUsername">SwishPlayer</strong>
+                  <span class="mw-pc-rank-sub" id="titleRankSub">Syncing rank...</span>
+                </div>
+              </div>
+              <div class="mw-pc-mmr-box">
+                <span class="mw-pc-mmr-val" id="titleMmrVal">1000</span>
+                <span class="mw-pc-mmr-lbl">MMR</span>
+              </div>
+            </div>
+            <div class="mw-pc-bottom">
+              <div class="mw-pc-stats" id="titleStatsSummary">PvP 0-0 &bull; Campaign 0/10</div>
+              <button class="mw-pc-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
+            </div>
+            <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
           </div>
 
           <div class="mw-title-btns">
             <button class="mw-primary-btn" id="startCampaignBtn" type="button">
-              ▶ Start 10-Level Campaign
+              ▶ 10-Level Campaign
             </button>
-            <button class="mw-secondary-btn mw-guide-btn" id="openGuideFromTitleBtn" type="button">
-              📖 Towers &amp; Attackers Guide (Stats &amp; Rankings)
+            <button class="mw-mp-cta-btn" id="openMpBtn" type="button">
+              <span>⚔️ Online Multiplayer &amp; Ranked</span>
+              <span class="mw-mp-cta-sub">Public PvP &bull; Friend Code &bull; Ranked AI</span>
             </button>
+            <div class="mw-title-row-2">
+              <button class="mw-secondary-btn mw-rank-btn" id="openLeaderboardBtn" type="button">
+                🏆 Rankings
+              </button>
+              <button class="mw-secondary-btn mw-guide-btn" id="openGuideFromTitleBtn" type="button">
+                📖 Field Guide
+              </button>
+            </div>
           </div>
 
           <div class="mw-level-picker">
-            <div class="mw-lp-label">Or Jump to Map (20 Lives):</div>
+            <div class="mw-lp-label">Jump to Campaign World (20 Lives):</div>
             <div class="mw-lp-grid" id="levelPickerGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: ONLINE MULTIPLAYER & RANKED HUB -->
+      <section class="mw-overlay mw-hidden" id="mpOverlay">
+        <div class="mw-card mw-info-card mw-mp-card">
+          <div class="mw-info-header">
+            <div>
+              <div class="mw-info-title-row">
+                <h2 class="mw-info-title">⚔️ Online Multiplayer</h2>
+                <span class="mw-mp-mmr-pill" id="mpMyMmrPill">🐚 1000 MMR</span>
+              </div>
+              <p class="mw-info-sub">Random World &bull; Unlocked Prism &amp; Drake Allowed!</p>
+            </div>
+            <button class="mw-info-close" id="closeMpBtn" type="button" aria-label="Close Multiplayer">✕</button>
+          </div>
+
+          <div class="mw-mp-unlock-bar" id="mpUnlockBar">
+            <span>🔓 Your PvP Arsenal:</span>
+            <span class="mw-mp-arsenal-tags" id="mpArsenalTags">Standard Units</span>
+          </div>
+
+          <!-- IDLE VIEW: All 3 Modes Always Available -->
+          <div class="mw-info-scroll mw-mp-body" id="mpIdleView">
+            <div class="mw-mp-box mw-mp-box-ranked">
+              <div class="mw-mp-box-head">
+                <strong>🌐 Public Ranked PvP</strong>
+                <span class="mw-mp-live-pill" id="mpQueueLivePill">● Live</span>
+              </div>
+              <p class="mw-mp-box-desc">Matched against a player of similar Overall MMR on a random world. Wins boost your Elo &amp; Ranked Record!</p>
+              <button class="mw-mp-cta-btn mw-mp-action-btn" id="findRankedBtn" type="button">
+                ⚔️ Find Ranked PvP Match
+              </button>
+            </div>
+
+            <div class="mw-mp-box mw-mp-box-friend">
+              <div class="mw-mp-box-head">
+                <strong>🔗 Private Friend Match</strong>
+                <span class="mw-mp-tag">4-Char Code</span>
+              </div>
+              <p class="mw-mp-box-desc">Challenge a friend directly with a room code or shareable invite link!</p>
+              <div class="mw-friend-controls">
+                <button class="mw-primary-btn mw-friend-create-btn" id="createFriendRoomBtn" type="button">
+                  + Create Room
+                </button>
+                <div class="mw-friend-join-row">
+                  <input
+                    type="text"
+                    id="friendCodeInput"
+                    class="mw-code-input"
+                    maxlength="4"
+                    placeholder="CODE"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                  />
+                  <button class="mw-secondary-btn mw-friend-join-btn" id="joinFriendRoomBtn" type="button">
+                    Join
+                  </button>
+                </div>
+              </div>
+              <div class="mw-form-msg mw-hidden" id="mpFriendMsg"></div>
+            </div>
+
+            <div class="mw-mp-box mw-mp-box-ai">
+              <div class="mw-mp-box-head">
+                <strong>🤖 Fight Ranked AI</strong>
+                <span class="mw-mp-tag mw-mp-tag-ai" id="mpAiPreviewTag">Always Ready</span>
+              </div>
+              <p class="mw-mp-box-desc" id="mpAiDesc">Battle an MMR-scaled SwishFish AI Challenger on a random world — counts toward your Ranked Rating!</p>
+              <button class="mw-secondary-btn mw-ai-fight-btn" id="fightRankedAiBtn" type="button">
+                🤖 Fight Ranked AI Now
+              </button>
+            </div>
+          </div>
+
+          <!-- SEARCHING QUEUE VIEW -->
+          <div class="mw-mp-wait-view mw-hidden" id="mpSearchView">
+            <div class="mw-radar-spinner" aria-hidden="true">
+              <span class="mw-radar-ring"></span>
+              <span class="mw-radar-core">⚔️</span>
+            </div>
+            <h3 class="mw-wait-title">Searching Ranked PvP...</h3>
+            <p class="mw-wait-sub" id="mpSearchStatus">Matching within &plusmn;150 MMR (0s)</p>
+            <div class="mw-wait-meta" id="mpSearchMeta">1 player in queue &bull; Random World</div>
+            <div class="mw-wait-actions">
+              <button class="mw-primary-btn mw-ai-instant-btn" id="searchFightAiBtn" type="button">
+                🤖 Fight Ranked AI Instead
+              </button>
+              <button class="mw-secondary-btn" id="cancelSearchBtn" type="button">
+                ✕ Cancel Search
+              </button>
+            </div>
+          </div>
+
+          <!-- WAITING FRIEND ROOM VIEW -->
+          <div class="mw-mp-wait-view mw-hidden" id="mpRoomWaitView">
+            <div class="mw-room-kicker">SHARE THIS ROOM CODE</div>
+            <div class="mw-room-code-big" id="friendRoomCodeDisplay">----</div>
+            <p class="mw-wait-sub" id="friendRoomWorldNote">Random World Ready &bull; Waiting for friend...</p>
+            <div class="mw-wait-actions">
+              <button class="mw-primary-btn" id="copyFriendInviteBtn" type="button">
+                📋 Copy Invite Link
+              </button>
+              <button class="mw-secondary-btn" id="cancelFriendRoomBtn" type="button">
+                ✕ Cancel Room
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: GLOBAL RANKINGS & LEADERBOARD -->
+      <section class="mw-overlay mw-hidden" id="leaderboardOverlay">
+        <div class="mw-card mw-info-card mw-lb-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title">🏆 Global Rankings</h2>
+              <p class="mw-info-sub">Campaign Speed + Multiplayer Elo + Ranked Wins</p>
+            </div>
+            <button class="mw-info-close" id="closeLeaderboardBtn" type="button" aria-label="Close Rankings">✕</button>
+          </div>
+
+          <div class="mw-lb-my-card" id="lbMySummary">
+            <div class="mw-lb-my-top">
+              <span class="mw-tier-badge" id="lbMyTier">🐚 Bronze</span>
+              <strong id="lbMyName">SwishPlayer</strong>
+              <span class="mw-lb-my-rank" id="lbMyRank">#--</span>
+            </div>
+            <div class="mw-lb-my-grid">
+              <div class="mw-lb-stat">
+                <span>Overall MMR</span>
+                <strong id="lbMyMmr">1000</strong>
+              </div>
+              <div class="mw-lb-stat">
+                <span>PvP W-L</span>
+                <strong id="lbMyPvpRec">0-0</strong>
+              </div>
+              <div class="mw-lb-stat">
+                <span>vs Ranked</span>
+                <strong id="lbMyRankedRec">0-0</strong>
+              </div>
+              <div class="mw-lb-stat">
+                <span>Campaign</span>
+                <strong id="lbMyCampScore">0/600</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="mw-info-tabs mw-lb-tabs" role="tablist">
+            <button class="mw-tab-btn mw-tab-active" data-lb-tab="overall" id="lbTabOverall" type="button">🌟 Overall</button>
+            <button class="mw-tab-btn" data-lb-tab="pvp" id="lbTabPvp" type="button">⚔️ PvP Elo</button>
+            <button class="mw-tab-btn" data-lb-tab="campaign" id="lbTabCampaign" type="button">⚡ Speed</button>
+          </div>
+
+          <div class="mw-info-scroll mw-lb-scroll" id="lbListBody">
+            <div class="mw-lb-loading">Loading rankings...</div>
+          </div>
+
+          <button class="mw-primary-btn mw-info-done-btn" id="closeLeaderboardDoneBtn" type="button">
+            Done
+          </button>
+        </div>
+      </section>
+
+      <!-- OVERLAY: SHARED SWISHFISH ACCOUNT (USERNAME + 4-DIGIT PIN) -->
+      <section class="mw-overlay mw-hidden" id="accountOverlay">
+        <div class="mw-card mw-acct-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title">👤 SwishFish Account</h2>
+              <p class="mw-info-sub">Same username &amp; PIN as SwishFish: The Plane Game!</p>
+            </div>
+            <button class="mw-info-close" id="closeAccountBtn" type="button" aria-label="Close Account">✕</button>
+          </div>
+
+          <div class="mw-acct-status" id="acctCurrentStatus">
+            Playing as Guest — claim a username or sign in to sync your rank &amp; unlocks across devices!
+          </div>
+
+          <div class="mw-acct-form">
+            <label class="mw-field-lbl" for="acctUsernameInput">SwishFish Username (2–16 chars)</label>
+            <input
+              type="text"
+              id="acctUsernameInput"
+              class="mw-text-input"
+              maxlength="16"
+              placeholder="e.g. SharkCaptain"
+              autocomplete="username"
+            />
+            <label class="mw-field-lbl" for="acctPinInput">4-Digit PIN (Numbers only)</label>
+            <input
+              type="password"
+              id="acctPinInput"
+              class="mw-text-input"
+              maxlength="6"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              placeholder="e.g. 1234"
+              autocomplete="current-password"
+            />
+            <div class="mw-form-msg mw-hidden" id="acctFormMsg"></div>
+            <button class="mw-primary-btn" id="acctSubmitBtn" type="button">
+              ✓ Claim Username / Sign In
+            </button>
+            <button class="mw-secondary-btn mw-hidden" id="acctSwitchBtn" type="button">
+              ↻ Switch to Different Account
+            </button>
           </div>
         </div>
       </section>
@@ -303,10 +540,10 @@
         </div>
       </section>
 
-      <!-- OVERLAY: PAUSE -->
+      <!-- OVERLAY: PAUSE / LIVE MATCH MENU -->
       <section class="mw-overlay mw-hidden" id="pauseOverlay">
         <div class="mw-card">
-          <h2 class="mw-ov-title">⏸ Game Paused</h2>
+          <h2 class="mw-ov-title" id="pauseTitle">⏸ Game Paused</h2>
           <p class="mw-ov-sub" id="pauseMapSummary">Level 1 — Coral Shallows</p>
           <div class="mw-ov-actions">
             <button class="mw-primary-btn" id="resumeBtn" type="button">▶ Resume</button>
@@ -327,6 +564,7 @@
             </div>
             <div class="mw-badge-pill mw-badge-win">★ ROUND VICTORY! ★</div>
             <h2 class="mw-ov-title" id="clearTitle">Crystal Cave Conquered!</h2>
+            <div class="mw-clear-rank-pill mw-hidden" id="clearRankBadge">⚡ 0:58 &bull; +15 MMR</div>
           </div>
 
           <div class="mw-stats-grid mw-clear-stats">
@@ -365,12 +603,55 @@
         </div>
       </section>
 
+      <!-- OVERLAY: COMPETITIVE MATCH RESULT (PvP / FRIEND / RANKED AI) -->
+      <section class="mw-overlay mw-hidden" id="pvpResultOverlay">
+        <div class="mw-card mw-pvp-result-card">
+          <div class="mw-badge-pill mw-badge-win" id="pvpResultBadge">🏆 RANKED VICTORY!</div>
+          <h2 class="mw-ov-title" id="pvpResultTitle">Opponent Defeated!</h2>
+          <p class="mw-ov-sub" id="pvpResultSub">vs SharkMaster (1240 MMR) &bull; Crystal Cave</p>
+
+          <div class="mw-elo-hero" id="pvpEloHero">
+            <div class="mw-elo-delta" id="pvpEloDelta">+24 MMR</div>
+            <div class="mw-elo-after">
+              <span class="mw-tier-badge" id="pvpNewTierBadge">🌟 Gold</span>
+              <strong id="pvpNewMmrVal">1264 MMR</strong>
+            </div>
+          </div>
+
+          <div class="mw-stats-grid">
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">Time</span>
+              <strong class="mw-st-val" id="pvpTimeVal">1:34</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">PvP W-L</span>
+              <strong class="mw-st-val" id="pvpRecordVal">3-1</strong>
+            </div>
+            <div class="mw-stat-tile">
+              <span class="mw-st-label">vs Ranked</span>
+              <strong class="mw-st-val" id="pvpRankedRecVal">2-0</strong>
+            </div>
+          </div>
+
+          <div class="mw-ov-actions">
+            <button class="mw-mp-cta-btn mw-mp-action-btn" id="pvpPlayAgainBtn" type="button">
+              ⚔️ Play Multiplayer Again
+            </button>
+            <div class="mw-title-row-2">
+              <button class="mw-secondary-btn" id="pvpViewRankingsBtn" type="button">🏆 Rankings</button>
+              <button class="mw-secondary-btn" id="pvpBackTitleBtn" type="button">🏠 Title</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- OVERLAY: CAMPAIGN VICTORY -->
       <section class="mw-overlay mw-hidden" id="victoryOverlay">
         <div class="mw-card mw-victory-card">
           <div class="mw-badge-pill mw-badge-gold">🏆 CAMPAIGN CHAMPION!</div>
           <h2 class="mw-ov-title">All 10 Realms Conquered!</h2>
-          <p class="mw-ov-sub">You out-mazed & out-scaled Swishasaurus Rex's Caldera!</p>
+          <p class="mw-ov-sub">You out-mazed &amp; out-scaled Swishasaurus Rex's Caldera!</p>
+          <div class="mw-clear-rank-pill mw-hidden" id="campaignWinRankBadge">⚡ Campaign Score Updated!</div>
           <div class="mw-stats-grid">
             <div class="mw-stat-tile">
               <span class="mw-st-label">Lives Left</span>
@@ -385,7 +666,10 @@
               <strong class="mw-st-val" id="winSentVal">185</strong>
             </div>
           </div>
-          <button class="mw-primary-btn" id="playAgainWinBtn" type="button">▶ Play Campaign Again</button>
+          <div class="mw-ov-actions">
+            <button class="mw-primary-btn" id="playAgainWinBtn" type="button">▶ Play Campaign Again</button>
+            <button class="mw-secondary-btn" id="winViewRankingsBtn" type="button">🏆 View Global Rankings</button>
+          </div>
         </div>
       </section>
 
@@ -419,6 +703,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=9"></script>
+  <script type="module" src="src/main.js?v=10"></script>
 </body>
 </html>

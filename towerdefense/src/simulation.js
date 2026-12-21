@@ -68,6 +68,9 @@ export class GameSimulation {
     this.totalSent = 0;
     this.campaignTime = 0;
     this.paused = false;
+    this.matchMode = 'campaign'; // 'campaign' | 'pvp_ranked' | 'pvp_friend' | 'ranked_ai'
+    this.matchMeta = null;
+    this.opponentUnlocks = { prism: false, drake: false };
     this.campaignPerks = this._defaultCampaignPerks();
     this.pendingLootChoices = [];
     this.claimedLootChoice = null;
@@ -88,15 +91,30 @@ export class GameSimulation {
     };
   }
 
-  _createBoard(playerId, map, lives) {
+  isCompetitiveMode() {
+    return this.matchMode !== 'campaign';
+  }
+
+  isHumanPvp() {
+    return this.matchMode === 'pvp_ranked' || this.matchMode === 'pvp_friend';
+  }
+
+  _createBoard(playerId, map, lives, customEco = null) {
     const isAi = playerId === 1;
     const perks = this.campaignPerks;
-    const startGold = isAi
-      ? Math.round(START_GOLD * map.ai.goldMult)
-      : START_GOLD + (perks ? perks.bonusStartGold : 0);
-    const baseIncome = isAi
-      ? Math.round(BASE_INCOME * map.ai.incomeMult)
-      : BASE_INCOME + (perks ? perks.bonusBaseIncome : 0);
+    let startGold;
+    let baseIncome;
+    if (customEco) {
+      startGold = customEco.startGold;
+      baseIncome = customEco.baseIncome;
+    } else {
+      startGold = isAi
+        ? Math.round(START_GOLD * map.ai.goldMult)
+        : START_GOLD + (perks ? perks.bonusStartGold : 0);
+      baseIncome = isAi
+        ? Math.round(BASE_INCOME * map.ai.incomeMult)
+        : BASE_INCOME + (perks ? perks.bonusBaseIncome : 0);
+    }
     const occupancy = new Uint8Array(GRID_COLS * GRID_ROWS);
     const flowField = computeFlowField(map.grid, occupancy);
     const previewPaths = extractSpawnPreviewPaths(map.grid, flowField, map.spawnGroups);
@@ -139,6 +157,9 @@ export class GameSimulation {
   }
 
   startCampaign(startLevelIndex = 0) {
+    this.matchMode = 'campaign';
+    this.matchMeta = null;
+    this.opponentUnlocks = { prism: false, drake: false };
     this.humanCampaignLives = HUMAN_START_LIVES;
     this.totalKills = 0;
     this.totalSent = 0;
@@ -150,6 +171,161 @@ export class GameSimulation {
     this.phase = PHASE.PLAYING;
     this.paused = false;
     this._emit('campaign_started', { level: startLevelIndex + 1 });
+  }
+
+  startCompetitiveMatch({
+    mode = 'pvp_ranked',
+    mapIndex = 0,
+    seed = 1337,
+    myUnlocks = null,
+    oppUnlocks = null,
+    matchMeta = null,
+    aiEcoMult = null,
+  } = {}) {
+    const clampedMap = Math.max(0, Math.min(TOTAL_LEVELS - 1, Number(mapIndex) || 0));
+    this.matchMode = mode;
+    this.matchMeta = matchMeta || null;
+    this.levelIndex = clampedMap;
+    this.map = MAPS[clampedMap];
+    this.tick = 0;
+    this.elapsed = 0;
+    this.incomeTimer = 0;
+    this.nextEntityId = 1;
+    this.rng = createRng(Number(seed) || 1337);
+    this.commandLog = [];
+    this.events = [];
+    this.totalKills = 0;
+    this.totalSent = 0;
+    this.campaignTime = 0;
+    this.pendingLootChoices = [];
+    this.claimedLootChoice = null;
+
+    // Fresh symmetrical competitive perks, carrying over permanently unlocked assets!
+    const perks = this._defaultCampaignPerks();
+    perks.unlockedTowers.prism = Boolean(myUnlocks?.prism);
+    perks.unlockedAttackers.drake = Boolean(myUnlocks?.drake);
+    this.campaignPerks = perks;
+    this.opponentUnlocks = {
+      prism: Boolean(oppUnlocks?.prism),
+      drake: Boolean(oppUnlocks?.drake),
+    };
+
+    const p0Eco = { startGold: START_GOLD, baseIncome: BASE_INCOME };
+    const p1Eco = aiEcoMult
+      ? {
+          startGold: Math.round(START_GOLD * (aiEcoMult.goldMult || 1)),
+          baseIncome: Math.round(BASE_INCOME * (aiEcoMult.incomeMult || 1)),
+        }
+      : { startGold: START_GOLD, baseIncome: BASE_INCOME };
+
+    this.humanCampaignLives = HUMAN_START_LIVES;
+    this.boards = [
+      this._createBoard(0, this.map, HUMAN_START_LIVES, p0Eco),
+      this._createBoard(1, this.map, AI_START_LIVES, p1Eco),
+    ];
+    this.phase = PHASE.PLAYING;
+    this.paused = false;
+    this._emit('competitive_started', { mode, mapIndex: clampedMap, matchMeta: this.matchMeta });
+  }
+
+  forceMatchOutcome(didWin, reason = '') {
+    if (this.phase !== PHASE.PLAYING || !this.isCompetitiveMode()) return;
+    if (didWin) {
+      this.boards[1].lives = 0;
+      this.phase = PHASE.VICTORY;
+      this._emit('match_victory', {
+        mode: this.matchMode,
+        duration: this.elapsed,
+        livesRemaining: this.boards[0].lives,
+        matchMeta: this.matchMeta,
+        reason,
+      });
+    } else {
+      this.boards[0].lives = 0;
+      this.phase = PHASE.DEFEAT;
+      this._emit('match_defeat', {
+        mode: this.matchMode,
+        duration: this.elapsed,
+        matchMeta: this.matchMeta,
+        reason,
+      });
+    }
+  }
+
+  getLocalBoardSyncSnapshot() {
+    const b = this.boards[0];
+    return {
+      lives: b.lives,
+      gold: Math.round(b.gold),
+      income: b.income,
+      unitLevels: { ...b.unitLevels },
+      towerBlueprints: { ...b.towerBlueprints },
+      towers: b.towers.map((t) => ({ col: t.col, row: t.row, type: t.type, level: t.level })),
+    };
+  }
+
+  applyRemoteBoardSync(snap) {
+    if (!snap || !this.isHumanPvp() || this.phase !== PHASE.PLAYING) return;
+    const b = this.boards[1];
+    if (typeof snap.lives === 'number') b.lives = Math.max(0, Math.min(30, snap.lives));
+    if (typeof snap.gold === 'number') b.gold = Math.max(0, snap.gold);
+    if (typeof snap.income === 'number') b.income = Math.max(10, snap.income);
+    if (snap.unitLevels && typeof snap.unitLevels === 'object') {
+      b.unitLevels = { ...b.unitLevels, ...snap.unitLevels };
+    }
+    if (snap.towerBlueprints && typeof snap.towerBlueprints === 'object') {
+      b.towerBlueprints = { ...b.towerBlueprints, ...snap.towerBlueprints };
+    }
+    // Reconcile opponent's towers if any placement/upgrade/sell packet was missed
+    if (Array.isArray(snap.towers)) {
+      const targetMap = new Map();
+      for (const rt of snap.towers) {
+        targetMap.set(`${rt.col},${rt.row}`, rt);
+      }
+      let changed = false;
+      for (let i = b.towers.length - 1; i >= 0; i--) {
+        const lt = b.towers[i];
+        const key = `${lt.col},${lt.row}`;
+        const rt = targetMap.get(key);
+        if (!rt || rt.type !== lt.type) {
+          b.occupancy[idxOf(lt.col, lt.row)] = 0;
+          b.towers.splice(i, 1);
+          changed = true;
+        } else {
+          if (rt.level && rt.level !== lt.level) lt.level = rt.level;
+          targetMap.delete(key);
+        }
+      }
+      for (const rt of targetMap.values()) {
+        if (!inBounds(rt.col, rt.row) || !TOWERS[rt.type]) continue;
+        const empowered = this.map.grid[rt.row][rt.col] === TILE.POWER;
+        b.occupancy[idxOf(rt.col, rt.row)] = 1;
+        b.towers.push({
+          id: this.nextEntityId++,
+          type: rt.type,
+          col: rt.col,
+          row: rt.row,
+          x: rt.col + 0.5,
+          y: rt.row + 0.5,
+          level: rt.level || 1,
+          empowered,
+          investedGold: getTowerDeployCost(rt.type, rt.level || 1),
+          cooldown: 0.1,
+          aimAngle: Math.PI / 2,
+          recoil: 0,
+          kills: 0,
+          totalDamage: 0,
+          buildPop: 0.4,
+        });
+        changed = true;
+      }
+      if (changed) {
+        b.flowField = computeFlowField(this.map.grid, b.occupancy);
+        b.previewPaths = extractSpawnPreviewPaths(this.map.grid, b.flowField, this.map.spawnGroups);
+        b.pathLength = getAveragePathLength(b.flowField, this.map.spawnTiles);
+        this._repathAttackers(b);
+      }
+    }
   }
 
   loadLevel(levelIndex, isFreshCampaign = false) {
@@ -317,10 +493,10 @@ export class GameSimulation {
         result = this._cmdPlaceTower(board, cmd.towerType, cmd.col, cmd.row);
         break;
       case CMD.UPGRADE_TOWER:
-        result = this._cmdUpgradeTower(board, cmd.towerId);
+        result = this._cmdUpgradeTower(board, cmd.towerId, cmd.col, cmd.row);
         break;
       case CMD.SELL_TOWER:
-        result = this._cmdSellTower(board, cmd.towerId);
+        result = this._cmdSellTower(board, cmd.towerId, cmd.col, cmd.row);
         break;
       case CMD.SEND_ATTACKER:
         result = this._cmdSendAttacker(board, cmd.unitType);
@@ -337,6 +513,17 @@ export class GameSimulation {
 
     if (result.ok) {
       this.commandLog.push({ tick: this.tick, playerId, ...cmd });
+      if (playerId === 0 && typeof this.onLocalCommand === 'function') {
+        const netCmd = { ...cmd };
+        if (cmd.type === CMD.UPGRADE_TOWER && result.tower) {
+          netCmd.col = result.tower.col;
+          netCmd.row = result.tower.row;
+        } else if (cmd.type === CMD.SELL_TOWER && typeof result.col === 'number') {
+          netCmd.col = result.col;
+          netCmd.row = result.row;
+        }
+        this.onLocalCommand(netCmd);
+      }
     }
     return result;
   }
@@ -490,8 +677,11 @@ export class GameSimulation {
     return { ok: true, tower };
   }
 
-  _cmdUpgradeTower(board, towerId) {
-    const tower = this.getTowerById(board.id, towerId);
+  _cmdUpgradeTower(board, towerId, col = null, row = null) {
+    let tower = this.getTowerById(board.id, towerId);
+    if (!tower && typeof col === 'number' && typeof row === 'number') {
+      tower = this.getTowerAt(board.id, col, row);
+    }
     if (!tower) return { ok: false, error: 'Tower not found' };
     const cost = getTowerUpgradeCost(tower.type, tower.level);
     if (cost === null) return { ok: false, error: 'Max Level Reached!' };
@@ -538,8 +728,11 @@ export class GameSimulation {
     return { ok: true, tower };
   }
 
-  _cmdSellTower(board, towerId) {
-    const idx = board.towers.findIndex((t) => t.id === towerId);
+  _cmdSellTower(board, towerId, col = null, row = null) {
+    let idx = board.towers.findIndex((t) => t.id === towerId);
+    if (idx === -1 && typeof col === 'number' && typeof row === 'number') {
+      idx = board.towers.findIndex((t) => t.col === col && t.row === row);
+    }
     if (idx === -1) return { ok: false, error: 'Tower not found' };
 
     const tower = board.towers[idx];
@@ -573,8 +766,8 @@ export class GameSimulation {
       scale: 1.05,
     });
 
-    this._emit('tower_sold', { playerId: board.id, towerId, refund, col: tower.col, row: tower.row });
-    return { ok: true, refund };
+    this._emit('tower_sold', { playerId: board.id, towerId: tower.id, refund, col: tower.col, row: tower.row });
+    return { ok: true, refund, col: tower.col, row: tower.row };
   }
 
   _cmdSendAttacker(senderBoard, unitType) {
@@ -735,6 +928,26 @@ export class GameSimulation {
     const human = this.boards[0];
     const ai = this.boards[1];
     this.humanCampaignLives = human.lives;
+
+    if (this.isCompetitiveMode()) {
+      if (human.lives <= 0) {
+        this.phase = PHASE.DEFEAT;
+        this._emit('match_defeat', {
+          mode: this.matchMode,
+          duration: this.elapsed,
+          matchMeta: this.matchMeta,
+        });
+      } else if (ai.lives <= 0) {
+        this.phase = PHASE.VICTORY;
+        this._emit('match_victory', {
+          mode: this.matchMode,
+          duration: this.elapsed,
+          livesRemaining: human.lives,
+          matchMeta: this.matchMeta,
+        });
+      }
+      return;
+    }
 
     if (human.lives <= 0) {
       this.phase = PHASE.DEFEAT;

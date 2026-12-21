@@ -1813,3 +1813,703 @@ html.mw-standalone .mw-overlay {
   font-weight: 900;
   text-align: center;
 }
+
+/* ==================== ONLINE MULTIPLAYER, RANKINGS & SWISHFISH IDENTITY ==================== */
+
+.mw-profile-card {
+  background: linear-gradient(180deg, #0b2944 0%, #071e34 100%);
+  border: 2.5px solid #1e4b73;
+  border-radius: 15px;
+  padding: 9px 10px;
+  margin-bottom: 9px;
+  text-align: left;
+  color: #f0f9ff;
+  box-shadow: 0 3px 0 rgba(5, 18, 34, 0.45);
+}
+
+.mw-pc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mw-pc-id {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mw-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 950;
+  white-space: nowrap;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(180, 112, 58, 0.32);
+  color: #ffd9a8;
+}
+
+.mw-pc-name-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mw-pc-name {
+  font-size: 14px;
+  font-weight: 950;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-pc-rank-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.mw-pc-mmr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  border-radius: 11px;
+  padding: 3px 9px;
+  flex: 0 0 auto;
+}
+
+.mw-pc-mmr-val {
+  font-size: 15px;
+  font-weight: 950;
+  line-height: 1.05;
+  color: #fde047;
+}
+
+.mw-pc-mmr-lbl {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: #fef08a;
+}
+
+.mw-pc-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(147, 197, 253, 0.2);
+}
+
+.mw-pc-stats {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+.mw-pc-acct-btn {
+  padding: 5px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid #38bdf8;
+  background: rgba(14, 165, 233, 0.22);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.mw-pc-acct-btn:active {
+  transform: scale(0.96);
+}
+
+.mw-pc-unlocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.mw-unlock-chip {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.22);
+  border: 1px solid rgba(94, 234, 212, 0.55);
+  color: #99f6e4;
+}
+
+.mw-unlock-chip-drake {
+  background: rgba(249, 115, 22, 0.25);
+  border-color: rgba(251, 146, 60, 0.6);
+  color: #fed7aa;
+}
+
+.mw-mp-cta-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 0 #1e1b4b;
+  transition: transform 0.08s ease;
+}
+
+.mw-mp-cta-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #1e1b4b;
+}
+
+.mw-mp-cta-sub {
+  font-size: 10px;
+  font-weight: 800;
+  color: #c7d2fe;
+}
+
+.mw-mp-action-btn {
+  flex-direction: row;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.mw-title-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.mw-rank-btn {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #451a03;
+  border-color: #78350f;
+}
+
+/* Multiplayer Hub */
+.mw-mp-card {
+  max-width: 400px;
+}
+
+.mw-mp-mmr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fde047;
+  border: 1.5px solid #f59e0b;
+  font-size: 11px;
+  font-weight: 950;
+}
+
+.mw-mp-unlock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #0f2942;
+  color: #e0f2fe;
+  border-radius: 10px;
+  padding: 6px 9px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 850;
+  flex: 0 0 auto;
+}
+
+.mw-mp-arsenal-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  color: #5eead4;
+}
+
+.mw-mp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-bottom: 4px;
+  overflow-x: hidden;
+}
+
+.mw-mp-box {
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 10px 11px;
+  text-align: left;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.14);
+}
+
+.mw-mp-box-ranked {
+  background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%);
+  border-color: #3730a3;
+}
+
+.mw-mp-box-friend {
+  background: linear-gradient(180deg, #ecfeff 0%, #cffafe 100%);
+  border-color: #0e7490;
+}
+
+.mw-mp-box-ai {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #b45309;
+}
+
+.mw-mp-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13.5px;
+  font-weight: 950;
+  color: var(--ink);
+}
+
+.mw-mp-box-desc {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.3;
+}
+
+.mw-mp-live-pill {
+  font-size: 10px;
+  font-weight: 950;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.mw-mp-tag {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.16);
+  color: #155e75;
+}
+
+.mw-mp-tag-ai {
+  background: rgba(180, 83, 9, 0.16);
+  color: #92400e;
+}
+
+.mw-friend-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mw-friend-create-btn {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.mw-friend-join-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mw-code-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 950;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.mw-friend-join-btn {
+  flex: 0 0 82px;
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.mw-ai-fight-btn {
+  width: 100%;
+  min-height: 42px;
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #ffffff;
+  border-color: #78350f;
+  font-size: 13.5px;
+}
+
+/* Queue Searching & Friend Waiting Views */
+.mw-mp-wait-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 10px 10px;
+  text-align: center;
+  gap: 8px;
+}
+
+.mw-radar-spinner {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mw-radar-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid rgba(99, 102, 241, 0.25);
+  border-top-color: #4f46e5;
+  animation: mwSpinSlow 1s linear infinite;
+}
+
+.mw-radar-core {
+  font-size: 28px;
+}
+
+.mw-wait-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 950;
+  color: var(--ink);
+}
+
+.mw-wait-sub {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #334155;
+}
+
+.mw-wait-meta {
+  font-size: 11px;
+  font-weight: 800;
+  color: #4338ca;
+  background: #e0e7ff;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.mw-wait-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.mw-room-kicker {
+  font-size: 10.5px;
+  font-weight: 950;
+  letter-spacing: 1px;
+  color: #0e7490;
+}
+
+.mw-room-code-big {
+  font-size: 38px;
+  font-weight: 950;
+  letter-spacing: 7px;
+  padding: 10px 22px;
+  border-radius: 16px;
+  background: #082f49;
+  color: #fde047;
+  border: 3px solid #0284c7;
+  box-shadow: 0 4px 0 #0c4a6e;
+  user-select: all;
+}
+
+/* Global Rankings Leaderboard */
+.mw-lb-card {
+  max-width: 400px;
+}
+
+.mw-lb-my-card {
+  background: linear-gradient(180deg, #0b2944 0%, #071e34 100%);
+  border: 2px solid #1e4b73;
+  border-radius: 13px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  color: #f8fafc;
+  flex: 0 0 auto;
+}
+
+.mw-lb-my-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  font-size: 13.5px;
+}
+
+.mw-lb-my-rank {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 950;
+  color: #fde047;
+}
+
+.mw-lb-my-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.mw-lb-stat {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 4px 3px;
+  text-align: center;
+}
+
+.mw-lb-stat span {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #93c5fd;
+  text-transform: uppercase;
+}
+
+.mw-lb-stat strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 950;
+  color: #ffffff;
+}
+
+.mw-lb-tabs {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.mw-lb-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mw-lb-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  text-align: left;
+}
+
+.mw-lb-row.mw-lb-me {
+  background: linear-gradient(90deg, #fef9c3, #e0f2fe);
+  border: 2px solid #0284c7;
+}
+
+.mw-lb-pos {
+  font-size: 13px;
+  font-weight: 950;
+  text-align: center;
+  color: #334155;
+}
+
+.mw-lb-pos.mw-lb-top3 {
+  font-size: 16px;
+}
+
+.mw-lb-info {
+  min-width: 0;
+}
+
+.mw-lb-uname {
+  font-size: 13px;
+  font-weight: 950;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-lb-meta {
+  font-size: 10px;
+  font-weight: 750;
+  color: #475569;
+}
+
+.mw-lb-score {
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 950;
+  color: #0369a1;
+  white-space: nowrap;
+}
+
+.mw-lb-loading {
+  padding: 24px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #475569;
+  text-align: center;
+}
+
+/* Account Modal */
+.mw-acct-card {
+  max-width: 375px;
+  text-align: left;
+}
+
+.mw-acct-status {
+  background: #eff6ff;
+  border: 1.5px solid #93c5fd;
+  border-radius: 11px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+  line-height: 1.35;
+}
+
+.mw-acct-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mw-field-lbl {
+  font-size: 11px;
+  font-weight: 900;
+  color: #334155;
+  margin-bottom: -4px;
+}
+
+.mw-text-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.mw-form-msg {
+  font-size: 11.5px;
+  font-weight: 850;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1.5px solid #f87171;
+}
+
+.mw-form-msg.mw-msg-ok {
+  background: #dcfce7;
+  color: #14532d;
+  border-color: #4ade80;
+}
+
+/* PvP Result & Campaign Rank Badge */
+.mw-clear-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fde047;
+  border: 1.5px solid #f59e0b;
+  font-size: 11px;
+  font-weight: 950;
+}
+
+.mw-elo-hero {
+  background: linear-gradient(180deg, #0b2944 0%, #071e34 100%);
+  border: 2.5px solid #38bdf8;
+  border-radius: 16px;
+  padding: 12px;
+  margin: 10px 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mw-elo-delta {
+  font-size: 28px;
+  font-weight: 950;
+  line-height: 1;
+  color: #4ade80;
+  animation: mwStatPop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.mw-elo-delta.mw-elo-neg {
+  color: #f87171;
+}
+
+.mw-elo-after {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+/* Live PvP Connection / Reconnect Banner */
+.mw-conn-banner {
+  position: absolute;
+  top: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 19;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fde047;
+  border: 2px solid #f59e0b;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -20,14 +20,21 @@ import {
   getTowerDeployCost,
   getUnitTier,
   getUnitUpgradeCost,
-} from './constants.js?v=9';
+} from './constants.js?v=10';
 import { MAPS } from './maps.js';
-import { GameSimulation } from './simulation.js?v=9';
-import { AIController } from './ai.js?v=9';
-import { SoundEngine } from './audio.js?v=9';
+import { GameSimulation } from './simulation.js?v=10';
+import { AIController, buildRankedAiProfile } from './ai.js?v=10';
+import { SoundEngine } from './audio.js?v=10';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=9';
+import { GameRenderer } from './renderer.js?v=10';
 import { InputController } from './input.js';
+import {
+  MazeOnlineClient,
+  RealtimeMatchChannel,
+  getRankTier,
+  pickRankedAiOpponent,
+  formatTimeShort,
+} from './online.js?v=10';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
 
@@ -224,6 +231,26 @@ class MazeWarsApp {
     this.infoClosedAt = 0;
     this.viewToggledAt = 0;
 
+    // Online Multiplayer, Matchmaking & Unified Ranking state
+    this.online = new MazeOnlineClient();
+    this.pvpChannel = null;
+    this.queuePollTimer = null;
+    this.queueStartedAt = 0;
+    this.queueActive = false;
+    this.friendWaitMatchId = null;
+    this.friendPollTimer = null;
+    this.friendRoomCode = '';
+    this.pvpSyncAccum = 0;
+    this.pvpResultReported = false;
+    this.pendingRankedAiOpp = null;
+    this.lbTab = 'overall';
+
+    this.sim.onLocalCommand = (cmd) => {
+      if (this.pvpChannel && this.sim.isHumanPvp()) {
+        this.pvpChannel.sendCommand(cmd);
+      }
+    };
+
     this._cacheDom();
     this.renderer = new GameRenderer(this.el.canvas, this.el.miniCanvas, this.assets);
     this.victoryFx = new VictoryFxController(this.el.victoryFxCanvas);
@@ -270,6 +297,13 @@ class MazeWarsApp {
     this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
+
+    this.online.onChange = () => this.renderProfileSummary();
+    this.renderProfileSummary();
+    this.online.init().then(() => {
+      this.renderProfileSummary();
+      this._checkInviteRoomParam();
+    });
 
     window.__SWISHFISH_MAZE_WARS__ = this;
 
@@ -354,9 +388,65 @@ class MazeWarsApp {
         prism: q('buildPrismBtn'),
       },
       titleOverlay: q('titleOverlay'),
+      titleTierBadge: q('titleTierBadge'),
+      titleUsername: q('titleUsername'),
+      titleRankSub: q('titleRankSub'),
+      titleMmrVal: q('titleMmrVal'),
+      titleStatsSummary: q('titleStatsSummary'),
+      titleUnlocksStrip: q('titleUnlocksStrip'),
+      openAccountBtn: q('openAccountBtn'),
       startCampaignBtn: q('startCampaignBtn'),
+      openMpBtn: q('openMpBtn'),
+      openLeaderboardBtn: q('openLeaderboardBtn'),
       openGuideFromTitleBtn: q('openGuideFromTitleBtn'),
       levelPickerGrid: q('levelPickerGrid'),
+      pvpConnBanner: q('pvpConnBanner'),
+      mpOverlay: q('mpOverlay'),
+      closeMpBtn: q('closeMpBtn'),
+      mpMyMmrPill: q('mpMyMmrPill'),
+      mpArsenalTags: q('mpArsenalTags'),
+      mpIdleView: q('mpIdleView'),
+      mpSearchView: q('mpSearchView'),
+      mpRoomWaitView: q('mpRoomWaitView'),
+      mpQueueLivePill: q('mpQueueLivePill'),
+      findRankedBtn: q('findRankedBtn'),
+      createFriendRoomBtn: q('createFriendRoomBtn'),
+      friendCodeInput: q('friendCodeInput'),
+      joinFriendRoomBtn: q('joinFriendRoomBtn'),
+      mpFriendMsg: q('mpFriendMsg'),
+      mpAiPreviewTag: q('mpAiPreviewTag'),
+      mpAiDesc: q('mpAiDesc'),
+      fightRankedAiBtn: q('fightRankedAiBtn'),
+      mpSearchStatus: q('mpSearchStatus'),
+      mpSearchMeta: q('mpSearchMeta'),
+      searchFightAiBtn: q('searchFightAiBtn'),
+      cancelSearchBtn: q('cancelSearchBtn'),
+      friendRoomCodeDisplay: q('friendRoomCodeDisplay'),
+      friendRoomWorldNote: q('friendRoomWorldNote'),
+      copyFriendInviteBtn: q('copyFriendInviteBtn'),
+      cancelFriendRoomBtn: q('cancelFriendRoomBtn'),
+      leaderboardOverlay: q('leaderboardOverlay'),
+      closeLeaderboardBtn: q('closeLeaderboardBtn'),
+      closeLeaderboardDoneBtn: q('closeLeaderboardDoneBtn'),
+      lbMyTier: q('lbMyTier'),
+      lbMyName: q('lbMyName'),
+      lbMyRank: q('lbMyRank'),
+      lbMyMmr: q('lbMyMmr'),
+      lbMyPvpRec: q('lbMyPvpRec'),
+      lbMyRankedRec: q('lbMyRankedRec'),
+      lbMyCampScore: q('lbMyCampScore'),
+      lbTabOverall: q('lbTabOverall'),
+      lbTabPvp: q('lbTabPvp'),
+      lbTabCampaign: q('lbTabCampaign'),
+      lbListBody: q('lbListBody'),
+      accountOverlay: q('accountOverlay'),
+      closeAccountBtn: q('closeAccountBtn'),
+      acctCurrentStatus: q('acctCurrentStatus'),
+      acctUsernameInput: q('acctUsernameInput'),
+      acctPinInput: q('acctPinInput'),
+      acctFormMsg: q('acctFormMsg'),
+      acctSubmitBtn: q('acctSubmitBtn'),
+      acctSwitchBtn: q('acctSwitchBtn'),
       infoOverlay: q('infoOverlay'),
       infoTitle: q('infoTitle'),
       infoGoldPill: q('infoGoldPill'),
@@ -368,6 +458,7 @@ class MazeWarsApp {
       closeInfoBtn: q('closeInfoBtn'),
       closeInfoDoneBtn: q('closeInfoDoneBtn'),
       pauseOverlay: q('pauseOverlay'),
+      pauseTitle: q('pauseTitle'),
       pauseMapSummary: q('pauseMapSummary'),
       resumeBtn: q('resumeBtn'),
       restartCampaignFromPauseBtn: q('restartCampaignFromPauseBtn'),
@@ -376,6 +467,7 @@ class MazeWarsApp {
       levelClearCard: q('levelClearCard'),
       victoryFxCanvas: q('victoryFxCanvas'),
       clearTitle: q('clearTitle'),
+      clearRankBadge: q('clearRankBadge'),
       clearLivesTile: q('clearLivesTile'),
       clearLivesVal: q('clearLivesVal'),
       clearGoldTile: q('clearGoldTile'),
@@ -388,11 +480,26 @@ class MazeWarsApp {
       nextLevelName: q('nextLevelName'),
       nextLevelTag: q('nextLevelTag'),
       nextLevelBtn: q('nextLevelBtn'),
+      pvpResultOverlay: q('pvpResultOverlay'),
+      pvpResultBadge: q('pvpResultBadge'),
+      pvpResultTitle: q('pvpResultTitle'),
+      pvpResultSub: q('pvpResultSub'),
+      pvpEloDelta: q('pvpEloDelta'),
+      pvpNewTierBadge: q('pvpNewTierBadge'),
+      pvpNewMmrVal: q('pvpNewMmrVal'),
+      pvpTimeVal: q('pvpTimeVal'),
+      pvpRecordVal: q('pvpRecordVal'),
+      pvpRankedRecVal: q('pvpRankedRecVal'),
+      pvpPlayAgainBtn: q('pvpPlayAgainBtn'),
+      pvpViewRankingsBtn: q('pvpViewRankingsBtn'),
+      pvpBackTitleBtn: q('pvpBackTitleBtn'),
       victoryOverlay: q('victoryOverlay'),
+      campaignWinRankBadge: q('campaignWinRankBadge'),
       winLivesVal: q('winLivesVal'),
       winKillsVal: q('winKillsVal'),
       winSentVal: q('winSentVal'),
       playAgainWinBtn: q('playAgainWinBtn'),
+      winViewRankingsBtn: q('winViewRankingsBtn'),
       defeatOverlay: q('defeatOverlay'),
       defeatSummary: q('defeatSummary'),
       defeatLevelVal: q('defeatLevelVal'),
@@ -522,7 +629,117 @@ class MazeWarsApp {
     });
     this.el.resumeBtn.addEventListener('click', () => this.togglePause(false));
     this.el.restartCampaignFromPauseBtn.addEventListener('click', () => this.startNewCampaign(0));
-    this.el.quitToTitleBtn.addEventListener('click', () => this.showTitle());
+    this.el.quitToTitleBtn.addEventListener('click', () => {
+      if (this.sim.isCompetitiveMode() && this.sim.phase === PHASE.PLAYING) {
+        this._forfeitActiveMatch();
+      } else {
+        this.showTitle();
+      }
+    });
+
+    // Helper for instant iOS standalone close buttons + backdrop close
+    const bindFastAction = (el, fn) => {
+      if (!el) return;
+      el.addEventListener(
+        'touchend',
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          fn();
+        },
+        { passive: false }
+      );
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      });
+    };
+
+    // Title Screen -> Account, Multiplayer Hub, Global Rankings
+    this.el.openAccountBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.openAccountModal();
+    });
+    this.el.openMpBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.openMultiplayerHub();
+    });
+    this.el.openLeaderboardBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.openLeaderboard('overall');
+    });
+
+    // Multiplayer Hub controls
+    bindFastAction(this.el.closeMpBtn, () => this.closeMultiplayerHub());
+    this.el.mpOverlay.addEventListener('click', (e) => {
+      if (e.target === this.el.mpOverlay) this.closeMultiplayerHub();
+    });
+    this.el.findRankedBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.startRankedQueue();
+    });
+    this.el.cancelSearchBtn.addEventListener('click', () => this.cancelRankedQueue());
+    this.el.searchFightAiBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.startRankedAiMatch();
+    });
+    this.el.fightRankedAiBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.startRankedAiMatch();
+    });
+    this.el.createFriendRoomBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.createFriendRoom();
+    });
+    this.el.joinFriendRoomBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.joinFriendRoom(this.el.friendCodeInput.value);
+    });
+    this.el.friendCodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.joinFriendRoom(this.el.friendCodeInput.value);
+      }
+    });
+    this.el.copyFriendInviteBtn.addEventListener('click', () => this.copyFriendInviteLink());
+    this.el.cancelFriendRoomBtn.addEventListener('click', () => this.cancelFriendRoom());
+
+    // Global Rankings Leaderboard controls
+    bindFastAction(this.el.closeLeaderboardBtn, () => this.closeLeaderboard());
+    bindFastAction(this.el.closeLeaderboardDoneBtn, () => this.closeLeaderboard());
+    this.el.leaderboardOverlay.addEventListener('click', (e) => {
+      if (e.target === this.el.leaderboardOverlay) this.closeLeaderboard();
+    });
+    this.el.lbTabOverall.addEventListener('click', () => this.loadLeaderboardTab('overall'));
+    this.el.lbTabPvp.addEventListener('click', () => this.loadLeaderboardTab('pvp'));
+    this.el.lbTabCampaign.addEventListener('click', () => this.loadLeaderboardTab('campaign'));
+
+    // Shared SwishFish Account modal controls
+    bindFastAction(this.el.closeAccountBtn, () => this.closeAccountModal());
+    this.el.accountOverlay.addEventListener('click', (e) => {
+      if (e.target === this.el.accountOverlay) this.closeAccountModal();
+    });
+    this.el.acctSubmitBtn.addEventListener('click', () => this.handleAccountSubmit());
+    this.el.acctPinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.handleAccountSubmit();
+      }
+    });
+    this.el.acctSwitchBtn.addEventListener('click', () => this.handleAccountSwitch());
+
+    // PvP / Ranked AI Result overlay controls
+    this.el.pvpPlayAgainBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.showTitle();
+      this.openMultiplayerHub();
+    });
+    this.el.pvpViewRankingsBtn.addEventListener('click', () => {
+      this.showTitle();
+      this.openLeaderboard('overall');
+    });
+    this.el.pvpBackTitleBtn.addEventListener('click', () => this.showTitle());
 
     this.el.nextLevelBtn.addEventListener('click', () => {
       if (this.el.nextLevelBtn.disabled) return;
@@ -542,6 +759,10 @@ class MazeWarsApp {
     });
 
     this.el.playAgainWinBtn.addEventListener('click', () => this.startNewCampaign(0));
+    this.el.winViewRankingsBtn.addEventListener('click', () => {
+      this.showTitle();
+      this.openLeaderboard('overall');
+    });
     this.el.retryCampaignBtn.addEventListener('click', () => this.startNewCampaign(0));
     this.el.backTitleDefeatBtn.addEventListener('click', () => this.showTitle());
   }
@@ -549,7 +770,7 @@ class MazeWarsApp {
   openInfoGuide(tab = 'towers') {
     if (performance.now() - this.infoClosedAt < 350) return;
     this.input.resetPointerState();
-    if (this.sim.phase === PHASE.PLAYING && !this.sim.paused) {
+    if (this.sim.phase === PHASE.PLAYING && !this.sim.paused && !this.sim.isHumanPvp()) {
       this.sim.paused = true;
       this.pausedByInfo = true;
     } else if (this.el.infoOverlay.classList.contains('mw-hidden')) {
@@ -900,6 +1121,7 @@ class MazeWarsApp {
   }
 
   startNewCampaign(startLevelIndex = 0) {
+    this._cleanupOnlineSession();
     this.victoryFx.clear();
     this.uiState.viewingEnemy = false;
     this.uiState.selectedBuildType = 'coral';
@@ -908,6 +1130,7 @@ class MazeWarsApp {
     this.uiState.hoverPreview = null;
     this.uiState.invalidFlash = null;
 
+    this.ai.setCustomAiConfig(null);
     this.sim.startCampaign(startLevelIndex);
     this.ai.reset(startLevelIndex);
     this._hideAllOverlays();
@@ -918,21 +1141,686 @@ class MazeWarsApp {
   }
 
   showTitle() {
+    this._cleanupOnlineSession();
     this.sim.phase = PHASE.TITLE;
     this.sim.paused = false;
+    this.uiState.viewingEnemy = false;
+    this.uiState.selectedTowerId = null;
     this._hideAllOverlays();
     this.el.titleOverlay.classList.remove('mw-hidden');
+    this.renderProfileSummary();
   }
 
   togglePause(forceState) {
     if (this.sim.phase !== PHASE.PLAYING) return;
     this.input.resetPointerState();
-    this.sim.paused = typeof forceState === 'boolean' ? forceState : !this.sim.paused;
-    if (this.sim.paused) {
-      this.el.pauseMapSummary.textContent = `Level ${this.sim.map.level}/${TOTAL_LEVELS} — ${this.sim.map.name}`;
+    const isLivePvp = this.sim.isHumanPvp();
+    const isComp = this.sim.isCompetitiveMode();
+    const currentlyOpen = !this.el.pauseOverlay.classList.contains('mw-hidden');
+    const shouldOpen = typeof forceState === 'boolean' ? forceState : !currentlyOpen;
+
+    if (!isLivePvp) {
+      this.sim.paused = shouldOpen;
+    }
+
+    if (shouldOpen) {
+      if (isComp) {
+        const oppName = this.sim.matchMeta?.opponentName || 'Opponent';
+        this.el.pauseTitle.textContent = isLivePvp ? '⚔️ Live PvP Match' : '🤖 Ranked AI Match';
+        this.el.pauseMapSummary.textContent = `vs ${oppName} • ${this.sim.map.name}`;
+        this.el.resumeBtn.textContent = isLivePvp ? '▶ Return to Match' : '▶ Resume';
+        this.el.restartCampaignFromPauseBtn.classList.add('mw-hidden');
+        this.el.quitToTitleBtn.textContent = '🏳️ Forfeit Match';
+      } else {
+        this.el.pauseTitle.textContent = '⏸ Game Paused';
+        this.el.pauseMapSummary.textContent = `Level ${this.sim.map.level}/${TOTAL_LEVELS} — ${this.sim.map.name}`;
+        this.el.resumeBtn.textContent = '▶ Resume';
+        this.el.restartCampaignFromPauseBtn.classList.remove('mw-hidden');
+        this.el.quitToTitleBtn.textContent = '🏠 Title Screen';
+      }
       this.el.pauseOverlay.classList.remove('mw-hidden');
     } else {
       this.el.pauseOverlay.classList.add('mw-hidden');
+    }
+  }
+
+  // ==================== ONLINE PROFILE, ACCOUNT, LEADERBOARD & MULTIPLAYER ====================
+
+  renderProfileSummary() {
+    const p = this.online.profile;
+    const mmr = this.online.getOverallMmr();
+    const tier = getRankTier(mmr);
+    const uname = this.online.getDisplayName();
+    const unlocks = this.online.getUnlockedAssets();
+
+    if (this.el.titleTierBadge) {
+      this.el.titleTierBadge.textContent = `${tier.emoji} ${tier.name}`;
+      this.el.titleTierBadge.style.background = tier.bg;
+      this.el.titleTierBadge.style.color = tier.color;
+    }
+    if (this.el.titleUsername) {
+      this.el.titleUsername.textContent = uname;
+    }
+    if (this.el.titleMmrVal) {
+      this.el.titleMmrVal.textContent = `${mmr}`;
+    }
+    if (this.el.titleRankSub) {
+      if (!p) {
+        this.el.titleRankSub.textContent = 'Syncing SwishFish profile...';
+      } else {
+        const rankStr = this.online.rank ? `Global #${this.online.rank}` : 'Unranked';
+        const pinTag = this.online.hasPin ? ' • ✓ PIN Synced' : ' • Guest';
+        this.el.titleRankSub.textContent = `${rankStr}${pinTag}`;
+      }
+    }
+    if (this.el.titleStatsSummary) {
+      const w = p?.pvp_wins || 0;
+      const l = p?.pvp_losses || 0;
+      const rw = p?.pvp_ranked_wins || 0;
+      const rl = p?.pvp_ranked_losses || 0;
+      const lv = p?.highest_level_cleared || 0;
+      this.el.titleStatsSummary.textContent = `PvP ${w}-${l} • vs Ranked ${rw}-${rl} • Campaign ${lv}/10`;
+    }
+    if (this.el.openAccountBtn) {
+      this.el.openAccountBtn.textContent = this.online.hasPin ? `👤 ${uname}` : '👤 Set Name / PIN';
+    }
+    if (this.el.titleUnlocksStrip) {
+      const chips = [];
+      if (unlocks.prism) chips.push('<span class="mw-unlock-chip">💎 Pearl Prism Unlocked</span>');
+      if (unlocks.drake) chips.push('<span class="mw-unlock-chip mw-unlock-chip-drake">🐉 Magma Drake Unlocked</span>');
+      if (chips.length > 0) {
+        this.el.titleUnlocksStrip.innerHTML = chips.join('');
+        this.el.titleUnlocksStrip.classList.remove('mw-hidden');
+      } else {
+        this.el.titleUnlocksStrip.classList.add('mw-hidden');
+      }
+    }
+
+    // Update Multiplayer Hub header pills too
+    if (this.el.mpMyMmrPill) {
+      this.el.mpMyMmrPill.textContent = `${tier.emoji} ${mmr} MMR`;
+    }
+    if (this.el.mpArsenalTags) {
+      const tags = [];
+      if (unlocks.prism) tags.push('💎 Prism');
+      if (unlocks.drake) tags.push('🐉 Drake');
+      this.el.mpArsenalTags.textContent =
+        tags.length > 0 ? `All Base + ${tags.join(' + ')}` : 'Base Units (Unlock Prism & Drake in Campaign!)';
+    }
+    if (this.el.mpQueueLivePill) {
+      const q = this.online.queueCount || 0;
+      this.el.mpQueueLivePill.textContent = q > 0 ? `● ${q} Searching` : '● Live';
+    }
+  }
+
+  _checkInviteRoomParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (room.length === 4) {
+        // Clear query param cleanly without reloading so refresh doesn't re-trigger
+        const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+        window.history.replaceState({}, '', cleanUrl);
+        this.openMultiplayerHub();
+        this.el.friendCodeInput.value = room;
+        this.joinFriendRoom(room);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  openAccountModal() {
+    this.el.acctFormMsg.classList.add('mw-hidden');
+    this.el.acctFormMsg.classList.remove('mw-msg-ok');
+    this.el.acctPinInput.value = '';
+    if (this.online.hasPin) {
+      const name = this.online.getDisplayName();
+      this.el.acctUsernameInput.value = name;
+      this.el.acctCurrentStatus.textContent = `✓ Signed in as ${name} — synced with SwishFish: The Plane Game & Global Rankings!`;
+      this.el.acctSubmitBtn.textContent = '✓ Switch / Sign Into Account';
+      this.el.acctSwitchBtn.classList.remove('mw-hidden');
+    } else {
+      this.el.acctUsernameInput.value = this.online.profile?.username?.startsWith('Fish') ? '' : this.online.getDisplayName();
+      this.el.acctCurrentStatus.textContent =
+        'Enter your existing SwishFish Username + 4-digit PIN (from Plane Game) or create a brand new one right here!';
+      this.el.acctSubmitBtn.textContent = '✓ Claim Username / Sign In';
+      this.el.acctSwitchBtn.classList.add('mw-hidden');
+    }
+    this.el.accountOverlay.classList.remove('mw-hidden');
+  }
+
+  closeAccountModal() {
+    this.el.accountOverlay.classList.add('mw-hidden');
+  }
+
+  async handleAccountSubmit() {
+    const uname = this.el.acctUsernameInput.value.trim();
+    const pin = this.el.acctPinInput.value.trim();
+    this.el.acctSubmitBtn.disabled = true;
+    this.el.acctSubmitBtn.textContent = 'Syncing...';
+    this.el.acctFormMsg.classList.add('mw-hidden');
+    this.el.acctFormMsg.classList.remove('mw-msg-ok');
+
+    const res = await this.online.claimOrLoginWithPin(uname, pin);
+    this.el.acctSubmitBtn.disabled = false;
+
+    if (!res.ok) {
+      this.el.acctFormMsg.textContent = res.error || 'Could not sign in.';
+      this.el.acctFormMsg.classList.remove('mw-hidden');
+      this.el.acctSubmitBtn.textContent = '✓ Claim Username / Sign In';
+      return;
+    }
+
+    this.el.acctFormMsg.textContent =
+      res.mode === 'login'
+        ? `✓ Welcome back, ${res.username}! Account & rank synced.`
+        : `✓ Claimed ${res.username}! Shared with Plane Game & Rankings.`;
+    this.el.acctFormMsg.classList.add('mw-msg-ok');
+    this.el.acctFormMsg.classList.remove('mw-hidden');
+    this.renderProfileSummary();
+    setTimeout(() => this.closeAccountModal(), 1000);
+  }
+
+  async handleAccountSwitch() {
+    this.el.acctSwitchBtn.disabled = true;
+    await this.online.switchAccount();
+    this.el.acctSwitchBtn.disabled = false;
+    this.openAccountModal();
+  }
+
+  openLeaderboard(tab = 'overall') {
+    this.el.leaderboardOverlay.classList.remove('mw-hidden');
+    this.loadLeaderboardTab(tab);
+  }
+
+  closeLeaderboard() {
+    this.el.leaderboardOverlay.classList.add('mw-hidden');
+  }
+
+  async loadLeaderboardTab(tab = 'overall') {
+    this.lbTab = tab;
+    this.el.lbTabOverall.classList.toggle('mw-tab-active', tab === 'overall');
+    this.el.lbTabPvp.classList.toggle('mw-tab-active', tab === 'pvp');
+    this.el.lbTabCampaign.classList.toggle('mw-tab-active', tab === 'campaign');
+    this.el.lbListBody.innerHTML = '<div class="mw-lb-loading">Loading live rankings...</div>';
+
+    const data = await this.online.getLeaderboard(tab);
+    if (!data?.ok) {
+      this.el.lbListBody.innerHTML = `<div class="mw-lb-loading">${data?.error || 'Could not load rankings.'}</div>`;
+      return;
+    }
+
+    const me = data.me || this.online.profile;
+    const myMmr = Number(me?.overall_mmr) || 1000;
+    const myTier = getRankTier(myMmr);
+    this.el.lbMyTier.textContent = `${myTier.emoji} ${myTier.name}`;
+    this.el.lbMyTier.style.background = myTier.bg;
+    this.el.lbMyTier.style.color = myTier.color;
+    this.el.lbMyName.textContent = me?.username || this.online.getDisplayName();
+    this.el.lbMyRank.textContent = data.my_rank ? `#${data.my_rank}` : '#--';
+    this.el.lbMyMmr.textContent = `${myMmr}`;
+    this.el.lbMyPvpRec.textContent = `${me?.pvp_wins || 0}-${me?.pvp_losses || 0}`;
+    this.el.lbMyRankedRec.textContent = `${me?.pvp_ranked_wins || 0}-${me?.pvp_ranked_losses || 0}`;
+    this.el.lbMyCampScore.textContent = `${me?.campaign_score || 0}/600`;
+
+    const entries = data.entries || [];
+    if (entries.length === 0) {
+      this.el.lbListBody.innerHTML = '<div class="mw-lb-loading">No ranked players yet — play a match to claim #1!</div>';
+      return;
+    }
+
+    const esc = (s) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const rowsHtml = entries
+      .map((row) => {
+        const tier = getRankTier(row.overall_mmr);
+        const posText = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
+        const primaryMetric =
+          tab === 'pvp'
+            ? `${row.pvp_elo} Elo`
+            : tab === 'campaign'
+            ? `${row.campaign_score} pts`
+            : `${row.overall_mmr} MMR`;
+        const metaText =
+          tab === 'campaign'
+            ? `Lv ${row.highest_level_cleared}/10 • ${row.overall_mmr} MMR`
+            : `PvP ${row.pvp_wins}-${row.pvp_losses} • vs Ranked ${row.pvp_ranked_wins}W • Lv ${row.highest_level_cleared}/10`;
+        return `
+          <div class="mw-lb-row ${row.is_me ? 'mw-lb-me' : ''}">
+            <div class="mw-lb-pos ${row.rank <= 3 ? 'mw-lb-top3' : ''}">${posText}</div>
+            <div class="mw-lb-info">
+              <div class="mw-lb-uname">${tier.emoji} ${esc(row.username)}${row.is_me ? ' (You)' : ''}</div>
+              <div class="mw-lb-meta">${metaText}</div>
+            </div>
+            <div class="mw-lb-score">${primaryMetric}</div>
+          </div>
+        `;
+      })
+      .join('');
+    this.el.lbListBody.innerHTML = rowsHtml;
+  }
+
+  _setMpView(view) {
+    this.el.mpIdleView.classList.toggle('mw-hidden', view !== 'idle');
+    this.el.mpSearchView.classList.toggle('mw-hidden', view !== 'search');
+    this.el.mpRoomWaitView.classList.toggle('mw-hidden', view !== 'room');
+  }
+
+  openMultiplayerHub() {
+    this._stopLobbyTimers();
+    this.el.mpFriendMsg.classList.add('mw-hidden');
+    this._setMpView('idle');
+
+    // Refresh matched Ranked AI preview for player's current MMR
+    const opp = pickRankedAiOpponent(this.online.getOverallMmr());
+    this.pendingRankedAiOpp = opp;
+    this.el.mpAiPreviewTag.textContent = `${opp.tier.emoji} ${opp.mmr} MMR`;
+    this.el.mpAiDesc.textContent = `Challenger ready: ${opp.name} (${opp.tier.name} ${opp.mmr} MMR) on a random world — updates your Ranked Rating!`;
+
+    this.renderProfileSummary();
+    this.el.mpOverlay.classList.remove('mw-hidden');
+    // Refresh live queue count in background
+    this.online.syncProfile();
+  }
+
+  closeMultiplayerHub() {
+    if (this.queueActive) {
+      this.cancelRankedQueue();
+    }
+    if (this.friendWaitMatchId) {
+      this.cancelFriendRoom();
+    }
+    this._stopLobbyTimers();
+    this.el.mpOverlay.classList.add('mw-hidden');
+  }
+
+  _stopLobbyTimers() {
+    if (this.queuePollTimer) {
+      clearInterval(this.queuePollTimer);
+      this.queuePollTimer = null;
+    }
+    if (this.friendPollTimer) {
+      clearInterval(this.friendPollTimer);
+      this.friendPollTimer = null;
+    }
+  }
+
+  async startRankedQueue() {
+    this._stopLobbyTimers();
+    this.queueActive = true;
+    this.queueStartedAt = Date.now();
+    this._setMpView('search');
+    this.el.mpSearchStatus.textContent = 'Matching within ±150 MMR (0s)';
+    this.el.mpSearchMeta.textContent = 'Connecting to matchmaking...';
+
+    const pollOnce = async () => {
+      if (!this.queueActive) return;
+      const res = await this.online.queuePoll();
+      if (!this.queueActive) return;
+      if (!res?.ok) {
+        this.el.mpSearchStatus.textContent = res?.error || 'Retrying matchmaking...';
+        return;
+      }
+      if (res.status === 'matched' && res.match) {
+        this.queueActive = false;
+        this._stopLobbyTimers();
+        this.startHumanPvpMatch(res.match, res.my_slot);
+        return;
+      }
+      const sec = Math.max(0, Math.round((Date.now() - this.queueStartedAt) / 1000));
+      const rangeStr = res.search_range >= 5000 ? 'Any MMR' : `±${res.search_range || 150} MMR`;
+      const qCount = Math.max(1, Number(res.queue_count) || 1);
+      this.el.mpSearchStatus.textContent = `Matching within ${rangeStr} (${sec}s)`;
+      this.el.mpSearchMeta.textContent = `${qCount} ${qCount === 1 ? 'player' : 'players'} searching • Random World`;
+    };
+
+    await pollOnce();
+    if (this.queueActive) {
+      this.queuePollTimer = setInterval(pollOnce, 1600);
+    }
+  }
+
+  async cancelRankedQueue() {
+    this.queueActive = false;
+    this._stopLobbyTimers();
+    this._setMpView('idle');
+    await this.online.queueLeave();
+  }
+
+  async createFriendRoom() {
+    this._stopLobbyTimers();
+    this.el.mpFriendMsg.classList.add('mw-hidden');
+    this.el.createFriendRoomBtn.disabled = true;
+    this.el.createFriendRoomBtn.textContent = 'Creating...';
+
+    const res = await this.online.createFriendRoom();
+    this.el.createFriendRoomBtn.disabled = false;
+    this.el.createFriendRoomBtn.textContent = '+ Create Room';
+
+    if (!res?.ok || !res.match) {
+      this.el.mpFriendMsg.textContent = res?.error || 'Could not create room.';
+      this.el.mpFriendMsg.classList.remove('mw-hidden');
+      return;
+    }
+
+    this.friendWaitMatchId = res.match.id;
+    this.friendRoomCode = res.room_code;
+    const world = MAPS[res.match.map_index] || MAPS[0];
+    this.el.friendRoomCodeDisplay.textContent = res.room_code;
+    this.el.friendRoomWorldNote.textContent = `World: ${world.name} • Waiting for friend to join...`;
+    this.el.copyFriendInviteBtn.textContent = '📋 Copy Invite Link';
+    this._setMpView('room');
+
+    this.friendPollTimer = setInterval(async () => {
+      if (!this.friendWaitMatchId) return;
+      const poll = await this.online.pollFriendRoom(this.friendWaitMatchId, false);
+      if (!poll?.ok) return;
+      if (poll.status === 'active' && poll.match) {
+        const match = poll.match;
+        this.friendWaitMatchId = null;
+        this._stopLobbyTimers();
+        this.startHumanPvpMatch(match, 1);
+      } else if (poll.status === 'cancelled') {
+        this.friendWaitMatchId = null;
+        this._stopLobbyTimers();
+        this._setMpView('idle');
+      }
+    }, 1500);
+  }
+
+  async joinFriendRoom(rawCode) {
+    const code = String(rawCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    this.el.mpFriendMsg.classList.add('mw-hidden');
+    if (code.length !== 4) {
+      this.el.mpFriendMsg.textContent = 'Enter a 4-character room code.';
+      this.el.mpFriendMsg.classList.remove('mw-hidden');
+      return;
+    }
+
+    this.el.joinFriendRoomBtn.disabled = true;
+    this.el.joinFriendRoomBtn.textContent = '...';
+    const res = await this.online.joinFriendRoom(code);
+    this.el.joinFriendRoomBtn.disabled = false;
+    this.el.joinFriendRoomBtn.textContent = 'Join';
+
+    if (!res?.ok || !res.match) {
+      this.el.mpFriendMsg.textContent = res?.error || 'Room not found.';
+      this.el.mpFriendMsg.classList.remove('mw-hidden');
+      return;
+    }
+
+    this.startHumanPvpMatch(res.match, res.my_slot || 2);
+  }
+
+  async cancelFriendRoom() {
+    const mid = this.friendWaitMatchId;
+    this.friendWaitMatchId = null;
+    this.friendRoomCode = '';
+    this._stopLobbyTimers();
+    this._setMpView('idle');
+    if (mid) {
+      await this.online.pollFriendRoom(mid, true);
+    }
+  }
+
+  async copyFriendInviteLink() {
+    if (!this.friendRoomCode) return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${this.friendRoomCode}`;
+    const text = `Battle me in SwishFish Maze Wars! Room Code: ${this.friendRoomCode} — ${url}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'SwishFish Maze Wars', text, url });
+        this.el.copyFriendInviteBtn.textContent = '✓ Invite Shared!';
+        return;
+      }
+    } catch {
+      // fall through to clipboard
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.el.copyFriendInviteBtn.textContent = '✓ Invite Link Copied!';
+    } catch {
+      this.el.copyFriendInviteBtn.textContent = `Code: ${this.friendRoomCode}`;
+    }
+    setTimeout(() => {
+      if (this.el.copyFriendInviteBtn) this.el.copyFriendInviteBtn.textContent = '📋 Copy Invite Link';
+    }, 2000);
+  }
+
+  startRankedAiMatch() {
+    if (this.queueActive) {
+      this.queueActive = false;
+      this.online.queueLeave();
+    }
+    if (this.friendWaitMatchId) {
+      this.online.pollFriendRoom(this.friendWaitMatchId, true);
+      this.friendWaitMatchId = null;
+    }
+    this._cleanupOnlineSession();
+    this.victoryFx.clear();
+
+    const opp = this.pendingRankedAiOpp || pickRankedAiOpponent(this.online.getOverallMmr());
+    this.pendingRankedAiOpp = null;
+    const mapIndex = Math.floor(Math.random() * TOTAL_LEVELS);
+    const seed = Math.floor(Math.random() * 900000) + 10000;
+    const aiProfile = buildRankedAiProfile(opp.mmr);
+    const myUnlocks = this.online.getUnlockedAssets();
+
+    this.uiState.viewingEnemy = false;
+    this.uiState.selectedBuildType = 'coral';
+    this.uiState.selectedTowerId = null;
+    this.uiState.hoverTile = null;
+    this.uiState.hoverPreview = null;
+    this.uiState.invalidFlash = null;
+    this.pvpResultReported = false;
+
+    this.ai.setCustomAiConfig(aiProfile);
+    this.sim.startCompetitiveMatch({
+      mode: 'ranked_ai',
+      mapIndex,
+      seed,
+      myUnlocks,
+      oppUnlocks: opp.unlocks,
+      aiEcoMult: { goldMult: aiProfile.goldMult, incomeMult: aiProfile.incomeMult },
+      matchMeta: {
+        opponentName: opp.name,
+        opponentMmr: opp.mmr,
+        opponentTier: opp.tier,
+        isHumanPvp: false,
+      },
+    });
+    this.ai.reset(mapIndex);
+    this._hideAllOverlays();
+    this.syncUnlockVisibility();
+    this.syncSelectionUI();
+    this.syncHud(true);
+    this.showToast(`🤖 Ranked vs ${opp.name} (${opp.mmr} MMR) • ${this.sim.map.name}`, 'info', 3000);
+  }
+
+  startHumanPvpMatch(match, mySlot) {
+    this._cleanupOnlineSession();
+    this.victoryFx.clear();
+
+    const isP1 = mySlot === 1;
+    const oppName = isP1 ? match.p2_name || 'Challenger' : match.p1_name || 'Challenger';
+    const oppMmr = Number(isP1 ? match.p2_mmr : match.p1_mmr) || 1000;
+    const myUnlocks = this.online.getUnlockedAssets();
+    const oppUnlocks = (isP1 ? match.p2_unlocks : match.p1_unlocks) || { prism: false, drake: false };
+    const mode = match.mode === 'friend' ? 'pvp_friend' : 'pvp_ranked';
+
+    this.uiState.viewingEnemy = false;
+    this.uiState.selectedBuildType = 'coral';
+    this.uiState.selectedTowerId = null;
+    this.uiState.hoverTile = null;
+    this.uiState.hoverPreview = null;
+    this.uiState.invalidFlash = null;
+    this.pvpSyncAccum = 0;
+    this.pvpResultReported = false;
+
+    this.ai.setCustomAiConfig(null);
+    this.sim.startCompetitiveMatch({
+      mode,
+      mapIndex: match.map_index,
+      seed: match.seed,
+      myUnlocks,
+      oppUnlocks,
+      matchMeta: {
+        matchId: match.id,
+        mySlot,
+        roomCode: match.room_code || null,
+        opponentName: oppName,
+        opponentMmr: oppMmr,
+        opponentTier: getRankTier(oppMmr),
+        isHumanPvp: true,
+      },
+    });
+
+    this.pvpChannel = new RealtimeMatchChannel(match.id, mySlot, {
+      onCommand: (cmd) => {
+        if (this.sim.phase !== PHASE.PLAYING || !this.sim.isHumanPvp()) return;
+        this.sim.dispatchCommand(1, cmd);
+        this.hudDirty = true;
+      },
+      onSync: (snap) => {
+        this.sim.applyRemoteBoardSync(snap);
+        this.hudDirty = true;
+      },
+      onDefeated: () => {
+        if (this.sim.phase === PHASE.PLAYING && this.sim.isHumanPvp()) {
+          this.sim.forceMatchOutcome(true, 'Opponent base breached!');
+        }
+      },
+      onForfeit: () => {
+        if (this.sim.phase === PHASE.PLAYING && this.sim.isHumanPvp()) {
+          this.sim.forceMatchOutcome(true, `${oppName} forfeited!`);
+        }
+      },
+      onStatusChange: (st) => {
+        if (!this.el.pvpConnBanner) return;
+        if (st === 'reconnecting' && this.sim.phase === PHASE.PLAYING) {
+          this.el.pvpConnBanner.textContent = '📡 Reconnecting live match...';
+          this.el.pvpConnBanner.classList.remove('mw-hidden');
+        } else if (st === 'connected') {
+          this.el.pvpConnBanner.classList.add('mw-hidden');
+        }
+      },
+    });
+    this.pvpChannel.connect();
+
+    this._hideAllOverlays();
+    this.syncUnlockVisibility();
+    this.syncSelectionUI();
+    this.syncHud(true);
+    const modeTag = mode === 'pvp_friend' ? '🔗 Friend Match' : '⚔️ Ranked PvP';
+    this.showToast(`${modeTag} vs ${oppName} (${oppMmr} MMR) • ${this.sim.map.name}`, 'info', 3200);
+  }
+
+  _forfeitActiveMatch() {
+    this.el.pauseOverlay.classList.add('mw-hidden');
+    this.sim.paused = false;
+    if (this.pvpChannel && this.sim.isHumanPvp()) {
+      this.pvpChannel.sendForfeit(this.sim.elapsed);
+    }
+    this.sim.forceMatchOutcome(false, 'Forfeited match');
+    this._processEvents();
+  }
+
+  _cleanupOnlineSession() {
+    this._stopLobbyTimers();
+    if (this.queueActive) {
+      this.queueActive = false;
+      this.online.queueLeave();
+    }
+    if (this.pvpChannel) {
+      this.pvpChannel.close();
+      this.pvpChannel = null;
+    }
+    if (this.el.pvpConnBanner) {
+      this.el.pvpConnBanner.classList.add('mw-hidden');
+    }
+  }
+
+  async _handleCompetitiveEnd(didWin, ev = {}) {
+    if (this.pvpResultReported) return;
+    this.pvpResultReported = true;
+    this.input.resetPointerState();
+
+    const meta = this.sim.matchMeta || {};
+    const mode = this.sim.matchMode;
+    const duration = Math.max(1, Math.round(this.sim.elapsed));
+    const oppName = meta.opponentName || 'Opponent';
+    const oppMmr = meta.opponentMmr || 1000;
+
+    if (this.pvpChannel && this.sim.isHumanPvp() && !didWin && ev.reason !== 'Forfeited match') {
+      this.pvpChannel.sendDefeated(duration);
+    }
+
+    // Populate immediate UI while RPC computes authoritative Elo delta
+    const modeLabel = mode === 'pvp_friend' ? 'FRIEND MATCH' : mode === 'ranked_ai' ? 'RANKED AI' : 'RANKED PVP';
+    this.el.pvpResultBadge.textContent = didWin ? `🏆 ${modeLabel} VICTORY!` : `💀 ${modeLabel} DEFEAT`;
+    this.el.pvpResultBadge.className = `mw-badge-pill ${didWin ? 'mw-badge-win' : 'mw-badge-lose'}`;
+    this.el.pvpResultTitle.textContent = didWin ? `${oppName} Defeated!` : 'Your Base Fell!';
+    this.el.pvpResultSub.textContent = `${ev.reason ? ev.reason + ' • ' : ''}vs ${oppName} (${oppMmr} MMR) • ${this.sim.map.name}`;
+    this.el.pvpEloDelta.textContent = 'Calculating...';
+    this.el.pvpEloDelta.classList.remove('mw-elo-neg');
+    this.el.pvpTimeVal.textContent = formatTimeShort(duration);
+
+    const curProf = this.online.profile;
+    const curMmr = this.online.getOverallMmr();
+    const curTier = getRankTier(curMmr);
+    this.el.pvpNewTierBadge.textContent = `${curTier.emoji} ${curTier.name}`;
+    this.el.pvpNewMmrVal.textContent = `${curMmr} MMR`;
+    this.el.pvpRecordVal.textContent = `${curProf?.pvp_wins || 0}-${curProf?.pvp_losses || 0}`;
+    this.el.pvpRankedRecVal.textContent = `${curProf?.pvp_ranked_wins || 0}-${curProf?.pvp_ranked_losses || 0}`;
+
+    this._hideAllOverlays();
+    this.el.pvpResultOverlay.classList.remove('mw-hidden');
+
+    let res = null;
+    if (meta.isHumanPvp && meta.matchId) {
+      const mySlot = meta.mySlot || 1;
+      const winnerSlot = didWin ? mySlot : 3 - mySlot;
+      res = await this.online.reportMatchResult(meta.matchId, winnerSlot, duration);
+    } else if (mode === 'ranked_ai') {
+      res = await this.online.recordRankedAiResult(didWin, oppMmr, this.sim.levelIndex, duration);
+    }
+
+    // Close WebSocket shortly after notifying peer
+    setTimeout(() => {
+      if (this.pvpChannel && this.sim.phase !== PHASE.PLAYING) {
+        this.pvpChannel.close();
+        this.pvpChannel = null;
+      }
+    }, 600);
+
+    if (res?.ok) {
+      const delta = Number(res.my_elo_delta) || 0;
+      const prof = res.profile || this.online.profile;
+      const newMmr = Number(prof?.overall_mmr) || this.online.getOverallMmr();
+      const newTier = getRankTier(newMmr);
+      this.el.pvpEloDelta.textContent = `${delta >= 0 ? '+' : ''}${delta} MMR`;
+      this.el.pvpEloDelta.classList.toggle('mw-elo-neg', delta < 0);
+      this.el.pvpNewTierBadge.textContent = `${newTier.emoji} ${newTier.name}`;
+      this.el.pvpNewTierBadge.style.background = newTier.bg;
+      this.el.pvpNewTierBadge.style.color = newTier.color;
+      this.el.pvpNewMmrVal.textContent = `${newMmr} MMR`;
+      if (mode === 'ranked_ai') {
+        this.el.pvpRecordVal.textContent = `${prof?.ai_ranked_wins || 0}-${prof?.ai_ranked_losses || 0} AI`;
+      } else {
+        this.el.pvpRecordVal.textContent = `${prof?.pvp_wins || 0}-${prof?.pvp_losses || 0}`;
+      }
+      this.el.pvpRankedRecVal.textContent = `${prof?.pvp_ranked_wins || 0}-${prof?.pvp_ranked_losses || 0}`;
+      this.renderProfileSummary();
+    } else {
+      this.el.pvpEloDelta.textContent = didWin ? 'Victory!' : 'Defeat';
     }
   }
 
@@ -1012,9 +1900,13 @@ class MazeWarsApp {
 
   _hideAllOverlays() {
     this.el.titleOverlay.classList.add('mw-hidden');
+    this.el.mpOverlay.classList.add('mw-hidden');
+    this.el.leaderboardOverlay.classList.add('mw-hidden');
+    this.el.accountOverlay.classList.add('mw-hidden');
     this.el.infoOverlay.classList.add('mw-hidden');
     this.el.pauseOverlay.classList.add('mw-hidden');
     this.el.levelClearOverlay.classList.add('mw-hidden');
+    this.el.pvpResultOverlay.classList.add('mw-hidden');
     this.el.victoryOverlay.classList.add('mw-hidden');
     this.el.defeatOverlay.classList.add('mw-hidden');
   }
@@ -1025,8 +1917,16 @@ class MazeWarsApp {
     }
 
     const enemy = this.uiState.viewingEnemy;
+    const oppLabel = this.sim.isCompetitiveMode()
+      ? `${this.sim.matchMeta?.opponentName || 'Opponent'} (${this.sim.matchMeta?.opponentMmr || 1000})`
+      : 'AI BASE';
     this.el.viewToggleBtn.classList.toggle('mw-viewing-enemy', enemy);
-    this.el.viewToggleText.textContent = enemy ? '🏠 Return to My Base' : '👁️ View Enemy Base';
+    this.el.viewToggleText.textContent = enemy
+      ? '🏠 Return to My Base'
+      : this.sim.isCompetitiveMode()
+      ? `👁️ Watch ${this.sim.matchMeta?.opponentName || 'Opponent'}`
+      : '👁️ View Enemy Base';
+    this.el.enemyBannerBtn.textContent = `👁️ WATCHING ${oppLabel.toUpperCase()} • Tap to Return to My Base`;
     this.el.enemyBannerBtn.classList.toggle('mw-hidden', !enemy);
 
     const tower = !enemy && this.uiState.selectedTowerId ? this.sim.getTowerById(0, this.uiState.selectedTowerId) : null;
@@ -1081,7 +1981,17 @@ class MazeWarsApp {
 
     this.el.humanLivesVal.textContent = `${human.lives}`;
     this.el.aiLivesVal.textContent = `${ai.lives}`;
-    this.el.levelPill.textContent = `Lv ${this.sim.map.level}/${TOTAL_LEVELS}`;
+    if (this.sim.isCompetitiveMode()) {
+      const badge =
+        this.sim.matchMode === 'pvp_friend'
+          ? '🔗 Friend'
+          : this.sim.matchMode === 'ranked_ai'
+          ? '🤖 Ranked'
+          : '⚔️ PvP';
+      this.el.levelPill.textContent = badge;
+    } else {
+      this.el.levelPill.textContent = `Lv ${this.sim.map.level}/${TOTAL_LEVELS}`;
+    }
 
     this.el.goldVal.textContent = `${Math.floor(human.gold)}`;
     this.el.incomeVal.textContent = `+${human.income}`;
@@ -1171,7 +2081,8 @@ class MazeWarsApp {
           if (ev.playerId === 0) this.sound.playTechUpgrade();
           else {
             const def = ATTACKERS[ev.unitType];
-            this.showToast(`⚠️ AI upgraded ${def ? def.shortName : 'Unit'} to Lv.${ev.level}!`, 'error');
+            const oppTag = this.sim.isCompetitiveMode() ? this.sim.matchMeta?.opponentName || 'Opponent' : 'AI';
+            this.showToast(`⚠️ ${oppTag} upgraded ${def ? def.shortName : 'Unit'} to Lv.${ev.level}!`, 'error');
           }
           this.hudDirty = true;
           break;
@@ -1186,7 +2097,8 @@ class MazeWarsApp {
         case 'boss_sent':
           this.sound.playBossSpawn();
           if (ev.senderId === 0) {
-            this.showToast(`👑 King Titan Boss sent at AI! (-3 ❤️)`, 'info');
+            const oppTag = this.sim.isCompetitiveMode() ? this.sim.matchMeta?.opponentName || 'Opponent' : 'AI';
+            this.showToast(`👑 King Titan Boss sent at ${oppTag}! (-3 ❤️)`, 'info');
           } else {
             this.showToast(`⚠️ INCOMING KING TITAN BOSS! (-3 ❤️)`, 'error');
           }
@@ -1232,6 +2144,14 @@ class MazeWarsApp {
           this.sound.playDefeat();
           this._showDefeatOverlay();
           break;
+        case 'match_victory':
+          this.sound.playVictory();
+          this._handleCompetitiveEnd(true, ev);
+          break;
+        case 'match_defeat':
+          this.sound.playDefeat();
+          this._handleCompetitiveEnd(false, ev);
+          break;
       }
     }
   }
@@ -1241,6 +2161,7 @@ class MazeWarsApp {
     const human = this.sim.boards[0];
     const nextMap = MAPS[this.sim.levelIndex + 1];
     const startGoldNext = START_GOLD + this.sim.campaignPerks.bonusStartGold;
+    const clearSec = Math.max(1, Math.round(this.sim.elapsed));
 
     this.el.clearTitle.textContent = `${this.sim.map.name} Cleared!`;
     this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
@@ -1248,6 +2169,28 @@ class MazeWarsApp {
     this.el.clearKillsVal.textContent = `${human.kills}`;
     this.el.clearLivesTile.classList.remove('mw-stat-boosted');
     this.el.clearGoldTile.classList.remove('mw-stat-boosted');
+
+    if (this.el.clearRankBadge) {
+      this.el.clearRankBadge.textContent = `⚡ Cleared in ${formatTimeShort(clearSec)} • Syncing Rank...`;
+      this.el.clearRankBadge.classList.remove('mw-hidden');
+    }
+    this.online
+      .recordCampaignClear(this.sim.map.level, clearSec, human.lives, {
+        prism: this.sim.campaignPerks.unlockedTowers.prism,
+        drake: this.sim.campaignPerks.unlockedAttackers.drake,
+      })
+      .then((res) => {
+        if (!this.el.clearRankBadge) return;
+        if (res?.ok) {
+          const parts = [`⚡ ${formatTimeShort(clearSec)}`];
+          if (res.is_new_pb) parts.push('NEW SPEED PB!');
+          if (res.mmr_delta > 0) parts.push(`+${res.mmr_delta} MMR`);
+          else if (res.profile) parts.push(`${res.profile.overall_mmr} MMR`);
+          this.el.clearRankBadge.textContent = parts.join(' • ');
+        } else {
+          this.el.clearRankBadge.textContent = `⚡ Cleared in ${formatTimeShort(clearSec)}`;
+        }
+      });
 
     if (nextMap) {
       this.el.nextLevelKicker.textContent = `UP NEXT • LEVEL ${nextMap.level} / ${TOTAL_LEVELS}`;
@@ -1310,6 +2253,14 @@ class MazeWarsApp {
 
     this.sound.playLootClaim();
 
+    // Permanently save Pearl Prism / Magma Drake unlocks so they carry into Online PvP!
+    if (choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker') {
+      this.online.savePermanentUnlocks({
+        prism: this.sim.campaignPerks.unlockedTowers.prism,
+        drake: this.sim.campaignPerks.unlockedAttackers.drake,
+      });
+    }
+
     // Animate picked card + stamp CLAIMED! ribbon + dim other two cards
     const allCards = this.el.lootCardsGrid.querySelectorAll('.mw-loot-card');
     allCards.forEach((el) => {
@@ -1341,8 +2292,10 @@ class MazeWarsApp {
     }
 
     // Show celebratory confirmation strip & enable Continue button!
+    const pvpBonus =
+      choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker' ? ' (Also unlocked in Online PvP!)' : '';
     this.el.lootHeading.innerHTML = '<span>✨</span> Loot Claimed!';
-    this.el.lootClaimedBanner.textContent = `🎉 ${choice.title} — ${choice.desc}`;
+    this.el.lootClaimedBanner.textContent = `🎉 ${choice.title} — ${choice.desc}${pvpBonus}`;
     this.el.lootClaimedBanner.classList.remove('mw-hidden');
 
     const nextMap = MAPS[this.sim.levelIndex + 1];
@@ -1355,9 +2308,26 @@ class MazeWarsApp {
   }
 
   _showVictoryOverlay() {
+    const clearSec = Math.max(1, Math.round(this.sim.elapsed));
     this.el.winLivesVal.textContent = `❤️ ${this.sim.boards[0].lives}`;
     this.el.winKillsVal.textContent = `${this.sim.totalKills}`;
     this.el.winSentVal.textContent = `${this.sim.totalSent}`;
+    if (this.el.campaignWinRankBadge) {
+      this.el.campaignWinRankBadge.textContent = `⚡ Level 10 Cleared in ${formatTimeShort(clearSec)} • Syncing Rank...`;
+      this.el.campaignWinRankBadge.classList.remove('mw-hidden');
+    }
+    this.online
+      .recordCampaignClear(this.sim.map.level, clearSec, this.sim.boards[0].lives, {
+        prism: this.sim.campaignPerks.unlockedTowers.prism,
+        drake: this.sim.campaignPerks.unlockedAttackers.drake,
+      })
+      .then((res) => {
+        if (!this.el.campaignWinRankBadge) return;
+        if (res?.ok && res.profile) {
+          this.el.campaignWinRankBadge.textContent = `⚡ ${formatTimeShort(clearSec)} • Campaign ${res.profile.campaign_score}/600 • ${res.profile.overall_mmr} MMR`;
+        }
+      });
+
     this._hideAllOverlays();
     this.el.victoryOverlay.classList.remove('mw-hidden');
   }
@@ -1386,6 +2356,26 @@ class MazeWarsApp {
         this.sim.step(FIXED_DT);
         this.accumulator -= FIXED_DT;
       }
+
+      // Live Human PvP: 2.0s board heartbeat + opponent disconnect watchdog
+      if (this.sim.isHumanPvp() && this.pvpChannel) {
+        this.pvpSyncAccum += rawDt;
+        if (this.pvpSyncAccum >= 2.0) {
+          this.pvpSyncAccum = 0;
+          this.pvpChannel.sendSync(this.sim.getLocalBoardSyncSnapshot());
+        }
+        const silentMs = this.pvpChannel.msSinceLastRemote();
+        if (silentMs > 22000 && this.sim.elapsed > 10) {
+          this.sim.forceMatchOutcome(true, 'Opponent disconnected');
+        } else if (silentMs > 9000 && this.sim.elapsed > 6 && this.el.pvpConnBanner) {
+          const secsLeft = Math.max(1, Math.ceil((22000 - silentMs) / 1000));
+          this.el.pvpConnBanner.textContent = `📡 Waiting for opponent... (${secsLeft}s)`;
+          this.el.pvpConnBanner.classList.remove('mw-hidden');
+        } else if (silentMs <= 9000 && this.pvpChannel.joined && this.el.pvpConnBanner) {
+          this.el.pvpConnBanner.classList.add('mw-hidden');
+        }
+      }
+
       this._processEvents();
       this.syncHud(false);
     }

@@ -15,6 +15,24 @@ import {
 } from './constants.js';
 import { idxOf } from './pathfinding.js';
 
+export function buildRankedAiProfile(aiMmr = 1000) {
+  // Normalize 0.0 (Bronze ~900) .. 1.0 (Legend ~1950+)
+  const t = Math.max(0, Math.min(1, ((Number(aiMmr) || 1000) - 900) / 1050));
+  return {
+    goldMult: 0.96 + t * 0.24,
+    incomeMult: 0.96 + t * 0.22,
+    thinkInterval: 1.05 - t * 0.68,
+    maxTowers: Math.round(9 + t * 11),
+    maxTowerLevel: t < 0.22 ? 2 : 3,
+    maxUnitLevel: Math.min(5, Math.round(2 + t * 3)),
+    upgradeBias: 0.28 + t * 0.34,
+    ecoFocus: 0.42 + t * 0.2,
+    aggression: 0.45 + t * 0.48,
+    wavePushThreshold: Math.round(135 + t * 110),
+    allowBoss: t >= 0.15,
+  };
+}
+
 export class AIController {
   constructor(playerId = 1) {
     this.playerId = playerId;
@@ -25,6 +43,12 @@ export class AIController {
     this.upgradeCooldown = 0;
     this.pushQueue = [];
     this.blueprintCursor = 0;
+    this.lastLevelIndex = -1;
+    this.customAiCfg = null;
+  }
+
+  setCustomAiConfig(cfg = null) {
+    this.customAiCfg = cfg;
     this.lastLevelIndex = -1;
   }
 
@@ -39,8 +63,12 @@ export class AIController {
     this.blueprintCursor = 0;
   }
 
+  _getAiCfg(sim) {
+    return this.customAiCfg ? { ...sim.map.ai, ...this.customAiCfg } : sim.map.ai;
+  }
+
   update(sim, dt) {
-    if (sim.phase !== PHASE.PLAYING || sim.paused) return;
+    if (sim.phase !== PHASE.PLAYING || sim.paused || sim.isHumanPvp()) return;
     if (sim.levelIndex !== this.lastLevelIndex) {
       this.reset(sim.levelIndex);
     }
@@ -52,7 +80,7 @@ export class AIController {
     this.thinkTimer -= dt;
     if (this.thinkTimer > 0) return;
 
-    const aiCfg = sim.map.ai;
+    const aiCfg = this._getAiCfg(sim);
     const board = sim.boards[this.playerId];
 
     if (this.pushQueue.length > 0) {
@@ -189,9 +217,15 @@ export class AIController {
   }
 
   _tryUpgradeUnitType(sim, board, maxUnitLevel) {
-    const order = sim.elapsed > 50 ? ['boss', 'rider', 'brute', 'fry'] : sim.elapsed > 26 ? ['rider', 'brute', 'fry'] : ['fry', 'brute'];
+    const aiCfg = this._getAiCfg(sim);
+    const hasDrake = Boolean(sim.opponentUnlocks?.drake);
+    const order = sim.elapsed > 50
+      ? (hasDrake ? ['boss', 'drake', 'rider', 'brute', 'fry'] : ['boss', 'rider', 'brute', 'fry'])
+      : sim.elapsed > 26
+      ? (hasDrake ? ['drake', 'rider', 'brute', 'fry'] : ['rider', 'brute', 'fry'])
+      : ['fry', 'brute'];
     for (const unitType of order) {
-      if (unitType === 'boss' && sim.map.ai.allowBoss === false) continue;
+      if (unitType === 'boss' && aiCfg.allowBoss === false) continue;
       const curLv = board.unitLevels[unitType] || 1;
       if (curLv >= maxUnitLevel) continue;
       const cost = getUnitUpgradeCost(unitType, curLv);
@@ -204,8 +238,10 @@ export class AIController {
   }
 
   _tryUpgradeBlueprint(sim, board) {
-    const maxBp = sim.map.ai.maxTowerLevel || 2;
-    for (const towerType of ['coral', 'storm', 'rex']) {
+    const aiCfg = this._getAiCfg(sim);
+    const maxBp = aiCfg.maxTowerLevel || 2;
+    const types = sim.opponentUnlocks?.prism ? ['prism', 'coral', 'storm', 'rex'] : ['coral', 'storm', 'rex'];
+    for (const towerType of types) {
       const cur = board.towerBlueprints[towerType] || 1;
       if (cur >= maxBp) continue;
       const cost = getTowerBlueprintUpgradeCost(towerType, cur);
@@ -222,10 +258,15 @@ export class AIController {
     const queue = [];
     const level = sim.levelIndex + 1;
     const allowBoss = aiCfg.allowBoss !== false;
+    const hasDrake = Boolean(sim.opponentUnlocks?.drake);
 
     if (allowBoss && budget >= ATTACKERS.boss.cost && (level >= 4 || sim.elapsed > 45)) {
       queue.push('boss');
       budget -= ATTACKERS.boss.cost;
+    }
+    if (hasDrake && budget >= ATTACKERS.drake.cost && sim.elapsed > 28) {
+      queue.push('drake');
+      budget -= ATTACKERS.drake.cost;
     }
     if (budget >= ATTACKERS.rider.cost && (level >= 2 || board.income >= 42)) {
       queue.push('rider');
@@ -249,9 +290,16 @@ export class AIController {
     const level = sim.levelIndex + 1;
     const r = sim.rng();
     const allowBoss = aiCfg.allowBoss !== false;
+    const hasDrake = Boolean(sim.opponentUnlocks?.drake);
 
     if (allowBoss && board.gold >= ATTACKERS.boss.cost && (sim.elapsed > 40 || level >= 4) && r < 0.35 + aiCfg.aggression * 0.25) {
       if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'boss' }).ok) {
+        this.timeSinceLastSend = 0;
+        return true;
+      }
+    }
+    if (hasDrake && board.gold >= ATTACKERS.drake.cost && sim.elapsed > 24 && r < 0.34 + aiCfg.aggression * 0.22) {
+      if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'drake' }).ok) {
         this.timeSinceLastSend = 0;
         return true;
       }
@@ -279,13 +327,14 @@ export class AIController {
 
   _tryUpgradeBestTower(sim, board) {
     if (board.towers.length === 0) return false;
-    const maxTowerLevel = sim.map.ai.maxTowerLevel || (sim.levelIndex === 0 ? 1 : sim.levelIndex <= 2 ? 2 : 3);
+    const aiCfg = this._getAiCfg(sim);
+    const maxTowerLevel = aiCfg.maxTowerLevel || (sim.levelIndex === 0 ? 1 : sim.levelIndex <= 2 ? 2 : 3);
     const candidates = board.towers
       .map((t) => {
         if (t.level >= maxTowerLevel) return null;
         const cost = getTowerUpgradeCost(t.type, t.level);
         if (cost === null || board.gold < cost) return null;
-        const typeWeight = t.type === 'rex' ? 30 : t.type === 'storm' ? 24 : 10;
+        const typeWeight = t.type === 'rex' ? 30 : t.type === 'prism' ? 28 : t.type === 'storm' ? 24 : 10;
         const score = typeWeight + (t.empowered ? 20 : 0) + t.totalDamage * 0.05 + (t.level === 1 ? 12 : 0);
         return { tower: t, cost, score };
       })
@@ -301,6 +350,7 @@ export class AIController {
 
   _tryBuildNextTower(sim, board, prioritizePower) {
     const bp = sim.map.ai.blueprint || [];
+    const hasPrism = Boolean(sim.opponentUnlocks?.prism);
 
     for (let i = 0; i < bp.length; i++) {
       const idx = (this.blueprintCursor + i) % bp.length;
@@ -308,6 +358,9 @@ export class AIController {
       if (board.occupancy[idxOf(slot.col, slot.row)]) continue;
 
       let chosenType = slot.type;
+      if (hasPrism && chosenType === 'storm' && board.towers.filter((t) => t.type === 'prism').length < 2 && sim.rng() < 0.45) {
+        chosenType = 'prism';
+      }
       const costNeeded = getTowerDeployCost(chosenType, board.towerBlueprints[chosenType] || 1);
       if (board.gold < costNeeded) {
         const coralCost = getTowerDeployCost('coral', board.towerBlueprints.coral || 1);
@@ -334,17 +387,27 @@ export class AIController {
     }
 
     const rexCost = getTowerDeployCost('rex', board.towerBlueprints.rex || 1);
+    const prismCost = getTowerDeployCost('prism', board.towerBlueprints.prism || 1);
     const stormCost = getTowerDeployCost('storm', board.towerBlueprints.storm || 1);
     const coralCost = getTowerDeployCost('coral', board.towerBlueprints.coral || 1);
 
     const desiredType =
       prioritizePower && board.gold >= rexCost
         ? 'rex'
+        : hasPrism && board.gold >= prismCost && board.towers.filter((t) => t.type === 'prism').length < 2
+        ? 'prism'
         : board.gold >= stormCost && board.towers.filter((t) => t.type === 'storm').length < 3
         ? 'storm'
         : 'coral';
 
-    const needed = desiredType === 'rex' ? rexCost : desiredType === 'storm' ? stormCost : coralCost;
+    const needed =
+      desiredType === 'rex'
+        ? rexCost
+        : desiredType === 'prism'
+        ? prismCost
+        : desiredType === 'storm'
+        ? stormCost
+        : coralCost;
     if (board.gold < needed) return false;
 
     const currentLen = board.pathLength;
