@@ -66,13 +66,21 @@ body {
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), 0 0 0 2px rgba(255, 253, 240, 0.16);
 }
 
-@media (max-width: 520px), (max-height: 520px) and (pointer: coarse), (display-mode: standalone), (display-mode: fullscreen) {
+@media (max-width: 520px), (max-height: 520px) and (pointer: coarse) {
   html,
   body {
-    position: fixed;
-    inset: 0;
     width: 100%;
     height: 100%;
+    background: #2c654d;
+  }
+
+  html.mw-on-splash,
+  html.mw-on-splash body {
+    background: #38bdf8;
+  }
+
+  html.mw-on-game,
+  html.mw-on-game body {
     background: #061e32;
   }
 
@@ -80,12 +88,13 @@ body {
     width: 100%;
     height: 100%;
     padding: 0;
-    background: #061e32;
+    background: transparent;
   }
 
   .mw-stage {
-    width: 100%;
-    height: 100%;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
     max-width: none;
     max-height: none;
     border-radius: 0;
@@ -97,6 +106,8 @@ body {
   display: none;
 }
 
+/* Verified iOS 26/27 WebKit fix (same as SwishFish: The Plane Game): paints zero visible pixels
+   while disabling WebKit's progressive top blur and tinting the status bar cleanly. */
 @supports (-webkit-touch-callout: none) {
   .mw-ios-status-strip {
     display: block;
@@ -125,14 +136,61 @@ body {
   }
 }
 
-html.mw-standalone,
-html.mw-standalone body {
-  position: fixed;
-  inset: 0;
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html {
+    width: 100%;
+    height: 100vh;
+    height: min(100vh, calc(100% + env(safe-area-inset-top, 0px)));
+    min-height: 100%;
+    overflow: hidden;
+    background: #2c654d;
+  }
+
+  body {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+    background: #2c654d;
+  }
+
+  html.mw-on-splash,
+  html.mw-on-splash body {
+    background: #38bdf8;
+  }
+
+  html.mw-on-game,
+  html.mw-on-game body {
+    background: #061e32;
+  }
+
+  .mw-shell,
+  .mw-stage {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+html.mw-standalone {
   width: 100%;
   height: 100vh;
   height: min(100vh, calc(100% + env(safe-area-inset-top, 0px)));
   min-height: 100%;
+  overflow: hidden;
+  background: #2c654d;
+}
+
+html.mw-standalone body {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
   background: #2c654d;
 }
 
@@ -2786,18 +2844,30 @@ html.mw-standalone .mw-title-shell {
   pointer-events: auto;
 }
 
-.mw-title-map-window {
-  flex: 1 1 auto;
-  min-height: 68px;
+.mw-title-spacer-top {
+  flex: 0.75 1 24px;
+  min-height: 20px;
   pointer-events: none !important;
 }
 
-.mw-title-bottom-dock {
+.mw-title-center-menu {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 9px;
+}
+
+.mw-title-spacer-mid {
+  flex: 1.25 1 28px;
+  min-height: 22px;
+  pointer-events: none !important;
+}
+
+.mw-title-rank-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .mw-version-tag {
@@ -3123,7 +3193,7 @@ html.mw-standalone .mw-title-shell {
 /* Sleek Compact Title Profile Card (Full stats live in the MMR popup!) */
 .mw-rank-compact {
   border-radius: 15px;
-  padding: 7px 10px;
+  padding: 8px 11px;
 }
 
 .mw-rank-compact .mw-rs-top {
@@ -3157,6 +3227,15 @@ html.mw-standalone .mw-title-shell {
   min-width: 58px;
   padding: 4px 8px;
   border-radius: 11px;
+  margin-right: 2px;
+}
+
+.mw-rank-compact .mw-rs-mmr-q {
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  font-size: 9.5px;
 }
 
 .mw-rank-compact .mw-rs-mmr-val {

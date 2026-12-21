@@ -16,8 +16,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
-  <link rel="manifest" href="manifest.json?v=5" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="manifest" href="manifest.json?v=6" />
+  <link rel="stylesheet" href="styles.css?v=23" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -280,40 +280,11 @@
             <div class="mw-hero-tag">⚔️ Build • Maze • Tap the Map!</div>
           </div>
 
-          <!-- Open Transparent Interactive Window showcasing live background gameplay -->
-          <div class="mw-title-map-window" aria-hidden="true"></div>
+          <!-- Upper Interactive Map Window -->
+          <div class="mw-title-spacer-top" aria-hidden="true"></div>
 
-          <!-- Lower Menu Stack -->
-          <div class="mw-title-bottom-dock">
-            <!-- Compact League & Ranking Pill (Tap to view full Stats & MMR) -->
-            <div class="mw-rank-showcase mw-rank-compact" id="titleProfileCard">
-              <div class="mw-rs-shine" aria-hidden="true"></div>
-              <div class="mw-rs-top">
-                <div class="mw-rs-crest" id="titleTierCrest">
-                  <span class="mw-rs-crest-ico" id="titleTierIco">🐚</span>
-                  <span class="mw-rs-crest-lbl" id="titleTierName">BRONZE</span>
-                </div>
-
-                <div class="mw-rs-identity">
-                  <div class="mw-rs-name-row">
-                    <strong class="mw-rs-name" id="titleUsername">SwishPlayer</strong>
-                    <span class="mw-rs-verified mw-hidden" id="titleVerifiedDot" title="SwishFish PIN Synced">✓</span>
-                  </div>
-                  <div class="mw-rs-rank-row">
-                    <span class="mw-rs-global-pill" id="titleRankSub">🏆 Global #--</span>
-                    <button class="mw-rs-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
-                  </div>
-                </div>
-
-                <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="View your stats and learn how MMR works">
-                  <span class="mw-rs-mmr-q" aria-hidden="true">?</span>
-                  <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
-                  <span class="mw-rs-mmr-lbl">MMR</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Primary Arcade CTAs -->
+          <!-- Centered Primary Menu Options -->
+          <div class="mw-title-center-menu">
             <div class="mw-title-btns">
               <button class="mw-primary-btn mw-hero-play-btn" id="startCampaignBtn" type="button">
                 <span class="mw-cta-main">▶ Play Campaign</span>
@@ -345,8 +316,41 @@
               </div>
             </div>
           </div>
+
+          <!-- Lower Interactive Map Window -->
+          <div class="mw-title-spacer-mid" aria-hidden="true"></div>
+
+          <!-- Compact Ranking Bar Anchored at Bottom (Tap to view full Stats & MMR) -->
+          <div class="mw-title-rank-footer">
+            <div class="mw-rank-showcase mw-rank-compact" id="titleProfileCard">
+              <div class="mw-rs-shine" aria-hidden="true"></div>
+              <div class="mw-rs-top">
+                <div class="mw-rs-crest" id="titleTierCrest">
+                  <span class="mw-rs-crest-ico" id="titleTierIco">🐚</span>
+                  <span class="mw-rs-crest-lbl" id="titleTierName">BRONZE</span>
+                </div>
+
+                <div class="mw-rs-identity">
+                  <div class="mw-rs-name-row">
+                    <strong class="mw-rs-name" id="titleUsername">SwishPlayer</strong>
+                    <span class="mw-rs-verified mw-hidden" id="titleVerifiedDot" title="SwishFish PIN Synced">✓</span>
+                  </div>
+                  <div class="mw-rs-rank-row">
+                    <span class="mw-rs-global-pill" id="titleRankSub">🏆 Global #--</span>
+                    <button class="mw-rs-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
+                  </div>
+                </div>
+
+                <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="View your stats and learn how MMR works">
+                  <span class="mw-rs-mmr-q" aria-hidden="true">?</span>
+                  <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
+                  <span class="mw-rs-mmr-lbl">MMR</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v22</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v23</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -1000,6 +1004,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=22"></script>
+  <script type="module" src="src/main.js?v=23"></script>
 </body>
 </html>
