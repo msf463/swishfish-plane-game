@@ -14,7 +14,7 @@ import {
   POWER_TILE_RNG_MULT,
   getTowerLevelStats,
   getTowerDeployCost,
-} from './constants.js?v=24';
+} from './constants.js?v=27';
 
 // Safari < 15.4 roundRect polyfill
 (function ensureRoundRect() {
@@ -762,8 +762,372 @@ export class GameRenderer {
   }
 
   /**
+   * Generates a crisp HiDPI cartoon badge data-URL for any Power-Up
+   * ('freeze', 'turbo_clock', 'double_spawn', 'nuke', 'overclock', 'flawless')
+   * used across HUD buttons, Pause Satchel, Rules guide, and Multiplayer Loadout!
+   */
+  renderPowerIconDataUrl(powerId) {
+    if (typeof document === 'undefined') return '';
+    if (!this._powerIconCache) this._powerIconCache = {};
+    if (this._powerIconCache[powerId]) return this._powerIconCache[powerId];
+
+    const size = 96;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    this.renderLootArt(c, { type: 'power', id: powerId });
+    const ctx = c.getContext('2d');
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(2, 2, size - 4, size - 4, 16);
+    ctx.stroke();
+
+    const url = c.toDataURL('image/png');
+    this._powerIconCache[powerId] = url;
+    return url;
+  }
+
+  _drawPowerUpEmblem(ctx, powerId, cx, cy, w) {
+    const s = w * 0.34;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    if (powerId === 'freeze') {
+      // Crystalline cartoon Glacier Snowflake + icy frost shield
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6 bold dark-outlined snowflake arms
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass === 0 ? '#0c4a6e' : '#f0f9ff';
+        ctx.lineWidth = pass === 0 ? s * 0.34 : s * 0.17;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 - Math.PI / 6;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(ca * s * 1.02, sa * s * 1.02);
+          ctx.stroke();
+          // Chevron twigs
+          const bx = ca * s * 0.62;
+          const by = sa * s * 0.62;
+          for (const side of [-1, 1]) {
+            const ta = a + side * 0.68;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(ta) * s * 0.34, by + Math.sin(ta) * s * 0.34);
+            ctx.stroke();
+          }
+        }
+      }
+      // Sparkling center ice gem
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        const px = Math.cos(a) * s * 0.36;
+        const py = Math.sin(a) * s * 0.36;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-s * 0.08, -s * 0.08, s * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (powerId === 'turbo_clock') {
+      // Gleaming Golden Turbo Stopwatch with speed streaks & coin emblem
+      // Speed streaks behind clock
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.2;
+      for (const [yy, len] of [[-0.42, 0.92], [0.05, 1.08], [0.46, 0.85]]) {
+        ctx.beginPath();
+        ctx.moveTo(-s * 1.18, yy * s);
+        ctx.lineTo(-s * (1.18 - len * 0.52), yy * s);
+        ctx.stroke();
+      }
+      // Top stopwatch crown & button
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.24, -s * 1.12, s * 0.48, s * 0.28, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Side tilt button
+      ctx.save();
+      ctx.rotate(0.65);
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.14, -s * 1.04, s * 0.28, s * 0.22, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      // Outer golden bezel
+      const cg = ctx.createRadialGradient(-s * 0.2, -s * 0.2, 2, 0, s * 0.08, s * 0.95);
+      cg.addColorStop(0, '#fef08a');
+      cg.addColorStop(0.65, '#facc15');
+      cg.addColorStop(1, '#b45309');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, s * 0.08, s * 0.88, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Crisp cream clock face
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.arc(0, s * 0.08, s * 0.66, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Turbo green-gold 20% speed wedge
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.36)';
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.08);
+      ctx.arc(0, s * 0.08, s * 0.62, -Math.PI / 2, 0.25);
+      ctx.closePath();
+      ctx.fill();
+      // Clock hands + lightning gold center
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.08);
+      ctx.lineTo(0, -s * 0.36);
+      ctx.moveTo(0, s * 0.08);
+      ctx.lineTo(s * 0.38, s * 0.08);
+      ctx.stroke();
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.arc(0, s * 0.08, s * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      // Bright yellow lightning bolt accent on corner
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s * 0.72, -s * 0.54);
+      ctx.lineTo(s * 0.44, -s * 0.06);
+      ctx.lineTo(s * 0.66, -s * 0.06);
+      ctx.lineTo(s * 0.46, s * 0.36);
+      ctx.lineTo(s * 0.96, -s * 0.2);
+      ctx.lineTo(s * 0.72, -s * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (powerId === 'double_spawn') {
+      // Bold Twin Magenta Battle Horn + "2×" badge!
+      ctx.save();
+      ctx.translate(-s * 0.06, -s * 0.04);
+      ctx.rotate(-0.24);
+      const hg = ctx.createLinearGradient(-s * 0.9, 0, s * 0.9, 0);
+      hg.addColorStop(0, '#f472b6');
+      hg.addColorStop(0.55, '#db2777');
+      hg.addColorStop(1, '#9d174d');
+      ctx.fillStyle = hg;
+      ctx.strokeStyle = '#500724';
+      ctx.lineWidth = 2.8;
+      // Horn body flaring left -> right
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.85, -s * 0.14);
+      ctx.quadraticCurveTo(0, -s * 0.18, s * 0.68, -s * 0.68);
+      ctx.lineTo(s * 0.68, s * 0.68);
+      ctx.quadraticCurveTo(0, s * 0.18, -s * 0.85, s * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Gold bell rim & mouthpiece
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(s * 0.68, 0, s * 0.2, s * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.98, -s * 0.22, s * 0.22, s * 0.44, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Gold sound waves shooting out
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3;
+      for (const r of [0.36, 0.56]) {
+        ctx.beginPath();
+        ctx.arc(s * 0.74, 0, s * r, -0.65, 0.65);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Crisp floating "2×" pill at bottom-right
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#500724';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(s * 0.04, s * 0.26, s * 0.98, s * 0.64, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#831843';
+      ctx.font = `900 ${Math.round(s * 0.56)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('2×', s * 0.53, s * 0.60);
+    } else if (powerId === 'nuke') {
+      // Cartoon Abyssal Nuke / Solar Shockwave Bomb!
+      // Glowing outer radiation blast ring
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, s * 0.05, s * 1.02, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Fuse spark at top-right
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(s * 0.26, -s * 0.72);
+      ctx.quadraticCurveTo(s * 0.56, -s * 1.08, s * 0.78, -s * 0.88);
+      ctx.stroke();
+      // Star spark
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const rad = k % 2 === 0 ? s * 0.34 : s * 0.14;
+        const a = (k * Math.PI) / 4;
+        const px = s * 0.78 + Math.cos(a) * rad;
+        const py = -s * 0.86 + Math.sin(a) * rad;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Chunky red/obsidian nuke orb
+      const ng = ctx.createRadialGradient(-s * 0.24, -s * 0.18, 2, 0, s * 0.1, s * 0.92);
+      ng.addColorStop(0, '#fb7185');
+      ng.addColorStop(0.5, '#dc2626');
+      ng.addColorStop(1, '#450a0a');
+      ctx.fillStyle = ng;
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, s * 0.12, s * 0.84, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Classic 3-blade yellow atomic trefoil emblem!
+      ctx.save();
+      ctx.translate(0, s * 0.12);
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 3; k++) {
+        const startA = (k * Math.PI * 2) / 3 - Math.PI / 2 - 0.42;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, s * 0.56, startA, startA + 0.84);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (powerId === 'overclock') {
+      // Purple/Gold Electric Overclock Shield + Upward Level-Up Chevrons!
+      // Glowing electric ring
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 1.06, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Double upward upgrade chevrons behind lightning bolt
+      for (const yy of [0.36, -0.06]) {
+        ctx.strokeStyle = '#3b0764';
+        ctx.lineWidth = s * 0.34;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.72, yy * s + s * 0.24);
+        ctx.lineTo(0, yy * s - s * 0.32);
+        ctx.lineTo(s * 0.72, yy * s + s * 0.24);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#c4b5fd';
+        ctx.lineWidth = s * 0.16;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.72, yy * s + s * 0.24);
+        ctx.lineTo(0, yy * s - s * 0.32);
+        ctx.lineTo(s * 0.72, yy * s + s * 0.24);
+        ctx.stroke();
+      }
+
+      // Bold golden lightning bolt blazing down the center
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#3b0764';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(s * 0.22, -s * 1.02);
+      ctx.lineTo(-s * 0.44, s * 0.06);
+      ctx.lineTo(s * 0.04, s * 0.06);
+      ctx.lineTo(-s * 0.22, s * 1.02);
+      ctx.lineTo(s * 0.48, -s * 0.12);
+      ctx.lineTo(s * 0.02, -s * 0.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // "+1" corner star pill
+      ctx.fillStyle = '#a855f7';
+      ctx.strokeStyle = '#2e1065';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(s * 0.22, s * 0.32, s * 0.82, s * 0.58, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.round(s * 0.48)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('+1', s * 0.63, s * 0.63);
+    } else if (powerId === 'flawless') {
+      // Golden Flawless Shield (+50g no lives lost bonus!)
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.96);
+      ctx.lineTo(s * 0.84, -s * 0.62);
+      ctx.lineTo(s * 0.72, s * 0.3);
+      ctx.quadraticCurveTo(0, s * 1.02, 0, s * 1.02);
+      ctx.quadraticCurveTo(0, s * 1.02, -s * 0.72, s * 0.3);
+      ctx.lineTo(-s * 0.84, -s * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#16a34a';
+      ctx.font = `900 ${Math.round(s * 0.62)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✓', 0, s * 0.06);
+    }
+    ctx.restore();
+  }
+
+  /**
    * Renders custom hand-inked cartoon artwork onto the Post-Round Victory Loot Cards!
-   * Supports: 'lives' (Ruby Heart Potion), 'gold' (Overflowing Treasure Chest), 'tower', and 'attacker'.
+   * Supports: 'lives' (Ruby Heart Potion), 'gold' (Overflowing Treasure Chest), 'tower', 'attacker', and 'power'.
    */
   renderLootArt(canvas, art) {
     if (!canvas || !art) return;
@@ -782,6 +1146,26 @@ export class GameRenderer {
     } else if (art.type === 'gold') {
       bg.addColorStop(0, '#fef9c3');
       bg.addColorStop(1, '#f59e0b');
+    } else if (art.type === 'power') {
+      if (art.id === 'freeze') {
+        bg.addColorStop(0, '#e0f2fe');
+        bg.addColorStop(1, '#0284c7');
+      } else if (art.id === 'turbo_clock') {
+        bg.addColorStop(0, '#fef9c3');
+        bg.addColorStop(1, '#f59e0b');
+      } else if (art.id === 'double_spawn') {
+        bg.addColorStop(0, '#fdf2f8');
+        bg.addColorStop(1, '#ec4899');
+      } else if (art.id === 'nuke') {
+        bg.addColorStop(0, '#fee2e2');
+        bg.addColorStop(1, '#dc2626');
+      } else if (art.id === 'overclock') {
+        bg.addColorStop(0, '#f3e8ff');
+        bg.addColorStop(1, '#7c3aed');
+      } else {
+        bg.addColorStop(0, '#ecfdf5');
+        bg.addColorStop(1, '#10b981');
+      }
     } else if (art.type === 'tower' && art.id === 'prism') {
       bg.addColorStop(0, '#f0fdfa');
       bg.addColorStop(1, '#2dd4bf');
@@ -879,7 +1263,7 @@ export class GameRenderer {
       drawHeart(s * 0.84, -s * 0.44, s * 0.19, '#fb7185', '#4c0519');
       ctx.restore();
     } else if (art.type === 'gold') {
-      // DELUXE OVERFLOWING GOLDEN WAR CHEST (+100 COINS!)
+      // DELUXE OVERFLOWING GOLDEN WAR CHEST (+200 COINS!)
       ctx.save();
       ctx.translate(cx, cy + 8);
       const s = w * 0.34;
@@ -963,6 +1347,8 @@ export class GameRenderer {
       drawStar(s * 0.78, -s * 0.62, s * 0.22);
       drawStar(0, -s * 0.96, s * 0.18);
       ctx.restore();
+    } else if (art.type === 'power') {
+      this._drawPowerUpEmblem(ctx, art.id, cx, cy, w);
     } else if (art.type === 'tower') {
       this._drawTowerSprite(ctx, art.id, art.level || 2, cx, cy + 2, w * 0.76, -0.35, 0, 1.1);
     } else if (art.type === 'attacker') {
@@ -1142,7 +1528,36 @@ export class GameRenderer {
       this._drawPopup(ctx, board.popups[i], ox, oy, ts);
     }
 
-    // 13. Leak red border pulse
+    // 13. Glacier Freeze frost frame + Nuke / Overclock / Leak screen pulses
+    if (board.freezeTimer > 0) {
+      const fa = Math.min(1, board.freezeTimer * 1.4);
+      const fg = ctx.createRadialGradient(
+        ox + boardW / 2,
+        oy + boardH / 2,
+        Math.min(boardW, boardH) * 0.34,
+        ox + boardW / 2,
+        oy + boardH / 2,
+        Math.max(boardW, boardH) * 0.72
+      );
+      fg.addColorStop(0, 'rgba(186, 230, 253, 0)');
+      fg.addColorStop(1, `rgba(56, 189, 248, ${0.34 * fa})`);
+      ctx.fillStyle = fg;
+      ctx.fillRect(ox, oy, boardW, boardH);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${0.88 * fa})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(ox + 3, oy + 3, boardW - 6, boardH - 6);
+    }
+    if (board.nukeFlashTimer > 0) {
+      const na = Math.min(0.65, board.nukeFlashTimer * 0.8);
+      ctx.fillStyle = `rgba(254, 240, 138, ${na * 0.75})`;
+      ctx.fillRect(ox, oy, boardW, boardH);
+    }
+    if (board.overclockFlashTimer > 0) {
+      const oa = Math.min(0.42, board.overclockFlashTimer * 0.65);
+      ctx.strokeStyle = `rgba(192, 132, 252, ${oa * 2.1})`;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(ox + 2, oy + 2, boardW - 4, boardH - 4);
+    }
     if (board.leakFlashTimer > 0) {
       const a = Math.min(0.5, board.leakFlashTimer * 0.8);
       ctx.strokeStyle = `rgba(239, 68, 68, ${a * 1.8})`;
@@ -2975,6 +3390,23 @@ export class GameRenderer {
     }
 
     this._drawAttackerBody(ctx, u, cx, cy + bob, ts, wobble, heading);
+    if (u.frozen) {
+      // Translucent cartoon glacier ice-block around frozen attacker!
+      const ir = r * 1.12;
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.44)';
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - ir, cy + bob - ir, ir * 2, ir * 2, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - ir * 0.55, cy + bob - ir * 0.65);
+      ctx.lineTo(cx - ir * 0.12, cy + bob - ir * 0.2);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Crisp Glossy Cartoon Health Bar + 5-Point Upgrade Star
@@ -3879,6 +4311,41 @@ export class GameRenderer {
       ctx.fillStyle = `rgba(249, 115, 22, ${0.44 * inv})`;
       ctx.strokeStyle = `rgba(254, 240, 138, ${0.98 * inv})`;
       ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (e.kind === 'freeze_pulse') {
+      const r = e.radius * ts * (0.15 + t * 1.05);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${0.95 * inv})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.7 * inv})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (e.kind === 'nuke_wave') {
+      const r = e.radius * ts * (0.12 + t * 1.15);
+      ctx.fillStyle = `rgba(251, 146, 60, ${0.28 * inv})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.98 * inv})`;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(239, 68, 68, ${0.9 * inv})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.75, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (e.kind === 'overclock_tower') {
+      const r = e.radius * ts * (0.35 + t * 0.95);
+      ctx.fillStyle = `rgba(192, 132, 252, ${0.34 * inv})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * inv})`;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();

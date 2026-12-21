@@ -35,6 +35,83 @@ export const POWER_TILE_RNG_MULT = 1.20;
 export const BOOST_TILE_SPEED_MULT = 1.55;
 export const HEAL_TILE_HP_RATE = 0.08; // 8% maxHp per second
 
+// Power-Up & Campaign Bonus Constants
+export const FLAWLESS_CLEAR_GOLD = 50; // Automatic bonus start gold when clearing a level with 0 lives lost
+export const LOOT_GOLD_BONUS = 200; // Victory Loot coin war chest reward
+export const FREEZE_DURATIONS = [3.0, 4.0, 5.0]; // Glacier Freeze duration tiers (Lv.1..3)
+export const FREEZE_COOLDOWNS = [30, 25, 20]; // Glacier Freeze cooldown tiers in seconds (Lv.1..3)
+export const TURBO_CLOCK_MULT = 0.80; // 20% faster income countdown (5.0s -> 4.0s)
+export const DOUBLE_SPAWN_EVERY = 5; // Every 5th attacker sent spawns a free twin
+
+export const SINGLE_USE_POWERUP_IDS = ['turbo_clock', 'double_spawn', 'nuke', 'overclock'];
+
+export const POWERUPS = {
+  freeze: {
+    id: 'freeze',
+    name: 'Glacier Freeze',
+    shortName: 'Freeze',
+    kind: 'cooldown',
+    badge: 'ABILITY',
+    shortDesc: 'Freeze incoming attackers while cash keeps ticking!',
+    rulesDesc:
+      'Freezes all enemy attackers on your board while you build your maze and your cash keeps clicking! Starts at 3s freeze / 30s cooldown (upgradeable via Loot to 4s–5s duration and 25s–20s cooldown). Must be unlocked via Campaign Loot before using in Campaign or Multiplayer.',
+    accent: '#0284c7',
+    bgGrad: ['#f0f9ff', '#bae6fd'],
+  },
+  turbo_clock: {
+    id: 'turbo_clock',
+    name: 'Turbo Clock',
+    shortName: 'Turbo Cash',
+    kind: 'single_use',
+    scope: 'level',
+    badge: 'WHOLE LEVEL',
+    shortDesc: '20% faster cash timer (5s → 4s)',
+    rulesDesc:
+      'Single-use item that speeds up your income countdown by 20% (5.0s → 4.0s per tick) for the entire level!',
+    accent: '#d97706',
+    bgGrad: ['#fefce8', '#fde68a'],
+  },
+  double_spawn: {
+    id: 'double_spawn',
+    name: 'Double Spawn',
+    shortName: '2× Spawn',
+    kind: 'single_use',
+    scope: 'level',
+    badge: 'WHOLE LEVEL',
+    shortDesc: 'Every 5th attacker spawns twice!',
+    rulesDesc:
+      'Single-use item active for the entire level — every 5th attacker you send automatically spawns a free twin right behind it!',
+    accent: '#db2777',
+    bgGrad: ['#fdf2f8', '#fbcfe8'],
+  },
+  nuke: {
+    id: 'nuke',
+    name: 'Abyssal Nuke',
+    shortName: 'Nuke',
+    kind: 'single_use',
+    scope: 'instant',
+    badge: 'INSTANT',
+    shortDesc: 'Wipe all enemies on your board!',
+    rulesDesc:
+      'Single-use emergency wipe that vaporizes every enemy attacker currently on your board at once! Grants no kill gold so it stays balanced as a pure last-stand save.',
+    accent: '#dc2626',
+    bgGrad: ['#fef2f2', '#fecaca'],
+  },
+  overclock: {
+    id: 'overclock',
+    name: 'Tower Overclock',
+    shortName: 'Overclock',
+    kind: 'single_use',
+    scope: 'instant',
+    badge: 'INSTANT',
+    shortDesc: 'Upgrade all built towers +1 Lv!',
+    rulesDesc:
+      'Single-use power surge that instantly upgrades every tower currently built on your board by +1 level (up to Lv.3)!',
+    accent: '#7c3aed',
+    bgGrad: ['#f5f3ff', '#ddd6fe'],
+  },
+};
+
 // Discrete multiplayer-ready commands
 export const CMD = {
   PLACE_TOWER: 'PLACE_TOWER',
@@ -43,6 +120,8 @@ export const CMD = {
   SEND_ATTACKER: 'SEND_ATTACKER',
   UPGRADE_UNIT_TYPE: 'UPGRADE_UNIT_TYPE',       // Individual attacker Lv.1 -> Lv.5
   UPGRADE_TOWER_BLUEPRINT: 'UPGRADE_TOWER_BLUEPRINT', // Individual tower blueprint Lv.1 -> Lv.3 (new towers spawn at upgraded level!)
+  USE_FREEZE: 'USE_FREEZE',                     // Activate Glacier Freeze cooldown ability
+  USE_POWERUP: 'USE_POWERUP',                   // Activate single-use item (turbo_clock, double_spawn, nuke, overclock)
 };
 
 export const PHASE = {
@@ -294,14 +373,19 @@ export function getTowerDeployCost(towerType, blueprintLevel) {
 }
 
 /**
- * Generates the 3 post-round Victory Loot options for the campaign draft between levels:
- *  1) +5 Extra Campaign Lives
- *  2) +100 Extra Starting Coins (next round)
- *  3) Unlock a brand-new character (Pearl Prism tower or Magma Drake attacker) OR a permanent campaign upgrade!
+ * Generates the post-round Victory Loot options for the campaign draft between levels:
+ *  Core Row:
+ *    1) +5 Extra Campaign Lives
+ *    2) +200 Extra Starting Coins (next round)
+ *    3) Unlock a brand-new character (Pearl Prism / Magma Drake) OR a permanent campaign upgrade (-5 ❤️)
+ *  Power-Ups Grid (all shown nicely so the player can pick any 1 reward!):
+ *    - Glacier Freeze unlock (3s / 30s CD), OR once unlocked: Freeze Duration (+1s) & Freeze Cooldown (-5s)
+ *    - All 4 single-use items: Turbo Clock, Double Spawn, Abyssal Nuke, Tower Overclock
  */
 export function generatePostRoundLoot(perks, clearedLevel) {
   const livesChoice = {
     id: 'extra_lives',
+    group: 'core',
     kind: 'lives',
     badge: 'SURVIVAL',
     title: '+5 Extra Lives',
@@ -314,11 +398,13 @@ export function generatePostRoundLoot(perks, clearedLevel) {
 
   const goldChoice = {
     id: 'extra_gold',
+    group: 'core',
     kind: 'gold',
+    amount: LOOT_GOLD_BONUS,
     badge: 'HEAD START',
-    title: '+100 Start Coins',
+    title: `+${LOOT_GOLD_BONUS} Start Coins`,
     subtitle: 'Golden War Chest',
-    desc: 'Begin the next round with +100 bonus Gold (250g+ total)!',
+    desc: `Begin the next round with +${LOOT_GOLD_BONUS} bonus Gold!`,
     accent: '#eab308',
     bgGrad: ['#fefce8', '#fef08a'],
     art: { type: 'gold' },
@@ -329,6 +415,7 @@ export function generatePostRoundLoot(perks, clearedLevel) {
   if (!perks.unlockedTowers.prism) {
     heroChoice = {
       id: 'unlock_prism',
+      group: 'core',
       kind: 'unlock_tower',
       targetId: 'prism',
       badge: 'NEW TOWER!',
@@ -342,6 +429,7 @@ export function generatePostRoundLoot(perks, clearedLevel) {
   } else if (!perks.unlockedAttackers.drake) {
     heroChoice = {
       id: 'unlock_drake',
+      group: 'core',
       kind: 'unlock_attacker',
       targetId: 'drake',
       badge: 'NEW ATTACKER!',
@@ -362,6 +450,7 @@ export function generatePostRoundLoot(perks, clearedLevel) {
         const def = TOWERS[tid];
         upgradePool.push({
           id: `perm_tower_${tid}_${cur + 1}`,
+          group: 'core',
           kind: 'perm_tower_bp',
           targetId: tid,
           nextLevel: cur + 1,
@@ -382,6 +471,7 @@ export function generatePostRoundLoot(perks, clearedLevel) {
         const def = ATTACKERS[uid];
         upgradePool.push({
           id: `perm_unit_${uid}_${cur + 1}`,
+          group: 'core',
           kind: 'perm_unit_lv',
           targetId: uid,
           nextLevel: cur + 1,
@@ -397,12 +487,12 @@ export function generatePostRoundLoot(perks, clearedLevel) {
     }
 
     if (upgradePool.length > 0) {
-      // Deterministic variety by clearedLevel so rounds alternate between Tower & Attacker permanent upgrades!
       const pickIdx = (clearedLevel * 3 + perks.claimedCount * 2) % upgradePool.length;
       heroChoice = upgradePool[pickIdx];
     } else {
       heroChoice = {
         id: 'perm_income_charter',
+        group: 'core',
         kind: 'perm_income',
         amount: 10,
         badge: 'PERMANENT',
@@ -421,5 +511,78 @@ export function generatePostRoundLoot(perks, clearedLevel) {
     heroChoice.lifeCost = 5;
   }
 
-  return [livesChoice, goldChoice, heroChoice];
+  // Power-Ups Grid: Glacier Freeze unlock/upgrades + all 4 single-use items!
+  const powerChoices = [];
+  if (!perks.freezeUnlocked) {
+    powerChoices.push({
+      id: 'unlock_freeze',
+      group: 'power',
+      kind: 'unlock_freeze',
+      badge: 'UNLOCK!',
+      title: 'Glacier Freeze',
+      subtitle: '3s Freeze • 30s CD',
+      desc: 'Unlock Freeze for Campaign & Multiplayer! Stops attackers while cash keeps clicking.',
+      accent: POWERUPS.freeze.accent,
+      bgGrad: POWERUPS.freeze.bgGrad,
+      art: { type: 'power', id: 'freeze' },
+    });
+  } else {
+    const durTier = perks.freezeDurTier || 1;
+    const cdTier = perks.freezeCdTier || 1;
+    if (durTier < FREEZE_DURATIONS.length) {
+      const curD = FREEZE_DURATIONS[durTier - 1];
+      const nextD = FREEZE_DURATIONS[durTier];
+      powerChoices.push({
+        id: `upgrade_freeze_dur_${durTier + 1}`,
+        group: 'power',
+        kind: 'upgrade_freeze_dur',
+        nextTier: durTier + 1,
+        badge: 'UPGRADE',
+        title: `Freeze ${nextD}s`,
+        subtitle: `${curD}s → ${nextD}s Freeze`,
+        desc: `Extends Glacier Freeze duration from ${curD}s to ${nextD}s!`,
+        accent: '#0284c7',
+        bgGrad: ['#e0f2fe', '#bae6fd'],
+        art: { type: 'power', id: 'freeze' },
+      });
+    }
+    if (cdTier < FREEZE_COOLDOWNS.length) {
+      const curCd = FREEZE_COOLDOWNS[cdTier - 1];
+      const nextCd = FREEZE_COOLDOWNS[cdTier];
+      powerChoices.push({
+        id: `upgrade_freeze_cd_${cdTier + 1}`,
+        group: 'power',
+        kind: 'upgrade_freeze_cd',
+        nextTier: cdTier + 1,
+        badge: 'UPGRADE',
+        title: `Freeze ${nextCd}s CD`,
+        subtitle: `${curCd}s → ${nextCd}s Cooldown`,
+        desc: `Cuts Glacier Freeze cooldown from ${curCd}s down to ${nextCd}s!`,
+        accent: '#0891b2',
+        bgGrad: ['#ecfeff', '#a5f3fc'],
+        art: { type: 'power', id: 'freeze' },
+      });
+    }
+  }
+
+  for (const pid of SINGLE_USE_POWERUP_IDS) {
+    const p = POWERUPS[pid];
+    const owned = perks.inventory?.[pid] || 0;
+    powerChoices.push({
+      id: `item_${pid}`,
+      group: 'power',
+      kind: 'power_item',
+      targetId: pid,
+      badge: p.badge,
+      title: p.name,
+      subtitle: p.shortDesc,
+      ownedCount: owned,
+      desc: p.rulesDesc,
+      accent: p.accent,
+      bgGrad: p.bgGrad,
+      art: { type: 'power', id: pid },
+    });
+  }
+
+  return [livesChoice, goldChoice, heroChoice, ...powerChoices];
 }

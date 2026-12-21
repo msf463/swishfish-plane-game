@@ -15,6 +15,10 @@ import {
   ATTACKERS,
   ATTACKER_LIST,
   UNIT_LEVEL_TIERS,
+  POWERUPS,
+  SINGLE_USE_POWERUP_IDS,
+  DOUBLE_SPAWN_EVERY,
+  FLAWLESS_CLEAR_GOLD,
   getTowerLevelStats,
   getTowerUpgradeCost,
   getTowerBlueprintUpgradeCost,
@@ -22,13 +26,13 @@ import {
   getUnitTier,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=24';
+} from './constants.js?v=27';
 import { MAPS } from './maps.js?v=21';
-import { GameSimulation } from './simulation.js?v=24';
+import { GameSimulation } from './simulation.js?v=27';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
-import { SoundEngine } from './audio.js?v=10';
+import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=26';
+import { GameRenderer } from './renderer.js?v=27';
 import { InputController } from './input.js';
 import {
   MazeOnlineClient,
@@ -38,10 +42,10 @@ import {
   getNextRankTier,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=25';
+} from './online.js?v=27';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v26';
+const APP_BUILD = 'v27';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1058,6 +1062,7 @@ class MazeWarsApp {
     this._bindDomEvents();
     this._buildLevelPicker();
     this._populateDockIcons();
+    this._buildPowerUpStaticUI();
     const syncSize = () => {
       this.input.resetPointerState();
       this.renderer.resize();
@@ -1111,11 +1116,22 @@ class MazeWarsApp {
       levelPill: q('levelPill'),
       goldBox: q('goldBox'),
       goldVal: q('goldVal'),
+      incomeBox: q('incomeBox'),
       incomeRingFg: q('incomeRingFg'),
       incomeVal: q('incomeVal'),
       incomeSecVal: q('incomeSecVal'),
       viewToggleBtn: q('viewToggleBtn'),
       viewToggleText: q('viewToggleText'),
+      hudFreezeBtn: q('hudFreezeBtn'),
+      hudFreezeCdFill: q('hudFreezeCdFill'),
+      hudFreezeIcon: q('hudFreezeIcon'),
+      hudFreezeLabel: q('hudFreezeLabel'),
+      hudItemsBtn: q('hudItemsBtn'),
+      hudItemsIcon: q('hudItemsIcon'),
+      hudItemsEmoji: q('hudItemsEmoji'),
+      hudItemsLabel: q('hudItemsLabel'),
+      hudItemsCount: q('hudItemsCount'),
+      hudActiveBuffs: q('hudActiveBuffs'),
       enemyBannerBtn: q('enemyBannerBtn'),
       toastBanner: q('toastBanner'),
       towerContextBar: q('towerContextBar'),
@@ -1306,11 +1322,19 @@ class MazeWarsApp {
       resumeBtn: q('resumeBtn'),
       restartCampaignFromPauseBtn: q('restartCampaignFromPauseBtn'),
       quitToTitleBtn: q('quitToTitleBtn'),
+      itemSatchelOverlay: q('itemSatchelOverlay'),
+      itemSatchelList: q('itemSatchelList'),
+      closeItemSatchelBtn: q('closeItemSatchelBtn'),
+      resumeFromSatchelBtn: q('resumeFromSatchelBtn'),
+      rulesPowerupsList: q('rulesPowerupsList'),
+      mpItemPickerGrid: q('mpItemPickerGrid'),
+      mpSelectedItemTag: q('mpSelectedItemTag'),
       levelClearOverlay: q('levelClearOverlay'),
       levelClearCard: q('levelClearCard'),
       victoryFxCanvas: q('victoryFxCanvas'),
       clearTitle: q('clearTitle'),
       clearRankBadge: q('clearRankBadge'),
+      clearFlawlessBadge: q('clearFlawlessBadge'),
       clearLivesTile: q('clearLivesTile'),
       clearLivesVal: q('clearLivesVal'),
       clearGoldTile: q('clearGoldTile'),
@@ -1318,6 +1342,8 @@ class MazeWarsApp {
       clearKillsVal: q('clearKillsVal'),
       lootHeading: q('lootHeading'),
       lootCardsGrid: q('lootCardsGrid'),
+      lootPowerHeading: q('lootPowerHeading'),
+      lootPowerGrid: q('lootPowerGrid'),
       lootClaimedBanner: q('lootClaimedBanner'),
       nextLevelKicker: q('nextLevelKicker'),
       nextLevelName: q('nextLevelName'),
@@ -1351,6 +1377,160 @@ class MazeWarsApp {
       retryCampaignBtn: q('retryCampaignBtn'),
       backTitleDefeatBtn: q('backTitleDefeatBtn'),
     };
+  }
+
+  _buildPowerUpStaticUI() {
+    if (this.el.hudFreezeIcon) {
+      this.el.hudFreezeIcon.src = this.renderer.renderPowerIconDataUrl('freeze');
+    }
+
+    // Populate Rules Modal Power-Ups & Single-Use Items visual guide with actual cartoon icons!
+    if (this.el.rulesPowerupsList) {
+      const ruleItems = [
+        POWERUPS.freeze,
+        POWERUPS.turbo_clock,
+        POWERUPS.double_spawn,
+        POWERUPS.nuke,
+        POWERUPS.overclock,
+      ];
+      const rows = ruleItems.map((p) => {
+        const iconUrl = this.renderer.renderPowerIconDataUrl(p.id);
+        return `
+          <div class="mw-rules-power-card">
+            <img class="mw-rules-power-ico" src="${iconUrl}" alt="" aria-hidden="true" />
+            <div class="mw-rules-power-body">
+              <div class="mw-rules-power-title-row">
+                <strong>${p.name}</strong>
+                <span class="mw-rules-power-badge" style="background:${p.accent}">${p.badge}</span>
+              </div>
+              <p>${p.rulesDesc}</p>
+            </div>
+          </div>
+        `;
+      });
+      const flawlessIcon = this.renderer.renderPowerIconDataUrl('flawless');
+      rows.push(`
+        <div class="mw-rules-power-card">
+          <img class="mw-rules-power-ico" src="${flawlessIcon}" alt="" aria-hidden="true" />
+          <div class="mw-rules-power-body">
+            <div class="mw-rules-power-title-row">
+              <strong>Flawless Clear Bonus</strong>
+              <span class="mw-rules-power-badge" style="background:#16a34a">+${FLAWLESS_CLEAR_GOLD} GOLD</span>
+            </div>
+            <p>Clear any Campaign world with <b>0 lives lost</b> to automatically start the next round with <b>+${FLAWLESS_CLEAR_GOLD} bonus coins</b> (stacks with Victory Loot!).</p>
+          </div>
+        </div>
+      `);
+      this.el.rulesPowerupsList.innerHTML = rows.join('');
+    }
+
+    this._renderMpItemPicker();
+  }
+
+  _renderMpItemPicker() {
+    if (!this.el.mpItemPickerGrid) return;
+    const selected = this.online.getSelectedMpItem();
+    if (this.el.mpSelectedItemTag && POWERUPS[selected]) {
+      this.el.mpSelectedItemTag.textContent = POWERUPS[selected].shortName;
+    }
+    this.el.mpItemPickerGrid.innerHTML = '';
+    for (const pid of SINGLE_USE_POWERUP_IDS) {
+      const p = POWERUPS[pid];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mw-mp-item-btn${pid === selected ? ' mw-mp-item-selected' : ''}`;
+      btn.dataset.mpItem = pid;
+      const iconUrl = this.renderer.renderPowerIconDataUrl(pid);
+      btn.innerHTML = `
+        <img src="${iconUrl}" alt="" aria-hidden="true" />
+        <span class="mw-mp-item-copy">
+          <strong>${p.shortName}</strong>
+          <span>${p.shortDesc}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sound.playToggleView();
+        this.online.setSelectedMpItem(pid);
+        this._renderMpItemPicker();
+      });
+      this.el.mpItemPickerGrid.appendChild(btn);
+    }
+  }
+
+  openItemSatchel() {
+    if (this.sim.phase !== PHASE.PLAYING || this.sim.isCompetitiveMode()) return;
+    if (!this.el.itemSatchelOverlay || !this.el.itemSatchelList) return;
+    this.sound.unlock();
+    this.input.resetPointerState();
+    this.sim.paused = true;
+    this.pausedBySatchel = true;
+
+    const board = this.sim.boards[0];
+    const inv = this.sim.campaignPerks.inventory || {};
+    this.el.itemSatchelList.innerHTML = '';
+
+    for (const pid of SINGLE_USE_POWERUP_IDS) {
+      const p = POWERUPS[pid];
+      const count = inv[pid] || 0;
+      const isAlreadyActive =
+        (pid === 'turbo_clock' && board.turboClockActive) ||
+        (pid === 'double_spawn' && board.doubleSpawnActive);
+      const canUse = count > 0 && !isAlreadyActive;
+      const iconUrl = this.renderer.renderPowerIconDataUrl(pid);
+
+      const row = document.createElement('div');
+      row.className = `mw-satchel-row ${count > 0 ? 'mw-satchel-owned' : 'mw-satchel-empty'}`;
+      row.innerHTML = `
+        <img class="mw-satchel-ico" src="${iconUrl}" alt="" aria-hidden="true" />
+        <div class="mw-satchel-body">
+          <div class="mw-satchel-title-row">
+            <strong>${p.name}</strong>
+            <span class="mw-satchel-qty${count === 0 ? ' mw-satchel-qty-zero' : ''}">×${count}</span>
+          </div>
+          <span class="mw-satchel-desc">${p.shortDesc}</span>
+        </div>
+        <button class="mw-satchel-use-btn" type="button" ${canUse ? '' : 'disabled'}>
+          ${isAlreadyActive ? 'ACTIVE' : count > 0 ? 'Use' : 'None'}
+        </button>
+      `;
+      const useBtn = row.querySelector('.mw-satchel-use-btn');
+      if (canUse && useBtn) {
+        useBtn.addEventListener('click', () => {
+          this.closeItemSatchel();
+          this._activateSingleUsePowerUp(pid);
+        });
+      }
+      this.el.itemSatchelList.appendChild(row);
+    }
+
+    this.el.itemSatchelOverlay.classList.remove('mw-hidden');
+  }
+
+  closeItemSatchel() {
+    if (this.el.itemSatchelOverlay) {
+      this.el.itemSatchelOverlay.classList.add('mw-hidden');
+    }
+    if (this.pausedBySatchel) {
+      this.pausedBySatchel = false;
+      if (this.sim.phase === PHASE.PLAYING && !this.pausedByLevelIntro) {
+        this.sim.paused = false;
+      }
+    }
+  }
+
+  _activateSingleUsePowerUp(itemId) {
+    if (this.sim.phase !== PHASE.PLAYING) return;
+    this.sound.unlock();
+    const res = this.sim.dispatchCommand(0, { type: CMD.USE_POWERUP, itemId });
+    if (!res.ok) {
+      this.sound.playInvalid();
+      this.showToast(res.error || 'Cannot use item right now!', 'error');
+      return;
+    }
+    this.hudDirty = true;
+    this.syncHud(true);
+    this._processEvents();
   }
 
   _buildLevelPicker() {
@@ -1647,6 +1827,48 @@ class MazeWarsApp {
       });
       this.el.mmrInfoOverlay.addEventListener('click', (e) => {
         if (e.target === this.el.mmrInfoOverlay) this.closeMmrInfo();
+      });
+    }
+
+    // HUD Power-Up Controls (Glacier Freeze + Pause-on-Open Item Satchel / 1-Tap PvP Item)
+    if (this.el.hudFreezeBtn) {
+      this.el.hudFreezeBtn.addEventListener('click', () => {
+        if (this.sim.phase !== PHASE.PLAYING || this.sim.paused) return;
+        this.sound.unlock();
+        const res = this.sim.dispatchCommand(0, { type: CMD.USE_FREEZE });
+        if (!res.ok) {
+          this.sound.playInvalid();
+          this.showToast(res.error || 'Freeze not ready!', 'error');
+          return;
+        }
+        this.hudDirty = true;
+        this.syncHud(true);
+        this._processEvents();
+      });
+    }
+    if (this.el.hudItemsBtn) {
+      this.el.hudItemsBtn.addEventListener('click', () => {
+        if (this.sim.phase !== PHASE.PLAYING) return;
+        this.sound.unlock();
+        if (this.sim.isCompetitiveMode()) {
+          const item = this.sim.boards[0].matchItem;
+          if (!item || item.used) {
+            this.sound.playInvalid();
+            this.showToast('Match power-up already used!', 'info');
+            return;
+          }
+          this._activateSingleUsePowerUp(item.id);
+        } else {
+          if (this.sim.paused && !this.pausedBySatchel) return;
+          this.openItemSatchel();
+        }
+      });
+    }
+    if (this.el.itemSatchelOverlay) {
+      bindFastAction(this.el.closeItemSatchelBtn, () => this.closeItemSatchel());
+      bindFastAction(this.el.resumeFromSatchelBtn, () => this.closeItemSatchel());
+      this.el.itemSatchelOverlay.addEventListener('click', (e) => {
+        if (e.target === this.el.itemSatchelOverlay) this.closeItemSatchel();
       });
     }
 
@@ -2783,6 +3005,7 @@ class MazeWarsApp {
       const chips = [];
       if (unlocks.prism) chips.push('<span class="mw-unlock-chip">💎 Pearl Prism Ready</span>');
       if (unlocks.drake) chips.push('<span class="mw-unlock-chip mw-unlock-chip-drake">🐉 Magma Drake Ready</span>');
+      if (unlocks.freeze) chips.push('<span class="mw-unlock-chip mw-unlock-chip-freeze">❄️ Glacier Freeze Ready</span>');
       if (chips.length > 0) {
         this.el.titleUnlocksStrip.innerHTML = chips.join('');
         this.el.titleUnlocksStrip.classList.remove('mw-hidden');
@@ -2799,8 +3022,11 @@ class MazeWarsApp {
       const tags = [];
       if (unlocks.prism) tags.push('💎 Prism');
       if (unlocks.drake) tags.push('🐉 Drake');
+      if (unlocks.freeze) tags.push('❄️ Freeze');
       this.el.mpArsenalTags.textContent =
-        tags.length > 0 ? `All Base + ${tags.join(' + ')}` : 'Base Units (Unlock Prism & Drake in Campaign!)';
+        tags.length > 0
+          ? `Base + ${tags.join(' + ')}`
+          : 'Base Units (Unlock Prism, Drake & Freeze in Campaign!)';
     }
     if (this.el.mpQueueLivePill) {
       const q = this.online.queueCount || 0;
@@ -3228,6 +3454,7 @@ class MazeWarsApp {
       seed,
       myUnlocks,
       oppUnlocks: opp.unlocks,
+      myItem: this.online.getSelectedMpItem(),
       aiEcoMult: { goldMult: aiProfile.goldMult, incomeMult: aiProfile.incomeMult },
       matchMeta: {
         opponentName: opp.name,
@@ -3252,7 +3479,7 @@ class MazeWarsApp {
     const oppName = isP1 ? match.p2_name || 'Challenger' : match.p1_name || 'Challenger';
     const oppMmr = Number(isP1 ? match.p2_mmr : match.p1_mmr) || 1000;
     const myUnlocks = this.online.getUnlockedAssets();
-    const oppUnlocks = (isP1 ? match.p2_unlocks : match.p1_unlocks) || { prism: false, drake: false };
+    const oppUnlocks = (isP1 ? match.p2_unlocks : match.p1_unlocks) || { prism: false, drake: false, freeze: false };
     const mode = match.mode === 'friend' ? 'pvp_friend' : 'pvp_ranked';
 
     this.uiState.viewingEnemy = false;
@@ -3271,6 +3498,7 @@ class MazeWarsApp {
       seed: match.seed,
       myUnlocks,
       oppUnlocks,
+      myItem: this.online.getSelectedMpItem(),
       matchMeta: {
         matchId: match.id,
         mySlot,
@@ -3512,9 +3740,11 @@ class MazeWarsApp {
     this.el.infoOverlay.classList.add('mw-hidden');
     if (this.el.levelIntroOverlay) this.el.levelIntroOverlay.classList.add('mw-hidden');
     this.pausedByLevelIntro = false;
+    this.pausedBySatchel = false;
     this.introPreviewLevelIndex = null;
     this.introBackTarget = null;
     this.el.pauseOverlay.classList.add('mw-hidden');
+    if (this.el.itemSatchelOverlay) this.el.itemSatchelOverlay.classList.add('mw-hidden');
     this.el.levelClearOverlay.classList.add('mw-hidden');
     this.el.pvpResultOverlay.classList.add('mw-hidden');
     this.el.victoryOverlay.classList.add('mw-hidden');
@@ -3532,10 +3762,10 @@ class MazeWarsApp {
       : 'AI BASE';
     this.el.viewToggleBtn.classList.toggle('mw-viewing-enemy', enemy);
     this.el.viewToggleText.textContent = enemy
-      ? '🏠 Return to My Base'
+      ? '🏠 My Base'
       : this.sim.isCompetitiveMode()
-      ? `👁️ Watch ${this.sim.matchMeta?.opponentName || 'Opponent'}`
-      : '👁️ View Enemy Base';
+      ? `👁️ ${this.sim.matchMeta?.opponentName || 'Rival'}`
+      : '👁️ Enemy Base';
     this.el.enemyBannerBtn.textContent = `👁️ WATCHING ${oppLabel.toUpperCase()} • Tap to Return to My Base`;
     this.el.enemyBannerBtn.classList.toggle('mw-hidden', !enemy);
 
@@ -3579,15 +3809,103 @@ class MazeWarsApp {
     const human = this.sim.boards[0];
     const ai = this.sim.boards[1];
 
-    const frac = Math.min(1, this.sim.incomeTimer / INCOME_INTERVAL);
+    // Per-board income countdown ring (20% faster 4.0s when Turbo Clock is active!)
+    const interval = human.incomeInterval || INCOME_INTERVAL;
+    const frac = Math.min(1, (human.incomeTimer || 0) / interval);
     const offset = RING_CIRCUMFERENCE * (1 - frac);
     this.el.incomeRingFg.style.strokeDasharray = `${RING_CIRCUMFERENCE.toFixed(2)}`;
     this.el.incomeRingFg.style.strokeDashoffset = `${offset.toFixed(2)}`;
-    const secsLeft = Math.max(0.1, INCOME_INTERVAL - this.sim.incomeTimer);
+    const secsLeft = Math.max(0.1, interval - (human.incomeTimer || 0));
     this.el.incomeSecVal.textContent = `${secsLeft.toFixed(1)}s`;
+    if (this.el.incomeBox) {
+      this.el.incomeBox.classList.toggle('mw-turbo-active', Boolean(human.turboClockActive));
+    }
+
+    // Live Glacier Freeze button state (smooth 60fps countdown / cooldown sweep!)
+    if (this.el.hudFreezeBtn) {
+      const unlocked = Boolean(human.freezeUnlocked);
+      this.el.hudFreezeBtn.classList.toggle('mw-hidden', !unlocked);
+      if (unlocked) {
+        const isActive = human.freezeTimer > 0;
+        const isCooling = !isActive && human.freezeCooldown > 0;
+        this.el.hudFreezeBtn.classList.toggle('mw-pwr-active', isActive);
+        this.el.hudFreezeBtn.classList.toggle('mw-pwr-cooling', isCooling);
+        this.el.hudFreezeBtn.classList.toggle('mw-pwr-ready', !isActive && !isCooling);
+        if (this.el.hudFreezeLabel) {
+          this.el.hudFreezeLabel.textContent = isActive
+            ? `${human.freezeTimer.toFixed(1)}s`
+            : isCooling
+            ? `${Math.ceil(human.freezeCooldown)}s`
+            : `${human.freezeDuration}s`;
+        }
+        if (this.el.hudFreezeCdFill) {
+          const cdPct = isCooling && human.freezeMaxCooldown > 0
+            ? Math.min(100, Math.round((human.freezeCooldown / human.freezeMaxCooldown) * 100))
+            : 0;
+          this.el.hudFreezeCdFill.style.width = `${cdPct}%`;
+        }
+      }
+    }
 
     if (!force && !this.hudDirty && this.sim.tick % 6 !== 0) return;
     this.hudDirty = false;
+
+    // Sync Battle Items (Campaign) vs 1-Tap Match Power-Up (Multiplayer) button
+    if (this.el.hudItemsBtn) {
+      if (this.sim.isCompetitiveMode()) {
+        const mi = human.matchItem;
+        const pDef = mi ? POWERUPS[mi.id] : null;
+        this.el.hudItemsBtn.classList.toggle('mw-hidden', !pDef);
+        if (pDef) {
+          if (this.el.hudItemsIcon) {
+            this.el.hudItemsIcon.src = this.renderer.renderPowerIconDataUrl(pDef.id);
+            this.el.hudItemsIcon.classList.remove('mw-hidden');
+          }
+          if (this.el.hudItemsEmoji) this.el.hudItemsEmoji.classList.add('mw-hidden');
+          if (this.el.hudItemsCount) this.el.hudItemsCount.classList.add('mw-hidden');
+          if (this.el.hudItemsLabel) {
+            this.el.hudItemsLabel.textContent = mi.used ? 'Used' : pDef.shortName;
+          }
+          this.el.hudItemsBtn.classList.toggle('mw-pwr-used', Boolean(mi.used));
+          this.el.hudItemsBtn.classList.remove('mw-pwr-empty');
+        }
+      } else {
+        this.el.hudItemsBtn.classList.remove('mw-hidden', 'mw-pwr-used');
+        const inv = this.sim.campaignPerks.inventory || {};
+        const totalOwned = SINGLE_USE_POWERUP_IDS.reduce((sum, id) => sum + (inv[id] || 0), 0);
+        if (this.el.hudItemsIcon) this.el.hudItemsIcon.classList.add('mw-hidden');
+        if (this.el.hudItemsEmoji) this.el.hudItemsEmoji.classList.remove('mw-hidden');
+        if (this.el.hudItemsLabel) this.el.hudItemsLabel.textContent = 'Items';
+        if (this.el.hudItemsCount) {
+          this.el.hudItemsCount.textContent = `${totalOwned}`;
+          this.el.hudItemsCount.classList.toggle('mw-hidden', totalOwned <= 0);
+        }
+        this.el.hudItemsBtn.classList.toggle('mw-pwr-empty', totalOwned <= 0);
+      }
+    }
+
+    // Active whole-level & freeze status pills on the board corner
+    if (this.el.hudActiveBuffs) {
+      const chips = [];
+      if (human.freezeTimer > 0) {
+        chips.push(
+          `<span class="mw-buff-chip mw-buff-chip-freeze"><img src="${this.renderer.renderPowerIconDataUrl('freeze')}" alt="" />Frozen ${human.freezeTimer.toFixed(1)}s</span>`
+        );
+      }
+      if (human.turboClockActive) {
+        chips.push(
+          `<span class="mw-buff-chip mw-buff-chip-turbo"><img src="${this.renderer.renderPowerIconDataUrl('turbo_clock')}" alt="" />Cash 4.0s</span>`
+        );
+      }
+      if (human.doubleSpawnActive) {
+        const mod = (human.doubleSpawnCounter || 0) % DOUBLE_SPAWN_EVERY;
+        chips.push(
+          `<span class="mw-buff-chip mw-buff-chip-double"><img src="${this.renderer.renderPowerIconDataUrl('double_spawn')}" alt="" />2× (${mod}/${DOUBLE_SPAWN_EVERY})</span>`
+        );
+      }
+      this.el.hudActiveBuffs.innerHTML = chips.join('');
+      this.el.hudActiveBuffs.classList.toggle('mw-hidden', chips.length === 0);
+    }
 
     this.el.humanLivesVal.textContent = `${human.lives}`;
     this.el.aiLivesVal.textContent = `${ai.lives}`;
@@ -3760,6 +4078,34 @@ class MazeWarsApp {
           this.hudDirty = true;
           break;
         }
+        case 'power_freeze':
+          this.sound.playFreeze();
+          if (ev.playerId === 0) {
+            this.showToast(`❄️ Glacier Freeze! Attackers frozen for ${ev.duration}s`, 'info', 2200);
+          } else {
+            this.showToast(`❄️ Opponent activated Glacier Freeze!`, 'info', 2000);
+          }
+          this.hudDirty = true;
+          break;
+        case 'power_used': {
+          const pDef = POWERUPS[ev.itemId];
+          if (ev.itemId === 'nuke') this.sound.playNuke();
+          else if (ev.itemId === 'overclock') this.sound.playOverclock();
+          else this.sound.playPowerUp();
+          if (ev.playerId === 0 && pDef) {
+            if (ev.itemId === 'nuke') {
+              this.showToast(`☢️ Abyssal Nuke wiped ${ev.wipedCount || 0} attackers!`, 'info', 2400);
+            } else if (ev.itemId === 'overclock') {
+              this.showToast(`⚡ Tower Overclock upgraded ${ev.upgraded || 0} towers!`, 'info', 2400);
+            } else {
+              this.showToast(`✨ ${pDef.name} activated for this level!`, 'info', 2400);
+            }
+          } else if (pDef) {
+            this.showToast(`⚠️ Opponent activated ${pDef.name}!`, 'error', 2200);
+          }
+          this.hudDirty = true;
+          break;
+        }
         case 'level_clear':
           this.sound.playLevelClear();
           this._showLevelClearOverlay();
@@ -3790,13 +4136,19 @@ class MazeWarsApp {
     const nextMap = MAPS[this.sim.levelIndex + 1];
     const startGoldNext = START_GOLD + this.sim.campaignPerks.bonusStartGold;
     const clearSec = Math.max(1, Math.round(this.sim.elapsed));
+    const flawless = Boolean(this.sim.lastClearFlawless);
 
     this.el.clearTitle.textContent = `${this.sim.map.name} Cleared!`;
     this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
     this.el.clearStartGoldVal.textContent = `💰 ${startGoldNext}g`;
     this.el.clearKillsVal.textContent = `${human.kills}`;
     this.el.clearLivesTile.classList.remove('mw-stat-boosted', 'mw-stat-cost');
-    this.el.clearGoldTile.classList.remove('mw-stat-boosted');
+    this.el.clearGoldTile.classList.toggle('mw-stat-boosted', flawless);
+
+    if (this.el.clearFlawlessBadge) {
+      this.el.clearFlawlessBadge.textContent = `🛡️ Flawless! +${FLAWLESS_CLEAR_GOLD} Start Coins`;
+      this.el.clearFlawlessBadge.classList.toggle('mw-hidden', !flawless);
+    }
 
     if (this.el.clearRankBadge) {
       this.el.clearRankBadge.textContent = `⚡ Cleared in ${formatTimeShort(clearSec)} • Syncing Rank...`;
@@ -3806,6 +4158,7 @@ class MazeWarsApp {
       .recordCampaignClear(this.sim.map.level, clearSec, human.lives, {
         prism: this.sim.campaignPerks.unlockedTowers.prism,
         drake: this.sim.campaignPerks.unlockedAttackers.drake,
+        freeze: this.sim.campaignPerks.freezeUnlocked,
       })
       .then((res) => {
         if (!this.el.clearRankBadge) return;
@@ -3826,17 +4179,34 @@ class MazeWarsApp {
       this.el.nextLevelTag.textContent = nextMap.challenge;
     }
 
-    // Lock Continue button until player picks their 1 of 3 Victory Loot Rewards!
+    // Lock Continue button until player picks 1 Victory Loot Reward!
     this.el.nextLevelBtn.disabled = true;
     this.el.nextLevelBtn.classList.remove('mw-next-ready');
     this.el.nextLevelBtn.textContent = '🎁 Pick a Loot Reward Above';
-    this.el.lootHeading.innerHTML = '<span>🎁</span> Choose Your Victory Loot!';
+    this.el.lootHeading.innerHTML = '<span>🎁</span> Pick 1 Victory Loot Reward!';
 
-    // Render the 3 illustrated Loot Cards!
-    const grid = this.el.lootCardsGrid;
-    grid.innerHTML = '';
+    // Render Core Loot Cards (top 3) + ALL Power-Up Loot Cards cleanly below!
+    const coreGrid = this.el.lootCardsGrid;
+    const powerGrid = this.el.lootPowerGrid;
+    coreGrid.innerHTML = '';
+    if (powerGrid) powerGrid.innerHTML = '';
+
     const choices = this.sim.pendingLootChoices || [];
-    choices.forEach((choice) => {
+    const coreChoices = choices.filter((c) => c.group !== 'power');
+    const powerChoices = choices.filter((c) => c.group === 'power');
+
+    const attachPickHandlers = (card, choice, cantAffordLives) => {
+      const pickHandler = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (cantAffordLives) return;
+        this._handleLootPick(choice, card);
+      };
+      card.addEventListener('touchend', pickHandler, { passive: false });
+      card.addEventListener('click', pickHandler);
+    };
+
+    coreChoices.forEach((choice) => {
       const lifeCost = Number(choice.lifeCost) || 0;
       const cantAffordLives = lifeCost > 0 && human.lives <= lifeCost;
       const card = document.createElement('button');
@@ -3858,18 +4228,40 @@ class MazeWarsApp {
         <span class="mw-loot-sub">${choice.subtitle}</span>
         ${costPillHtml}
       `;
-      grid.appendChild(card);
+      coreGrid.appendChild(card);
       this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
-
-      const pickHandler = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (cantAffordLives) return;
-        this._handleLootPick(choice, card);
-      };
-      card.addEventListener('touchend', pickHandler, { passive: false });
-      card.addEventListener('click', pickHandler);
+      attachPickHandlers(card, choice, cantAffordLives);
     });
+
+    if (powerGrid) {
+      if (this.el.lootPowerHeading) {
+        this.el.lootPowerHeading.classList.toggle('mw-hidden', powerChoices.length === 0);
+      }
+      powerChoices.forEach((choice, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        const isFeatured = idx === 0 && powerChoices.length % 2 === 1;
+        card.className = `mw-loot-card mw-loot-power-card${isFeatured ? ' mw-loot-power-featured' : ''}`;
+        card.dataset.lootId = choice.id;
+        card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
+        const ownedTag =
+          choice.ownedCount > 0 ? `<span class="mw-loot-owned-tag">Own ×${choice.ownedCount}</span>` : '';
+        card.innerHTML = `
+          <canvas class="mw-loot-art" width="96" height="96"></canvas>
+          <div class="mw-loot-power-copy">
+            <div class="mw-loot-power-top">
+              <span class="mw-loot-badge" style="background:${choice.accent}">${choice.badge}</span>
+              ${ownedTag}
+            </div>
+            <span class="mw-loot-title">${choice.title}</span>
+            <span class="mw-loot-sub">${choice.subtitle}</span>
+          </div>
+        `;
+        powerGrid.appendChild(card);
+        this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
+        attachPickHandlers(card, choice, false);
+      });
+    }
 
     this._hideAllOverlays();
     this.el.levelClearOverlay.classList.remove('mw-hidden');
@@ -3894,16 +4286,18 @@ class MazeWarsApp {
 
     this.sound.playLootClaim();
 
-    // Permanently save Pearl Prism / Magma Drake unlocks so they carry into Online PvP!
-    if (choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker') {
+    // Permanently save Pearl Prism, Magma Drake & Glacier Freeze unlocks so they carry into Online PvP!
+    if (choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker' || choice.kind === 'unlock_freeze') {
       this.online.savePermanentUnlocks({
         prism: this.sim.campaignPerks.unlockedTowers.prism,
         drake: this.sim.campaignPerks.unlockedAttackers.drake,
+        freeze: this.sim.campaignPerks.freezeUnlocked,
       });
     }
 
-    // Animate picked card + stamp CLAIMED! ribbon + dim other two cards
-    const allCards = this.el.lootCardsGrid.querySelectorAll('.mw-loot-card');
+    // Animate picked card + stamp CLAIMED! ribbon + dim all other loot cards across both grids
+    const lootRoot = this.el.levelClearCard || this.el.lootCardsGrid;
+    const allCards = lootRoot.querySelectorAll('.mw-loot-card');
     allCards.forEach((el) => {
       el.disabled = true;
       if (el === cardEl) {
@@ -3962,6 +4356,7 @@ class MazeWarsApp {
       .recordCampaignClear(this.sim.map.level, clearSec, this.sim.boards[0].lives, {
         prism: this.sim.campaignPerks.unlockedTowers.prism,
         drake: this.sim.campaignPerks.unlockedAttackers.drake,
+        freeze: this.sim.campaignPerks.freezeUnlocked,
       })
       .then((res) => {
         if (!this.el.campaignWinRankBadge) return;

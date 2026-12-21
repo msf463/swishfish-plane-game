@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -68,16 +68,34 @@
         </div>
       </header>
 
-      <!-- SUB-STRIP: Clean Full-Width Enemy Base View Toggle -->
+      <!-- SUB-STRIP: Enemy Base View Toggle + Compact Power-Up Controls (Freeze & Items) -->
       <div class="mw-view-strip" id="viewStrip">
         <button class="mw-view-toggle" id="viewToggleBtn" type="button">
-          <span id="viewToggleText">👁️ View Enemy Base</span>
+          <span id="viewToggleText">👁️ Enemy Base</span>
         </button>
+
+        <div class="mw-power-strip" id="hudPowerControls">
+          <button class="mw-pwr-btn mw-pwr-freeze mw-hidden" id="hudFreezeBtn" type="button" title="Glacier Freeze">
+            <span class="mw-pwr-cd-fill" id="hudFreezeCdFill"></span>
+            <img class="mw-pwr-ico" id="hudFreezeIcon" alt="" aria-hidden="true" />
+            <span class="mw-pwr-lbl" id="hudFreezeLabel">Freeze</span>
+          </button>
+
+          <button class="mw-pwr-btn mw-pwr-items" id="hudItemsBtn" type="button" title="Battle Items">
+            <img class="mw-pwr-ico mw-hidden" id="hudItemsIcon" alt="" aria-hidden="true" />
+            <span class="mw-pwr-emoji" id="hudItemsEmoji" aria-hidden="true">🎒</span>
+            <span class="mw-pwr-lbl" id="hudItemsLabel">Items</span>
+            <span class="mw-pwr-count mw-hidden" id="hudItemsCount">0</span>
+          </button>
+        </div>
       </div>
 
       <!-- CENTER BOARD CANVAS STAGE -->
       <main class="mw-board-wrap" id="boardWrap">
         <canvas id="gameCanvas"></canvas>
+
+        <!-- Active Whole-Level Buff Chips (Turbo Clock / Double Spawn) -->
+        <div class="mw-active-buffs mw-hidden" id="hudActiveBuffs" aria-live="polite"></div>
 
         <!-- Enemy View Floating Return Pill -->
         <button class="mw-enemy-banner mw-hidden" id="enemyBannerBtn" type="button">
@@ -350,7 +368,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v26</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v27</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -380,7 +398,7 @@
           <div class="mw-info-header">
             <div>
               <h2 class="mw-info-title">📜 How to Play</h2>
-              <p class="mw-info-sub">Master mazing, economy &amp; ranked battles!</p>
+              <p class="mw-info-sub">Master mazing, power-ups, economy &amp; ranked battles!</p>
             </div>
             <button class="mw-info-close" id="closeRulesBtn" type="button" aria-label="Close Rules">✕</button>
           </div>
@@ -414,23 +432,31 @@
               <div class="mw-rule-ico">✨</div>
               <div>
                 <strong>Special World Tiles</strong>
-                <p><b>★ Power Shrines</b> give towers +30% DMG &amp; +12% Range. <b>&gt; Speed Pads</b> turbo-boost enemies +55%. <b>+ Healing Springs</b> heal passing attackers.</p>
+                <p><b>★ Power Shrines</b> give towers +30% DMG &amp; +20% Range. <b>&gt; Speed Pads</b> turbo-boost enemies +55%. <b>+ Healing Springs</b> heal passing attackers.</p>
               </div>
             </div>
 
             <div class="mw-rule-card">
               <div class="mw-rule-ico">🎁</div>
               <div>
-                <strong>20 Lives &amp; Victory Loot</strong>
-                <p>Your 20 Campaign Lives carry across all 10 worlds! After each clear, pick <b>+5 Lives</b>, <b>+100 Start Coins</b>, or trade <b>-5 ❤️</b> to unlock <b>Pearl Prism</b>, <b>Magma Drake</b>, or a permanent upgrade.</p>
+                <strong>20 Lives, Flawless Bonus &amp; Victory Loot</strong>
+                <p>Your 20 Campaign Lives carry across all 10 worlds! Clear a round with <b>0 lives lost</b> for an automatic <b>+50 Start Coins</b> bonus. After every win, pick from <b>+5 Lives</b>, <b>+200 Start Coins</b>, a Power-Up, or trade <b>-5 ❤️</b> for <b>Pearl Prism</b>, <b>Magma Drake</b>, or a permanent upgrade.</p>
               </div>
+            </div>
+
+            <div class="mw-rules-power-section">
+              <div class="mw-rules-power-head">⚡ Power-Ups &amp; Single-Use Items</div>
+              <p class="mw-rules-power-sub">
+                Draft power-ups from Campaign Victory Loot! Tap <b>🎒 Items</b> during Campaign to <b>pause the battle</b> and activate a single-use item. In Multiplayer, pick <b>1 single-use item</b> before the round (plus <b>Glacier Freeze</b> once unlocked in Campaign!).
+              </p>
+              <div class="mw-rules-power-list" id="rulesPowerupsList"></div>
             </div>
 
             <div class="mw-rule-card">
               <div class="mw-rule-ico">⚔️</div>
               <div>
                 <strong>Online Multiplayer &amp; Rankings</strong>
-                <p>Play Public Ranked PvP, Private Friend Rooms (4-letter code), or Ranked AI on random worlds. Unlocked Prism &amp; Drake carry into PvP! Fast Campaign clears + PvP wins raise your <b>Overall MMR</b>.</p>
+                <p>Play Public Ranked PvP, Private Friend Rooms (4-letter code), or Ranked AI on random worlds. Unlocked Prism, Drake &amp; Freeze carry into PvP, plus 1 single-use Power-Up per match!</p>
               </div>
             </div>
           </div>
@@ -565,7 +591,7 @@
                 <h2 class="mw-info-title">⚔️ Online Multiplayer</h2>
                 <span class="mw-mp-mmr-pill" id="mpMyMmrPill">🐚 1000 MMR</span>
               </div>
-              <p class="mw-info-sub">Random World &bull; Unlocked Prism &amp; Drake Allowed!</p>
+              <p class="mw-info-sub">Random World &bull; Pick 1 Power-Up + Unlocked Arsenal!</p>
             </div>
             <button class="mw-info-close" id="closeMpBtn" type="button" aria-label="Close Multiplayer">✕</button>
           </div>
@@ -575,8 +601,16 @@
             <span class="mw-mp-arsenal-tags" id="mpArsenalTags">Standard Units</span>
           </div>
 
-          <!-- IDLE VIEW: All 3 Modes Always Available -->
+          <!-- IDLE VIEW: Match Power-Up Picker + All 3 Modes -->
           <div class="mw-info-scroll mw-mp-body" id="mpIdleView">
+            <div class="mw-mp-box mw-mp-box-item">
+              <div class="mw-mp-box-head">
+                <strong>🎒 Match Power-Up (Pick 1)</strong>
+                <span class="mw-mp-tag" id="mpSelectedItemTag">Turbo Cash</span>
+              </div>
+              <div class="mw-mp-item-grid" id="mpItemPickerGrid"></div>
+            </div>
+
             <div class="mw-mp-box mw-mp-box-ranked">
               <div class="mw-mp-box-head">
                 <strong>🌐 Public Ranked PvP</strong>
@@ -865,6 +899,27 @@
         </div>
       </section>
 
+      <!-- OVERLAY: PAUSE-ON-OPEN BATTLE ITEMS SATCHEL (CAMPAIGN) -->
+      <section class="mw-overlay mw-hidden" id="itemSatchelOverlay" role="dialog" aria-modal="true" aria-labelledby="itemSatchelTitle">
+        <div class="mw-card mw-info-card mw-satchel-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title" id="itemSatchelTitle">🎒 Battle Items</h2>
+              <p class="mw-info-sub">⏸ Game paused — tap an item to activate &amp; resume!</p>
+            </div>
+            <button class="mw-info-close" id="closeItemSatchelBtn" type="button" aria-label="Resume Battle">✕</button>
+          </div>
+
+          <div class="mw-info-scroll mw-satchel-scroll">
+            <div class="mw-satchel-list" id="itemSatchelList"></div>
+          </div>
+
+          <button class="mw-secondary-btn mw-info-done-btn" id="resumeFromSatchelBtn" type="button">
+            ▶ Resume Battle
+          </button>
+        </div>
+      </section>
+
       <!-- OVERLAY: LEVEL CLEAR + ANIMATED VICTORY LOOT DRAFT -->
       <section class="mw-overlay mw-hidden" id="levelClearOverlay">
         <canvas class="mw-fx-canvas" id="victoryFxCanvas" aria-hidden="true"></canvas>
@@ -876,7 +931,10 @@
             </div>
             <div class="mw-badge-pill mw-badge-win">★ ROUND VICTORY! ★</div>
             <h2 class="mw-ov-title" id="clearTitle">Crystal Cave Conquered!</h2>
-            <div class="mw-clear-rank-pill mw-hidden" id="clearRankBadge">⚡ 0:58 &bull; +15 MMR</div>
+            <div class="mw-clear-badges-row">
+              <div class="mw-clear-rank-pill mw-hidden" id="clearRankBadge">⚡ 0:58 &bull; +15 MMR</div>
+              <div class="mw-clear-flawless-pill mw-hidden" id="clearFlawlessBadge">🛡️ Flawless! +50 Start Coins</div>
+            </div>
           </div>
 
           <div class="mw-stats-grid mw-clear-stats">
@@ -894,12 +952,14 @@
             </div>
           </div>
 
-          <!-- LOOT SECTION: Pick 1 of 3 Illustrated Campaign Rewards! -->
+          <!-- LOOT SECTION: All Core + Power-Up Rewards Displayed Cleanly! -->
           <div class="mw-loot-section" id="lootSection">
             <div class="mw-loot-heading" id="lootHeading">
-              <span>🎁</span> Choose Your Victory Loot!
+              <span>🎁</span> Pick 1 Victory Loot Reward!
             </div>
             <div class="mw-loot-grid" id="lootCardsGrid"></div>
+            <div class="mw-loot-subhead" id="lootPowerHeading">⚡ Or Pick a Power-Up</div>
+            <div class="mw-loot-power-grid" id="lootPowerGrid"></div>
           </div>
 
           <div class="mw-next-preview mw-next-compact">
@@ -1014,6 +1074,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=26"></script>
+  <script type="module" src="src/main.js?v=27"></script>
 </body>
 </html>

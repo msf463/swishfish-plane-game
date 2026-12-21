@@ -87,10 +87,11 @@ export function pickRankedAiOpponent(myMmr = 1000) {
     name: chosen.name,
     mmr: aiMmr,
     tier: getRankTier(aiMmr),
-    // Higher-MMR Ranked AI may also field unlocked units!
+    // Higher-MMR Ranked AI may also field unlocked units & Glacier Freeze!
     unlocks: {
       prism: aiMmr >= 1280,
       drake: aiMmr >= 1420,
+      freeze: aiMmr >= 1340,
     },
   };
 }
@@ -464,24 +465,51 @@ export class MazeOnlineClient {
       const raw = localStorage.getItem(MW_UNLOCKS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return { prism: Boolean(parsed?.prism), drake: Boolean(parsed?.drake) };
+        return {
+          prism: Boolean(parsed?.prism),
+          drake: Boolean(parsed?.drake),
+          freeze: Boolean(parsed?.freeze),
+        };
       }
     } catch {
       // ignore
     }
-    return { prism: false, drake: false };
+    return { prism: false, drake: false, freeze: false };
   }
 
   _saveLocalUnlocks(unlocks) {
     this.localUnlocks = {
       prism: Boolean(this.localUnlocks.prism || unlocks?.prism),
       drake: Boolean(this.localUnlocks.drake || unlocks?.drake),
+      freeze: Boolean(this.localUnlocks.freeze || unlocks?.freeze),
     };
     try {
       localStorage.setItem(MW_UNLOCKS_KEY, JSON.stringify(this.localUnlocks));
     } catch {
       // ignore
     }
+  }
+
+  getSelectedMpItem() {
+    try {
+      const val = localStorage.getItem('mw_mp_item_v1');
+      if (val && ['turbo_clock', 'double_spawn', 'nuke', 'overclock'].includes(val)) {
+        return val;
+      }
+    } catch {
+      // ignore
+    }
+    return 'turbo_clock';
+  }
+
+  setSelectedMpItem(itemId) {
+    const valid = ['turbo_clock', 'double_spawn', 'nuke', 'overclock'].includes(itemId) ? itemId : 'turbo_clock';
+    try {
+      localStorage.setItem('mw_mp_item_v1', valid);
+    } catch {
+      // ignore
+    }
+    return valid;
   }
 
   _loadLocalLevelRecords() {
@@ -567,6 +595,7 @@ export class MazeOnlineClient {
     return {
       prism: Boolean(this.localUnlocks.prism || p?.prism),
       drake: Boolean(this.localUnlocks.drake || p?.drake),
+      freeze: Boolean(this.localUnlocks.freeze || p?.freeze),
     };
   }
 

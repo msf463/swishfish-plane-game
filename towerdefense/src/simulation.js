@@ -19,6 +19,14 @@ import {
   POWER_TILE_RNG_MULT,
   BOOST_TILE_SPEED_MULT,
   HEAL_TILE_HP_RATE,
+  FLAWLESS_CLEAR_GOLD,
+  LOOT_GOLD_BONUS,
+  FREEZE_DURATIONS,
+  FREEZE_COOLDOWNS,
+  TURBO_CLOCK_MULT,
+  DOUBLE_SPAWN_EVERY,
+  POWERUPS,
+  SINGLE_USE_POWERUP_IDS,
   CMD,
   PHASE,
   TOWERS,
@@ -32,7 +40,7 @@ import {
   getUnitBounty,
   getUnitUpgradeCost,
   generatePostRoundLoot,
-} from './constants.js?v=24';
+} from './constants.js?v=27';
 import { MAPS } from './maps.js?v=21';
 import {
   idxOf,
@@ -72,10 +80,11 @@ export class GameSimulation {
     this.paused = false;
     this.matchMode = 'campaign'; // 'campaign' | 'pvp_ranked' | 'pvp_friend' | 'ranked_ai'
     this.matchMeta = null;
-    this.opponentUnlocks = { prism: false, drake: false };
+    this.opponentUnlocks = { prism: false, drake: false, freeze: false };
     this.campaignPerks = this._defaultCampaignPerks();
     this.pendingLootChoices = [];
     this.claimedLootChoice = null;
+    this.lastClearFlawless = false;
 
     this.map = MAPS[0];
     this.boards = [this._createBoard(0, MAPS[0], HUMAN_START_LIVES), this._createBoard(1, MAPS[0], AI_START_LIVES)];
@@ -89,6 +98,10 @@ export class GameSimulation {
       unlockedAttackers: { fry: true, brute: true, rider: true, drake: false, boss: true },
       startTowerBlueprints: { coral: 1, storm: 1, rex: 1, prism: 1 },
       startUnitLevels: { fry: 1, brute: 1, rider: 1, drake: 1, boss: 1 },
+      freezeUnlocked: false,
+      freezeDurTier: 1, // 1: 3s, 2: 4s, 3: 5s
+      freezeCdTier: 1,  // 1: 30s, 2: 25s, 3: 20s
+      inventory: { turbo_clock: 0, double_spawn: 0, nuke: 0, overclock: 0 },
       claimedCount: 0,
     };
   }
@@ -101,7 +114,7 @@ export class GameSimulation {
     return this.matchMode === 'pvp_ranked' || this.matchMode === 'pvp_friend';
   }
 
-  _createBoard(playerId, map, lives, customEco = null) {
+  _createBoard(playerId, map, lives, customEco = null, powerConfig = null) {
     const isAi = playerId === 1;
     const perks = this.campaignPerks;
     let startGold;
@@ -122,11 +135,22 @@ export class GameSimulation {
     const previewPaths = extractSpawnPreviewPaths(map.grid, flowField, map.spawnGroups);
     const basePathLength = getAveragePathLength(flowField, map.spawnTiles);
 
+    const freezeUnlocked = powerConfig
+      ? Boolean(powerConfig.freezeUnlocked)
+      : !isAi && Boolean(perks?.freezeUnlocked);
+    const freezeDurTier = powerConfig ? (powerConfig.freezeDurTier || 1) : (perks?.freezeDurTier || 1);
+    const freezeCdTier = powerConfig ? (powerConfig.freezeCdTier || 1) : (perks?.freezeCdTier || 1);
+    const freezeDuration = FREEZE_DURATIONS[Math.max(0, Math.min(FREEZE_DURATIONS.length - 1, freezeDurTier - 1))];
+    const freezeMaxCooldown = FREEZE_COOLDOWNS[Math.max(0, Math.min(FREEZE_COOLDOWNS.length - 1, freezeCdTier - 1))];
+
     return {
       id: playerId,
       lives,
+      livesAtStart: lives,
       gold: startGold,
       income: baseIncome,
+      incomeTimer: 0,
+      incomeInterval: INCOME_INTERVAL,
       // Individual attacker levels (Lv.1..5)
       unitLevels: isAi
         ? { fry: 1, brute: 1, rider: 1, drake: 1, boss: 1 }
@@ -155,13 +179,25 @@ export class GameSimulation {
       leakFlashTimer: 0,
       incomeFlashTimer: 0,
       screenShake: 0,
+      // Power-ups & Glacier Freeze state
+      freezeUnlocked,
+      freezeDuration,
+      freezeMaxCooldown,
+      freezeTimer: 0,
+      freezeCooldown: 0,
+      turboClockActive: false,
+      doubleSpawnActive: false,
+      doubleSpawnCounter: 0,
+      nukeFlashTimer: 0,
+      overclockFlashTimer: 0,
+      matchItem: powerConfig?.matchItem ? { id: powerConfig.matchItem, used: false } : null,
     };
   }
 
   startCampaign(startLevelIndex = 0) {
     this.matchMode = 'campaign';
     this.matchMeta = null;
-    this.opponentUnlocks = { prism: false, drake: false };
+    this.opponentUnlocks = { prism: false, drake: false, freeze: false };
     this.humanCampaignLives = HUMAN_START_LIVES;
     this.totalKills = 0;
     this.totalSent = 0;
@@ -169,6 +205,7 @@ export class GameSimulation {
     this.campaignPerks = this._defaultCampaignPerks();
     this.pendingLootChoices = [];
     this.claimedLootChoice = null;
+    this.lastClearFlawless = false;
     this.loadLevel(startLevelIndex, true);
     this.phase = PHASE.PLAYING;
     this.paused = false;
@@ -181,6 +218,8 @@ export class GameSimulation {
     seed = 1337,
     myUnlocks = null,
     oppUnlocks = null,
+    myItem = 'turbo_clock',
+    oppItem = null,
     matchMeta = null,
     aiEcoMult = null,
   } = {}) {
@@ -201,15 +240,18 @@ export class GameSimulation {
     this.campaignTime = 0;
     this.pendingLootChoices = [];
     this.claimedLootChoice = null;
+    this.lastClearFlawless = false;
 
     // Fresh symmetrical competitive perks, carrying over permanently unlocked assets!
     const perks = this._defaultCampaignPerks();
     perks.unlockedTowers.prism = Boolean(myUnlocks?.prism);
     perks.unlockedAttackers.drake = Boolean(myUnlocks?.drake);
+    perks.freezeUnlocked = Boolean(myUnlocks?.freeze);
     this.campaignPerks = perks;
     this.opponentUnlocks = {
       prism: Boolean(oppUnlocks?.prism),
       drake: Boolean(oppUnlocks?.drake),
+      freeze: Boolean(oppUnlocks?.freeze),
     };
 
     const p0Eco = { startGold: START_GOLD, baseIncome: BASE_INCOME };
@@ -220,10 +262,23 @@ export class GameSimulation {
         }
       : { startGold: START_GOLD, baseIncome: BASE_INCOME };
 
+    const validMyItem = SINGLE_USE_POWERUP_IDS.includes(myItem) ? myItem : 'turbo_clock';
+    const validOppItem = SINGLE_USE_POWERUP_IDS.includes(oppItem) ? oppItem : null;
+
     this.humanCampaignLives = HUMAN_START_LIVES;
     this.boards = [
-      this._createBoard(0, this.map, HUMAN_START_LIVES, p0Eco),
-      this._createBoard(1, this.map, AI_START_LIVES, p1Eco),
+      this._createBoard(0, this.map, HUMAN_START_LIVES, p0Eco, {
+        freezeUnlocked: perks.freezeUnlocked,
+        freezeDurTier: 1,
+        freezeCdTier: 1,
+        matchItem: validMyItem,
+      }),
+      this._createBoard(1, this.map, AI_START_LIVES, p1Eco, {
+        freezeUnlocked: this.opponentUnlocks.freeze,
+        freezeDurTier: 1,
+        freezeCdTier: 1,
+        matchItem: validOppItem,
+      }),
     ];
     this.phase = PHASE.PLAYING;
     this.paused = false;
@@ -260,6 +315,9 @@ export class GameSimulation {
       lives: b.lives,
       gold: Math.round(b.gold),
       income: b.income,
+      turboClockActive: Boolean(b.turboClockActive),
+      doubleSpawnActive: Boolean(b.doubleSpawnActive),
+      freezeTimer: Number(b.freezeTimer.toFixed(2)),
       unitLevels: { ...b.unitLevels },
       towerBlueprints: { ...b.towerBlueprints },
       towers: b.towers.map((t) => ({ col: t.col, row: t.row, type: t.type, level: t.level })),
@@ -272,6 +330,13 @@ export class GameSimulation {
     if (typeof snap.lives === 'number') b.lives = Math.max(0, Math.min(30, snap.lives));
     if (typeof snap.gold === 'number') b.gold = Math.max(0, snap.gold);
     if (typeof snap.income === 'number') b.income = Math.max(10, snap.income);
+    if (typeof snap.turboClockActive === 'boolean') {
+      b.turboClockActive = snap.turboClockActive;
+      b.incomeInterval = b.turboClockActive ? INCOME_INTERVAL * TURBO_CLOCK_MULT : INCOME_INTERVAL;
+    }
+    if (typeof snap.doubleSpawnActive === 'boolean') {
+      b.doubleSpawnActive = snap.doubleSpawnActive;
+    }
     if (snap.unitLevels && typeof snap.unitLevels === 'object') {
       b.unitLevels = { ...b.unitLevels, ...snap.unitLevels };
     }
@@ -376,7 +441,7 @@ export class GameSimulation {
         this.humanCampaignLives = this.boards[0].lives;
         break;
       case 'gold':
-        perks.bonusStartGold += 100;
+        perks.bonusStartGold += Number(choice.amount) || LOOT_GOLD_BONUS;
         break;
       case 'unlock_tower':
         perks.unlockedTowers[choice.targetId] = true;
@@ -398,6 +463,20 @@ export class GameSimulation {
         break;
       case 'perm_income':
         perks.bonusBaseIncome += choice.amount || 10;
+        break;
+      case 'unlock_freeze':
+        perks.freezeUnlocked = true;
+        break;
+      case 'upgrade_freeze_dur':
+        perks.freezeDurTier = Math.min(FREEZE_DURATIONS.length, Math.max(perks.freezeDurTier || 1, choice.nextTier || 2));
+        break;
+      case 'upgrade_freeze_cd':
+        perks.freezeCdTier = Math.min(FREEZE_COOLDOWNS.length, Math.max(perks.freezeCdTier || 1, choice.nextTier || 2));
+        break;
+      case 'power_item':
+        if (choice.targetId && perks.inventory) {
+          perks.inventory[choice.targetId] = (perks.inventory[choice.targetId] || 0) + 1;
+        }
         break;
     }
 
@@ -517,6 +596,12 @@ export class GameSimulation {
         break;
       case CMD.UPGRADE_TOWER_BLUEPRINT:
         result = this._cmdUpgradeTowerBlueprint(board, cmd.towerType);
+        break;
+      case CMD.USE_FREEZE:
+        result = this._cmdUseFreeze(board);
+        break;
+      case CMD.USE_POWERUP:
+        result = this._cmdUsePowerUp(board, cmd.itemId);
         break;
       default:
         result = { ok: false, error: `Unknown command: ${cmd.type}` };
@@ -825,43 +910,67 @@ export class GameSimulation {
     const nextC = targetBoard.flowField.nextCol[spIdx];
     const nextR = targetBoard.flowField.nextRow[spIdx];
 
-    const attacker = {
-      id: this.nextEntityId++,
-      type: unitType,
-      tier: unitLevel,
-      isBoss: !!def.isBoss,
-      slowImmune: !!def.slowImmune,
-      lifeDamage: def.lifeDamage || 1,
-      x: startX,
-      y: startY,
-      vx: 0,
-      vy: 1,
-      hp: scaledHp,
-      maxHp: scaledHp,
-      baseSpeed: scaledSpeed,
-      radius: def.radius,
-      bounty: scaledBounty,
-      slowTimer: 0,
-      slowFactor: 0,
-      boosted: false,
-      healing: false,
-      hitFlash: 0,
-      animPhase: this.rng() * Math.PI * 2,
-      targetCol: nextC >= 0 ? nextC : spawnTile.col,
-      targetRow: nextR >= 0 ? nextR : spawnTile.row,
+    const spawnOne = (offsetX = 0, offsetY = 0) => {
+      const spX = Math.max(0.25, Math.min(GRID_COLS - 0.25, startX + offsetX));
+      const spY = Math.max(0.12, startY + offsetY);
+      const u = {
+        id: this.nextEntityId++,
+        type: unitType,
+        tier: unitLevel,
+        isBoss: !!def.isBoss,
+        slowImmune: !!def.slowImmune,
+        lifeDamage: def.lifeDamage || 1,
+        x: spX,
+        y: spY,
+        vx: 0,
+        vy: 1,
+        hp: scaledHp,
+        maxHp: scaledHp,
+        baseSpeed: scaledSpeed,
+        radius: def.radius,
+        bounty: scaledBounty,
+        slowTimer: 0,
+        slowFactor: 0,
+        boosted: false,
+        healing: false,
+        hitFlash: 0,
+        animPhase: this.rng() * Math.PI * 2,
+        targetCol: nextC >= 0 ? nextC : spawnTile.col,
+        targetRow: nextR >= 0 ? nextR : spawnTile.row,
+      };
+      targetBoard.attackers.push(u);
+      return u;
     };
 
-    targetBoard.attackers.push(attacker);
+    const attacker = spawnOne(0, 0);
+    let doubled = false;
+    if (senderBoard.doubleSpawnActive) {
+      senderBoard.doubleSpawnCounter = (senderBoard.doubleSpawnCounter || 0) + 1;
+      if (senderBoard.doubleSpawnCounter % DOUBLE_SPAWN_EVERY === 0) {
+        doubled = true;
+        spawnOne((this.rng() - 0.5) * 0.28, -0.1);
+        targetBoard.popups.push({
+          text: '📯 2× DOUBLE!',
+          x: Math.max(1.4, Math.min(GRID_COLS - 1.4, startX)),
+          y: startY + 0.75,
+          color: '#f472b6',
+          age: 0,
+          duration: 1.05,
+          scale: 1.15,
+        });
+      }
+    }
+
     targetBoard.effects.push({
       kind: def.isBoss ? 'boss_spawn' : 'spawn',
       x: startX,
       y: startY + 0.2,
-      color: def.accent,
+      color: doubled ? '#f472b6' : def.accent,
       age: 0,
       duration: def.isBoss ? 0.65 : 0.35,
-      radius: def.isBoss ? 1.2 : 0.58,
+      radius: def.isBoss ? 1.2 : doubled ? 0.85 : 0.58,
     });
-    this._spawnParticles(targetBoard, startX, startY + 0.2, def.isBoss ? 14 : 5, def.accent, 0.8, 2.8, def.isBoss ? 0.14 : 0.08);
+    this._spawnParticles(targetBoard, startX, startY + 0.2, def.isBoss ? 14 : doubled ? 10 : 5, doubled ? '#f472b6' : def.accent, 0.8, 2.8, def.isBoss ? 0.14 : 0.08);
     if (def.isBoss) targetBoard.screenShake = 0.32;
 
     this._emit(def.isBoss ? 'boss_sent' : 'attacker_sent', {
@@ -870,8 +979,205 @@ export class GameSimulation {
       unitType,
       tier: unitLevel,
       incomeBonus: scaledIncome,
+      doubled,
     });
-    return { ok: true, attacker };
+    return { ok: true, attacker, doubled };
+  }
+
+  _cmdUseFreeze(board) {
+    if (!board.freezeUnlocked) {
+      return { ok: false, error: 'Unlock Glacier Freeze via Campaign Loot first!' };
+    }
+    if (board.freezeTimer > 0) {
+      return { ok: false, error: 'Glacier Freeze already active!' };
+    }
+    if (board.freezeCooldown > 0) {
+      return { ok: false, error: `Freeze cooling down (${Math.ceil(board.freezeCooldown)}s)` };
+    }
+
+    board.freezeTimer = board.freezeDuration;
+    board.freezeCooldown = board.freezeMaxCooldown;
+    board.screenShake = Math.max(board.screenShake, 0.16);
+    board.effects.push({
+      kind: 'freeze_pulse',
+      x: GRID_COLS / 2,
+      y: GRID_ROWS / 2,
+      color: '#38bdf8',
+      age: 0,
+      duration: 0.65,
+      radius: 5.5,
+    });
+    for (const u of board.attackers) {
+      this._spawnParticles(board, u.x, u.y, 4, '#bae6fd', 0.5, 1.8, 0.09);
+    }
+    board.popups.push({
+      text: `❄️ FROZEN ${board.freezeDuration}s!`,
+      x: GRID_COLS / 2,
+      y: 2.2,
+      color: '#7dd3fc',
+      age: 0,
+      duration: 1.35,
+      scale: 1.3,
+      isIncome: true,
+    });
+    this._emit('power_freeze', {
+      playerId: board.id,
+      duration: board.freezeDuration,
+      cooldown: board.freezeMaxCooldown,
+    });
+    return { ok: true, duration: board.freezeDuration };
+  }
+
+  _cmdUsePowerUp(board, itemId) {
+    if (!SINGLE_USE_POWERUP_IDS.includes(itemId)) {
+      return { ok: false, error: 'Unknown power-up' };
+    }
+    const isComp = this.isCompetitiveMode();
+    if (!isComp) {
+      if (board.id === 0 && (this.campaignPerks.inventory?.[itemId] || 0) <= 0) {
+        return { ok: false, error: `No ${POWERUPS[itemId].name} left!` };
+      }
+    } else if (board.id === 0) {
+      if (!board.matchItem || board.matchItem.id !== itemId || board.matchItem.used) {
+        return { ok: false, error: 'Match power-up already used!' };
+      }
+    } else if (board.matchItem?.used) {
+      return { ok: false, error: 'Opponent power-up already used' };
+    }
+
+    // Pre-validate so players never accidentally waste a single-use item
+    if (itemId === 'turbo_clock' && board.turboClockActive) {
+      return { ok: false, error: 'Turbo Clock is already active this level!' };
+    }
+    if (itemId === 'double_spawn' && board.doubleSpawnActive) {
+      return { ok: false, error: 'Double Spawn is already active this level!' };
+    }
+    if (itemId === 'nuke' && board.attackers.length === 0) {
+      return { ok: false, error: 'No attackers on your board to wipe!' };
+    }
+    if (itemId === 'overclock') {
+      const upgradeable = board.towers.filter((t) => t.level < 3);
+      if (upgradeable.length === 0) {
+        return { ok: false, error: 'No Lv.1–2 towers on your board to upgrade!' };
+      }
+    }
+
+    // Consume charge
+    if (!isComp) {
+      if (board.id === 0 && this.campaignPerks.inventory) {
+        this.campaignPerks.inventory[itemId] = Math.max(0, (this.campaignPerks.inventory[itemId] || 0) - 1);
+      }
+    } else {
+      if (!board.matchItem) board.matchItem = { id: itemId, used: true };
+      else board.matchItem.used = true;
+    }
+
+    let detail = {};
+    if (itemId === 'turbo_clock') {
+      board.turboClockActive = true;
+      board.incomeInterval = INCOME_INTERVAL * TURBO_CLOCK_MULT;
+      board.incomeFlashTimer = 0.8;
+      board.popups.push({
+        text: '⏳ TURBO CASH! (-20% CD)',
+        x: GRID_COLS / 2,
+        y: 2.1,
+        color: '#fde047',
+        age: 0,
+        duration: 1.5,
+        scale: 1.25,
+        isIncome: true,
+      });
+      this._spawnParticles(board, GRID_COLS / 2, 1.5, 16, '#facc15', 1.2, 3.6, 0.12);
+    } else if (itemId === 'double_spawn') {
+      board.doubleSpawnActive = true;
+      board.doubleSpawnCounter = 0;
+      board.popups.push({
+        text: '📯 2× EVERY 5TH SPAWN!',
+        x: GRID_COLS / 2,
+        y: 2.1,
+        color: '#f472b6',
+        age: 0,
+        duration: 1.5,
+        scale: 1.25,
+        isIncome: true,
+      });
+      this._spawnParticles(board, GRID_COLS / 2, 1.5, 16, '#ec4899', 1.2, 3.6, 0.12);
+    } else if (itemId === 'nuke') {
+      // Wipe all attackers on board at once — NO kill gold bounty (balanced emergency save!)
+      const wipedCount = board.attackers.length;
+      for (const u of board.attackers) {
+        this._spawnParticles(board, u.x, u.y, 8, '#fb923c', 1.4, 4.2, 0.13);
+        board.effects.push({
+          kind: 'hit',
+          x: u.x,
+          y: u.y,
+          color: '#fde047',
+          age: 0,
+          duration: 0.42,
+          radius: 0.8,
+        });
+      }
+      board.attackers.length = 0;
+      board.kills += wipedCount;
+      if (board.id === 0) this.totalKills += wipedCount;
+      board.nukeFlashTimer = 0.85;
+      board.screenShake = 0.55;
+      board.effects.push({
+        kind: 'nuke_wave',
+        x: GRID_COLS / 2,
+        y: GRID_ROWS / 2,
+        color: '#ef4444',
+        age: 0,
+        duration: 0.75,
+        radius: 7.2,
+      });
+      board.popups.push({
+        text: `☢️ ABYSSAL NUKE! (${wipedCount} WIPED)`,
+        x: GRID_COLS / 2,
+        y: GRID_ROWS / 2,
+        color: '#fef08a',
+        age: 0,
+        duration: 1.6,
+        scale: 1.38,
+        isIncome: true,
+      });
+      detail = { wipedCount };
+    } else if (itemId === 'overclock') {
+      let upgraded = 0;
+      for (const t of board.towers) {
+        if (t.level < 3) {
+          t.level += 1;
+          t.buildAnim = 1.0;
+          upgraded += 1;
+          board.effects.push({
+            kind: 'overclock_tower',
+            x: t.x,
+            y: t.y,
+            color: '#c084fc',
+            age: 0,
+            duration: 0.55,
+            radius: 0.95,
+          });
+          this._spawnParticles(board, t.x, t.y, 8, '#fde047', 1.0, 3.0, 0.11);
+        }
+      }
+      board.overclockFlashTimer = 0.65;
+      board.screenShake = 0.24;
+      board.popups.push({
+        text: `⚡ OVERCLOCK! (${upgraded} TOWERS +1 LV)`,
+        x: GRID_COLS / 2,
+        y: 2.3,
+        color: '#d8b4fe',
+        age: 0,
+        duration: 1.55,
+        scale: 1.28,
+        isIncome: true,
+      });
+      detail = { upgraded };
+    }
+
+    this._emit('power_used', { playerId: board.id, itemId, ...detail });
+    return { ok: true, itemId, ...detail };
   }
 
   _repathAttackers(board) {
@@ -906,12 +1212,14 @@ export class GameSimulation {
     this.elapsed += dt;
     this.campaignTime += dt;
 
-    // 1. Income timer
-    this.incomeTimer += dt;
-    if (this.incomeTimer >= INCOME_INTERVAL) {
-      this.incomeTimer -= INCOME_INTERVAL;
-      for (let p = 0; p < 2; p++) {
-        const b = this.boards[p];
+    // 1. Per-board income timers (supports Turbo Clock 20% faster countdown independently per player!)
+    for (let p = 0; p < 2; p++) {
+      const b = this.boards[p];
+      const interval = b.turboClockActive ? INCOME_INTERVAL * TURBO_CLOCK_MULT : INCOME_INTERVAL;
+      b.incomeInterval = interval;
+      b.incomeTimer += dt;
+      if (b.incomeTimer >= interval) {
+        b.incomeTimer -= interval;
         b.gold += b.income;
         b.incomeTicks += 1;
         b.incomeFlashTimer = 0.65;
@@ -919,18 +1227,22 @@ export class GameSimulation {
           text: `+${b.income}g`,
           x: GRID_COLS / 2,
           y: 1.35,
-          color: '#fde047',
+          color: b.turboClockActive ? '#fbbf24' : '#fde047',
           age: 0,
           duration: 1.15,
           scale: 1.25,
           isIncome: true,
         });
+        if (p === 0) {
+          this._emit('income_tick', {
+            playerId: 0,
+            humanIncome: b.income,
+            aiIncome: this.boards[1].income,
+          });
+        }
       }
-      this._emit('income_tick', {
-        humanIncome: this.boards[0].income,
-        aiIncome: this.boards[1].income,
-      });
     }
+    this.incomeTimer = this.boards[0].incomeTimer;
 
     // 2. Step both boards symmetrically
     for (let p = 0; p < 2; p++) {
@@ -966,14 +1278,19 @@ export class GameSimulation {
       this.phase = PHASE.DEFEAT;
       this._emit('game_defeat', { level: this.levelIndex + 1 });
     } else if (ai.lives <= 0) {
+      const flawless = human.lives >= human.livesAtStart;
+      this.lastClearFlawless = flawless;
       if (this.levelIndex + 1 >= TOTAL_LEVELS) {
         this.phase = PHASE.VICTORY;
-        this._emit('campaign_victory', { livesRemaining: human.lives });
+        this._emit('campaign_victory', { livesRemaining: human.lives, flawless });
       } else {
+        if (flawless) {
+          this.campaignPerks.bonusStartGold += FLAWLESS_CLEAR_GOLD;
+        }
         this.phase = PHASE.LEVEL_CLEAR;
         this.pendingLootChoices = generatePostRoundLoot(this.campaignPerks, this.levelIndex + 1);
         this.claimedLootChoice = null;
-        this._emit('level_clear', { level: this.levelIndex + 1, livesRemaining: human.lives });
+        this._emit('level_clear', { level: this.levelIndex + 1, livesRemaining: human.lives, flawless });
       }
     }
   }
@@ -987,15 +1304,28 @@ export class GameSimulation {
     if (board.leakFlashTimer > 0) board.leakFlashTimer = Math.max(0, board.leakFlashTimer - dt);
     if (board.incomeFlashTimer > 0) board.incomeFlashTimer = Math.max(0, board.incomeFlashTimer - dt);
     if (board.screenShake > 0) board.screenShake = Math.max(0, board.screenShake - dt);
+    if (board.freezeTimer > 0) board.freezeTimer = Math.max(0, board.freezeTimer - dt);
+    if (board.freezeCooldown > 0) board.freezeCooldown = Math.max(0, board.freezeCooldown - dt);
+    if (board.nukeFlashTimer > 0) board.nukeFlashTimer = Math.max(0, board.nukeFlashTimer - dt);
+    if (board.overclockFlashTimer > 0) board.overclockFlashTimer = Math.max(0, board.overclockFlashTimer - dt);
 
+    const isFrozen = board.freezeTimer > 0;
     const { dist, nextCol, nextRow } = board.flowField;
     for (let i = board.attackers.length - 1; i >= 0; i--) {
       const u = board.attackers[i];
+      if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
+
+      // Glacier Freeze: completely pauses incoming attackers while you build and your cash keeps clicking!
+      if (isFrozen) {
+        u.frozen = true;
+        continue;
+      }
+      u.frozen = false;
+
       if (u.slowTimer > 0) {
         u.slowTimer = Math.max(0, u.slowTimer - dt);
         if (u.slowTimer === 0) u.slowFactor = 0;
       }
-      if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
 
       const uc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(u.x)));
       const ur = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(u.y)));

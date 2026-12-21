@@ -180,4 +180,34 @@ export class SoundEngine {
     this._tone(196, 130, 0.34, 'triangle', 0.13, 0.12);
     this._noise(0.18, 0.07, 420, 0.05);
   }
+
+  playFreeze() {
+    // Sparkling crystalline frost chime
+    this._tone(1320, 1760, 0.14, 'sine', 0.11, 0);
+    this._tone(987, 1480, 0.18, 'triangle', 0.1, 0.06);
+    this._tone(1975, 2349, 0.22, 'sine', 0.09, 0.12);
+    this._noise(0.22, 0.06, 3200, 0.02);
+  }
+
+  playNuke() {
+    // Deep dramatic shockwave boom + bright blast tail
+    this._tone(180, 42, 0.48, 'sawtooth', 0.16, 0);
+    this._tone(110, 36, 0.55, 'triangle', 0.15, 0.04);
+    this._noise(0.45, 0.12, 650, 0);
+    this._noise(0.32, 0.08, 1600, 0.08);
+  }
+
+  playOverclock() {
+    // Ascending electric power-up arpeggio
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((n, i) => this._tone(n, n * 1.06, 0.13, 'triangle', 0.11, i * 0.05));
+    this._noise(0.14, 0.05, 2400, 0.08);
+  }
+
+  playPowerUp() {
+    // Bright energetic chime for Turbo Clock & Double Spawn
+    this._tone(523.25, 659.25, 0.1, 'triangle', 0.11, 0);
+    this._tone(659.25, 1046.5, 0.18, 'sine', 0.12, 0.07);
+    this._tone(1046.5, 1318.5, 0.16, 'sine', 0.1, 0.14);
+  }
 }
