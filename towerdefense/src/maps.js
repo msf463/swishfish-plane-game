@@ -513,7 +513,11 @@ const RAW_MAPS = [
 // Fix Level 7 row 5 strict symmetry cleanly before parsing
 RAW_MAPS[6].layout[5] = '#..***..#';
 
-export const MAPS = RAW_MAPS.map((raw) => {
+export const CUSTOM_MAPS_STORAGE_KEY = 'mw_custom_maps_v1';
+
+export { parseLayout, RAW_MAPS };
+
+export function buildMapFromRaw(raw) {
   const parsed = parseLayout(raw.layout);
   return {
     ...raw,
@@ -522,4 +526,41 @@ export const MAPS = RAW_MAPS.map((raw) => {
     goalTiles: parsed.goalTiles,
     spawnGroups: parsed.spawnGroups,
   };
+}
+
+function loadPlaytestCustomOverrides() {
+  try {
+    if (typeof window === 'undefined' || !window.location?.search) return null;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('testMap')) return null;
+    const rawJson = localStorage.getItem(CUSTOM_MAPS_STORAGE_KEY);
+    if (!rawJson) return null;
+    const parsed = JSON.parse(rawJson);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const playtestOverrides = loadPlaytestCustomOverrides();
+
+export const MAPS = RAW_MAPS.map((raw) => {
+  const override = playtestOverrides?.[String(raw.level)];
+  if (override && Array.isArray(override.layout) && override.layout.length === GRID_ROWS) {
+    try {
+      return buildMapFromRaw({
+        ...raw,
+        name: override.name || raw.name,
+        biome: override.biome || raw.biome,
+        challenge: override.challenge || raw.challenge,
+        tagline: override.tagline || raw.tagline,
+        tip: override.tip || raw.tip,
+        ai: override.ai ? { ...raw.ai, ...override.ai } : raw.ai,
+        layout: override.layout,
+      });
+    } catch {
+      // Fallback to default map if override is malformed
+    }
+  }
+  return buildMapFromRaw(raw);
 });

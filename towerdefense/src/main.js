@@ -27,12 +27,12 @@ import {
   getUnitSendCost,
   getUnitUpgradeCost,
 } from './constants.js?v=27';
-import { MAPS } from './maps.js?v=21';
-import { GameSimulation } from './simulation.js?v=28';
+import { MAPS } from './maps.js?v=29';
+import { GameSimulation } from './simulation.js?v=29';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=27';
+import { GameRenderer } from './renderer.js?v=29';
 import { InputController } from './input.js';
 import {
   MazeOnlineClient,
@@ -45,7 +45,7 @@ import {
 } from './online.js?v=27';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v28';
+const APP_BUILD = 'v29';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1088,7 +1088,21 @@ class MazeWarsApp {
     this._splashTimers = [];
     this._splashActive = false;
     this._stampAudio = null;
-    this.playSplashIntro();
+    const testMapParam = (() => {
+      try {
+        const p = new URLSearchParams(window.location.search).get('testMap');
+        const n = Number(p);
+        return Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS ? n : null;
+      } catch {
+        return null;
+      }
+    })();
+    if (testMapParam) {
+      this.startNewCampaign(testMapParam - 1);
+      this.showToast(`🧪 Playtesting Custom World ${testMapParam} — Tap Back to return to Editor!`, 'info', 4200);
+    } else {
+      this.playSplashIntro();
+    }
     this._initAutoUpdateCheck();
 
     this.online.onChange = () => this.renderProfileSummary();

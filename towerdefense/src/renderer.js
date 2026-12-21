@@ -740,6 +740,37 @@ export class GameRenderer {
     } else if (tileType === TILE.CURRENT) {
       const miniGrid = [[TILE.CURRENT]];
       this._drawHazardTile(ctx, miniGrid, x, y, ts, palette, 0, 0);
+    } else if (tileType === TILE.ROCK) {
+      const miniGrid = [[TILE.ROCK]];
+      this._drawRockTile(ctx, miniGrid, x, y, ts, palette, 0, 0);
+    } else if (tileType === TILE.GOAL) {
+      const gg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 3, x + ts / 2, y + ts / 2, ts * 0.65);
+      gg.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      gg.addColorStop(1, 'rgba(217, 119, 6, 0.55)');
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, ts - 6, ts - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Cute golden treasure chest emblem
+      const cx = x + ts / 2;
+      const cy = y + ts / 2 + 2;
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 17, cy - 12, 34, 24, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx - 16, cy - 2, 32, 4);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.roundRect(cx - 4, cy - 5, 8, 10, 2);
+      ctx.fill();
+      ctx.stroke();
     } else {
       ctx.strokeStyle = palette.gridLine;
       ctx.lineWidth = 2;

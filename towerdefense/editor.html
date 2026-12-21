@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Maze Editor" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f293a" />
+  <title>SwishFish Maze Wars — Mobile Level Editor</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
+  <link rel="stylesheet" href="editor.css?v=29" />
+</head>
+<body>
+  <div class="ed-shell">
+    <!-- STICKY TOP BAR -->
+    <header class="ed-topbar">
+      <div class="ed-top-left">
+        <a class="ed-pill-btn ed-home-btn" href="index.html" title="Back to Game">🏠</a>
+        <div class="ed-mode-tabs" role="tablist">
+          <button class="ed-tab-btn ed-tab-active" id="tabGalleryBtn" type="button" role="tab">🗺️ All 10</button>
+          <button class="ed-tab-btn" id="tabEditorBtn" type="button" role="tab">🎨 Editor</button>
+        </div>
+      </div>
+      <div class="ed-top-right">
+        <button class="ed-pill-btn ed-play-btn" id="playtestBtn" type="button">▶ Test</button>
+        <button class="ed-pill-btn ed-export-btn" id="openExportBtn" type="button">📋 Export</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: ALL 10 WORLDS VISUAL GALLERY -->
+    <main class="ed-view" id="galleryView">
+      <div class="ed-gallery-hero">
+        <div>
+          <h1 class="ed-hero-title">🗺️ All 10 Maze Wars Worlds</h1>
+          <p class="ed-hero-sub">Tap any world to inspect its powers, paint tiles, swap specials, or playtest live!</p>
+        </div>
+        <div class="ed-gallery-actions">
+          <button class="ed-mini-btn ed-mini-primary" id="saveAllPngBtn" type="button">📸 Save 10-Map Sheet</button>
+          <button class="ed-mini-btn ed-mini-danger" id="resetAllBtn" type="button">↺ Reset All</button>
+        </div>
+      </div>
+
+      <div class="ed-gallery-grid" id="galleryGrid"></div>
+    </main>
+
+    <!-- VIEW 2: MOBILE-FIRST MAP & POWERS EDITOR -->
+    <main class="ed-view ed-hidden" id="editorView">
+      <!-- World Switcher Bar -->
+      <div class="ed-world-bar">
+        <button class="ed-nav-arrow" id="prevWorldBtn" type="button" aria-label="Previous World">‹</button>
+        <select class="ed-world-select" id="worldSelect" aria-label="Select World"></select>
+        <button class="ed-nav-arrow" id="nextWorldBtn" type="button" aria-label="Next World">›</button>
+      </div>
+
+      <!-- Validation Status + Quick Canvas Toggles -->
+      <div class="ed-status-bar">
+        <div class="ed-path-pill ed-path-ok" id="pathStatusPill">✓ Valid • Path 17.0</div>
+        <div class="ed-tool-chips">
+          <button class="ed-chip-btn ed-chip-on" id="toggleMirrorBtn" type="button" title="Mirror Left/Right Symmetry">🪞 Mirror</button>
+          <button class="ed-chip-btn" id="toggleAiBtn" type="button" title="Show AI Tower Blueprint">🤖 AI</button>
+          <button class="ed-chip-btn" id="undoBtn" type="button" title="Undo" disabled>↩</button>
+          <button class="ed-chip-btn" id="resetWorldBtn" type="button" title="Reset This Map">↺</button>
+        </div>
+      </div>
+
+      <!-- LIVE INTERACTIVE GAME CANVAS -->
+      <div class="ed-canvas-card" id="canvasCard">
+        <canvas id="editorCanvas"></canvas>
+      </div>
+
+      <!-- ACTIVE BRUSH EXPLAINER STRIP -->
+      <div class="ed-brush-explainer" id="brushExplainer">
+        <img class="ed-explainer-ico" id="brushExplainerImg" alt="" aria-hidden="true" />
+        <div class="ed-explainer-copy">
+          <div class="ed-explainer-top">
+            <strong id="brushExplainerName">Gold Power Shrine (*)</strong>
+            <span class="ed-explainer-count" id="brushExplainerCount">2 on map</span>
+          </div>
+          <p id="brushExplainerDesc">Build towers here for +30% DMG &amp; +20% Range.</p>
+        </div>
+      </div>
+
+      <!-- THUMB-FRIENDLY VISUAL TILE & POWER BRUSH PALETTE -->
+      <section class="ed-panel ed-brush-panel">
+        <div class="ed-brush-group-lbl">⚡ Map Power &amp; Hazard Tiles (Tap a brush, then paint on board)</div>
+        <div class="ed-brush-grid" id="powerBrushGrid"></div>
+        <div class="ed-brush-group-lbl">🧱 Terrain &amp; Spawn / Goal Gates</div>
+        <div class="ed-brush-grid" id="terrainBrushGrid"></div>
+      </section>
+
+      <!-- LEVEL POWERS INSPECTOR & 1-TAP POWER SWAPPER -->
+      <section class="ed-panel">
+        <div class="ed-panel-head">
+          <h2>⚡ Powers on This Level</h2>
+          <span class="ed-panel-sub">See what each special tile does &amp; swap them in 1 tap</span>
+        </div>
+        <div class="ed-powers-list" id="levelPowersList"></div>
+      </section>
+
+      <!-- WORLD THEME, TEXT & AI DIFFICULTY SETTINGS -->
+      <section class="ed-panel">
+        <div class="ed-panel-head">
+          <h2>🌍 World Theme &amp; AI Settings</h2>
+          <span class="ed-panel-sub">Change biome art, copy, or AI strength</span>
+        </div>
+
+        <div class="ed-form-grid">
+          <label class="ed-field">
+            <span>World Name</span>
+            <input type="text" id="editNameInput" maxlength="28" />
+          </label>
+          <label class="ed-field">
+            <span>Biome Art Style</span>
+            <select id="editBiomeSelect"></select>
+          </label>
+          <label class="ed-field ed-field-full">
+            <span>Tagline (Shown on World Briefing)</span>
+            <input type="text" id="editTaglineInput" maxlength="110" />
+          </label>
+          <label class="ed-field ed-field-full">
+            <span>Strategy Tip</span>
+            <textarea id="editTipInput" rows="2" maxlength="180"></textarea>
+          </label>
+        </div>
+
+        <div class="ed-ai-grid">
+          <label class="ed-field">
+            <span>AI Max Unit Lv</span>
+            <select id="editAiUnitLv">
+              <option value="1">Lv.1</option>
+              <option value="2">Lv.2</option>
+              <option value="3">Lv.3</option>
+              <option value="4">Lv.4</option>
+              <option value="5">Lv.5</option>
+            </select>
+          </label>
+          <label class="ed-field">
+            <span>AI Max Tower Lv</span>
+            <select id="editAiTowerLv">
+              <option value="1">Lv.1</option>
+              <option value="2">Lv.2</option>
+              <option value="3">Lv.3</option>
+            </select>
+          </label>
+          <label class="ed-field">
+            <span>AI Boss Allowed</span>
+            <select id="editAiBoss">
+              <option value="false">No</option>
+              <option value="true">Yes 👑</option>
+            </select>
+          </label>
+          <label class="ed-field">
+            <span>AI Eco Mult</span>
+            <select id="editAiEco">
+              <option value="0.85">0.85× (Chill)</option>
+              <option value="0.95">0.95× (Fair)</option>
+              <option value="1.00">1.00× (Even)</option>
+              <option value="1.10">1.10× (Tough)</option>
+              <option value="1.20">1.20× (Hard)</option>
+              <option value="1.26">1.26× (Boss)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <!-- PLAYER POWER-UPS QUICK REFERENCE (FOR LEVEL BALANCING) -->
+      <section class="ed-panel">
+        <div class="ed-panel-head">
+          <h2>🎒 Player Power-Ups Reference</h2>
+          <span class="ed-panel-sub">Active abilities &amp; loot items available during Campaign</span>
+        </div>
+        <div class="ed-ref-list" id="campaignPowersRef"></div>
+      </section>
+
+      <footer class="ed-footer-ver">SwishFish Maze Wars Level Editor &bull; v29</footer>
+    </main>
+
+    <!-- TOAST -->
+    <div class="ed-toast ed-hidden" id="edToast" role="status" aria-live="polite"></div>
+
+    <!-- EXPORT & SCREENSHOT MODAL -->
+    <section class="ed-overlay ed-hidden" id="exportOverlay" role="dialog" aria-modal="true">
+      <div class="ed-modal-card">
+        <div class="ed-modal-head">
+          <div>
+            <h2>📋 Export &amp; Screenshots</h2>
+            <p>Copy your edits and paste them in chat to push live!</p>
+          </div>
+          <button class="ed-close-btn" id="closeExportBtn" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div class="ed-export-tabs">
+          <button class="ed-exp-tab ed-exp-active" id="expCurrentBtn" type="button">This World</button>
+          <button class="ed-exp-tab" id="expChangedBtn" type="button">All Edited (<span id="expChangedCount">0</span>)</button>
+        </div>
+
+        <textarea class="ed-export-text" id="exportTextarea" readonly rows="9"></textarea>
+
+        <div class="ed-modal-actions">
+          <button class="ed-action-btn ed-action-copy" id="copyExportBtn" type="button">📋 Copy Map Data</button>
+          <button class="ed-action-btn ed-action-png" id="downloadPngBtn" type="button">📸 Save World PNG</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/editor.js?v=29"></script>
+</body>
+</html>
