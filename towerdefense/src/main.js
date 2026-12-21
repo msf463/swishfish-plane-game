@@ -28,7 +28,7 @@ import {
   getUnitUpgradeCost,
 } from './constants.js?v=27';
 import { MAPS } from './maps.js?v=21';
-import { GameSimulation } from './simulation.js?v=27';
+import { GameSimulation } from './simulation.js?v=28';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
@@ -45,7 +45,7 @@ import {
 } from './online.js?v=27';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v27';
+const APP_BUILD = 'v28';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1953,6 +1953,28 @@ class MazeWarsApp {
     this.el.nextLevelBtn.addEventListener('click', () => {
       if (this.el.nextLevelBtn.disabled) return;
       this.sound.unlock();
+
+      // Lock in the player's currently selected Victory Loot reward right as they advance!
+      if (!this.sim.claimedLootChoice) {
+        const res = this.sim.claimLootChoice();
+        if (!res.ok) {
+          this.sound.playInvalid();
+          this.showToast(res.error || 'Pick a Loot Reward first!', 'error');
+          return;
+        }
+        const choice = res.choice;
+        if (
+          choice &&
+          (choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker' || choice.kind === 'unlock_freeze')
+        ) {
+          this.online.savePermanentUnlocks({
+            prism: this.sim.campaignPerks.unlockedTowers.prism,
+            drake: this.sim.campaignPerks.unlockedAttackers.drake,
+            freeze: this.sim.campaignPerks.freezeUnlocked,
+          });
+        }
+      }
+
       this.victoryFx.clear();
       this.uiState.viewingEnemy = false;
       this.uiState.selectedTowerId = null;
@@ -4276,71 +4298,65 @@ class MazeWarsApp {
 
   _handleLootPick(choice, cardEl) {
     if (this.sim.claimedLootChoice) return;
+    if (this.sim.selectedLootChoice && this.sim.selectedLootChoice.id === choice.id) return;
     this.sound.unlock();
-    const res = this.sim.claimLootChoice(choice.id);
+    const res = this.sim.selectLootChoice(choice.id);
     if (!res.ok) {
       this.sound.playInvalid();
-      this.showToast(res.error || 'Cannot claim loot!', 'error');
+      this.showToast(res.error || 'Cannot select loot!', 'error');
       return;
     }
 
     this.sound.playLootClaim();
 
-    // Permanently save Pearl Prism, Magma Drake & Glacier Freeze unlocks so they carry into Online PvP!
-    if (choice.kind === 'unlock_tower' || choice.kind === 'unlock_attacker' || choice.kind === 'unlock_freeze') {
-      this.online.savePermanentUnlocks({
-        prism: this.sim.campaignPerks.unlockedTowers.prism,
-        drake: this.sim.campaignPerks.unlockedAttackers.drake,
-        freeze: this.sim.campaignPerks.freezeUnlocked,
-      });
-    }
-
-    // Animate picked card + stamp CLAIMED! ribbon + dim all other loot cards across both grids
+    // Highlight newly selected card with ✓ SELECTED badge while keeping all other cards clickable to switch!
     const lootRoot = this.el.levelClearCard || this.el.lootCardsGrid;
     const allCards = lootRoot.querySelectorAll('.mw-loot-card');
     allCards.forEach((el) => {
-      el.disabled = true;
+      el.classList.remove('mw-loot-picked', 'mw-loot-dimmed');
+      const oldStamp = el.querySelector('.mw-loot-stamp');
+      if (oldStamp) oldStamp.remove();
       if (el === cardEl) {
         el.classList.add('mw-loot-picked');
         const stamp = document.createElement('span');
         stamp.className = 'mw-loot-stamp';
-        stamp.textContent = '✓ CLAIMED!';
+        stamp.textContent = '✓ SELECTED';
         el.appendChild(stamp);
       } else {
         el.classList.add('mw-loot-dimmed');
       }
     });
 
-    // Fire celebratory hearts / coins / electric stars right from the chosen card!
+    // Fire celebratory hearts / coins / electric stars right from the selected card!
     const rect = cardEl.getBoundingClientRect();
     this.victoryFx.launchLootBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, choice.kind);
 
-    // Bounce updated stat tiles live
-    const human = this.sim.boards[0];
+    // Live-preview updated stat tiles cleanly (resetting any previous selection's preview!)
     const lifeCost = Number(choice.lifeCost) || 0;
+    const flawless = Boolean(this.sim.lastClearFlawless);
+    this.el.clearLivesVal.textContent = `❤️ ${res.previewLives}`;
+    this.el.clearStartGoldVal.textContent = `💰 ${res.previewStartGold}g`;
+    this.el.clearLivesTile.classList.remove('mw-stat-boosted', 'mw-stat-cost');
+    this.el.clearGoldTile.classList.remove('mw-stat-boosted');
     if (choice.kind === 'lives') {
-      this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
+      void this.el.clearLivesTile.offsetWidth;
       this.el.clearLivesTile.classList.add('mw-stat-boosted');
-    } else if (choice.kind === 'gold') {
-      const nextGold = START_GOLD + this.sim.campaignPerks.bonusStartGold;
-      this.el.clearStartGoldVal.textContent = `💰 ${nextGold}g`;
-      this.el.clearGoldTile.classList.add('mw-stat-boosted');
-    }
-    if (lifeCost > 0) {
-      this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
+    } else if (lifeCost > 0) {
+      void this.el.clearLivesTile.offsetWidth;
       this.el.clearLivesTile.classList.add('mw-stat-cost');
     }
+    if (choice.kind === 'gold' || flawless) {
+      void this.el.clearGoldTile.offsetWidth;
+      this.el.clearGoldTile.classList.add('mw-stat-boosted');
+    }
 
-    // Update heading & enable Continue button (green CLAIMED! badge on card keeps modal height steady!)
-    this.el.lootHeading.innerHTML = '<span>✨</span> Loot Claimed!';
+    // Update heading & enable Continue button (locks in selection when tapped!)
+    this.el.lootHeading.innerHTML = '<span>✨</span> Selected — Tap any to switch!';
 
     const nextMap = MAPS[this.sim.levelIndex + 1];
     this.el.nextLevelBtn.disabled = false;
     this.el.nextLevelBtn.classList.add('mw-next-ready');
     this.el.nextLevelBtn.textContent = nextMap ? `▶ Continue to Level ${nextMap.level} →` : '▶ Continue →';
-
-    this.syncUnlockVisibility();
-    this.syncHud(true);
   }
 
   _showVictoryOverlay() {

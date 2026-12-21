@@ -83,6 +83,7 @@ export class GameSimulation {
     this.opponentUnlocks = { prism: false, drake: false, freeze: false };
     this.campaignPerks = this._defaultCampaignPerks();
     this.pendingLootChoices = [];
+    this.selectedLootChoice = null;
     this.claimedLootChoice = null;
     this.lastClearFlawless = false;
 
@@ -418,11 +419,35 @@ export class GameSimulation {
     }
   }
 
-  claimLootChoice(choiceId) {
+  selectLootChoice(choiceId) {
+    if (this.phase !== PHASE.LEVEL_CLEAR || this.claimedLootChoice) {
+      return { ok: false, error: 'Loot already locked in' };
+    }
+    const choice = this.pendingLootChoices.find((c) => c.id === choiceId);
+    if (!choice) return { ok: false, error: 'Invalid loot choice' };
+
+    const lifeCost = Number(choice.lifeCost) || 0;
+    if (lifeCost > 0 && this.boards[0].lives <= lifeCost) {
+      return { ok: false, error: `Need at least ${lifeCost + 1} ❤️ to select this!` };
+    }
+
+    this.selectedLootChoice = choice;
+    const baseLives = this.boards[0].lives;
+    const previewLives = baseLives + (choice.kind === 'lives' ? 5 : 0) - lifeCost;
+    const previewStartGold =
+      START_GOLD +
+      this.campaignPerks.bonusStartGold +
+      (choice.kind === 'gold' ? Number(choice.amount) || LOOT_GOLD_BONUS : 0);
+
+    return { ok: true, choice, previewLives, previewStartGold };
+  }
+
+  claimLootChoice(choiceId = null) {
     if (this.phase !== PHASE.LEVEL_CLEAR || this.claimedLootChoice) {
       return { ok: false, error: 'Loot already claimed' };
     }
-    const choice = this.pendingLootChoices.find((c) => c.id === choiceId);
+    const targetId = choiceId || this.selectedLootChoice?.id;
+    const choice = this.pendingLootChoices.find((c) => c.id === targetId);
     if (!choice) return { ok: false, error: 'Invalid loot choice' };
 
     const lifeCost = Number(choice.lifeCost) || 0;
@@ -481,6 +506,7 @@ export class GameSimulation {
     }
 
     perks.claimedCount += 1;
+    this.selectedLootChoice = choice;
     this.claimedLootChoice = choice;
     this._emit('loot_claimed', { choice });
     return { ok: true, choice };
@@ -493,6 +519,7 @@ export class GameSimulation {
     }
     this.humanCampaignLives = this.boards[0].lives;
     this.pendingLootChoices = [];
+    this.selectedLootChoice = null;
     this.claimedLootChoice = null;
     this.loadLevel(this.levelIndex + 1, false);
     this.phase = PHASE.PLAYING;
@@ -1289,6 +1316,7 @@ export class GameSimulation {
         }
         this.phase = PHASE.LEVEL_CLEAR;
         this.pendingLootChoices = generatePostRoundLoot(this.campaignPerks, this.levelIndex + 1);
+        this.selectedLootChoice = null;
         this.claimedLootChoice = null;
         this._emit('level_clear', { level: this.levelIndex + 1, livesRemaining: human.lives, flawless });
       }

@@ -1918,10 +1918,9 @@ html.mw-standalone .mw-title-shell {
 }
 
 .mw-loot-card.mw-loot-dimmed {
-  opacity: 0.38;
-  transform: scale(0.92);
-  filter: grayscale(0.45);
-  pointer-events: none;
+  opacity: 0.72;
+  transform: scale(0.97);
+  filter: saturate(0.8);
 }
 
 .mw-loot-card.mw-loot-dimmed::after {
