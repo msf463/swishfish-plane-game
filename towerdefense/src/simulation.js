@@ -28,10 +28,12 @@ import {
   getTowerBlueprintUpgradeCost,
   getTowerDeployCost,
   getUnitTier,
+  getUnitSendCost,
+  getUnitBounty,
   getUnitUpgradeCost,
   generatePostRoundLoot,
-} from './constants.js';
-import { MAPS } from './maps.js';
+} from './constants.js?v=24';
+import { MAPS } from './maps.js?v=21';
 import {
   idxOf,
   inBounds,
@@ -789,14 +791,15 @@ export class GameSimulation {
     if ((senderBoard.sendCooldowns[unitType] || 0) > 0) {
       return { ok: false, error: 'Cooldown' };
     }
-    if (senderBoard.gold < def.cost) {
+    const unitLevel = senderBoard.unitLevels[unitType] || 1;
+    const sendCost = getUnitSendCost(unitType, unitLevel);
+    if (senderBoard.gold < sendCost) {
       if (senderBoard.id === 0) {
-        this._emit('insufficient_gold', { playerId: senderBoard.id, reason: `Need ${def.cost}g!` });
+        this._emit('insufficient_gold', { playerId: senderBoard.id, reason: `Need ${sendCost}g!` });
       }
-      return { ok: false, error: `Need ${def.cost}g!` };
+      return { ok: false, error: `Need ${sendCost}g!` };
     }
 
-    const unitLevel = senderBoard.unitLevels[unitType] || 1;
     const tier = getUnitTier(unitLevel);
     const targetBoard = this.boards[1 - senderBoard.id];
     const spawns = this.map.spawnTiles;
@@ -806,8 +809,9 @@ export class GameSimulation {
     const scaledIncome = Math.round(def.incomeBonus * tier.incomeMult);
     const scaledHp = Math.round(def.hp * tier.hpMult);
     const scaledSpeed = def.speed * tier.speedMult;
+    const scaledBounty = getUnitBounty(unitType, unitLevel);
 
-    senderBoard.gold -= def.cost;
+    senderBoard.gold -= sendCost;
     senderBoard.income += scaledIncome;
     senderBoard.unitsSent += 1;
     senderBoard.sendCooldowns[unitType] = def.isBoss ? 0.55 : SEND_COOLDOWN;
@@ -836,7 +840,7 @@ export class GameSimulation {
       maxHp: scaledHp,
       baseSpeed: scaledSpeed,
       radius: def.radius,
-      bounty: def.bounty,
+      bounty: scaledBounty,
       slowTimer: 0,
       slowFactor: 0,
       boosted: false,

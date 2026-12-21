@@ -54,18 +54,32 @@ export const PHASE = {
 };
 
 // Per-attacker individual upgrade scaling (Lv.1 -> Lv.5)
-// Costs scale cleanly per unit type using unit.upgradeBaseCost
+// Send price, HP, Speed, Income & Bounty all scale up cleanly as a unit levels up!
 export const UNIT_LEVEL_TIERS = [
-  { level: 1, costMult: 0,    hpMult: 1.00, speedMult: 1.00, incomeMult: 1.00 },
-  { level: 2, costMult: 1.00, hpMult: 1.75, speedMult: 1.07, incomeMult: 1.30 },
-  { level: 3, costMult: 2.05, hpMult: 3.00, speedMult: 1.14, incomeMult: 1.65 },
-  { level: 4, costMult: 3.60, hpMult: 5.00, speedMult: 1.21, incomeMult: 2.05 },
-  { level: 5, costMult: 5.80, hpMult: 8.20, speedMult: 1.28, incomeMult: 2.55 },
+  { level: 1, costMult: 0,    sendCostMult: 1.00, hpMult: 1.00, speedMult: 1.00, incomeMult: 1.00 },
+  { level: 2, costMult: 1.00, sendCostMult: 1.35, hpMult: 1.75, speedMult: 1.07, incomeMult: 1.30 },
+  { level: 3, costMult: 2.05, sendCostMult: 1.75, hpMult: 3.00, speedMult: 1.14, incomeMult: 1.65 },
+  { level: 4, costMult: 3.60, sendCostMult: 2.25, hpMult: 5.00, speedMult: 1.21, incomeMult: 2.05 },
+  { level: 5, costMult: 5.80, sendCostMult: 2.85, hpMult: 8.20, speedMult: 1.28, incomeMult: 2.55 },
 ];
 
 export function getUnitTier(level) {
   const idx = Math.max(0, Math.min(UNIT_LEVEL_TIERS.length - 1, level - 1));
   return UNIT_LEVEL_TIERS[idx];
+}
+
+export function getUnitSendCost(unitType, level = 1) {
+  const def = ATTACKERS[unitType];
+  if (!def) return 0;
+  const lv = Math.max(1, Math.min(UNIT_LEVEL_TIERS.length, Number(level) || 1));
+  if (lv === 1) return def.cost;
+  const tier = getUnitTier(lv);
+  return Math.max(def.cost + 5, Math.round((def.cost * tier.sendCostMult) / 5) * 5);
+}
+
+export function getUnitBounty(unitType, level = 1) {
+  const sendCost = getUnitSendCost(unitType, level);
+  return Math.max(1, Math.round(sendCost * KILL_BOUNTY_RATE));
 }
 
 export function getUnitUpgradeCost(unitType, currentLevel) {

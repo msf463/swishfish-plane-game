@@ -11,8 +11,9 @@ import {
   getTowerUpgradeCost,
   getTowerBlueprintUpgradeCost,
   getTowerDeployCost,
+  getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js';
+} from './constants.js?v=24';
 import { idxOf } from './pathfinding.js';
 
 export function buildRankedAiProfile(aiMmr = 1000) {
@@ -260,26 +261,32 @@ export class AIController {
     const allowBoss = aiCfg.allowBoss !== false;
     const hasDrake = Boolean(sim.opponentUnlocks?.drake);
 
-    if (allowBoss && budget >= ATTACKERS.boss.cost && (level >= 4 || sim.elapsed > 45)) {
+    const bossCost = getUnitSendCost('boss', board.unitLevels.boss || 1);
+    const drakeCost = getUnitSendCost('drake', board.unitLevels.drake || 1);
+    const riderCost = getUnitSendCost('rider', board.unitLevels.rider || 1);
+    const bruteCost = getUnitSendCost('brute', board.unitLevels.brute || 1);
+    const fryCost = getUnitSendCost('fry', board.unitLevels.fry || 1);
+
+    if (allowBoss && budget >= bossCost && (level >= 4 || sim.elapsed > 45)) {
       queue.push('boss');
-      budget -= ATTACKERS.boss.cost;
+      budget -= bossCost;
     }
-    if (hasDrake && budget >= ATTACKERS.drake.cost && sim.elapsed > 28) {
+    if (hasDrake && budget >= drakeCost && sim.elapsed > 28) {
       queue.push('drake');
-      budget -= ATTACKERS.drake.cost;
+      budget -= drakeCost;
     }
-    if (budget >= ATTACKERS.rider.cost && (level >= 2 || board.income >= 42)) {
+    if (budget >= riderCost && (level >= 2 || board.income >= 42)) {
       queue.push('rider');
-      budget -= ATTACKERS.rider.cost;
+      budget -= riderCost;
     }
-    if (budget >= ATTACKERS.brute.cost) {
+    if (budget >= bruteCost) {
       queue.push('brute');
-      budget -= ATTACKERS.brute.cost;
+      budget -= bruteCost;
     }
     let fryCap = 5;
-    while (budget >= ATTACKERS.fry.cost && fryCap > 0) {
+    while (budget >= fryCost && fryCap > 0) {
       queue.push('fry');
-      budget -= ATTACKERS.fry.cost;
+      budget -= fryCost;
       fryCap--;
     }
 
@@ -292,31 +299,37 @@ export class AIController {
     const allowBoss = aiCfg.allowBoss !== false;
     const hasDrake = Boolean(sim.opponentUnlocks?.drake);
 
-    if (allowBoss && board.gold >= ATTACKERS.boss.cost && (sim.elapsed > 40 || level >= 4) && r < 0.35 + aiCfg.aggression * 0.25) {
+    const bossCost = getUnitSendCost('boss', board.unitLevels.boss || 1);
+    const drakeCost = getUnitSendCost('drake', board.unitLevels.drake || 1);
+    const riderCost = getUnitSendCost('rider', board.unitLevels.rider || 1);
+    const bruteCost = getUnitSendCost('brute', board.unitLevels.brute || 1);
+    const fryCost = getUnitSendCost('fry', board.unitLevels.fry || 1);
+
+    if (allowBoss && board.gold >= bossCost && (sim.elapsed > 40 || level >= 4) && r < 0.35 + aiCfg.aggression * 0.25) {
       if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'boss' }).ok) {
         this.timeSinceLastSend = 0;
         return true;
       }
     }
-    if (hasDrake && board.gold >= ATTACKERS.drake.cost && sim.elapsed > 24 && r < 0.34 + aiCfg.aggression * 0.22) {
+    if (hasDrake && board.gold >= drakeCost && sim.elapsed > 24 && r < 0.34 + aiCfg.aggression * 0.22) {
       if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'drake' }).ok) {
         this.timeSinceLastSend = 0;
         return true;
       }
     }
-    if (board.gold >= ATTACKERS.rider.cost && (sim.elapsed > 20 || level >= 3) && r < 0.32 + aiCfg.aggression * 0.25) {
+    if (board.gold >= riderCost && (sim.elapsed > 20 || level >= 3) && r < 0.32 + aiCfg.aggression * 0.25) {
       if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'rider' }).ok) {
         this.timeSinceLastSend = 0;
         return true;
       }
     }
-    if (board.gold >= ATTACKERS.brute.cost && (sim.elapsed > 8 || level >= 2) && r < 0.45 + aiCfg.aggression * 0.2) {
+    if (board.gold >= bruteCost && (sim.elapsed > 8 || level >= 2) && r < 0.45 + aiCfg.aggression * 0.2) {
       if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'brute' }).ok) {
         this.timeSinceLastSend = 0;
         return true;
       }
     }
-    if (board.gold >= ATTACKERS.fry.cost) {
+    if (board.gold >= fryCost) {
       if (sim.dispatchCommand(this.playerId, { type: CMD.SEND_ATTACKER, unitType: 'fry' }).ok) {
         this.timeSinceLastSend = 0;
         return true;

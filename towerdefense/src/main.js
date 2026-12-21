@@ -20,14 +20,15 @@ import {
   getTowerBlueprintUpgradeCost,
   getTowerDeployCost,
   getUnitTier,
+  getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=11';
+} from './constants.js?v=24';
 import { MAPS } from './maps.js?v=21';
-import { GameSimulation } from './simulation.js?v=11';
-import { AIController, buildRankedAiProfile } from './ai.js?v=10';
+import { GameSimulation } from './simulation.js?v=24';
+import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=10';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=11';
+import { GameRenderer } from './renderer.js?v=24';
 import { InputController } from './input.js';
 import {
   MazeOnlineClient,
@@ -40,7 +41,7 @@ import {
 } from './online.js?v=14';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v23';
+const APP_BUILD = 'v24';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1001,6 +1002,8 @@ class MazeWarsApp {
     this.lastTime = 0;
     this.hudDirty = true;
     this.infoTab = 'towers';
+    this.infoPreviewLevels = {};
+    this.lastDockIconLevel = {};
     this.pausedByInfo = false;
     this.pausedByLevelIntro = false;
     this.infoClosedAt = 0;
@@ -1144,6 +1147,13 @@ class MazeWarsApp {
         rider: q('lvRiderTag'),
         drake: q('lvDrakeTag'),
         boss: q('lvBossTag'),
+      },
+      unitCostVals: {
+        fry: q('costFryVal'),
+        brute: q('costBruteVal'),
+        rider: q('costRiderVal'),
+        drake: q('costDrakeVal'),
+        boss: q('costBossVal'),
       },
       towerLvTags: {
         coral: q('lvCoralTag'),
@@ -1762,11 +1772,13 @@ class MazeWarsApp {
       this.showToast(res.error || 'Cannot Upgrade!', 'error');
       return;
     }
+    this.infoPreviewLevels[`attacker:${unitType}`] = res.level;
     this._processEvents();
     this.syncHud(true);
     this.renderInfoTab('attackers', true);
     const def = ATTACKERS[unitType];
-    this.showToast(`⚔️ ${def.name} upgraded to Lv.${res.level}! (+4g/5s)`, 'info');
+    const newSendCost = getUnitSendCost(unitType, res.level);
+    this.showToast(`⚔️ ${def.name} → Lv.${res.level} (${newSendCost}g/send, +4g/5s)!`, 'info');
   }
 
   upgradeTowerBlueprint(towerType) {
@@ -1777,6 +1789,7 @@ class MazeWarsApp {
       this.showToast(res.error || 'Cannot Upgrade Blueprint!', 'error');
       return;
     }
+    this.infoPreviewLevels[`tower:${towerType}`] = res.level;
     this._processEvents();
     this.syncHud(true);
     this.renderInfoTab('towers', true);
@@ -1796,7 +1809,7 @@ class MazeWarsApp {
     this.el.tabTowersBtn.setAttribute('aria-selected', String(isTowers));
     this.el.tabAttackersBtn.setAttribute('aria-selected', String(!isTowers));
 
-    this.el.infoTitle.textContent = isTowers ? '🛡️ Defenses & Blueprints' : '⚔️ Attackers & Upgrades';
+    this.el.infoTitle.textContent = isTowers ? '🛡️ Defenses' : '⚔️ Attackers';
     if (inGame) {
       this.el.infoGoldPill.classList.remove('mw-hidden');
       this.el.infoGoldVal.textContent = `${Math.floor(human.gold)}`;
@@ -1807,60 +1820,110 @@ class MazeWarsApp {
     const container = this.el.infoListBody;
     container.innerHTML = '';
 
-    const barHtml = (label, pct, rank, valText, color) => `
+    const barHtml = (label, pct, valText, color) => `
       <div class="mw-bar-row">
         <span class="mw-bar-label">${label}</span>
         <div class="mw-bar-track"><div class="mw-bar-fill" style="width:${pct}%;background:${color}"></div></div>
-        <span class="mw-bar-rank mw-rank-${rank}">${rank}</span>
         <span class="mw-bar-val">${valText}</span>
       </div>
     `;
 
+    // Helper: attaches horizontal swipe + arrow/dot switching to a unit card
+    const attachLevelSwipe = (card, maxLv, getLv, setLv) => {
+      const prevBtn = card.querySelector('.mw-lv-prev');
+      const nextBtn = card.querySelector('.mw-lv-next');
+      const dots = Array.from(card.querySelectorAll('.mw-lv-dot'));
+      const step = (delta) => {
+        const cur = getLv();
+        const next = Math.max(1, Math.min(maxLv, cur + delta));
+        if (next === cur) return;
+        this.sound.unlock();
+        this.sound.playToggleView();
+        setLv(next);
+      };
+      if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
+      if (nextBtn) nextBtn.addEventListener('click', () => step(1));
+      dots.forEach((dot, idx) => {
+        dot.addEventListener('click', () => {
+          const target = idx + 1;
+          if (target === getLv()) return;
+          this.sound.unlock();
+          this.sound.playToggleView();
+          setLv(target);
+        });
+      });
+
+      // Touch swipe left/right without blocking vertical modal scroll
+      let sx = 0;
+      let sy = 0;
+      let tracking = false;
+      card.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length !== 1) return;
+          if (e.target.closest('button')) return;
+          sx = e.touches[0].clientX;
+          sy = e.touches[0].clientY;
+          tracking = true;
+        },
+        { passive: true }
+      );
+      card.addEventListener(
+        'touchend',
+        (e) => {
+          if (!tracking || !e.changedTouches.length) return;
+          tracking = false;
+          const dx = e.changedTouches[0].clientX - sx;
+          const dy = e.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) >= 28 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+            step(dx < 0 ? 1 : -1);
+          }
+        },
+        { passive: true }
+      );
+    };
+
     if (isTowers) {
       this.el.infoSubLabel.textContent = inGame
-        ? 'Upgrade a tower blueprint so ALL newly placed towers spawn upgraded! Existing stay as-is.'
-        : 'Upgrade blueprints so newly built towers auto-spawn at Lv.2–3!';
+        ? 'Swipe any defense ⇄ to preview Lv.1–3, or upgrade blueprints!'
+        : 'Swipe any defense ⇄ to preview stats, icons & cost from Lv.1 to Lv.3!';
 
       const towerProfiles = {
         coral: {
           tip: 'Best cheap maze builder! Rapid fire shreds Scout Frys early.',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 35) * 100)), st.level === 3 ? 'A' : 'B', `${st.damage} dmg`, '#f59e0b'],
-            ['Speed', 96, 'S', `${st.fireRate.toFixed(1)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), 'B', `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', 34, 'C', 'Single Hit', '#818cf8'],
+            ['Strength', Math.min(100, Math.round((st.damage / 30) * 100)), `${st.damage} dmg`, '#f59e0b'],
+            ['Speed', Math.min(100, Math.round((st.fireRate / 3.0) * 100)), `${st.fireRate.toFixed(1)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', 34 + (st.level - 1) * 14, 'Single Hit', '#818cf8'],
           ],
-          badges: ['Cheap Wall', 'Fast DPS'],
         },
         storm: {
           tip: 'Essential choke-point tower! Slows swarms & Bosses by 35% for 2s.',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 45) * 100)), st.level === 3 ? 'A' : 'B', `${st.damage} AoE`, '#f59e0b'],
-            ['Speed', 58, 'B', `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), 'B', `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', 100, 'S', '35% Slow+AoE', '#818cf8'],
+            ['Strength', Math.min(100, Math.round((st.damage / 40) * 100)), `${st.damage} AoE`, '#f59e0b'],
+            ['Speed', Math.min(100, Math.round((st.fireRate / 1.8) * 100)), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', Math.min(100, 72 + (st.level - 1) * 14), `Slow • ${(st.splashRadius || 1.2).toFixed(1)}r`, '#818cf8'],
           ],
-          badges: ['AoE Splash', '35% Slow (2s)'],
         },
         rex: {
           tip: 'Volcanic boss-killer! Massive range snipes Brutes & King Titans.',
           bars: (st) => [
-            ['Strength', 100, 'S', `${st.damage} dmg`, '#ef4444'],
-            ['Speed', 36, 'C', `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', 100, 'S', `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', 64, 'B', 'Boss Sniper', '#818cf8'],
+            ['Strength', Math.min(100, Math.round((st.damage / 190) * 100)), `${st.damage} dmg`, '#ef4444'],
+            ['Speed', Math.min(100, Math.round((st.fireRate / 1.2) * 100)), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', 64 + (st.level - 1) * 16, 'Boss Sniper', '#818cf8'],
           ],
-          badges: ['Longest Range', 'Armor Breaker'],
         },
         prism: {
-          tip: 'Unlock via Victory Loot! Bounces crackling Chain Lightning across 3–5 enemies at once!',
+          tip: 'Unlock via Victory Loot! Bounces Chain Lightning across 3–5 enemies at once!',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 75) * 100)), st.level >= 2 ? 'S' : 'A', `${st.damage} ×${st.chainTargets || 3}`, '#14b8a6'],
-            ['Speed', 74, 'A', `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), 'A', `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', 96, 'S', `${st.chainTargets || 3}-Hit Chain`, '#818cf8'],
+            ['Strength', Math.min(100, Math.round((st.damage / 74) * 100)), `${st.damage} ×${st.chainTargets || 3}`, '#14b8a6'],
+            ['Speed', Math.min(100, Math.round((st.fireRate / 2.0) * 100)), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Utility', Math.min(100, 70 + (st.level - 1) * 15), `${st.chainTargets || 3}-Hit Chain`, '#818cf8'],
           ],
-          badges: ['Chain Lightning', 'Multi-Target'],
         },
       };
 
@@ -1873,11 +1936,14 @@ class MazeWarsApp {
         const p = towerProfiles[def.id];
         const isLocked = !!def.unlockable && !this.sim.campaignPerks.unlockedTowers[def.id];
         const bpLv = inGame ? human.towerBlueprints[def.id] || 1 : 1;
-        const st = getTowerLevelStats(def.id, bpLv);
-        const deployCost = getTowerDeployCost(def.id, bpLv);
+        const maxLv = def.levels.length;
+        const key = `tower:${def.id}`;
+        let previewLv = Math.max(1, Math.min(maxLv, this.infoPreviewLevels[key] || bpLv));
+        this.infoPreviewLevels[key] = previewLv;
+
         const bpCost = getTowerBlueprintUpgradeCost(def.id, bpLv);
         const nextSt = bpCost !== null ? getTowerLevelStats(def.id, bpLv + 1) : null;
-        const nextDeploy = bpCost !== null ? getTowerDeployCost(def.id, bpLv + 1) : deployCost;
+        const nextDeploy = bpCost !== null ? getTowerDeployCost(def.id, bpLv + 1) : getTowerDeployCost(def.id, bpLv);
         const canAfford = inGame && !isLocked && bpCost !== null && human.gold >= bpCost;
 
         const upgradeBlock = isLocked
@@ -1885,42 +1951,77 @@ class MazeWarsApp {
           : inGame
           ? bpCost === null
             ? `<div class="mw-uc-upgrade-wrap">
-                <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ Blueprint MAXED — New ${def.shortName}s spawn Lv.3 (${deployCost}g)</button>
+                <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ MAXED — New ${def.shortName}s spawn Lv.3 (${getTowerDeployCost(def.id, 3)}g)</button>
               </div>`
             : `<div class="mw-uc-upgrade-wrap">
                 <button class="mw-uc-upgrade-btn" data-bp-upgrade="${def.id}" type="button" ${canAfford ? '' : 'disabled'}>
-                  <span>⬆ New ${def.shortName}s → Lv.${bpLv + 1} (${nextSt.damage} dmg)</span>
+                  <span>⬆ Upgrade → Lv.${bpLv + 1} (${nextSt.damage} dmg • ${nextDeploy}g)</span>
                   <span class="mw-uc-upgrade-cost">💰 ${bpCost}g</span>
                 </button>
-                <div class="mw-uc-upgrade-note">New ${def.shortName}s deploy at Lv.${bpLv + 1} (${nextDeploy}g). Existing towers stay Lv.${bpLv} until tapped.</div>
               </div>`
-          : `<div class="mw-uc-upgrade-note">In battle: upgrade blueprint (Lv.2: ${def.levels[1].blueprintCost}g • Lv.3: ${def.levels[2].blueprintCost}g) so new builds auto-spawn upgraded!</div>`;
+          : '';
 
         const card = document.createElement('div');
         card.className = 'mw-unit-card';
         card.innerHTML = `
           <div class="mw-uc-head">
-            <canvas class="mw-uc-portrait" width="108" height="108"></canvas>
+            <canvas class="mw-uc-portrait" width="116" height="116"></canvas>
             <div class="mw-uc-meta">
               <div class="mw-uc-name-row">
                 <span class="mw-uc-name">${isLocked ? '🔒 ' : ''}${def.name}</span>
-                <span class="mw-uc-cost-pill">${isLocked ? 'LOOT UNLOCK' : `Lv.${bpLv}/3 • ${deployCost}g`}</span>
+                <span class="mw-uc-cost-pill"></span>
               </div>
               <div class="mw-uc-role">${def.subtitle}</div>
-              <div class="mw-uc-badges">
-                ${p.badges.map((b) => `<span class="mw-mini-tag">${b}</span>`).join('')}
-                <span class="mw-mini-tag mw-mini-tag-green">✨ Shrine: +30% DMG</span>
+              <div class="mw-lv-pager" aria-label="Preview tower levels">
+                <button class="mw-lv-arrow mw-lv-prev" type="button" aria-label="Previous level">‹</button>
+                <div class="mw-lv-pager-mid">
+                  <div class="mw-lv-dots">
+                    ${Array.from({ length: maxLv }, (_, i) => `<button class="mw-lv-dot" type="button" aria-label="Level ${i + 1}"></button>`).join('')}
+                  </div>
+                  <span class="mw-lv-swipe-hint">⇄ Lv.1/${maxLv}</span>
+                </div>
+                <button class="mw-lv-arrow mw-lv-next" type="button" aria-label="Next level">›</button>
               </div>
             </div>
           </div>
-          <div class="mw-bars-grid">
-            ${p.bars(st).map((b) => barHtml(...b)).join('')}
-          </div>
+          <div class="mw-bars-grid"></div>
           ${upgradeBlock}
           <div class="mw-uc-tip">💡 ${p.tip}</div>
         `;
         container.appendChild(card);
-        this.renderer.renderPortrait(card.querySelector('canvas'), 'tower', def.id, bpLv);
+
+        const canvas = card.querySelector('canvas');
+        const costPill = card.querySelector('.mw-uc-cost-pill');
+        const barsEl = card.querySelector('.mw-bars-grid');
+        const prevBtn = card.querySelector('.mw-lv-prev');
+        const nextBtn = card.querySelector('.mw-lv-next');
+        const hintEl = card.querySelector('.mw-lv-swipe-hint');
+        const dotEls = Array.from(card.querySelectorAll('.mw-lv-dot'));
+
+        const syncCardLevel = (lv, animate = false) => {
+          previewLv = lv;
+          this.infoPreviewLevels[key] = lv;
+          const st = getTowerLevelStats(def.id, lv);
+          const deployCost = getTowerDeployCost(def.id, lv);
+
+          costPill.className = `mw-uc-cost-pill mw-pill-lv${lv}`;
+          costPill.textContent = isLocked ? `Lv.${lv} • ${deployCost}g` : `Lv.${lv}/${maxLv} • ${deployCost}g`;
+          hintEl.textContent = inGame && lv === bpLv ? `★ Lv.${lv} Active` : `⇄ Lv.${lv}/${maxLv}`;
+          prevBtn.disabled = lv <= 1;
+          nextBtn.disabled = lv >= maxLv;
+          dotEls.forEach((d, idx) => d.classList.toggle('mw-dot-active', idx + 1 === lv));
+          barsEl.innerHTML = p.bars(st).map((b) => barHtml(...b)).join('');
+          this.renderer.renderPortrait(canvas, 'tower', def.id, lv);
+          if (animate) {
+            canvas.classList.remove('mw-portrait-pop');
+            void canvas.offsetWidth;
+            canvas.classList.add('mw-portrait-pop');
+            setTimeout(() => canvas.classList.remove('mw-portrait-pop'), 210);
+          }
+        };
+
+        syncCardLevel(previewLv, false);
+        attachLevelSwipe(card, maxLv, () => previewLv, (lv) => syncCardLevel(lv, true));
 
         const upBtn = card.querySelector(`[data-bp-upgrade="${def.id}"]`);
         if (upBtn) {
@@ -1932,53 +2033,53 @@ class MazeWarsApp {
       }
     } else {
       this.el.infoSubLabel.textContent = inGame
-        ? 'Upgrade each attacker individually (Lv.1 → Lv.5) for huge HP, Speed & +Income!'
-        : 'Upgrade each attacker individually from Lv.1 up to Lv.5 in battle!';
+        ? 'Swipe any attacker ⇄ to preview Lv.1–5, or upgrade in battle!'
+        : 'Swipe any attacker ⇄ to preview stats, icons & cost from Lv.1 to Lv.5!';
 
       const unitProfiles = {
         fry: {
-          tip: 'Fastest unit & highest income-per-gold! Upgrade early to overwhelm Cloud Shooters.',
+          tip: 'Fastest unit & best early eco! Scales cleanly up to Lv.5 royal speedsters.',
           bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 540) * 100)), hp >= 180 ? 'A' : 'C', `${hp} HP`, '#ef4444'],
-            ['Speed', 100, 'S', `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Breach', 34, 'C', '-1 ❤️', '#f97316'],
-            ['Eco Value', 100, 'S', `+${inc}/5s`, '#eab308'],
+            ['Health', Math.min(100, Math.round((hp / 535) * 100)), `${hp} HP`, '#ef4444'],
+            ['Speed', Math.min(100, Math.round((spd / 3.0) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Income', Math.min(100, Math.round((inc / 12) * 100)), `+${inc}/5s`, '#eab308'],
+            ['Breach', 34, '-1 ❤️', '#f97316'],
           ],
         },
         brute: {
-          tip: 'Heavy armored tank! Upgrades give a glowing miner headlamp & giant HP wall.',
+          tip: 'Heavy armored tank! Upgrades add golden headlamp, spiked ram & huge HP.',
           bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 1600) * 100)), hp >= 700 ? 'S' : 'B', `${hp} HP`, '#ef4444'],
-            ['Speed', 44, 'C', `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Breach', 34, 'C', '-1 ❤️', '#f97316'],
-            ['Eco Value', 86, 'A', `+${inc}/5s`, '#eab308'],
+            ['Health', Math.min(100, Math.round((hp / 2300) * 100)), `${hp} HP`, '#ef4444'],
+            ['Speed', Math.min(100, Math.round((spd / 2.2) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Income', Math.min(100, Math.round((inc / 28) * 100)), `+${inc}/5s`, '#eab308'],
+            ['Breach', 34, '-1 ❤️', '#f97316'],
           ],
         },
         rider: {
-          tip: 'Bioluminescent elite breaker! Deals -2 ❤️ on breach & tears through weak mazes.',
+          tip: 'Bioluminescent elite breaker! Deals -2 ❤️ on breach & tears through mazes.',
           bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 2200) * 100)), hp >= 1400 ? 'S' : 'A', `${hp} HP`, '#ef4444'],
-            ['Speed', 90, 'A', `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Breach', 68, 'A', '-2 ❤️', '#f97316'],
-            ['Eco Value', 88, 'A', `+${inc}/5s`, '#eab308'],
+            ['Health', Math.min(100, Math.round((hp / 4600) * 100)), `${hp} HP`, '#ef4444'],
+            ['Speed', Math.min(100, Math.round((spd / 2.8) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Income', Math.min(100, Math.round((inc / 58) * 100)), `+${inc}/5s`, '#eab308'],
+            ['Breach', 68, '-2 ❤️', '#f97316'],
           ],
         },
         drake: {
-          tip: 'Unlock via Victory Loot! Immune to Storm Cloud slow — flies straight past slow traps!',
+          tip: 'Unlock via Victory Loot! Immune to Storm Cloud slow — flies right past slow traps!',
           bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 2600) * 100)), hp >= 1500 ? 'S' : 'A', `${hp} HP`, '#ef4444'],
-            ['Speed', 86, 'A', `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Breach', 70, 'A', '-2 ❤️', '#f97316'],
-            ['Eco Value', 92, 'S', `+${inc}/5s`, '#eab308'],
+            ['Health', Math.min(100, Math.round((hp / 7600) * 100)), `${hp} HP`, '#ef4444'],
+            ['Speed', Math.min(100, Math.round((spd / 2.7) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Income', Math.min(100, Math.round((inc / 84) * 100)), `+${inc}/5s`, '#eab308'],
+            ['Breach', 70, '-2 ❤️', '#f97316'],
           ],
         },
         boss: {
-          tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & crushes late-game stalemates!',
+          tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & crushes late-game mazes!',
           bars: (hp, spd, inc) => [
-            ['Health', 100, 'S', `${hp} HP`, '#ef4444'],
-            ['Speed', 56, 'B', `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Breach', 100, 'S', '-3 ❤️ BOSS', '#dc2626'],
-            ['Eco Value', 94, 'S', `+${inc}/5s`, '#eab308'],
+            ['Health', Math.min(100, Math.round((hp / 13600) * 100)), `${hp} HP`, '#ef4444'],
+            ['Speed', Math.min(100, Math.round((spd / 2.0) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
+            ['Income', Math.min(100, Math.round((inc / 110) * 100)), `+${inc}/5s`, '#eab308'],
+            ['Breach', 100, '-3 ❤️ BOSS', '#dc2626'],
           ],
         },
       };
@@ -1992,15 +2093,15 @@ class MazeWarsApp {
         const p = unitProfiles[def.id];
         const isLocked = !!def.unlockable && !this.sim.campaignPerks.unlockedAttackers[def.id];
         const unitLv = inGame ? human.unitLevels[def.id] || 1 : 1;
-        const tier = getUnitTier(unitLv);
-        const hp = Math.round(def.hp * tier.hpMult);
-        const spd = def.speed * tier.speedMult;
-        const inc = Math.round(def.incomeBonus * tier.incomeMult);
+        const maxLv = UNIT_LEVEL_TIERS.length;
+        const key = `attacker:${def.id}`;
+        let previewLv = Math.max(1, Math.min(maxLv, this.infoPreviewLevels[key] || unitLv));
+        this.infoPreviewLevels[key] = previewLv;
 
         const upCost = getUnitUpgradeCost(def.id, unitLv);
         const nextTier = upCost !== null ? getUnitTier(unitLv + 1) : null;
-        const nextHp = nextTier ? Math.round(def.hp * nextTier.hpMult) : hp;
-        const nextInc = nextTier ? Math.round(def.incomeBonus * nextTier.incomeMult) : inc;
+        const nextHp = nextTier ? Math.round(def.hp * nextTier.hpMult) : Math.round(def.hp * getUnitTier(unitLv).hpMult);
+        const nextSendCost = upCost !== null ? getUnitSendCost(def.id, unitLv + 1) : getUnitSendCost(def.id, unitLv);
         const canAfford = inGame && !isLocked && upCost !== null && human.gold >= upCost;
 
         const upgradeBlock = isLocked
@@ -2008,43 +2109,80 @@ class MazeWarsApp {
           : inGame
           ? upCost === null
             ? `<div class="mw-uc-upgrade-wrap">
-                <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ ${def.shortName} MAXED (Lv.${UNIT_LEVEL_TIERS.length})</button>
+                <button class="mw-uc-upgrade-btn mw-uc-maxed" type="button" disabled>★ ${def.shortName} MAXED (Lv.${maxLv} • ${getUnitSendCost(def.id, maxLv)}g)</button>
               </div>`
             : `<div class="mw-uc-upgrade-wrap">
                 <button class="mw-uc-upgrade-btn" data-unit-upgrade="${def.id}" type="button" ${canAfford ? '' : 'disabled'}>
-                  <span>⬆ Upgrade ${def.shortName} → Lv.${unitLv + 1} (${nextHp} HP)</span>
+                  <span>⬆ Upgrade → Lv.${unitLv + 1} (${nextHp} HP • ${nextSendCost}g)</span>
                   <span class="mw-uc-upgrade-cost">💰 ${upCost}g</span>
                 </button>
-                <div class="mw-uc-upgrade-note">Next Lv.${unitLv + 1}: ${hp}→${nextHp} HP • +${nextInc}g/send • Instant +4g/5s bonus!</div>
               </div>`
-          : `<div class="mw-uc-upgrade-note">In battle: upgrade ${def.shortName} individually from Lv.1 → Lv.5 (starts at ${getUnitUpgradeCost(def.id, 1)}g).</div>`;
+          : '';
 
         const card = document.createElement('div');
         card.className = 'mw-unit-card';
         card.innerHTML = `
           <div class="mw-uc-head">
-            <canvas class="mw-uc-portrait" width="108" height="108"></canvas>
+            <canvas class="mw-uc-portrait" width="116" height="116"></canvas>
             <div class="mw-uc-meta">
               <div class="mw-uc-name-row">
                 <span class="mw-uc-name">${isLocked ? '🔒 ' : def.isBoss ? '👑 ' : ''}${def.name}</span>
-                <span class="mw-uc-cost-pill">${isLocked ? 'LOOT UNLOCK' : `Lv.${unitLv}/5 • ${def.cost}g`}</span>
+                <span class="mw-uc-cost-pill"></span>
               </div>
               <div class="mw-uc-role">${def.subtitle}</div>
-              <div class="mw-uc-badges">
-                <span class="mw-mini-tag mw-mini-tag-green">+${inc}g / 5s Income</span>
-                <span class="mw-mini-tag ${def.lifeDamage >= 2 ? 'mw-mini-tag-red' : ''}">-${def.lifeDamage} ❤️ Breach</span>
-                ${def.slowImmune ? '<span class="mw-mini-tag">🔥 Slow-Immune</span>' : ''}
+              <div class="mw-lv-pager" aria-label="Preview attacker levels">
+                <button class="mw-lv-arrow mw-lv-prev" type="button" aria-label="Previous level">‹</button>
+                <div class="mw-lv-pager-mid">
+                  <div class="mw-lv-dots">
+                    ${Array.from({ length: maxLv }, (_, i) => `<button class="mw-lv-dot" type="button" aria-label="Level ${i + 1}"></button>`).join('')}
+                  </div>
+                  <span class="mw-lv-swipe-hint">⇄ Lv.1/${maxLv}</span>
+                </div>
+                <button class="mw-lv-arrow mw-lv-next" type="button" aria-label="Next level">›</button>
               </div>
             </div>
           </div>
-          <div class="mw-bars-grid">
-            ${p.bars(hp, spd, inc).map((b) => barHtml(...b)).join('')}
-          </div>
+          <div class="mw-bars-grid"></div>
           ${upgradeBlock}
           <div class="mw-uc-tip">💡 ${p.tip}</div>
         `;
         container.appendChild(card);
-        this.renderer.renderPortrait(card.querySelector('canvas'), 'attacker', def.id, unitLv);
+
+        const canvas = card.querySelector('canvas');
+        const costPill = card.querySelector('.mw-uc-cost-pill');
+        const barsEl = card.querySelector('.mw-bars-grid');
+        const prevBtn = card.querySelector('.mw-lv-prev');
+        const nextBtn = card.querySelector('.mw-lv-next');
+        const hintEl = card.querySelector('.mw-lv-swipe-hint');
+        const dotEls = Array.from(card.querySelectorAll('.mw-lv-dot'));
+
+        const syncCardLevel = (lv, animate = false) => {
+          previewLv = lv;
+          this.infoPreviewLevels[key] = lv;
+          const tier = getUnitTier(lv);
+          const hp = Math.round(def.hp * tier.hpMult);
+          const spd = def.speed * tier.speedMult;
+          const inc = Math.round(def.incomeBonus * tier.incomeMult);
+          const sendCost = getUnitSendCost(def.id, lv);
+
+          costPill.className = `mw-uc-cost-pill mw-pill-lv${lv}`;
+          costPill.textContent = isLocked ? `Lv.${lv} • ${sendCost}g` : `Lv.${lv}/${maxLv} • ${sendCost}g`;
+          hintEl.textContent = inGame && lv === unitLv ? `★ Lv.${lv} Active` : `⇄ Lv.${lv}/${maxLv}`;
+          prevBtn.disabled = lv <= 1;
+          nextBtn.disabled = lv >= maxLv;
+          dotEls.forEach((d, idx) => d.classList.toggle('mw-dot-active', idx + 1 === lv));
+          barsEl.innerHTML = p.bars(hp, spd, inc).map((b) => barHtml(...b)).join('');
+          this.renderer.renderPortrait(canvas, 'attacker', def.id, lv);
+          if (animate) {
+            canvas.classList.remove('mw-portrait-pop');
+            void canvas.offsetWidth;
+            canvas.classList.add('mw-portrait-pop');
+            setTimeout(() => canvas.classList.remove('mw-portrait-pop'), 210);
+          }
+        };
+
+        syncCardLevel(previewLv, false);
+        attachLevelSwipe(card, maxLv, () => previewLv, (lv) => syncCardLevel(lv, true));
 
         const upBtn = card.querySelector(`[data-unit-upgrade="${def.id}"]`);
         if (upBtn) {
@@ -3340,10 +3478,14 @@ class MazeWarsApp {
       if (!btn || (def.unlockable && !this.sim.campaignPerks.unlockedAttackers[unitType])) continue;
       const uLv = human.unitLevels[unitType] || 1;
       const tier = getUnitTier(uLv);
+      const sendCost = getUnitSendCost(unitType, uLv);
       const upCost = getUnitUpgradeCost(unitType, uLv);
       if (upCost !== null && human.gold >= upCost) anyUnitUpgradeReady = true;
 
-      btn.classList.toggle('mw-unaffordable', human.gold < def.cost);
+      btn.classList.toggle('mw-unaffordable', human.gold < sendCost);
+      if (this.el.unitCostVals[unitType]) {
+        this.el.unitCostVals[unitType].textContent = `${sendCost}g`;
+      }
       if (this.el.incBadges[unitType]) {
         const inc = Math.round(def.incomeBonus * tier.incomeMult);
         this.el.incBadges[unitType].textContent = `+${inc}`;
@@ -3356,6 +3498,13 @@ class MazeWarsApp {
         } else {
           lvTag.classList.add('mw-hidden');
         }
+      }
+      const icoKey = `attacker:${unitType}`;
+      if (this.lastDockIconLevel[icoKey] !== uLv && this.renderer?.renderDockIconDataUrl) {
+        this.lastDockIconLevel[icoKey] = uLv;
+        const icoEl = btn.querySelector('.mw-unit-ico');
+        const url = this.renderer.renderDockIconDataUrl('attacker', unitType, uLv);
+        if (icoEl && url) icoEl.style.backgroundImage = `url("${url}")`;
       }
     }
     this.el.attackerUpgradeDot.classList.toggle('mw-hidden', !anyUnitUpgradeReady);
@@ -3383,6 +3532,13 @@ class MazeWarsApp {
         } else {
           lvTag.classList.add('mw-hidden');
         }
+      }
+      const icoKey = `tower:${towerType}`;
+      if (this.lastDockIconLevel[icoKey] !== bpLv && this.renderer?.renderDockIconDataUrl) {
+        this.lastDockIconLevel[icoKey] = bpLv;
+        const icoEl = btn.querySelector('.mw-unit-ico');
+        const url = this.renderer.renderDockIconDataUrl('tower', towerType, bpLv);
+        if (icoEl && url) icoEl.style.backgroundImage = `url("${url}")`;
       }
     }
     this.el.towerUpgradeDot.classList.toggle('mw-hidden', !anyTowerUpgradeReady);

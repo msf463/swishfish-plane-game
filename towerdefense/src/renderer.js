@@ -14,7 +14,7 @@ import {
   POWER_TILE_RNG_MULT,
   getTowerLevelStats,
   getTowerDeployCost,
-} from './constants.js';
+} from './constants.js?v=24';
 
 // Safari < 15.4 roundRect polyfill
 (function ensureRoundRect() {
@@ -414,14 +414,24 @@ export class GameRenderer {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Warm parchment radial backdrop (with golden glow for upgraded units/towers!)
-    const grad = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.56);
-    if (level >= 3) {
+    // Distinct level-tier portrait backdrop (Lv.1 Parchment -> Lv.2 Sky -> Lv.3 Gold -> Lv.4 Mystic Violet -> Lv.5 Apex Blaze)
+    const grad = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.58);
+    if (level >= 5) {
       grad.addColorStop(0, '#fef9c3');
-      grad.addColorStop(1, '#f59e0b');
+      grad.addColorStop(0.55, '#fb923c');
+      grad.addColorStop(1, '#dc2626');
+    } else if (level === 4) {
+      grad.addColorStop(0, '#f5f3ff');
+      grad.addColorStop(0.58, '#c084fc');
+      grad.addColorStop(1, '#6d28d9');
+    } else if (level === 3) {
+      grad.addColorStop(0, '#fef9c3');
+      grad.addColorStop(0.6, '#fde047');
+      grad.addColorStop(1, '#d97706');
     } else if (level === 2) {
-      grad.addColorStop(0, '#fffdf5');
-      grad.addColorStop(1, '#fde68a');
+      grad.addColorStop(0, '#f0f9ff');
+      grad.addColorStop(0.62, '#bae6fd');
+      grad.addColorStop(1, '#38bdf8');
     } else {
       grad.addColorStop(0, '#fffdf5');
       grad.addColorStop(1, '#e6d8be');
@@ -430,6 +440,39 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.roundRect(1, 1, w - 2, h - 2, 12);
     ctx.fill();
+
+    // Subtle tier aura rings / sunburst rays behind upgraded units & towers
+    if (level >= 5) {
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.32)';
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, w * 0.54, a, a + 0.14);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (level === 4) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (level === 3) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, w * 0.41, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (kind === 'tower') {
       this._drawTowerSprite(ctx, id, level, w / 2, h / 2 + 1, w * 0.82, -0.35, 0, 1.2);
@@ -455,6 +498,28 @@ export class GameRenderer {
       ctx.save();
       this._drawAttackerBody(ctx, fake, w / 2, h / 2 + (id === 'boss' ? 5 : 1), w * 0.9, 0, Math.PI / 2);
       ctx.restore();
+    }
+
+    // Crisp corner sparkle stars for Lv.2+ portraits
+    if (level >= 2) {
+      const drawSpark = (sx, sy, sr, col) => {
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const rad = i % 2 === 0 ? sr : sr * 0.38;
+          const ang = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawSpark(w - 13, 13, level >= 4 ? 7.5 : 6.5, '#ffffff');
+      if (level >= 3) drawSpark(14, h - 14, 5.5, '#fef9c3');
+      if (level >= 5) drawSpark(14, 14, 6.2, '#fef08a');
     }
   }
 
@@ -2241,6 +2306,22 @@ export class GameRenderer {
         '#6b2d0a'
       );
 
+      // Lv.2 Sporty Sky-Blue Headband + Gem! (Distinct mid-tier evolution before Lv.3 Royal Crown!)
+      if (level === 2) {
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(sx - r * 0.44, sy - r * 0.44, r * 0.88, r * 0.19, r * 0.08);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(sx, sy - r * 0.345, r * 0.095, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
       // Cute royal sun-crown at Lv.3!
       if (level >= 3) {
         ctx.fillStyle = '#fde047';
@@ -2319,17 +2400,37 @@ export class GameRenderer {
         '#1e1b4b'
       );
 
-      // Animated crackling electric side sparks on Lv2+
-      if (level >= 2 && Math.sin(this.time * 16 + idlePhase) > -0.15) {
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.9;
+      // Lv.3 Royal Golden Thunder-Horns on Storm Cloud!
+      if (level >= 3) {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#1e1b4b';
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx - r * 0.34, sy - r * 0.46);
+        ctx.lineTo(sx - r * 0.56, sy - r * 0.88);
+        ctx.lineTo(sx - r * 0.12, sy - r * 0.58);
+        ctx.closePath();
+        ctx.moveTo(sx + r * 0.34, sy - r * 0.46);
+        ctx.lineTo(sx + r * 0.56, sy - r * 0.88);
+        ctx.lineTo(sx + r * 0.12, sy - r * 0.58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Crackling electric side sparks on Lv2+ (always visible on portraits & live!)
+      if (level >= 2) {
+        ctx.strokeStyle = level === 3 ? '#fef08a' : '#fde047';
+        ctx.lineWidth = level === 3 ? 2.3 : 1.9;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(sx - r * 0.62, sy - r * 0.25);
-        ctx.lineTo(sx - r * 0.82, sy - r * 0.04);
-        ctx.lineTo(sx - r * 0.70, sy + r * 0.13);
+        ctx.lineTo(sx - r * 0.84, sy - r * 0.04);
+        ctx.lineTo(sx - r * 0.68, sy + r * 0.15);
         ctx.moveTo(sx + r * 0.62, sy - r * 0.25);
-        ctx.lineTo(sx + r * 0.82, sy - r * 0.04);
+        ctx.lineTo(sx + r * 0.84, sy - r * 0.04);
+        ctx.lineTo(sx + r * 0.68, sy + r * 0.15);
         ctx.stroke();
       }
 
@@ -2868,7 +2969,7 @@ export class GameRenderer {
 
       // Lv.3+ Adventurer Brass Aviator Goggles perched on forehead!
       if (lv >= 3) {
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = lv >= 5 ? '#fde047' : '#38bdf8';
         ctx.strokeStyle = '#78350f';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -2882,14 +2983,46 @@ export class GameRenderer {
         ctx.arc(r * 0.21, -r * 0.06, r * 0.045, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Lv.5 Apex Royal Mini-Crown & Golden Aura Ring!
+      if (lv >= 5) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.88)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.26, -r * 0.26);
+        ctx.lineTo(-r * 0.30, -r * 0.56);
+        ctx.lineTo(-r * 0.08, -r * 0.38);
+        ctx.lineTo(0, -r * 0.62);
+        ctx.lineTo(r * 0.08, -r * 0.38);
+        ctx.lineTo(r * 0.30, -r * 0.56);
+        ctx.lineTo(r * 0.26, -r * 0.26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (u.type === 'brute') {
       // DELUXE ARMORED WISHE TRIBE WAR CART (ref_02.webp!)
       ctx.save();
       ctx.rotate(angle - Math.PI / 2);
 
+      // Lv.5 Blazing Golden War-Chariot Aura Ring!
+      if (lv >= 5) {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // 4 rugged iron mine-cart wheels with spinning hub dots
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#334155';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.6;
       const wx = r * 0.92;
@@ -2921,9 +3054,9 @@ export class GameRenderer {
 
       // Heavy timber & riveted bronze armored hull
       const hullG = ctx.createLinearGradient(-r, 0, r, 0);
-      hullG.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#78350f');
-      hullG.addColorStop(0.5, u.hitFlash > 0 ? '#ffffff' : '#b45309');
-      hullG.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#78350f');
+      hullG.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#b45309' : '#78350f');
+      hullG.addColorStop(0.5, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#f59e0b' : '#b45309');
+      hullG.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#b45309' : '#78350f');
       ctx.fillStyle = hullG;
       ctx.strokeStyle = '#1c1917';
       ctx.lineWidth = 2.2;
@@ -2934,16 +3067,16 @@ export class GameRenderer {
 
       // Brass inner armor bed + corner rivets
       ctx.fillStyle = '#451a03';
-      ctx.strokeStyle = '#f59e0b';
+      ctx.strokeStyle = lv >= 4 ? '#c084fc' : '#f59e0b';
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.roundRect(-r * 0.72, -r * 0.68, r * 1.44, r * 1.36, r * 0.22);
       ctx.fill();
       ctx.stroke();
 
-      // Sparkling faceted golden & aqua treasure crystals heaped in rear!
-      ctx.fillStyle = '#38bdf8';
-      ctx.strokeStyle = '#0c4a6e';
+      // Sparkling faceted treasure crystals heaped in rear (amethyst glow at Lv.4+!)
+      ctx.fillStyle = lv >= 4 ? '#d946ef' : '#38bdf8';
+      ctx.strokeStyle = lv >= 4 ? '#4a044e' : '#0c4a6e';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(-r * 0.42, -r * 0.58);
@@ -3044,10 +3177,10 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Sweeping translucent pectoral sea-wings!
-      ctx.fillStyle = 'rgba(34, 211, 238, 0.72)';
-      ctx.strokeStyle = '#083344';
-      ctx.lineWidth = 1.6;
+      // Sweeping translucent pectoral sea-wings (richer glow at Lv.2+, golden-edged at Lv.5!)
+      ctx.fillStyle = lv >= 5 ? 'rgba(253, 224, 71, 0.84)' : lv >= 3 ? 'rgba(56, 189, 248, 0.88)' : 'rgba(34, 211, 238, 0.72)';
+      ctx.strokeStyle = lv >= 4 ? '#f59e0b' : '#083344';
+      ctx.lineWidth = lv >= 2 ? 2.0 : 1.6;
       ctx.beginPath();
       ctx.moveTo(-r * 0.52, r * 0.15);
       ctx.quadraticCurveTo(-r * 1.25, -r * 0.1 + wingFlap, -r * 0.96, -r * 0.55 + wingFlap);
@@ -3062,29 +3195,44 @@ export class GameRenderer {
 
       // Iridescent deep-sea indigo dragon body
       const mg = ctx.createRadialGradient(-r * 0.16, r * 0.18, 2, 0, 0, r * 1.08);
-      mg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#3b5170');
-      mg.addColorStop(0.55, u.hitFlash > 0 ? '#ffffff' : '#1e293b');
+      mg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : lv >= 4 ? '#4c1d95' : '#3b5170');
+      mg.addColorStop(0.55, u.hitFlash > 0 ? '#ffffff' : lv >= 4 ? '#2e1065' : '#1e293b');
       mg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#090f1d');
       ctx.fillStyle = mg;
-      ctx.strokeStyle = '#020617';
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = lv >= 5 ? '#fde047' : '#020617';
+      ctx.lineWidth = lv >= 5 ? 2.4 : 2.1;
       ctx.beginPath();
       ctx.ellipse(0, 0, r * 0.8, r * 1.02, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Bioluminescent aqua dorsal spine & flank spots
-      ctx.fillStyle = '#22d3ee';
+      ctx.fillStyle = lv >= 4 ? '#fde047' : lv >= 2 ? '#67e8f9' : '#22d3ee';
       ctx.beginPath();
       ctx.ellipse(0, -r * 0.24, r * 0.15, r * 0.44, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#a5f3fc';
+      ctx.fillStyle = lv >= 3 ? '#fef08a' : '#a5f3fc';
       ctx.beginPath();
       ctx.arc(-r * 0.42, -r * 0.16, r * 0.08, 0, Math.PI * 2);
       ctx.arc(r * 0.42, -r * 0.16, r * 0.08, 0, Math.PI * 2);
       ctx.arc(-r * 0.34, -r * 0.45, r * 0.065, 0, Math.PI * 2);
       ctx.arc(r * 0.34, -r * 0.45, r * 0.065, 0, Math.PI * 2);
       ctx.fill();
+
+      // Lv.2+ Forehead Bioluminescent Diamond Crest (grows golden at Lv.5!)
+      if (lv >= 2) {
+        ctx.fillStyle = lv >= 5 ? '#fde047' : lv >= 3 ? '#f472b6' : '#67e8f9';
+        ctx.strokeStyle = '#083344';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.08);
+        ctx.lineTo(r * 0.16, r * 0.26);
+        ctx.lineTo(0, r * 0.42);
+        ctx.lineTo(-r * 0.16, r * 0.26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
 
       // 4 Dramatic swept-back glowing bioluminescent aqua horns!
       ctx.strokeStyle = '#083344';
@@ -3111,7 +3259,7 @@ export class GameRenderer {
       ctx.stroke();
 
       // Fierce glowing cyan dragon eyes + bright pupils
-      ctx.fillStyle = '#a5f3fc';
+      ctx.fillStyle = lv >= 5 ? '#fef08a' : '#a5f3fc';
       ctx.strokeStyle = '#083344';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -3132,15 +3280,15 @@ export class GameRenderer {
       const flap = Math.sin(u.animPhase * 2.8) * r * 0.34;
       const tailWag = Math.sin(u.animPhase * 2.2) * r * 0.36;
 
-      // Fiery slow-immunity heat shimmer ring
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
-      ctx.lineWidth = 1.8;
+      // Fiery slow-immunity heat shimmer ring (evolves per level!)
+      ctx.strokeStyle = lv >= 4 ? 'rgba(216, 180, 254, 0.92)' : lv >= 2 ? 'rgba(253, 224, 71, 0.92)' : 'rgba(253, 224, 71, 0.65)';
+      ctx.lineWidth = lv >= 4 ? 2.6 : lv >= 2 ? 2.2 : 1.7;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * (lv >= 5 ? 1.2 : 1.12), 0, Math.PI * 2);
       ctx.stroke();
 
       // Blazing flame-tipped drake tail
-      ctx.fillStyle = '#f97316';
+      ctx.fillStyle = lv >= 4 ? '#facc15' : '#f97316';
       ctx.strokeStyle = '#431407';
       ctx.lineWidth = 1.7;
       ctx.beginPath();
@@ -3149,13 +3297,13 @@ export class GameRenderer {
       ctx.quadraticCurveTo(tailWag * 0.3 + r * 0.24, -r * 1.0, 0, -r * 0.55);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = lv >= 4 ? '#ffffff' : '#fef08a';
       ctx.beginPath();
-      ctx.arc(tailWag, -r * 1.46, r * 0.22, 0, Math.PI * 2);
+      ctx.arc(tailWag, -r * 1.46, r * (lv >= 2 ? 0.27 : 0.22), 0, Math.PI * 2);
       ctx.fill();
 
       // Wide flapping cartoon ember bat-wings!
-      ctx.fillStyle = lv >= 3 ? '#facc15' : '#fb923c';
+      ctx.fillStyle = lv >= 5 ? '#fef08a' : lv >= 3 ? '#facc15' : lv === 2 ? '#fdba74' : '#fb923c';
       ctx.strokeStyle = '#431407';
       ctx.lineWidth = 1.9;
       ctx.lineJoin = 'round';
@@ -3175,11 +3323,11 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Armored crimson-orange drake torso
+      // Armored crimson-orange drake torso (obsidian-gold at Lv.5!)
       const dg = ctx.createRadialGradient(-r * 0.16, r * 0.15, 2, 0, 0, r);
-      dg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#fb923c');
-      dg.addColorStop(0.6, u.hitFlash > 0 ? '#ffffff' : '#ea580c');
-      dg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#9a3412');
+      dg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#facc15' : lv >= 4 ? '#c084fc' : '#fb923c');
+      dg.addColorStop(0.6, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#dc2626' : lv >= 4 ? '#9333ea' : '#ea580c');
+      dg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#7f1d1d');
       ctx.fillStyle = dg;
       ctx.strokeStyle = '#431407';
       ctx.lineWidth = 2.1;
@@ -3189,13 +3337,13 @@ export class GameRenderer {
       ctx.stroke();
 
       // Golden armored belly plates & curved horns
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = lv >= 2 ? '#fef08a' : '#fde047';
       ctx.beginPath();
       ctx.ellipse(0, r * 0.16, r * 0.36, r * 0.48, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = lv >= 4 ? '#ffffff' : '#fef08a';
+      ctx.lineWidth = lv >= 3 ? 3.2 : 2.8;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-r * 0.28, r * 0.38);
@@ -3225,10 +3373,10 @@ export class GameRenderer {
       const stomp = Math.sin(u.animPhase * 1.8) * r * 0.16;
       ctx.scale(pulse, pulse);
 
-      // Pulsing magma boss ring
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
-      ctx.strokeStyle = lv >= 3 ? '#fb923c' : '#fde047';
-      ctx.lineWidth = 2.6;
+      // Pulsing magma boss ring (violet-gold shockwave at Lv.4, blazing gold sunburst at Lv.5!)
+      ctx.fillStyle = lv >= 4 ? 'rgba(168, 85, 247, 0.34)' : 'rgba(239, 68, 68, 0.34)';
+      ctx.strokeStyle = lv >= 5 ? '#fef08a' : lv === 4 ? '#c084fc' : lv === 3 ? '#fb923c' : '#fde047';
+      ctx.lineWidth = lv >= 4 ? 3.2 : 2.6;
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
       ctx.fill();
@@ -3236,12 +3384,12 @@ export class GameRenderer {
 
       // Blazing flame mane behind boss at Lv.2+!
       if (lv >= 2) {
-        ctx.fillStyle = '#f97316';
+        ctx.fillStyle = lv >= 5 ? '#fde047' : lv === 4 ? '#a855f7' : '#f97316';
         for (let k = 0; k < 8; k++) {
           const a = (k * Math.PI * 2) / 8 + this.time * 2.2;
           const fr = r * (0.98 + Math.sin(this.time * 12 + k) * 0.12);
           ctx.beginPath();
-          ctx.arc(Math.cos(a) * fr * 0.72, Math.sin(a) * fr * 0.72, r * 0.24, 0, Math.PI * 2);
+          ctx.arc(Math.cos(a) * fr * 0.72, Math.sin(a) * fr * 0.72, r * (lv >= 3 ? 0.28 : 0.24), 0, Math.PI * 2);
           ctx.fill();
         }
       }

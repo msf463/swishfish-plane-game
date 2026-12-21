@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -130,7 +130,7 @@
                 <span class="mw-lv-chip mw-hidden" id="lvFryTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">20g</span>
+                <span class="mw-cost" id="costFryVal">20g</span>
                 <span class="mw-inc-badge" id="incFryBadge">+4</span>
               </div>
             </button>
@@ -142,7 +142,7 @@
                 <span class="mw-lv-chip mw-hidden" id="lvBruteTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">55g</span>
+                <span class="mw-cost" id="costBruteVal">55g</span>
                 <span class="mw-inc-badge" id="incBruteBadge">+10</span>
               </div>
             </button>
@@ -154,7 +154,7 @@
                 <span class="mw-lv-chip mw-hidden" id="lvRiderTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">120g</span>
+                <span class="mw-cost" id="costRiderVal">120g</span>
                 <span class="mw-inc-badge" id="incRiderBadge">+22</span>
               </div>
             </button>
@@ -166,7 +166,7 @@
                 <span class="mw-lv-chip mw-hidden" id="lvDrakeTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">165g</span>
+                <span class="mw-cost" id="costDrakeVal">165g</span>
                 <span class="mw-inc-badge" id="incDrakeBadge">+32</span>
               </div>
             </button>
@@ -178,7 +178,7 @@
                 <span class="mw-lv-chip mw-hidden" id="lvBossTag">L2</span>
               </div>
               <div class="mw-btn-meta">
-                <span class="mw-cost">220g</span>
+                <span class="mw-cost" id="costBossVal">220g</span>
                 <span class="mw-inc-badge" id="incBossBadge">+42</span>
               </div>
             </button>
@@ -350,7 +350,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v23</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v24</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -1004,6 +1004,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=23"></script>
+  <script type="module" src="src/main.js?v=24"></script>
 </body>
 </html>
