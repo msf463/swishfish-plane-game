@@ -26,7 +26,7 @@ import { GameSimulation } from './simulation.js?v=11';
 import { AIController, buildRankedAiProfile } from './ai.js?v=10';
 import { SoundEngine } from './audio.js?v=10';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=10';
+import { GameRenderer } from './renderer.js?v=11';
 import { InputController } from './input.js';
 import {
   MazeOnlineClient,
@@ -1037,6 +1037,7 @@ class MazeWarsApp {
 
     this._bindDomEvents();
     this._buildLevelPicker();
+    this._populateDockIcons();
     const syncSize = () => {
       this.input.resetPointerState();
       this.renderer.resize();
@@ -1319,6 +1320,26 @@ class MazeWarsApp {
       });
       this.el.levelPickerGrid.appendChild(btn);
     });
+  }
+
+  _populateDockIcons() {
+    if (!this.renderer || typeof this.renderer.renderDockIconDataUrl !== 'function') return;
+    const applyIcon = (btn, kind, id) => {
+      if (!btn) return;
+      const ico = btn.querySelector('.mw-unit-ico');
+      if (!ico) return;
+      const url = this.renderer.renderDockIconDataUrl(kind, id, 1);
+      if (url) {
+        ico.style.backgroundImage = `url("${url}")`;
+        ico.classList.add('mw-sprite-ico');
+      }
+    };
+    for (const [unitType, btn] of Object.entries(this.el.sendButtons)) {
+      applyIcon(btn, 'attacker', unitType);
+    }
+    for (const [towerType, btn] of Object.entries(this.el.buildButtons)) {
+      applyIcon(btn, 'tower', towerType);
+    }
   }
 
   _bindDomEvents() {

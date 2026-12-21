@@ -900,6 +900,26 @@ html.mw-standalone .mw-title-shell {
 .mw-ico-rex { background: radial-gradient(circle at 35% 35%, #fed7aa, #ea580c); }
 .mw-ico-prism { background: radial-gradient(circle at 35% 35%, #ccfbf1, #0d9488); transform: rotate(45deg); border-radius: 3px; }
 
+.mw-unit-ico.mw-sprite-ico {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border: none;
+  border-radius: 5px;
+  transform: none;
+  background-color: transparent;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.55));
+}
+
+.mw-btn-group-5 .mw-unit-ico.mw-sprite-ico {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
 .mw-drake-btn {
   background: linear-gradient(180deg, rgba(234, 88, 12, 0.78), rgba(154, 52, 18, 0.9));
   border-color: #fdba74;

@@ -38,42 +38,49 @@ import {
 
 const BIOME_PALETTES = {
   cave: {
-    bgTop: '#3e334d',
-    bgBot: '#21192c',
-    floorA: '#e4c799',
-    floorB: '#d5b482',
-    floorDetail: '#b38d59',
-    gridLine: 'rgba(62, 42, 24, 0.13)',
-    frameBorder: '#fbbf24',
-    cliffTop: '#7b6791',
-    cliffHi: '#9e88b5',
-    cliffFace: '#483a59',
-    cliffDeep: '#332740',
-    ink: '#1d1527',
+    // Level 1: Lush Emerald Crystal Cave (directly matches the beloved homepage arena look!)
+    bgTop: '#164236',
+    bgBot: '#091f1b',
+    floorA: '#5db87a',
+    floorB: '#4fa874',
+    floorDetail: '#2e7d55',
+    tileBevelHi: 'rgba(255, 255, 255, 0.16)',
+    tileBevelLo: 'rgba(10, 38, 28, 0.14)',
+    gridLine: 'rgba(12, 44, 32, 0.22)',
+    frameBorder: '#fde047',
+    cliffTop: '#33594e',
+    cliffHi: '#4a7a6b',
+    cliffFace: '#1e3a34',
+    cliffDeep: '#122622',
+    ink: '#0c1f1c',
     accent1: '#38bdf8',
-    accent2: '#fbbf24',
+    accent2: '#facc15',
     prop: 'crystal_moss',
     hazardFill: '#0ea5e9',
     hazardDeep: '#0369a1',
     hazardHi: '#e0f2fe',
     hazardType: 'pool',
     boostColor: '#38bdf8',
-    moteColor: 'rgba(254, 240, 138, 0.65)',
-    pathColor: 'rgba(48, 30, 14, 0.44)',
+    moteColor: 'rgba(254, 240, 138, 0.72)',
+    pathColor: 'rgba(254, 240, 138, 0.88)',
+    pathInk: 'rgba(12, 34, 26, 0.42)',
   },
   jungle: {
-    bgTop: '#166534',
-    bgBot: '#0a361d',
-    floorA: '#86d46c',
-    floorB: '#73c45a',
-    floorDetail: '#4ea339',
-    gridLine: 'rgba(20, 83, 45, 0.15)',
+    // Level 2: Vibrant Sunlit Tiki Palm Jungle
+    bgTop: '#14532d',
+    bgBot: '#082917',
+    floorA: '#78d468',
+    floorB: '#64c258',
+    floorDetail: '#3f9938',
+    tileBevelHi: 'rgba(255, 255, 255, 0.18)',
+    tileBevelLo: 'rgba(14, 62, 24, 0.14)',
+    gridLine: 'rgba(18, 72, 30, 0.22)',
     frameBorder: '#bef264',
-    cliffTop: '#2e8540',
+    cliffTop: '#2f8242',
     cliffHi: '#4ade80',
-    cliffFace: '#7c4a21',
-    cliffDeep: '#4e2c11',
-    ink: '#14331a',
+    cliffFace: '#6e401d',
+    cliffDeep: '#452610',
+    ink: '#102e17',
     accent1: '#fde047',
     accent2: '#fb923c',
     prop: 'palm_jungle',
@@ -82,46 +89,54 @@ const BIOME_PALETTES = {
     hazardHi: '#cffafe',
     hazardType: 'river',
     boostColor: '#a3e635',
-    moteColor: 'rgba(254, 240, 138, 0.72)',
-    pathColor: 'rgba(20, 62, 24, 0.44)',
+    moteColor: 'rgba(254, 240, 138, 0.76)',
+    pathColor: 'rgba(254, 240, 138, 0.88)',
+    pathInk: 'rgba(14, 52, 20, 0.46)',
   },
   mine: {
-    bgTop: '#4a3121',
-    bgBot: '#26170e',
-    floorA: '#deb47c',
-    floorB: '#ce9f65',
-    floorDetail: '#9e703c',
-    gridLine: 'rgba(72, 40, 16, 0.15)',
+    // Level 3: Warm Golden Wishe Crystal Mine
+    bgTop: '#452b1c',
+    bgBot: '#21130b',
+    floorA: '#e4be7e',
+    floorB: '#d5ab69',
+    floorDetail: '#a6793f',
+    tileBevelHi: 'rgba(255, 252, 235, 0.22)',
+    tileBevelLo: 'rgba(72, 38, 14, 0.15)',
+    gridLine: 'rgba(72, 38, 14, 0.22)',
     frameBorder: '#fde047',
-    cliffTop: '#8c5e40',
-    cliffHi: '#b07b58',
-    cliffFace: '#543421',
-    cliffDeep: '#3a2214',
-    ink: '#24140b',
+    cliffTop: '#7d5439',
+    cliffHi: '#a67452',
+    cliffFace: '#4d301e',
+    cliffDeep: '#301c11',
+    ink: '#1c0f08',
     accent1: '#fde047',
-    accent2: '#f59e0b',
+    accent2: '#38bdf8',
     prop: 'gold_mine',
-    hazardFill: '#1e4b75',
-    hazardDeep: '#0f2c4a',
-    hazardHi: '#7dd3fc',
+    hazardFill: '#0284c7',
+    hazardDeep: '#0c4a6e',
+    hazardHi: '#bae6fd',
     hazardType: 'pool',
-    boostColor: '#fbbf24',
-    moteColor: 'rgba(253, 224, 71, 0.65)',
-    pathColor: 'rgba(62, 32, 12, 0.46)',
+    boostColor: '#facc15',
+    moteColor: 'rgba(253, 224, 71, 0.72)',
+    pathColor: 'rgba(254, 249, 195, 0.90)',
+    pathInk: 'rgba(66, 32, 8, 0.50)',
   },
   grotto: {
-    bgTop: '#2e1f47',
-    bgBot: '#18102b',
-    floorA: '#94c48a',
-    floorB: '#80b376',
-    floorDetail: '#5c8f54',
-    gridLine: 'rgba(24, 58, 38, 0.16)',
+    // Level 6: Enchanted Toadstool Swamp Grotto
+    bgTop: '#1f294a',
+    bgBot: '#10152b',
+    floorA: '#54ba8a',
+    floorB: '#44a67a',
+    floorDetail: '#287556',
+    tileBevelHi: 'rgba(255, 255, 255, 0.16)',
+    tileBevelLo: 'rgba(12, 42, 34, 0.16)',
+    gridLine: 'rgba(14, 48, 38, 0.24)',
     frameBorder: '#f472b6',
-    cliffTop: '#4d6b56',
-    cliffHi: '#6b9475',
-    cliffFace: '#2c4234',
-    cliffDeep: '#1a2920',
-    ink: '#171124',
+    cliffTop: '#365950',
+    cliffHi: '#528073',
+    cliffFace: '#1e3630',
+    cliffDeep: '#12221e',
+    ink: '#0d191a',
     accent1: '#f43f5e',
     accent2: '#c084fc',
     prop: 'giant_shroom',
@@ -130,23 +145,27 @@ const BIOME_PALETTES = {
     hazardHi: '#99f6e4',
     hazardType: 'swamp',
     boostColor: '#34d399',
-    moteColor: 'rgba(244, 114, 182, 0.72)',
-    pathColor: 'rgba(24, 48, 32, 0.45)',
+    moteColor: 'rgba(244, 114, 182, 0.78)',
+    pathColor: 'rgba(254, 240, 138, 0.88)',
+    pathInk: 'rgba(15, 38, 32, 0.45)',
   },
   canyon: {
-    bgTop: '#9a3412',
-    bgBot: '#451a03',
-    floorA: '#f5cd95',
-    floorB: '#e8b97d',
-    floorDetail: '#c78c4e',
-    gridLine: 'rgba(124, 45, 18, 0.14)',
+    // Level 4: Vivid Sunstone Red-Rock Canyon
+    bgTop: '#8c2d12',
+    bgBot: '#3d1406',
+    floorA: '#f5c27f',
+    floorB: '#e6ae68',
+    floorDetail: '#bd7c3c',
+    tileBevelHi: 'rgba(255, 248, 225, 0.22)',
+    tileBevelLo: 'rgba(114, 38, 12, 0.15)',
+    gridLine: 'rgba(114, 38, 12, 0.22)',
     frameBorder: '#fdba74',
-    cliffTop: '#df6f3a',
-    cliffHi: '#f5925d',
-    cliffFace: '#963b1a',
-    cliffDeep: '#6b2710',
-    ink: '#381508',
-    accent1: '#f59e0b',
+    cliffTop: '#d96234',
+    cliffHi: '#f58c5b',
+    cliffFace: '#8f3416',
+    cliffDeep: '#5e200c',
+    ink: '#2e1006',
+    accent1: '#fde047',
     accent2: '#65a30d',
     prop: 'canyon_mesa',
     hazardFill: '#0284c7',
@@ -154,46 +173,54 @@ const BIOME_PALETTES = {
     hazardHi: '#e0f2fe',
     hazardType: 'river',
     boostColor: '#38bdf8',
-    moteColor: 'rgba(254, 215, 170, 0.55)',
-    pathColor: 'rgba(92, 34, 12, 0.46)',
+    moteColor: 'rgba(254, 215, 170, 0.65)',
+    pathColor: 'rgba(254, 249, 195, 0.90)',
+    pathInk: 'rgba(84, 28, 10, 0.50)',
   },
   ice_cave: {
-    bgTop: '#0e7490',
-    bgBot: '#082f49',
-    floorA: '#e0f5fe',
-    floorB: '#c8eaf9',
-    floorDetail: '#87c5e3',
-    gridLine: 'rgba(14, 116, 144, 0.16)',
+    // Level 5: Sparkling Frostbite Crystal Glacier
+    bgTop: '#0c5c7a',
+    bgBot: '#06263d',
+    floorA: '#c4ecfd',
+    floorB: '#a8dff7',
+    floorDetail: '#6cb9df',
+    tileBevelHi: 'rgba(255, 255, 255, 0.36)',
+    tileBevelLo: 'rgba(12, 74, 110, 0.14)',
+    gridLine: 'rgba(12, 74, 110, 0.22)',
     frameBorder: '#7dd3fc',
-    cliffTop: '#56c4e6',
-    cliffHi: '#bdf2ff',
-    cliffFace: '#227ba3',
-    cliffDeep: '#155070',
-    ink: '#0c354f',
+    cliffTop: '#3eb4dc',
+    cliffHi: '#a5eeff',
+    cliffFace: '#1c6f96',
+    cliffDeep: '#104663',
+    ink: '#082c42',
     accent1: '#ffffff',
     accent2: '#38bdf8',
     prop: 'ice_crystal',
-    hazardFill: '#0369a1',
+    hazardFill: '#0284c7',
     hazardDeep: '#082f49',
     hazardHi: '#e0f2fe',
     hazardType: 'ice',
-    boostColor: '#22d3ee',
-    moteColor: 'rgba(255, 255, 255, 0.85)',
-    pathColor: 'rgba(12, 74, 110, 0.46)',
+    boostColor: '#0ea5e9',
+    moteColor: 'rgba(255, 255, 255, 0.9)',
+    pathColor: 'rgba(254, 240, 138, 0.94)',
+    pathInk: 'rgba(8, 52, 82, 0.58)',
   },
   ruins: {
-    bgTop: '#5c4b23',
-    bgBot: '#2b2310',
-    floorA: '#eddcb4',
-    floorB: '#dec99b',
-    floorDetail: '#b59d6e',
-    gridLine: 'rgba(68, 60, 40, 0.16)',
+    // Level 7: Sunlit Golden Aztec Temple Ruins
+    bgTop: '#4e421c',
+    bgBot: '#241e0c',
+    floorA: '#ecd498',
+    floorB: '#dcc07f',
+    floorDetail: '#ad9053',
+    tileBevelHi: 'rgba(255, 252, 230, 0.24)',
+    tileBevelLo: 'rgba(66, 52, 20, 0.15)',
+    gridLine: 'rgba(66, 52, 20, 0.22)',
     frameBorder: '#facc15',
-    cliffTop: '#a39977',
-    cliffHi: '#c9bf9d',
-    cliffFace: '#6b634a',
-    cliffDeep: '#45402e',
-    ink: '#262115',
+    cliffTop: '#8e8a6b',
+    cliffHi: '#b5b190',
+    cliffFace: '#595742',
+    cliffDeep: '#383628',
+    ink: '#1f1d13',
     accent1: '#facc15',
     accent2: '#22c55e',
     prop: 'temple_ruins',
@@ -202,46 +229,54 @@ const BIOME_PALETTES = {
     hazardHi: '#ccfbf1',
     hazardType: 'pool',
     boostColor: '#facc15',
-    moteColor: 'rgba(254, 240, 138, 0.62)',
-    pathColor: 'rgba(54, 46, 26, 0.45)',
+    moteColor: 'rgba(254, 240, 138, 0.72)',
+    pathColor: 'rgba(254, 249, 195, 0.92)',
+    pathInk: 'rgba(54, 42, 16, 0.52)',
   },
   moa_grotto: {
-    bgTop: '#0e2a47',
-    bgBot: '#051224',
-    floorA: '#285e7a',
-    floorB: '#1f4d66',
-    floorDetail: '#14364a',
-    gridLine: 'rgba(103, 232, 249, 0.15)',
+    // Level 8: Luminous Bioluminescent Moa Coral Reef
+    bgTop: '#0a2a47',
+    bgBot: '#041224',
+    floorA: '#236e8a',
+    floorB: '#1b5b75',
+    floorDetail: '#103e52',
+    tileBevelHi: 'rgba(165, 243, 252, 0.16)',
+    tileBevelLo: 'rgba(4, 18, 36, 0.20)',
+    gridLine: 'rgba(103, 232, 249, 0.20)',
     frameBorder: '#22d3ee',
-    cliffTop: '#314f78',
-    cliffHi: '#4a75ab',
-    cliffFace: '#162b45',
-    cliffDeep: '#0d1b2e',
-    ink: '#071324',
+    cliffTop: '#2c5385',
+    cliffHi: '#4a7eb8',
+    cliffFace: '#163052',
+    cliffDeep: '#0c1c33',
+    ink: '#051021',
     accent1: '#22d3ee',
     accent2: '#f472b6',
     prop: 'coral_reef',
-    hazardFill: '#0891b2',
-    hazardDeep: '#164e63',
-    hazardHi: '#a5f3fc',
+    hazardFill: '#06b6d4',
+    hazardDeep: '#155e75',
+    hazardHi: '#cffafe',
     hazardType: 'pool',
     boostColor: '#22d3ee',
-    moteColor: 'rgba(103, 232, 249, 0.78)',
-    pathColor: 'rgba(165, 243, 252, 0.56)',
+    moteColor: 'rgba(103, 232, 249, 0.84)',
+    pathColor: 'rgba(165, 243, 252, 0.90)',
+    pathInk: 'rgba(5, 20, 38, 0.55)',
   },
   sky_fortress: {
+    // Level 9: Gleaming Cloudtop Sky Fortress
     bgTop: '#0284c7',
     bgBot: '#38bdf8',
-    floorA: '#fffdf7',
-    floorB: '#eef2f6',
-    floorDetail: '#cbd5e1',
-    gridLine: 'rgba(14, 116, 144, 0.16)',
+    floorA: '#f5fbff',
+    floorB: '#dfeffc',
+    floorDetail: '#a6cbe6',
+    tileBevelHi: 'rgba(255, 255, 255, 0.55)',
+    tileBevelLo: 'rgba(14, 74, 110, 0.12)',
+    gridLine: 'rgba(14, 116, 144, 0.20)',
     frameBorder: '#fef08a',
-    cliffTop: '#f1f5f9',
+    cliffTop: '#e2ebf3',
     cliffHi: '#ffffff',
-    cliffFace: '#94a3b8',
-    cliffDeep: '#64748b',
-    ink: '#1e3a5f',
+    cliffFace: '#94a8bd',
+    cliffDeep: '#64798f',
+    ink: '#16324f',
     accent1: '#facc15',
     accent2: '#38bdf8',
     prop: 'sky_marble',
@@ -249,33 +284,38 @@ const BIOME_PALETTES = {
     hazardDeep: '#0284c7',
     hazardHi: '#ffffff',
     hazardType: 'sky_cloud',
-    boostColor: '#38bdf8',
-    moteColor: 'rgba(255, 255, 255, 0.85)',
-    pathColor: 'rgba(14, 74, 110, 0.42)',
+    boostColor: '#0284c7',
+    moteColor: 'rgba(255, 255, 255, 0.90)',
+    pathColor: 'rgba(250, 204, 21, 0.94)',
+    pathInk: 'rgba(14, 58, 92, 0.52)',
   },
   caldera: {
-    bgTop: '#4a1818',
-    bgBot: '#18080b',
-    floorA: '#5f464c',
-    floorB: '#4f393f',
-    floorDetail: '#362428',
-    gridLine: 'rgba(253, 224, 71, 0.15)',
+    // Level 10: Dramatic Volcanic Obsidian Caldera
+    bgTop: '#471519',
+    bgBot: '#160609',
+    floorA: '#63474f',
+    floorB: '#523940',
+    floorDetail: '#38242a',
+    tileBevelHi: 'rgba(254, 215, 170, 0.14)',
+    tileBevelLo: 'rgba(14, 4, 8, 0.24)',
+    gridLine: 'rgba(253, 224, 71, 0.18)',
     frameBorder: '#facc15',
-    cliffTop: '#422f37',
-    cliffHi: '#634652',
-    cliffFace: '#21161b',
-    cliffDeep: '#140c10',
-    ink: '#0d070a',
-    accent1: '#ef4444',
+    cliffTop: '#3e2a34',
+    cliffHi: '#5e414f',
+    cliffFace: '#21141b',
+    cliffDeep: '#120a0e',
+    ink: '#0a0508',
+    accent1: '#f97316',
     accent2: '#fde047',
     prop: 'lava_rock',
-    hazardFill: '#dc2626',
-    hazardDeep: '#7f1d1d',
+    hazardFill: '#ea580c',
+    hazardDeep: '#991b1b',
     hazardHi: '#fef9c3',
     hazardType: 'lava',
     boostColor: '#fb923c',
-    moteColor: 'rgba(254, 240, 138, 0.82)',
-    pathColor: 'rgba(254, 240, 138, 0.58)',
+    moteColor: 'rgba(254, 240, 138, 0.86)',
+    pathColor: 'rgba(254, 240, 138, 0.92)',
+    pathInk: 'rgba(24, 8, 12, 0.60)',
   },
 };
 
@@ -416,6 +456,43 @@ export class GameRenderer {
       this._drawAttackerBody(ctx, fake, w / 2, h / 2 + (id === 'boss' ? 5 : 1), w * 0.9, 0, Math.PI / 2);
       ctx.restore();
     }
+  }
+
+  /**
+   * Generates a crisp transparent HiDPI data-URL icon for the bottom action dock buttons!
+   */
+  renderDockIconDataUrl(kind, id, level = 1) {
+    if (typeof document === 'undefined') return '';
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    if (kind === 'tower') {
+      this._drawTowerSprite(ctx, id, level, 32, 32, 60, -0.35, 0, 1.1);
+    } else {
+      const fake = {
+        id: 1,
+        type: id,
+        tier: level,
+        isBoss: id === 'boss',
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 1,
+        hp: 100,
+        maxHp: 100,
+        radius: id === 'boss' ? 0.36 : 0.35,
+        slowTimer: 0,
+        hitFlash: 0,
+        boosted: false,
+        healing: false,
+        animPhase: 0.45,
+      };
+      ctx.save();
+      this._drawAttackerBody(ctx, fake, 32, id === 'boss' ? 36 : 32, 62, 0, Math.PI / 2);
+      ctx.restore();
+    }
+    return c.toDataURL('image/png');
   }
 
   /**
@@ -677,14 +754,19 @@ export class GameRenderer {
     const boardW = ts * GRID_COLS;
     const boardH = ts * GRID_ROWS;
 
-    // Chunky cartoon stone outer border frame
+    // Chunky cartoon arcade outer border frame with crisp inner highlight rim
     ctx.save();
     ctx.fillStyle = palette.ink;
     ctx.beginPath();
-    ctx.roundRect(ox - 5, oy - 5, boardW + 10, boardH + 10, 14);
+    ctx.roundRect(ox - 6, oy - 6, boardW + 12, boardH + 12, 15);
     ctx.fill();
     ctx.strokeStyle = uiState.viewingEnemy ? '#fb923c' : palette.frameBorder;
-    ctx.lineWidth = uiState.viewingEnemy ? 3 : 2.2;
+    ctx.lineWidth = uiState.viewingEnemy ? 3.2 : 2.6;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(ox - 3.2, oy - 3.2, boardW + 6.4, boardH + 6.4, 12.5);
     ctx.stroke();
     ctx.restore();
 
@@ -696,7 +778,7 @@ export class GameRenderer {
     // 2. Textured Cartoon Floor, Auto-Tiled Cliffs & Chasms, Portal Gate, Treasure Goal
     this._drawGrid(ctx, map, palette, ox, oy, ts);
 
-    // 3. Animated Path Preview Line(s)
+    // 3. Animated Luminous Path Preview Line(s)
     const showProjected =
       !uiState.viewingEnemy &&
       uiState.selectedBuildType &&
@@ -710,12 +792,13 @@ export class GameRenderer {
       ox,
       oy,
       ts,
-      showProjected ? 'rgba(255,255,255,0.22)' : palette.pathColor,
-      false
+      showProjected ? 'rgba(255,255,255,0.28)' : palette.pathColor,
+      false,
+      showProjected ? null : palette.pathInk
     );
 
     if (showProjected) {
-      this._drawPathLines(ctx, uiState.hoverPreview.previewPaths, ox, oy, ts, '#22c55e', true);
+      this._drawPathLines(ctx, uiState.hoverPreview.previewPaths, ox, oy, ts, '#4ade80', true, 'rgba(5, 46, 22, 0.65)');
     }
 
     // 4. Selected Tower Range Ring (includes Power Shrine +20% Range!)
@@ -859,127 +942,170 @@ export class GameRenderer {
   _drawGrid(ctx, map, palette, ox, oy, ts) {
     const grid = map.grid;
 
-    // Pass 1: Textured Cartoon Floor, Cave Portal Spawn, Treasure Sanctuary Goal, Hazards
+    // Pass 1: Crisp Homepage-Grade Beveled Checkerboard Floor, Portals, Shrines & Hazards
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         const x = ox + c * ts;
         const y = oy + r * ts;
         const tile = grid[r][c];
 
-        // Warm textured ground tile with subtle watercolor bevel
+        // Rich high-contrast checkerboard tile fill
         ctx.fillStyle = (r + c) % 2 === 0 ? palette.floorA : palette.floorB;
-        ctx.fillRect(x, y, ts, ts);
+        ctx.fillRect(x, y, ts + 0.4, ts + 0.4);
 
         if (tile === TILE.EMPTY) {
-          ctx.strokeStyle = palette.gridLine;
-          ctx.lineWidth = 0.85;
-          ctx.strokeRect(x + 0.45, y + 0.45, ts - 0.9, ts - 0.9);
+          // Subtle tactile top bevel highlight & bottom lip shade (homepage tile crispness!)
+          if (palette.tileBevelHi) {
+            ctx.fillStyle = palette.tileBevelHi;
+            ctx.fillRect(x + 1, y + 1, ts - 2, Math.max(1.5, ts * 0.065));
+          }
+          if (palette.tileBevelLo) {
+            ctx.fillStyle = palette.tileBevelLo;
+            ctx.fillRect(x + 1, y + ts - Math.max(1.5, ts * 0.06), ts - 2, Math.max(1.5, ts * 0.06));
+          }
 
-          // Rich organic ground storytelling details (pebbles, stone cracks, grass blades, ice glints)
-          const hash = (c * 37 + r * 19) % 13;
-          if (hash === 0 || hash === 5) {
+          // Clean crisp tile border grid lines
+          ctx.strokeStyle = palette.gridLine;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, ts - 1, ts - 1);
+
+          // Playful non-intrusive biome micro-details (pebbles, stone cracks, grass tufts, ice glints)
+          const hash = (c * 37 + r * 19) % 17;
+          if (hash === 0 || hash === 6) {
             ctx.fillStyle = palette.floorDetail;
-            ctx.globalAlpha = 0.36;
+            ctx.globalAlpha = 0.30;
             ctx.beginPath();
-            ctx.ellipse(x + ts * 0.27, y + ts * 0.31, ts * 0.11, ts * 0.065, 0.3, 0, Math.PI * 2);
-            ctx.ellipse(x + ts * 0.69, y + ts * 0.72, ts * 0.085, ts * 0.055, -0.25, 0, Math.PI * 2);
+            ctx.ellipse(x + ts * 0.28, y + ts * 0.30, ts * 0.10, ts * 0.058, 0.3, 0, Math.PI * 2);
+            ctx.ellipse(x + ts * 0.70, y + ts * 0.72, ts * 0.075, ts * 0.048, -0.25, 0, Math.PI * 2);
             ctx.fill();
             ctx.globalAlpha = 1;
-          } else if (hash === 8) {
+          } else if (hash === 10) {
             ctx.strokeStyle = palette.floorDetail;
-            ctx.globalAlpha = 0.32;
+            ctx.globalAlpha = 0.28;
             ctx.lineWidth = 1.2;
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.moveTo(x + ts * 0.22, y + ts * 0.66);
-            ctx.lineTo(x + ts * 0.44, y + ts * 0.56);
-            ctx.lineTo(x + ts * 0.62, y + ts * 0.7);
+            ctx.moveTo(x + ts * 0.24, y + ts * 0.66);
+            ctx.lineTo(x + ts * 0.45, y + ts * 0.57);
+            ctx.lineTo(x + ts * 0.64, y + ts * 0.69);
             ctx.stroke();
             ctx.globalAlpha = 1;
-          } else if (hash === 11 && (palette.prop === 'moss_shroom' || palette.prop === 'crystal_moss')) {
-            // Tiny cute floor grass tuft
-            ctx.strokeStyle = '#3f8f4e';
-            ctx.globalAlpha = 0.45;
-            ctx.lineWidth = 1.3;
+          } else if (hash === 13 && (palette.prop === 'crystal_moss' || palette.prop === 'giant_shroom' || palette.prop === 'palm_jungle')) {
+            // Cute stylized grass blades
+            ctx.strokeStyle = '#15803d';
+            ctx.globalAlpha = 0.42;
+            ctx.lineWidth = 1.5;
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.moveTo(x + ts * 0.72, y + ts * 0.34);
-            ctx.lineTo(x + ts * 0.66, y + ts * 0.22);
-            ctx.moveTo(x + ts * 0.72, y + ts * 0.34);
-            ctx.lineTo(x + ts * 0.78, y + ts * 0.23);
+            ctx.moveTo(x + ts * 0.72, y + ts * 0.38);
+            ctx.lineTo(x + ts * 0.64, y + ts * 0.24);
+            ctx.moveTo(x + ts * 0.72, y + ts * 0.38);
+            ctx.lineTo(x + ts * 0.79, y + ts * 0.25);
             ctx.stroke();
             ctx.globalAlpha = 1;
+          } else if (hash === 15 && (palette.prop === 'ice_crystal' || palette.prop === 'sky_marble')) {
+            // Subtle sparkling frost/marble glint
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.beginPath();
+            ctx.moveTo(x + ts * 0.74, y + ts * 0.22);
+            ctx.lineTo(x + ts * 0.78, y + ts * 0.30);
+            ctx.lineTo(x + ts * 0.74, y + ts * 0.38);
+            ctx.lineTo(x + ts * 0.70, y + ts * 0.30);
+            ctx.closePath();
+            ctx.fill();
           }
 
-          // Soft 2.5D ambient occlusion shadows cast by cliffs above AND to the left!
+          // Soft 2.5D ambient occlusion shadows cast by cliffs above AND to the left
           if (this._tileAt(grid, c, r - 1) === TILE.ROCK) {
-            const sh = ctx.createLinearGradient(x, y, x, y + ts * 0.28);
-            sh.addColorStop(0, 'rgba(10, 8, 18, 0.30)');
-            sh.addColorStop(1, 'rgba(10, 8, 18, 0)');
+            const sh = ctx.createLinearGradient(x, y, x, y + ts * 0.30);
+            sh.addColorStop(0, 'rgba(8, 12, 20, 0.34)');
+            sh.addColorStop(1, 'rgba(8, 12, 20, 0)');
             ctx.fillStyle = sh;
-            ctx.fillRect(x, y, ts, ts * 0.28);
+            ctx.fillRect(x, y, ts, ts * 0.30);
           }
           if (this._tileAt(grid, c - 1, r) === TILE.ROCK) {
-            const sh = ctx.createLinearGradient(x, y, x + ts * 0.2, y);
-            sh.addColorStop(0, 'rgba(10, 8, 18, 0.20)');
-            sh.addColorStop(1, 'rgba(10, 8, 18, 0)');
+            const sh = ctx.createLinearGradient(x, y, x + ts * 0.22, y);
+            sh.addColorStop(0, 'rgba(8, 12, 20, 0.22)');
+            sh.addColorStop(1, 'rgba(8, 12, 20, 0)');
             ctx.fillStyle = sh;
-            ctx.fillRect(x, y, ts * 0.2, ts);
+            ctx.fillRect(x, y, ts * 0.22, ts);
           }
         } else if (tile === TILE.SPAWN) {
-          // Glowing cartoon cave portal floor
+          // Luminous Homepage-Style Sky-Blue Spawn Portal Pad with cascading chevrons!
           const sg = ctx.createLinearGradient(x, y, x, y + ts);
-          sg.addColorStop(0, 'rgba(14, 165, 233, 0.62)');
-          sg.addColorStop(1, 'rgba(56, 189, 248, 0.22)');
+          sg.addColorStop(0, 'rgba(14, 165, 233, 0.72)');
+          sg.addColorStop(1, 'rgba(56, 189, 248, 0.36)');
           ctx.fillStyle = sg;
-          ctx.fillRect(x, y, ts, ts);
-          ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
-          ctx.lineWidth = 1.4;
-          ctx.strokeRect(x + 1, y + 1, ts - 2, ts - 2);
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 2, ts - 4, ts - 4, 7);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
 
-          // Animated double bounce chevron
-          const bob = Math.sin(this.time * 5.2 + c * 0.7) * 3;
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.8;
+          // Smooth animated double downward chevrons
+          const bob = Math.sin(this.time * 5.2 + c * 0.7) * (ts * 0.07);
+          ctx.strokeStyle = 'rgba(12, 74, 110, 0.45)';
+          ctx.lineWidth = 4.2;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.beginPath();
-          ctx.moveTo(x + ts * 0.26, y + ts * 0.28 + bob);
-          ctx.lineTo(x + ts * 0.5, y + ts * 0.56 + bob);
-          ctx.lineTo(x + ts * 0.74, y + ts * 0.28 + bob);
-          ctx.stroke();
-        } else if (tile === TILE.GOAL) {
-          // Radiant golden Swishfish treasure cove
-          const gg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 2, x + ts / 2, y + ts / 2, ts * 0.7);
-          gg.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
-          gg.addColorStop(1, 'rgba(234, 179, 8, 0.25)');
-          ctx.fillStyle = gg;
-          ctx.fillRect(x, y, ts, ts);
-          ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(x + 1, y + 1, ts - 2, ts - 2);
-        } else if (tile === TILE.POWER) {
-          // ✨ POWER SHRINE (Buildable! +30% DMG & +20% Range!)
-          const pulse = 0.78 + Math.sin(this.time * 4.0 + c + r) * 0.22;
-          const pg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 2, x + ts / 2, y + ts / 2, ts * 0.56);
-          pg.addColorStop(0, `rgba(254, 240, 138, ${0.72 * pulse})`);
-          pg.addColorStop(1, 'rgba(245, 158, 11, 0.16)');
-          ctx.fillStyle = pg;
-          ctx.fillRect(x, y, ts, ts);
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.roundRect(x + 2, y + 2, ts - 4, ts - 4, 7);
+          ctx.moveTo(x + ts * 0.27, y + ts * 0.31 + bob);
+          ctx.lineTo(x + ts * 0.5, y + ts * 0.58 + bob);
+          ctx.lineTo(x + ts * 0.73, y + ts * 0.31 + bob);
           ctx.stroke();
 
-          // Rotating golden star rune on the shrine floor
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(x + ts * 0.27, y + ts * 0.31 + bob);
+          ctx.lineTo(x + ts * 0.5, y + ts * 0.58 + bob);
+          ctx.lineTo(x + ts * 0.73, y + ts * 0.31 + bob);
+          ctx.stroke();
+        } else if (tile === TILE.GOAL) {
+          // Radiant Golden SwishFish Treasure Sanctuary Tiles
+          const pulse = 0.82 + Math.sin(this.time * 3.6 + c) * 0.18;
+          const gg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 2, x + ts / 2, y + ts / 2, ts * 0.72);
+          gg.addColorStop(0, `rgba(254, 240, 138, ${0.72 * pulse})`);
+          gg.addColorStop(1, 'rgba(234, 179, 8, 0.30)');
+          ctx.fillStyle = gg;
+          ctx.beginPath();
+          ctx.roundRect(x + 1.5, y + 1.5, ts - 3, ts - 3, 7);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        } else if (tile === TILE.POWER) {
+          // ✨ POWER SHRINE (Buildable! +30% DMG & +20% Range!) — Crisp Homepage Gold Pad!
+          const pulse = 0.78 + Math.sin(this.time * 4.0 + c + r) * 0.22;
+          const pg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 2, x + ts / 2, y + ts / 2, ts * 0.6);
+          pg.addColorStop(0, `rgba(254, 249, 195, ${0.82 * pulse})`);
+          pg.addColorStop(0.65, `rgba(250, 204, 21, ${0.44 * pulse})`);
+          pg.addColorStop(1, 'rgba(217, 119, 6, 0.22)');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 2, ts - 4, ts - 4, 8);
+          ctx.fill();
+
+          // Dark outer ink + bright golden shrine rim
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.75)';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // Rotating golden cel-shaded 8-point star rune on the shrine floor
           ctx.save();
           ctx.translate(x + ts / 2, y + ts / 2);
-          ctx.rotate(this.time * 0.8);
+          ctx.rotate(this.time * 0.85);
           ctx.fillStyle = '#fef08a';
-          ctx.strokeStyle = '#92400e';
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
           ctx.beginPath();
           for (let k = 0; k < 8; k++) {
-            const rad = k % 2 === 0 ? ts * 0.27 : ts * 0.12;
+            const rad = k % 2 === 0 ? ts * 0.28 : ts * 0.13;
             const a = (k * Math.PI) / 4;
             if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
             else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
@@ -987,22 +1113,39 @@ export class GameRenderer {
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, ts * 0.065, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         } else if (tile === TILE.BOOST) {
-          // ⚡ SPEED BOOST PAD (+55% enemy movement speed!)
-          ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
-          ctx.fillRect(x, y, ts, ts);
-          ctx.strokeStyle = palette.boostColor || '#38bdf8';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(x + 1.5, y + 1.5, ts - 3, ts - 3);
-
-          const shift = ((this.time * 2.6) % 1) * ts * 0.34;
+          // ⚡ SPEED BOOST PAD (+55% enemy speed!) — Homepage Neon-Sky Rounded Pad!
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.42)';
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 2, ts - 4, ts - 4, 8);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(8, 47, 73, 0.65)';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
           ctx.strokeStyle = palette.boostColor || '#7dd3fc';
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          const shift = ((this.time * 2.8) % 1) * ts * 0.34;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           for (let k = 0; k < 2; k++) {
-            const yy = y + ts * 0.24 + ((k * ts * 0.36 + shift) % (ts * 0.56));
+            const yy = y + ts * 0.22 + ((k * ts * 0.36 + shift) % (ts * 0.56));
+            ctx.strokeStyle = 'rgba(8, 47, 73, 0.55)';
+            ctx.lineWidth = 4.2;
+            ctx.beginPath();
+            ctx.moveTo(x + ts * 0.28, yy);
+            ctx.lineTo(x + ts * 0.5, yy + ts * 0.2);
+            ctx.lineTo(x + ts * 0.72, yy);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2.4;
             ctx.beginPath();
             ctx.moveTo(x + ts * 0.28, yy);
             ctx.lineTo(x + ts * 0.5, yy + ts * 0.2);
@@ -1010,38 +1153,56 @@ export class GameRenderer {
             ctx.stroke();
           }
         } else if (tile === TILE.HEAL) {
-          // 💚 HEALING SPRING (+8% HP/sec regen for attackers!)
+          // 💚 HEALING SPRING (+8% HP/sec regen!) — Luminous Emerald Fountain Pad!
           const pulse = 0.78 + Math.sin(this.time * 3.8 + c) * 0.22;
-          const hg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 2, x + ts / 2, y + ts / 2, ts * 0.54);
-          hg.addColorStop(0, `rgba(74, 222, 128, ${0.65 * pulse})`);
-          hg.addColorStop(1, 'rgba(16, 185, 129, 0.16)');
+          const hg = ctx.createRadialGradient(x + ts / 2, y + ts / 2, 2, x + ts / 2, y + ts / 2, ts * 0.56);
+          hg.addColorStop(0, `rgba(134, 239, 172, ${0.78 * pulse})`);
+          hg.addColorStop(1, 'rgba(16, 185, 129, 0.28)');
           ctx.fillStyle = hg;
-          ctx.fillRect(x, y, ts, ts);
-          ctx.strokeStyle = '#4ade80';
-          ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.roundRect(x + 2, y + 2, ts - 4, ts - 4, 8);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(5, 46, 22, 0.65)';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+          ctx.strokeStyle = '#86efac';
+          ctx.lineWidth = 1.6;
           ctx.stroke();
 
-          // Pulsing cartoon green healing cross
-          const s = ts * (0.21 + Math.sin(this.time * 4 + r) * 0.03);
-          const cx = x + ts / 2;
-          const cy = y + ts / 2;
-          ctx.fillStyle = '#dcfce7';
-          ctx.strokeStyle = '#166534';
+          // Expanding soft ripple ring
+          const rip = (this.time * 0.9 + c * 0.3) % 1;
+          ctx.strokeStyle = `rgba(220, 252, 231, ${(1 - rip) * 0.7})`;
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.roundRect(cx - s * 0.35, cy - s, s * 0.7, s * 2, 2.5);
-          ctx.roundRect(cx - s, cy - s * 0.35, s * 2, s * 0.7, 2.5);
-          ctx.fill();
+          ctx.arc(x + ts / 2, y + ts / 2, ts * (0.14 + rip * 0.28), 0, Math.PI * 2);
           ctx.stroke();
+
+          // Crisp seamless bold-outlined cartoon healing cross
+          const s = ts * (0.22 + Math.sin(this.time * 4 + r) * 0.025);
+          const cx = x + ts / 2;
+          const cy = y + ts / 2;
+          ctx.strokeStyle = '#14532d';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.roundRect(cx - s * 0.36, cy - s, s * 0.72, s * 2, 3);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.roundRect(cx - s, cy - s * 0.36, s * 2, s * 0.72, 3);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.roundRect(cx - s * 0.36, cy - s, s * 0.72, s * 2, 3);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.roundRect(cx - s, cy - s * 0.36, s * 2, s * 0.72, 3);
+          ctx.fill();
         } else if (tile === TILE.CURRENT) {
           this._drawHazardTile(ctx, grid, x, y, ts, palette, c, r);
         }
       }
     }
 
-    // Pass 2: Auto-Tiled 2.5D Cartoon Cave Walls, Jungle Palms, Giant Shrooms, Coral & Marble
+    // Pass 2: Chunky Homepage-Style 2.5D Cartoon Obstacles, Palms, Toadstools, Crystals & Marble
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (grid[r][c] === TILE.ROCK) {
@@ -1050,7 +1211,7 @@ export class GameRenderer {
       }
     }
 
-    // Pass 3: Illustrated Golden Swishfish Treasure Chest & GOAL badge on Goal Line!
+    // Pass 3: Deluxe Illustrated Golden SwishFish Treasure Chest & GOAL Badge
     const gx = ox + (GRID_COLS * ts) / 2;
     const gy = oy + (GRID_ROWS - 0.5) * ts;
     this._drawGoalSanctuaryChest(ctx, gx, gy, ts);
@@ -1058,50 +1219,85 @@ export class GameRenderer {
 
   _drawGoalSanctuaryChest(ctx, cx, cy, ts) {
     ctx.save();
-    const glowR = ts * (0.9 + Math.sin(this.time * 3.5) * 0.12);
+    const glowR = ts * (0.96 + Math.sin(this.time * 3.5) * 0.12);
     const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, glowR);
-    aura.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
+    aura.addColorStop(0, 'rgba(254, 240, 138, 0.74)');
+    aura.addColorStop(0.6, 'rgba(250, 204, 21, 0.24)');
     aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
     ctx.fill();
 
-    const cw = ts * 0.88;
-    const ch = ts * 0.58;
+    const cw = ts * 0.92;
+    const ch = ts * 0.62;
     const bx = cx - cw / 2;
-    const by = cy - ch / 2 - ts * 0.06;
+    const by = cy - ch / 2 - ts * 0.08;
 
-    ctx.fillStyle = '#92400e';
+    // Ground shadow beneath chest
+    ctx.fillStyle = 'rgba(28, 25, 23, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(cx, by + ch + 1.5, cw * 0.52, ts * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rich shaded wooden chest with arched lid
+    const chestGrad = ctx.createLinearGradient(bx, by, bx, by + ch);
+    chestGrad.addColorStop(0, '#d97706');
+    chestGrad.addColorStop(0.45, '#b45309');
+    chestGrad.addColorStop(1, '#78350f');
+    ctx.fillStyle = chestGrad;
     ctx.strokeStyle = '#1c1917';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.3;
     ctx.beginPath();
-    ctx.roundRect(bx, by, cw, ch, 5);
+    ctx.roundRect(bx, by, cw, ch, [8, 8, 5, 5]);
     ctx.fill();
     ctx.stroke();
 
+    // Glossy wood lid highlight
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.34)';
+    ctx.beginPath();
+    ctx.roundRect(bx + 3, by + 2.5, cw - 6, ch * 0.20, 4);
+    ctx.fill();
+
+    // Gleaming gold metal bands
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(bx + 2, by + ch * 0.36, cw - 4, ch * 0.16);
-    ctx.fillRect(bx + cw * 0.22, by + 1, cw * 0.12, ch - 2);
-    ctx.fillRect(bx + cw * 0.66, by + 1, cw * 0.12, ch - 2);
-    ctx.fillStyle = '#fef08a';
     ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1;
+    ctx.fillRect(bx + 2, by + ch * 0.38, cw - 4, ch * 0.16);
+    ctx.fillRect(bx + cw * 0.18, by + 1.5, cw * 0.13, ch - 3);
+    ctx.fillRect(bx + cw * 0.69, by + 1.5, cw * 0.13, ch - 3);
+
+    // Center diamond golden padlock
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(cx - 4.5, by + ch * 0.26, 9, ch * 0.42, 3);
+    ctx.roundRect(cx - 5, by + ch * 0.25, 10, ch * 0.44, 3.5);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.arc(cx, by + ch * 0.46, 1.7, 0, Math.PI * 2);
+    ctx.fill();
 
+    // Twinkling sparkle above chest
+    const sp = 0.55 + Math.sin(this.time * 6.5) * 0.45;
+    ctx.fillStyle = `rgba(255, 255, 255, ${sp})`;
+    ctx.beginPath();
+    ctx.arc(bx + cw * 0.85, by + 2, 2.4 * sp + 1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp ★ GOAL ★ banner pill
     const labelFont = Math.max(8, Math.floor(ts * 0.24));
     ctx.font = `900 ${labelFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     const label = '★ GOAL ★';
-    const gw = ctx.measureText(label).width + 10;
-    const py = cy + ch * 0.48;
-    ctx.fillStyle = 'rgba(23, 20, 32, 0.88)';
+    const gw = ctx.measureText(label).width + 12;
+    const py = cy + ch * 0.49;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(cx - gw / 2, py - labelFont * 0.62, gw, labelFont * 1.24, 6);
+    ctx.roundRect(cx - gw / 2, py - labelFont * 0.64, gw, labelFont * 1.28, 7);
     ctx.fill();
     ctx.stroke();
     ctx.textAlign = 'center';
@@ -1112,45 +1308,56 @@ export class GameRenderer {
   }
 
   _drawRockTile(ctx, grid, x, y, ts, palette, c, r) {
-    // Dedicated Palm Tree / Giant Mushroom organic silhouette obstacles on Jungle & Swamp!
+    // Dedicated Animated Tropical Palm Tree silhouette on Palm Jungle!
     if (palette.prop === 'palm_jungle') {
       const cx = x + ts / 2;
       const cy = y + ts / 2;
-      const sway = Math.sin(this.time * 2.2 + c + r) * 1.8;
+      const sway = Math.sin(this.time * 2.2 + c + r) * 1.9;
       // Soft ground shadow
-      ctx.fillStyle = 'rgba(10, 42, 18, 0.34)';
+      ctx.fillStyle = 'rgba(10, 42, 18, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(cx, cy + ts * 0.28, ts * 0.38, ts * 0.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + ts * 0.30, ts * 0.40, ts * 0.20, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Woody palm trunk
-      ctx.fillStyle = '#92400e';
-      ctx.strokeStyle = '#291507';
-      ctx.lineWidth = 2;
+      // Shaded woody palm trunk
+      const tg = ctx.createLinearGradient(cx - ts * 0.12, cy, cx + ts * 0.12, cy);
+      tg.addColorStop(0, '#b45309');
+      tg.addColorStop(1, '#78350f');
+      ctx.fillStyle = tg;
+      ctx.strokeStyle = '#1c1006';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(cx - ts * 0.12, cy - ts * 0.05, ts * 0.24, ts * 0.38, 4);
+      ctx.roundRect(cx - ts * 0.12, cy - ts * 0.06, ts * 0.24, ts * 0.38, 5);
       ctx.fill();
       ctx.stroke();
-      // 5 Lush tropical palm fronds radiating outward!
+      // 5 Lush cel-shaded tropical palm fronds radiating outward
       ctx.save();
-      ctx.translate(cx + sway * 0.4, cy - ts * 0.1);
+      ctx.translate(cx + sway * 0.42, cy - ts * 0.11);
       for (let k = 0; k < 5; k++) {
         ctx.save();
-        ctx.rotate((k * Math.PI * 2) / 5 + sway * 0.03);
+        ctx.rotate((k * Math.PI * 2) / 5 + sway * 0.032);
         ctx.fillStyle = k % 2 === 0 ? '#22c55e' : '#16a34a';
-        ctx.strokeStyle = '#14532d';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#0f3d20';
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
-        ctx.ellipse(ts * 0.22, 0, ts * 0.26, ts * 0.12, 0, 0, Math.PI * 2);
+        ctx.ellipse(ts * 0.23, 0, ts * 0.27, ts * 0.13, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        // Glossy leaf highlight streak
+        ctx.fillStyle = 'rgba(187, 247, 208, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(ts * 0.22, -ts * 0.035, ts * 0.15, ts * 0.04, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
-      // Two cute coconuts in center
+      // Cute shaded coconuts in center
       ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#1c1006';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(-2.5, 2, 3.2, 0, Math.PI * 2);
-      ctx.arc(3, 1, 3.0, 0, Math.PI * 2);
+      ctx.arc(-2.6, 2.2, 3.5, 0, Math.PI * 2);
+      ctx.arc(3.1, 1.2, 3.3, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
       ctx.restore();
       return;
     }
@@ -1160,10 +1367,10 @@ export class GameRenderer {
     const left = this._tileAt(grid, c - 1, r) === TILE.ROCK;
     const right = this._tileAt(grid, c + 1, r) === TILE.ROCK;
 
-    const padL = left ? 0 : 1.5;
-    const padR = right ? 0 : 1.5;
-    const padT = up ? 0 : 1.5;
-    const padB = down ? 0 : 1.5;
+    const padL = left ? 0 : 2;
+    const padR = right ? 0 : 2;
+    const padT = up ? 0 : 2;
+    const padB = down ? 0 : 2;
     const rx = x + padL;
     const ry = y + padT;
     const rw = ts - padL - padR;
@@ -1178,11 +1385,8 @@ export class GameRenderer {
     ];
 
     ctx.save();
-    const capGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh);
-    capGrad.addColorStop(0, palette.cliffHi);
-    capGrad.addColorStop(0.28, palette.cliffTop);
-    capGrad.addColorStop(1, palette.cliffTop);
-    ctx.fillStyle = capGrad;
+    // Base dark cliff silhouette block (gives chunky homepage wall framing!)
+    ctx.fillStyle = palette.cliffFace;
     ctx.beginPath();
     ctx.roundRect(rx, ry, rw, rh, radii);
     ctx.fill();
@@ -1190,20 +1394,46 @@ export class GameRenderer {
     ctx.save();
     ctx.clip();
 
+    // Raised bright inner top-cap plateau (exact tactile homepage rock look!)
+    const insetL = left ? 0 : 2.2;
+    const insetR = right ? 0 : 2.2;
+    const insetT = up ? 0 : 1.8;
+    const faceH = down ? 0 : ts * 0.28;
+    const capGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh - faceH);
+    capGrad.addColorStop(0, palette.cliffHi);
+    capGrad.addColorStop(0.32, palette.cliffTop);
+    capGrad.addColorStop(1, palette.cliffTop);
+    ctx.fillStyle = capGrad;
+    ctx.beginPath();
+    ctx.roundRect(
+      rx + insetL,
+      ry + insetT,
+      rw - insetL - insetR,
+      rh - insetT - faceH,
+      [
+        !up && !left ? Math.max(3, rad - 2) : 0,
+        !up && !right ? Math.max(3, rad - 2) : 0,
+        !down && !right ? Math.max(3, rad - 3) : 0,
+        !down && !left ? Math.max(3, rad - 3) : 0,
+      ]
+    );
+    ctx.fill();
+
+    // Crisp glossy top-edge specular rim highlight
     if (!up) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
-      ctx.fillRect(rx, ry, rw, ts * 0.14);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.fillRect(rx + insetL, ry + insetT, rw - insetL - insetR, Math.max(2, ts * 0.10));
     }
 
+    // 2.5D Textured Cliff Front Face on bottom-exposed walls
     if (!down) {
-      const faceH = ts * 0.34;
       const fGrad = ctx.createLinearGradient(rx, ry + rh - faceH, rx, ry + rh);
       fGrad.addColorStop(0, palette.cliffFace);
       fGrad.addColorStop(1, palette.cliffDeep);
       ctx.fillStyle = fGrad;
       ctx.fillRect(rx, ry + rh - faceH, rw, faceH);
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.fillRect(rx, ry + rh - faceH, rw, 1.8);
 
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.30)';
@@ -1218,35 +1448,36 @@ export class GameRenderer {
       if (palette.prop === 'ice_crystal') {
         ctx.fillStyle = '#e0f2fe';
         ctx.beginPath();
-        ctx.moveTo(rx + rw * 0.18, ry + rh - faceH);
-        ctx.lineTo(rx + rw * 0.25, ry + rh - faceH + 7);
+        ctx.moveTo(rx + rw * 0.16, ry + rh - faceH);
+        ctx.lineTo(rx + rw * 0.24, ry + rh - faceH + 7.5);
         ctx.lineTo(rx + rw * 0.32, ry + rh - faceH);
         ctx.moveTo(rx + rw * 0.62, ry + rh - faceH);
-        ctx.lineTo(rx + rw * 0.68, ry + rh - faceH + 6);
-        ctx.lineTo(rx + rw * 0.74, ry + rh - faceH);
+        ctx.lineTo(rx + rw * 0.69, ry + rh - faceH + 6.5);
+        ctx.lineTo(rx + rw * 0.76, ry + rh - faceH);
         ctx.fill();
-      } else if (palette.prop === 'giant_shroom' || palette.prop === 'crystal_moss') {
+      } else if (palette.prop === 'giant_shroom' || palette.prop === 'crystal_moss' || palette.prop === 'temple_ruins') {
         if ((c + r) % 2 === 0) {
           ctx.fillStyle = '#4ade80';
           ctx.beginPath();
-          ctx.arc(rx + rw * 0.28, ry + rh - faceH + 1, 4, 0, Math.PI);
-          ctx.arc(rx + rw * 0.44, ry + rh - faceH + 1, 5, 0, Math.PI);
-          ctx.arc(rx + rw * 0.6, ry + rh - faceH + 1, 3.5, 0, Math.PI);
+          ctx.arc(rx + rw * 0.26, ry + rh - faceH + 1, 3.8, 0, Math.PI);
+          ctx.arc(rx + rw * 0.44, ry + rh - faceH + 1, 4.8, 0, Math.PI);
+          ctx.arc(rx + rw * 0.62, ry + rh - faceH + 1, 3.4, 0, Math.PI);
           ctx.fill();
         }
       }
     }
 
     if (!right) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
-      ctx.fillRect(rx + rw - ts * 0.12, ry, ts * 0.12, rh);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.fillRect(rx + rw - ts * 0.11, ry, ts * 0.11, rh);
     }
 
     this._drawRockProp(ctx, x, y, ts, palette, c, r, down);
     ctx.restore();
 
+    // Bold hand-inked outer silhouette contour (homepage crispness!)
     ctx.strokeStyle = palette.ink;
-    ctx.lineWidth = 2.3;
+    ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     if (!up) {
@@ -1285,152 +1516,223 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _drawCartoonToadstool(ctx, cx, cy, ts, capCol, ink) {
+    // Iconic Homepage-Style Glossy Spotted Cartoon Toadstool!
+    const r = ts * 0.23;
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - r * 0.36, cy - r * 0.05, r * 0.72, r * 0.84, 2.5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = capCol;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.02, r, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.36, cy - r * 0.42, r * 0.22, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.34, cy - r * 0.30, r * 0.18, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.02, cy - r * 0.66, r * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   _drawRockProp(ctx, x, y, ts, palette, c, r, hasDown) {
     const hash = (c * 29 + r * 43) % 9;
     const cx = x + ts * 0.5;
-    const cy = y + ts * (hasDown ? 0.5 : 0.34);
+    const cy = y + ts * (hasDown ? 0.5 : 0.37);
 
-    if (palette.prop === 'crystal_moss' || palette.prop === 'coral_reef') {
-      if (hash === 1 || hash === 5 || hash === 7) {
+    if (palette.prop === 'crystal_moss') {
+      if (hash === 1 || hash === 5) {
+        // Glowing faceted cave crystals
         const col = hash === 5 ? palette.accent2 : palette.accent1;
         const glow = 0.78 + Math.sin(this.time * 3.8 + c + r) * 0.22;
         ctx.save();
         ctx.fillStyle = col;
-        ctx.globalAlpha = 0.25 * glow;
+        ctx.globalAlpha = 0.28 * glow;
         ctx.beginPath();
-        ctx.arc(cx + ts * 0.04, cy, ts * 0.3, 0, Math.PI * 2);
+        ctx.arc(cx + ts * 0.04, cy, ts * 0.32, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
 
-        if (palette.prop === 'coral_reef') {
-          // Branching neon sea-coral!
-          ctx.strokeStyle = col;
-          ctx.lineWidth = 3.2;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(cx, cy + ts * 0.18);
-          ctx.lineTo(cx, cy - ts * 0.16);
-          ctx.moveTo(cx, cy);
-          ctx.lineTo(cx - ts * 0.18, cy - ts * 0.14);
-          ctx.moveTo(cx, cy - ts * 0.04);
-          ctx.lineTo(cx + ts * 0.18, cy - ts * 0.16);
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = col;
-          ctx.strokeStyle = palette.ink;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(cx - ts * 0.17, cy + ts * 0.14);
-          ctx.lineTo(cx - ts * 0.04, cy - ts * 0.25);
-          ctx.lineTo(cx + ts * 0.11, cy + ts * 0.14);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(cx + ts * 0.05, cy + ts * 0.15);
-          ctx.lineTo(cx + ts * 0.19, cy - ts * 0.14);
-          ctx.lineTo(cx + ts * 0.28, cy + ts * 0.15);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(cx - ts * 0.04, cy - ts * 0.12, ts * 0.045, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      } else if (hash === 2 || hash === 6) {
-        ctx.fillStyle = palette.prop === 'coral_reef' ? '#0891b2' : '#4ade80';
+        ctx.fillStyle = col;
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.arc(cx - ts * 0.12, cy, ts * 0.12, 0, Math.PI * 2);
-        ctx.arc(cx + ts * 0.05, cy - ts * 0.04, ts * 0.14, 0, Math.PI * 2);
-        ctx.arc(cx + ts * 0.18, cy + ts * 0.03, ts * 0.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (palette.prop === 'gold_mine') {
-      if (hash === 1 || hash === 4 || hash === 7) {
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
-        ctx.beginPath();
-        ctx.arc(cx, cy, ts * 0.26, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fde047';
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - ts * 0.22);
-        ctx.lineTo(cx + ts * 0.18, cy);
-        ctx.lineTo(cx, cy + ts * 0.17);
-        ctx.lineTo(cx - ts * 0.18, cy);
+        ctx.moveTo(cx - ts * 0.18, cy + ts * 0.15);
+        ctx.lineTo(cx - ts * 0.04, cy - ts * 0.26);
+        ctx.lineTo(cx + ts * 0.12, cy + ts * 0.15);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-      }
-    } else if (palette.prop === 'giant_shroom') {
-      // Big vibrant red & purple spotted cartoon toadstools!
-      if (hash === 1 || hash === 3 || hash === 5 || hash === 8) {
-        const capCol = hash % 2 === 0 ? '#a855f7' : '#f43f5e';
-        ctx.fillStyle = '#fef3c7';
-        ctx.strokeStyle = palette.ink;
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(cx - ts * 0.08, cy - ts * 0.02, ts * 0.16, ts * 0.18);
-        ctx.fillStyle = capCol;
         ctx.beginPath();
-        ctx.arc(cx, cy - ts * 0.02, ts * 0.24, Math.PI, 0);
+        ctx.moveTo(cx + ts * 0.05, cy + ts * 0.16);
+        ctx.lineTo(cx + ts * 0.20, cy - ts * 0.14);
+        ctx.lineTo(cx + ts * 0.29, cy + ts * 0.16);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(cx - ts * 0.08, cy - ts * 0.12, ts * 0.045, 0, Math.PI * 2);
-        ctx.arc(cx + ts * 0.08, cy - ts * 0.09, ts * 0.038, 0, Math.PI * 2);
+        ctx.arc(cx - ts * 0.04, cy - ts * 0.13, ts * 0.048, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (hash === 3 || hash === 7) {
+        // Homepage-style colorful red & purple cartoon toadstools!
+        this._drawCartoonToadstool(ctx, cx, cy, ts, hash === 3 ? '#ef4444' : '#a855f7', palette.ink);
+      } else if (hash === 2 || hash === 6) {
+        // Lush mossy bush cluster
+        ctx.fillStyle = '#4ade80';
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx - ts * 0.12, cy, ts * 0.12, 0, Math.PI * 2);
+        ctx.arc(cx + ts * 0.05, cy - ts * 0.04, ts * 0.14, 0, Math.PI * 2);
+        ctx.arc(cx + ts * 0.18, cy + ts * 0.03, ts * 0.10, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (palette.prop === 'canyon_mesa') {
-      ctx.fillStyle = 'rgba(254, 215, 170, 0.30)';
-      ctx.fillRect(x + ts * 0.14, cy - ts * 0.07, ts * 0.72, ts * 0.10);
-      if (hash === 2 || hash === 6) {
-        ctx.fillStyle = '#65a30d';
-        ctx.strokeStyle = '#1a2e05';
-        ctx.lineWidth = 1.3;
+    } else if (palette.prop === 'coral_reef') {
+      if (hash === 1 || hash === 4 || hash === 7) {
+        const col = hash === 4 ? palette.accent2 : palette.accent1;
+        const glow = 0.78 + Math.sin(this.time * 3.8 + c + r) * 0.22;
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.26 * glow;
         ctx.beginPath();
-        ctx.arc(cx, cy, ts * 0.13, 0, Math.PI * 2);
+        ctx.arc(cx, cy, ts * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Bold outlined branching neon sea-coral
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 5.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + ts * 0.18);
+        ctx.lineTo(cx, cy - ts * 0.17);
+        ctx.moveTo(cx, cy + ts * 0.01);
+        ctx.lineTo(cx - ts * 0.19, cy - ts * 0.14);
+        ctx.moveTo(cx, cy - ts * 0.04);
+        ctx.lineTo(cx + ts * 0.19, cy - ts * 0.16);
+        ctx.stroke();
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        ctx.restore();
+      } else if (hash === 2 || hash === 6) {
+        // Glowing ocean pearl cluster
+        ctx.fillStyle = '#e0f2fe';
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx - ts * 0.08, cy + ts * 0.04, ts * 0.11, 0, Math.PI * 2);
+        ctx.arc(cx + ts * 0.10, cy - ts * 0.02, ts * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (palette.prop === 'gold_mine') {
+      if (hash === 1 || hash === 4 || hash === 7) {
+        const isSapphire = hash === 4;
+        const gemCol = isSapphire ? '#38bdf8' : '#fde047';
+        ctx.fillStyle = isSapphire ? 'rgba(56, 189, 248, 0.28)' : 'rgba(253, 224, 71, 0.28)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = gemCol;
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - ts * 0.22);
+        ctx.lineTo(cx + ts * 0.19, cy);
+        ctx.lineTo(cx, cy + ts * 0.18);
+        ctx.lineTo(cx - ts * 0.19, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx - ts * 0.04, cy - ts * 0.06, ts * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (palette.prop === 'giant_shroom') {
+      // Big vibrant red & purple spotted cartoon toadstools!
+      if (hash === 1 || hash === 3 || hash === 5 || hash === 8) {
+        this._drawCartoonToadstool(ctx, cx, cy, ts, hash % 2 === 0 ? '#a855f7' : '#ef4444', palette.ink);
+      }
+    } else if (palette.prop === 'canyon_mesa') {
+      ctx.fillStyle = 'rgba(254, 215, 170, 0.34)';
+      ctx.fillRect(x + ts * 0.14, cy - ts * 0.08, ts * 0.72, ts * 0.10);
+      if (hash === 2 || hash === 6) {
+        ctx.fillStyle = '#4ade80';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * 0.15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#fde047';
         ctx.beginPath();
-        ctx.arc(cx, cy - ts * 0.08, ts * 0.04, 0, Math.PI * 2);
+        ctx.arc(cx, cy - ts * 0.10, ts * 0.055, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (palette.prop === 'ice_crystal') {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
       ctx.beginPath();
       ctx.moveTo(x + ts * 0.16, y + ts * 0.14);
-      ctx.lineTo(x + ts * 0.56, y + ts * 0.14);
-      ctx.lineTo(x + ts * 0.34, y + ts * 0.46);
-      ctx.lineTo(x + ts * 0.12, y + ts * 0.40);
+      ctx.lineTo(x + ts * 0.58, y + ts * 0.14);
+      ctx.lineTo(x + ts * 0.34, y + ts * 0.48);
+      ctx.lineTo(x + ts * 0.12, y + ts * 0.42);
       ctx.closePath();
       ctx.fill();
-    } else if (palette.prop === 'temple_ruins') {
-      ctx.strokeStyle = 'rgba(38, 37, 29, 0.35)';
-      ctx.lineWidth = 1.3;
-      ctx.strokeRect(x + ts * 0.15, y + ts * 0.12, ts * 0.7, ts * 0.44);
-      if (hash === 2 || hash === 5) {
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 1.8;
+      if (hash === 2 || hash === 6) {
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(cx, cy, ts * 0.13, 0, Math.PI * 2);
+        ctx.arc(cx + ts * 0.16, cy, ts * 0.055, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (palette.prop === 'temple_ruins') {
+      ctx.strokeStyle = 'rgba(38, 34, 20, 0.38)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(x + ts * 0.15, y + ts * 0.13, ts * 0.7, ts * 0.44);
+      if (hash === 2 || hash === 5 || hash === 8) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * 0.14, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * 0.05, 0, Math.PI * 2);
+        ctx.fill();
       }
     } else if (palette.prop === 'sky_marble') {
-      // Gilded sky-temple marble trim & golden star emblem!
+      // Gilded sky-temple marble trim & golden star emblem
       ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.6;
-      ctx.strokeRect(x + ts * 0.16, y + ts * 0.14, ts * 0.68, ts * 0.42);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(x + ts * 0.16, y + ts * 0.14, ts * 0.68, ts * 0.42, 4);
+      ctx.stroke();
+      if (hash === 1 || hash === 5) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (palette.prop === 'lava_rock') {
       const glow = 0.65 + Math.sin(this.time * 4 + c * 1.5 + r) * 0.35;
       if (hash === 1 || hash === 4 || hash === 7) {
         ctx.strokeStyle = `rgba(249, 115, 22, ${glow})`;
-        ctx.lineWidth = 2.1;
+        ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         if (hash === 1) {
@@ -1451,11 +1753,11 @@ export class GameRenderer {
         if (hash === 1 || hash === 7) {
           ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
           ctx.beginPath();
-          ctx.arc(cx, cy + ts * 0.02, ts * 0.075, 0, Math.PI * 2);
+          ctx.arc(cx, cy + ts * 0.02, ts * 0.085, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (hash === 2 || hash === 6) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
         ctx.beginPath();
         ctx.ellipse(cx, cy - ts * 0.02, ts * 0.22, ts * 0.1, 0.25, 0, Math.PI * 2);
         ctx.fill();
@@ -1477,30 +1779,44 @@ export class GameRenderer {
     const padB = down ? 0 : 2;
 
     if (palette.hazardType === 'sky_cloud') {
-      // Bright sunlit open sky chasm with drifting fluffy white clouds!
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(x, y, ts, ts);
-      const drift = Math.sin(this.time * 1.4 + c + r) * 3;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.beginPath();
-      ctx.arc(cx + drift, cy, ts * 0.28, 0, Math.PI * 2);
-      ctx.arc(cx - ts * 0.2 + drift, cy + 3, ts * 0.2, 0, Math.PI * 2);
-      ctx.arc(cx + ts * 0.2 + drift, cy + 3, ts * 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      // Bright sunlit open sky chasm with fluffy cartoon drifting clouds!
+      const skyG = ctx.createLinearGradient(x, y, x, y + ts);
+      skyG.addColorStop(0, '#38bdf8');
+      skyG.addColorStop(1, '#0ea5e9');
+      ctx.fillStyle = skyG;
+      ctx.fillRect(x, y, ts + 0.4, ts + 0.4);
+      const drift = Math.sin(this.time * 1.4 + c + r) * 2.6;
+      const puffs = [
+        [cx - ts * 0.19 + drift, cy + 3.5, ts * 0.19],
+        [cx + ts * 0.19 + drift, cy + 3.5, ts * 0.19],
+        [cx + drift, cy - 1.5, ts * 0.25],
+      ];
+      ctx.fillStyle = 'rgba(14, 116, 144, 0.24)';
+      for (const [px, py, pr] of puffs) {
+        ctx.beginPath();
+        ctx.arc(px, py + 2.5, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      for (const [px, py, pr] of puffs) {
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
       return;
     }
 
     ctx.fillStyle = palette.ink;
     ctx.beginPath();
-    ctx.roundRect(x + padL * 0.5, y + padT * 0.5, ts - (padL + padR) * 0.5, ts - (padT + padB) * 0.5, 6);
+    ctx.roundRect(x + padL * 0.5, y + padT * 0.5, ts - (padL + padR) * 0.5, ts - (padT + padB) * 0.5, 7);
     ctx.fill();
 
-    const hg = ctx.createRadialGradient(cx, cy, 2, cx, cy, ts * 0.65);
+    const hg = ctx.createRadialGradient(cx, cy - ts * 0.1, 2, cx, cy, ts * 0.68);
     hg.addColorStop(0, palette.hazardFill);
     hg.addColorStop(1, palette.hazardDeep);
     ctx.fillStyle = hg;
     ctx.beginPath();
-    ctx.roundRect(x + padL, y + padT, ts - padL - padR, ts - padT - padB, 5);
+    ctx.roundRect(x + padL, y + padT, ts - padL - padR, ts - padT - padB, 6);
     ctx.fill();
 
     if (palette.hazardType === 'lava') {
@@ -1508,27 +1824,31 @@ export class GameRenderer {
       ctx.fillStyle = palette.hazardHi;
       ctx.globalAlpha = 1 - b1 * 0.72;
       ctx.beginPath();
-      ctx.arc(cx + Math.sin(c + r) * ts * 0.14, cy + Math.cos(c * 2) * ts * 0.12, ts * (0.08 + b1 * 0.19), 0, Math.PI * 2);
+      ctx.arc(cx + Math.sin(c + r) * ts * 0.14, cy + Math.cos(c * 2) * ts * 0.12, ts * (0.09 + b1 * 0.20), 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
-    } else if (palette.hazardType === 'swamp') {
-      // Cute floating lily-pad!
-      ctx.fillStyle = '#22c55e';
-      ctx.strokeStyle = '#14532d';
-      ctx.lineWidth = 1.2;
+    } else if (palette.hazardType === 'swamp' || (palette.hazardType === 'river' && (c + r) % 2 === 0)) {
+      // Cute Homepage-Style Floating Notched Cartoon Lilypad!
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((c * 1.1 + r * 0.7) + Math.sin(this.time * 1.5 + c) * 0.1);
+      ctx.fillStyle = '#14b8a6';
+      ctx.strokeStyle = '#0f3f3a';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(cx, cy, ts * 0.22, 0.25, Math.PI * 2 - 0.25);
-      ctx.lineTo(cx, cy);
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, ts * 0.26, 0.35, Math.PI * 2 - 0.35);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
     } else {
       const rot = this.time * 2.8 + (c + r) * 0.7;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rot);
       ctx.strokeStyle = palette.hazardHi;
-      ctx.lineWidth = 2.1;
+      ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 0, ts * 0.25, 0, Math.PI * 1.3);
@@ -1540,15 +1860,14 @@ export class GameRenderer {
     }
   }
 
-  _drawPathLines(ctx, paths, ox, oy, ts, strokeStyle, isProjected) {
+  _drawPathLines(ctx, paths, ox, oy, ts, strokeStyle, isProjected, inkStyle = null) {
     if (!paths || paths.length === 0) return;
     ctx.save();
-    ctx.strokeStyle = strokeStyle;
-    ctx.lineWidth = isProjected ? Math.max(3, ts * 0.11) : Math.max(2.4, ts * 0.085);
+    const lw = isProjected ? Math.max(3.2, ts * 0.115) : Math.max(2.8, ts * 0.092);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.setLineDash([ts * 0.22, ts * 0.22]);
-    ctx.lineDashOffset = -this.time * (isProjected ? 32 : 20);
+    ctx.lineDashOffset = -this.time * (isProjected ? 32 : 24);
 
     for (let p = 0; p < paths.length; p++) {
       const path = paths[p];
@@ -1560,6 +1879,14 @@ export class GameRenderer {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
+      // Subtle dark ink casing makes the glowing golden path pop sharply on every biome!
+      if (inkStyle) {
+        ctx.strokeStyle = inkStyle;
+        ctx.lineWidth = lw + 2.4;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lw;
       ctx.stroke();
     }
     ctx.restore();
@@ -1567,17 +1894,73 @@ export class GameRenderer {
 
   _drawRangeCircle(ctx, cx, cy, radiusPx, color, emphasized) {
     ctx.save();
-    ctx.fillStyle = emphasized ? 'rgba(255, 253, 240, 0.16)' : 'rgba(255, 253, 240, 0.09)';
+    const rg = ctx.createRadialGradient(cx, cy, radiusPx * 0.15, cx, cy, radiusPx);
+    rg.addColorStop(0, emphasized ? 'rgba(255, 253, 240, 0.04)' : 'rgba(255, 253, 240, 0.03)');
+    rg.addColorStop(0.85, emphasized ? 'rgba(255, 253, 240, 0.14)' : 'rgba(255, 253, 240, 0.08)');
+    rg.addColorStop(1, emphasized ? 'rgba(254, 240, 138, 0.24)' : 'rgba(255, 253, 240, 0.14)');
+    ctx.fillStyle = rg;
     ctx.beginPath();
     ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = emphasized ? 0.85 : 0.6;
-    ctx.lineWidth = emphasized ? 2.2 : 1.6;
-    ctx.setLineDash([7, 5]);
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -this.time * 18;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = emphasized ? 4.0 : 3.0;
     ctx.beginPath();
     ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = emphasized ? 0.94 : 0.78;
+    ctx.lineWidth = emphasized ? 2.4 : 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawTileBrackets(ctx, x, y, ts, color, pad = 2) {
+    const b = Math.max(5, ts * 0.22);
+    const x0 = x + pad;
+    const y0 = y + pad;
+    const x1 = x + ts - pad;
+    const y1 = y + ts - pad;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const drawCorners = () => {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + b); ctx.lineTo(x0, y0); ctx.lineTo(x0 + b, y0);
+      ctx.moveTo(x1 - b, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + b);
+      ctx.moveTo(x0, y1 - b); ctx.lineTo(x0, y1); ctx.lineTo(x0 + b, y1);
+      ctx.moveTo(x1 - b, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - b);
+      ctx.stroke();
+    };
+    drawCorners();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    drawCorners();
+    ctx.restore();
+  }
+
+  _drawMiniStar(ctx, cx, cy, outerR, fill, stroke) {
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.25;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : outerR * 0.46;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      else ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
@@ -1605,15 +1988,19 @@ export class GameRenderer {
     this._drawRangeCircle(ctx, cx, cy, rangeTiles * ts, valid ? (isPower ? '#facc15' : '#4ade80') : '#f87171', false);
 
     ctx.save();
-    ctx.fillStyle = valid ? (isPower ? 'rgba(250, 204, 21, 0.42)' : 'rgba(74, 222, 128, 0.36)') : 'rgba(239, 68, 68, 0.44)';
+    ctx.fillStyle = valid ? (isPower ? 'rgba(250, 204, 21, 0.44)' : 'rgba(74, 222, 128, 0.36)') : 'rgba(239, 68, 68, 0.44)';
     ctx.strokeStyle = valid ? (isPower ? '#fde047' : '#86efac') : '#fca5a5';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.roundRect(x + 1.5, y + 1.5, ts - 3, ts - 3, 8);
+    ctx.roundRect(x + 1.5, y + 1.5, ts - 3, ts - 3, 9);
     ctx.fill();
     ctx.stroke();
 
-    ctx.globalAlpha = valid ? 0.9 : 0.45;
+    // Pulsing arcade corner highlight brackets
+    const pulsePad = 1.5 + Math.sin(this.time * 8) * 1.1;
+    this._drawTileBrackets(ctx, x, y, ts, valid ? (isPower ? '#fef08a' : '#86efac') : '#fecaca', pulsePad);
+
+    ctx.globalAlpha = valid ? 0.92 : 0.46;
     this._drawTowerSprite(ctx, uiState.selectedBuildType, bpLv, cx, cy, ts, 0, 0, 0);
 
     if (valid && (isPower || preview.pathLength > board.pathLength)) {
@@ -1625,30 +2012,33 @@ export class GameRenderer {
           : '✨ +30% DMG SHRINE!'
         : `+${delta} path!`;
       ctx.font = '900 11px -apple-system, BlinkMacSystemFont, sans-serif';
-      const bw = ctx.measureText(badgeText).width + 12;
+      const bw = ctx.measureText(badgeText).width + 14;
       const bx = Math.max(ox + 2, Math.min(ox + GRID_COLS * ts - bw - 2, cx - bw / 2));
-      const by = Math.max(oy + 2, y - 20);
+      const by = Math.max(oy + 2, y - 21);
       ctx.fillStyle = isPower ? '#78350f' : '#14532d';
       ctx.strokeStyle = isPower ? '#fde047' : '#86efac';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw, 17, 8);
+      ctx.roundRect(bx, by, bw, 18, 9);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = isPower ? '#fef08a' : '#bbf7d0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, bx + bw / 2, by + 8.8);
+      ctx.fillText(badgeText, bx + bw / 2, by + 9.2);
     } else if (pathBlocked) {
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#fee2e2';
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 4.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x + 8, y + 8);
       ctx.lineTo(x + ts - 8, y + ts - 8);
       ctx.moveTo(x + ts - 8, y + 8);
       ctx.lineTo(x + 8, y + ts - 8);
+      ctx.stroke();
+      ctx.strokeStyle = '#fee2e2';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
     }
     ctx.restore();
@@ -1657,72 +2047,72 @@ export class GameRenderer {
   _drawTower(ctx, tower, ox, oy, ts, isSelected) {
     const cx = ox + tower.x * ts;
     const cy = oy + tower.y * ts;
+    const tx = ox + tower.col * ts;
+    const ty = oy + tower.row * ts;
     const popScale = 1 + Math.sin(tower.buildAnim * Math.PI) * 0.24;
     const squashX = 1 + tower.recoil * 0.14;
     const squashY = 1 - tower.recoil * 0.12;
 
     ctx.save();
-    // Shimmering Power Shrine aura underneath empowered towers!
+    // Crisp Square Glowing Power Shrine Halo (matches homepage shrine tile highlight!)
     if (tower.empowered) {
       const pulse = 0.78 + Math.sin(this.time * 5 + tower.id) * 0.22;
-      const ag = ctx.createRadialGradient(cx, cy, ts * 0.18, cx, cy, ts * 0.66);
-      ag.addColorStop(0, `rgba(254, 240, 138, ${0.7 * pulse})`);
-      ag.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = ag;
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.42 * pulse})`;
       ctx.beginPath();
-      ctx.arc(cx, cy, ts * 0.66, 0, Math.PI * 2);
+      ctx.roundRect(tx + 0.5, ty + 0.5, ts - 1, ts - 1, 9);
       ctx.fill();
-
-      ctx.strokeStyle = `rgba(250, 204, 21, ${0.88 * pulse})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, ts * 0.49, this.time * 1.4, this.time * 1.4 + Math.PI * 1.45);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * pulse})`;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
     }
 
     if (isSelected) {
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 3;
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.22)';
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.24)';
       ctx.beginPath();
-      ctx.roundRect(ox + tower.col * ts + 1.5, oy + tower.row * ts + 1.5, ts - 3, ts - 3, 9);
+      ctx.roundRect(tx + 1, ty + 1, ts - 2, ts - 2, 9);
       ctx.fill();
-      ctx.stroke();
+      this._drawTileBrackets(ctx, tx, ty, ts, '#fef08a', 0.8);
     }
 
     ctx.translate(cx, cy);
     ctx.scale(popScale * squashX, popScale * squashY);
     ctx.translate(-cx, -cy);
 
-    this._drawTowerSprite(ctx, tower.type, tower.level, cx, cy, ts, tower.aimAngle, tower.recoil, tower.idlePhase || 0);
+    this._drawTowerSprite(
+      ctx,
+      tower.type,
+      tower.level,
+      cx,
+      cy,
+      ts,
+      tower.aimAngle,
+      tower.recoil,
+      tower.idlePhase || 0,
+      !!tower.empowered
+    );
 
-    // Tiny golden sparkle star in top-right corner for empowered shrine towers
+    // Crisp gleaming golden Power Shrine star badge in top-right corner
     if (tower.empowered) {
-      const sx = ox + (tower.col + 0.84) * ts;
+      const sx = ox + (tower.col + 0.85) * ts;
       const sy = oy + (tower.row + 0.16) * ts;
-      ctx.fillStyle = '#fef08a';
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(3.2, ts * 0.11), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      this._drawMiniStar(ctx, sx, sy, Math.max(4.4, ts * 0.14), '#fef08a', '#78350f');
     }
 
-    // Shining cartoon level stars on tower base
+    // Shining 5-point cartoon level stars along bottom edge of upgraded towers
     if (tower.level > 1) {
-      const starY = oy + (tower.row + 0.87) * ts;
+      const starY = oy + (tower.row + 0.88) * ts;
       const count = tower.level;
-      const spacing = Math.min(9, ts * 0.24);
+      const spacing = Math.min(10, ts * 0.26);
       const startX = cx - ((count - 1) * spacing) / 2;
       for (let s = 0; s < count; s++) {
-        ctx.fillStyle = tower.level === 3 ? '#fde047' : '#ffffff';
-        ctx.strokeStyle = '#172533';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(startX + s * spacing, starY, Math.max(2.6, ts * 0.09), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        this._drawMiniStar(
+          ctx,
+          startX + s * spacing,
+          starY,
+          Math.max(3.8, ts * 0.125),
+          tower.level === 3 ? '#fde047' : '#ffffff',
+          '#0f172a'
+        );
       }
     }
     ctx.restore();
@@ -1730,18 +2120,18 @@ export class GameRenderer {
 
   _drawCloudSilhouette(ctx, sx, sy, r, topCol, botCol, ink) {
     const puffs = [
-      { x: sx, y: sy - r * 0.18, rad: r * 0.45 },
-      { x: sx - r * 0.36, y: sy + r * 0.08, rad: r * 0.34 },
-      { x: sx + r * 0.36, y: sy + r * 0.08, rad: r * 0.34 },
-      { x: sx, y: sy + r * 0.16, rad: r * 0.36 },
+      { x: sx, y: sy - r * 0.19, rad: r * 0.46 },
+      { x: sx - r * 0.37, y: sy + r * 0.08, rad: r * 0.35 },
+      { x: sx + r * 0.37, y: sy + r * 0.08, rad: r * 0.35 },
+      { x: sx, y: sy + r * 0.17, rad: r * 0.37 },
     ];
     ctx.fillStyle = ink;
     for (const p of puffs) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.rad + 2.0, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.rad + 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    const g = ctx.createLinearGradient(sx, sy - r * 0.65, sx, sy + r * 0.55);
+    const g = ctx.createLinearGradient(sx, sy - r * 0.68, sx, sy + r * 0.56);
     g.addColorStop(0, topCol);
     g.addColorStop(1, botCol);
     ctx.fillStyle = g;
@@ -1750,72 +2140,92 @@ export class GameRenderer {
       ctx.arc(p.x, p.y, p.rad, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Glossy cartoon puff highlight
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+    // Crisp cel-shaded glossy puff crescent highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
     ctx.beginPath();
-    ctx.ellipse(sx - r * 0.1, sy - r * 0.38, r * 0.22, r * 0.11, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(sx - r * 0.11, sy - r * 0.40, r * 0.24, r * 0.11, -0.22, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  _drawTowerSprite(ctx, type, level, cx, cy, ts, aimAngle, recoil, idlePhase) {
-    const r = ts * 0.43;
+  _drawTowerSprite(ctx, type, level, cx, cy, ts, aimAngle, recoil, idlePhase, empowered = false) {
+    const r = ts * 0.44;
     const floatY = Math.sin(idlePhase) * (ts * 0.045);
     const kickX = -Math.cos(aimAngle) * recoil * ts * 0.08;
     const kickY = -Math.sin(aimAngle) * recoil * ts * 0.08;
     const blinking = Math.sin(idlePhase * 0.45) > 0.94;
 
-    // Ground drop shadow
-    ctx.fillStyle = 'rgba(10, 14, 26, 0.34)';
+    // Tactile 3D ground drop shadow under the square tile
+    ctx.fillStyle = 'rgba(8, 16, 26, 0.38)';
     ctx.beginPath();
-    ctx.roundRect(cx - r * 0.96, cy - r * 0.74, r * 1.92, r * 1.92, ts * 0.26);
+    ctx.roundRect(cx - r * 0.98, cy - r * 0.74, r * 1.96, r * 1.94, ts * 0.24);
     ctx.fill();
 
-    // Tiered 3D cartoon stone/gold pedestal
+    // Homepage-Grade Crisp Square Rounded Arcade Tower Pedestal Tile!
     const pedGrad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
     if (level === 3) {
       pedGrad.addColorStop(0, '#fef9c3');
-      pedGrad.addColorStop(1, '#f59e0b');
+      pedGrad.addColorStop(0.55, '#fde047');
+      pedGrad.addColorStop(1, '#eab308');
+    } else if (empowered) {
+      pedGrad.addColorStop(0, '#fefce8');
+      pedGrad.addColorStop(1, '#fde68a');
     } else if (level === 2) {
-      pedGrad.addColorStop(0, '#f8fafc');
-      pedGrad.addColorStop(1, '#cbd5e1');
+      pedGrad.addColorStop(0, '#ffffff');
+      pedGrad.addColorStop(0.6, '#e0f2fe');
+      pedGrad.addColorStop(1, '#93c5fd');
     } else {
-      pedGrad.addColorStop(0, '#fffaf0');
-      pedGrad.addColorStop(1, '#e2d4b7');
+      pedGrad.addColorStop(0, '#ffffff');
+      pedGrad.addColorStop(0.65, '#f1f5f9');
+      pedGrad.addColorStop(1, '#cbd5e1');
     }
     ctx.fillStyle = pedGrad;
-    ctx.strokeStyle = level === 3 ? '#78350f' : '#172533';
-    ctx.lineWidth = level === 3 ? 2.4 : 2.0;
+    ctx.strokeStyle = level === 3 ? '#78350f' : '#0f2233';
+    ctx.lineWidth = level === 3 ? 2.5 : 2.2;
     ctx.beginPath();
-    ctx.roundRect(cx - r, cy - r, r * 2, r * 2, ts * 0.26);
+    ctx.roundRect(cx - r, cy - r, r * 2, r * 2, ts * 0.24);
     ctx.fill();
     ctx.stroke();
 
-    // Inner stone trim ring + corner rivets on Lv2+
-    if (level >= 2) {
-      ctx.strokeStyle = level === 3 ? 'rgba(180, 83, 9, 0.45)' : 'rgba(51, 65, 85, 0.35)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(cx - r * 0.82, cy - r * 0.82, r * 1.64, r * 1.64, ts * 0.18);
-      ctx.stroke();
-    }
+    // Crisp glossy top-edge bevel shine inside tile
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.60)';
+    ctx.beginPath();
+    ctx.roundRect(cx - r + 2.5, cy - r + 2, r * 2 - 5, Math.max(2.5, r * 0.26), ts * 0.12);
+    ctx.fill();
+
+    // Subtle tower-themed inner square rim frame (makes every tower pop like the homepage!)
+    const trimColor =
+      level === 3
+        ? 'rgba(180, 83, 9, 0.45)'
+        : type === 'coral'
+        ? 'rgba(245, 158, 11, 0.42)'
+        : type === 'storm'
+        ? 'rgba(99, 102, 241, 0.44)'
+        : type === 'rex'
+        ? 'rgba(234, 88, 12, 0.44)'
+        : 'rgba(13, 148, 136, 0.48)';
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = level >= 2 ? 1.8 : 1.3;
+    ctx.beginPath();
+    ctx.roundRect(cx - r * 0.80, cy - r * 0.80, r * 1.60, r * 1.60, ts * 0.16);
+    ctx.stroke();
 
     if (type === 'coral') {
       // DELUXE CARTOON SUNNY CLOUD SHOOTER
       const sx = cx + kickX;
       const sy = cy + kickY + floatY;
-      // Rotating sunbeams (bigger on Lv2-3)
+      // Rotating golden sunbeam halo
       ctx.save();
       ctx.translate(sx, sy);
-      ctx.rotate(this.time * (level >= 2 ? 1.3 : 0.7));
-      ctx.strokeStyle = level === 3 ? '#f59e0b' : '#fbbf24';
-      ctx.lineWidth = level === 3 ? 2.5 : level === 2 ? 2.0 : 1.4;
+      ctx.rotate(this.time * (level >= 2 ? 1.35 : 0.75));
+      ctx.strokeStyle = level === 3 ? '#ea580c' : '#f59e0b';
+      ctx.lineWidth = level === 3 ? 2.7 : level === 2 ? 2.1 : 1.6;
       ctx.lineCap = 'round';
       const rayCount = level === 3 ? 10 : 8;
-      const rayOut = level >= 2 ? r * 0.96 : r * 0.82;
+      const rayOut = level >= 2 ? r * 0.94 : r * 0.82;
       for (let k = 0; k < rayCount; k++) {
         const a = (k * Math.PI * 2) / rayCount;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * r * 0.54, Math.sin(a) * r * 0.54);
+        ctx.moveTo(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52);
         ctx.lineTo(Math.cos(a) * rayOut, Math.sin(a) * rayOut);
         ctx.stroke();
       }
@@ -1825,43 +2235,63 @@ export class GameRenderer {
         ctx,
         sx,
         sy,
-        r,
-        level === 3 ? '#fef9c3' : '#fffbeb',
+        r * 0.96,
+        level === 3 ? '#fef9c3' : '#fffdf0',
         level === 3 ? '#facc15' : '#fde047',
-        '#78350f'
+        '#6b2d0a'
       );
 
+      // Cute royal sun-crown at Lv.3!
+      if (level >= 3) {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1.4;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx - r * 0.28, sy - r * 0.54);
+        ctx.lineTo(sx - r * 0.34, sy - r * 0.82);
+        ctx.lineTo(sx - r * 0.10, sy - r * 0.66);
+        ctx.lineTo(sx, sy - r * 0.88);
+        ctx.lineTo(sx + r * 0.10, sy - r * 0.66);
+        ctx.lineTo(sx + r * 0.34, sy - r * 0.82);
+        ctx.lineTo(sx + r * 0.28, sy - r * 0.54);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
       // Rosy cartoon cheeks
-      ctx.fillStyle = 'rgba(251, 113, 133, 0.60)';
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.66)';
       ctx.beginPath();
-      ctx.arc(sx - r * 0.28, sy + r * 0.08, r * 0.105, 0, Math.PI * 2);
-      ctx.arc(sx + r * 0.28, sy + r * 0.08, r * 0.105, 0, Math.PI * 2);
+      ctx.arc(sx - r * 0.29, sy + r * 0.08, r * 0.11, 0, Math.PI * 2);
+      ctx.arc(sx + r * 0.29, sy + r * 0.08, r * 0.11, 0, Math.PI * 2);
       ctx.fill();
 
-      // Expressive blinking eyes
+      // Big expressive blinking anime eyes
       if (blinking) {
         ctx.strokeStyle = '#451a03';
-        ctx.lineWidth = 1.7;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(sx - r * 0.22, sy - r * 0.05);
+        ctx.moveTo(sx - r * 0.23, sy - r * 0.05);
         ctx.lineTo(sx - r * 0.08, sy - r * 0.05);
         ctx.moveTo(sx + r * 0.08, sy - r * 0.05);
-        ctx.lineTo(sx + r * 0.22, sy - r * 0.05);
+        ctx.lineTo(sx + r * 0.23, sy - r * 0.05);
         ctx.stroke();
       } else {
         ctx.fillStyle = '#291507';
         ctx.beginPath();
-        ctx.arc(sx - r * 0.15, sy - r * 0.05, r * 0.1, 0, Math.PI * 2);
-        ctx.arc(sx + r * 0.15, sy - r * 0.05, r * 0.1, 0, Math.PI * 2);
+        ctx.arc(sx - r * 0.16, sy - r * 0.05, r * 0.11, 0, Math.PI * 2);
+        ctx.arc(sx + r * 0.16, sy - r * 0.05, r * 0.11, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(sx - r * 0.18, sy - r * 0.09, r * 0.038, 0, Math.PI * 2);
-        ctx.arc(sx + r * 0.12, sy - r * 0.09, r * 0.038, 0, Math.PI * 2);
+        ctx.arc(sx - r * 0.19, sy - r * 0.09, r * 0.044, 0, Math.PI * 2);
+        ctx.arc(sx + r * 0.13, sy - r * 0.09, r * 0.044, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.strokeStyle = '#451a03';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.7;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(sx, sy + r * 0.04, r * 0.15, 0.15 * Math.PI, 0.85 * Math.PI);
@@ -1871,99 +2301,104 @@ export class GameRenderer {
       const sx = cx + kickX;
       const sy = cy + kickY + floatY;
 
-      // Swirling frost-storm wind ring
-      ctx.strokeStyle = level >= 2 ? 'rgba(99, 102, 241, 0.85)' : 'rgba(129, 140, 248, 0.55)';
-      ctx.lineWidth = level >= 2 ? 2.2 : 1.5;
+      // Swirling frost-storm wind ribbon
+      ctx.strokeStyle = level >= 2 ? 'rgba(99, 102, 241, 0.90)' : 'rgba(129, 140, 248, 0.62)';
+      ctx.lineWidth = level >= 2 ? 2.4 : 1.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(sx, sy, r * 0.86, this.time * 2.8, this.time * 2.8 + Math.PI * 1.4);
+      ctx.arc(sx, sy, r * 0.84, this.time * 2.8, this.time * 2.8 + Math.PI * 1.38);
       ctx.stroke();
 
       this._drawCloudSilhouette(
         ctx,
         sx,
         sy,
-        r,
-        level === 3 ? '#c4b5fd' : '#e0e7ff',
-        level === 3 ? '#6366f1' : '#818cf8',
+        r * 0.96,
+        level === 3 ? '#ddd6fe' : '#e0e7ff',
+        level === 3 ? '#4f46e5' : '#6366f1',
         '#1e1b4b'
       );
 
-      // Animated crackling side sparks on Lv2+
-      if (level >= 2 && Math.sin(this.time * 16 + idlePhase) > 0) {
+      // Animated crackling electric side sparks on Lv2+
+      if (level >= 2 && Math.sin(this.time * 16 + idlePhase) > -0.15) {
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(sx - r * 0.64, sy - r * 0.25);
-        ctx.lineTo(sx - r * 0.82, sy - r * 0.05);
-        ctx.lineTo(sx - r * 0.72, sy + r * 0.12);
-        ctx.moveTo(sx + r * 0.64, sy - r * 0.25);
-        ctx.lineTo(sx + r * 0.82, sy - r * 0.05);
+        ctx.moveTo(sx - r * 0.62, sy - r * 0.25);
+        ctx.lineTo(sx - r * 0.82, sy - r * 0.04);
+        ctx.lineTo(sx - r * 0.70, sy + r * 0.13);
+        ctx.moveTo(sx + r * 0.62, sy - r * 0.25);
+        ctx.lineTo(sx + r * 0.82, sy - r * 0.04);
         ctx.stroke();
       }
 
-      // Bobbing lightning bolt
+      // Bobbing bold-outlined lightning bolt
       const zapPop = 1 + Math.sin(this.time * 12 + idlePhase) * 0.12;
       ctx.save();
-      ctx.translate(sx, sy + r * 0.38);
+      ctx.translate(sx, sy + r * 0.37);
       ctx.scale(zapPop, zapPop);
       ctx.fillStyle = '#fde047';
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(r * 0.04, -r * 0.24);
-      ctx.lineTo(-r * 0.19, r * 0.08);
+      ctx.moveTo(r * 0.05, -r * 0.24);
+      ctx.lineTo(-r * 0.20, r * 0.08);
       ctx.lineTo(r * 0.02, r * 0.08);
-      ctx.lineTo(-r * 0.09, r * 0.38);
-      ctx.lineTo(r * 0.23, -r * 0.02);
+      ctx.lineTo(-r * 0.09, r * 0.39);
+      ctx.lineTo(r * 0.24, -r * 0.02);
       ctx.lineTo(r * 0.04, -r * 0.02);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
 
-      // Fierce storm eyes + furrowed brows
+      // Fierce glowing storm eyes + bold furrowed brows
       ctx.fillStyle = level === 3 ? '#fef08a' : '#ffffff';
       ctx.strokeStyle = '#1e1b4b';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(sx - r * 0.17, sy - r * 0.05, r * 0.125, 0, Math.PI * 2);
-      ctx.arc(sx + r * 0.17, sy - r * 0.05, r * 0.125, 0, Math.PI * 2);
+      ctx.arc(sx - r * 0.17, sy - r * 0.05, r * 0.13, 0, Math.PI * 2);
+      ctx.arc(sx + r * 0.17, sy - r * 0.05, r * 0.13, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#1e1b4b';
       ctx.beginPath();
-      ctx.arc(sx - r * 0.14, sy - r * 0.04, r * 0.055, 0, Math.PI * 2);
-      ctx.arc(sx + r * 0.14, sy - r * 0.04, r * 0.055, 0, Math.PI * 2);
+      ctx.arc(sx - r * 0.14, sy - r * 0.04, r * 0.058, 0, Math.PI * 2);
+      ctx.arc(sx + r * 0.14, sy - r * 0.04, r * 0.058, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#1e1b4b';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(sx - r * 0.3, sy - r * 0.22);
+      ctx.moveTo(sx - r * 0.31, sy - r * 0.22);
       ctx.lineTo(sx - r * 0.04, sy - r * 0.13);
-      ctx.moveTo(sx + r * 0.3, sy - r * 0.22);
+      ctx.moveTo(sx + r * 0.31, sy - r * 0.22);
       ctx.lineTo(sx + r * 0.04, sy - r * 0.13);
       ctx.stroke();
     } else if (type === 'rex') {
-      // DELUXE VOLCANIC CARTOON SWISHASAURUS REX (ref_05.webp)
+      // DELUXE VOLCANIC CARTOON SWISHASAURUS REX
       ctx.save();
       ctx.translate(cx + kickX, cy + kickY);
       ctx.rotate(aimAngle);
 
       if (level >= 2) {
-        const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 0.96);
-        rg.addColorStop(0, 'rgba(251, 146, 60, 0.5)');
+        const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 0.94);
+        rg.addColorStop(0, 'rgba(251, 146, 60, 0.56)');
         rg.addColorStop(1, 'rgba(249, 115, 22, 0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
         ctx.fill();
       }
 
       // Wagging fiery dorsal spine tail
       const wag = Math.sin(idlePhase * 1.6) * r * 0.18;
-      ctx.fillStyle = '#f97316';
+      ctx.fillStyle = level === 3 ? '#facc15' : '#f97316';
       ctx.strokeStyle = '#431407';
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 1.9;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(-r * 0.88, wag);
       ctx.lineTo(-r * 0.34, -r * 0.58);
@@ -1974,71 +2409,95 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Armored slate-blue drake skull & snout
-      const drakeG = ctx.createLinearGradient(-r * 0.5, 0, r * 0.7, 0);
-      drakeG.addColorStop(0, '#334155');
-      drakeG.addColorStop(1, '#475569');
+      // Cel-shaded armored slate-blue drake skull & snout
+      const drakeG = ctx.createLinearGradient(-r * 0.5, -r * 0.35, r * 0.7, r * 0.35);
+      drakeG.addColorStop(0, '#475569');
+      drakeG.addColorStop(0.55, '#334155');
+      drakeG.addColorStop(1, '#1e293b');
       ctx.fillStyle = drakeG;
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.1;
+      ctx.lineWidth = 2.3;
       ctx.beginPath();
       ctx.ellipse(r * 0.1, 0, r * 0.66, r * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Molten lava stripes across back/head
-      ctx.strokeStyle = '#fb923c';
-      ctx.lineWidth = 1.8;
+      // Glossy top-ridge scale highlight
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.22)';
       ctx.beginPath();
-      ctx.moveTo(-r * 0.22, -r * 0.22);
-      ctx.lineTo(-r * 0.08, -r * 0.08);
-      ctx.moveTo(-r * 0.22, r * 0.22);
-      ctx.lineTo(-r * 0.08, r * 0.08);
+      ctx.ellipse(r * 0.06, -r * 0.16, r * 0.38, r * 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute fierce white snout fangs!
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.50, -r * 0.22);
+      ctx.lineTo(r * 0.68, -r * 0.30);
+      ctx.lineTo(r * 0.58, -r * 0.10);
+      ctx.closePath();
+      ctx.moveTo(r * 0.50, r * 0.22);
+      ctx.lineTo(r * 0.68, r * 0.30);
+      ctx.lineTo(r * 0.58, r * 0.10);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      // Curved volcanic horns with fiery orange tips
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 4;
+      // Glowing molten lava stripes across back/head
+      ctx.strokeStyle = level === 3 ? '#fde047' : '#fb923c';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.24, -r * 0.22);
+      ctx.lineTo(-r * 0.06, -r * 0.08);
+      ctx.moveTo(-r * 0.24, r * 0.22);
+      ctx.lineTo(-r * 0.06, r * 0.08);
+      ctx.stroke();
+
+      // Dramatic curved volcanic horns with fiery gold/orange tips
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-r * 0.1, -r * 0.25);
-      ctx.lineTo(-r * 0.58, -r * 0.58);
+      ctx.lineTo(-r * 0.60, -r * 0.60);
       ctx.moveTo(-r * 0.1, r * 0.25);
-      ctx.lineTo(-r * 0.58, r * 0.58);
+      ctx.lineTo(-r * 0.60, r * 0.60);
       ctx.stroke();
-      ctx.strokeStyle = '#fb923c';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = level === 3 ? '#fde047' : '#fb923c';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.28, -r * 0.37);
-      ctx.lineTo(-r * 0.58, -r * 0.58);
-      ctx.moveTo(-r * 0.28, r * 0.37);
-      ctx.lineTo(-r * 0.58, r * 0.58);
+      ctx.moveTo(-r * 0.26, -r * 0.36);
+      ctx.lineTo(-r * 0.60, -r * 0.60);
+      ctx.moveTo(-r * 0.26, r * 0.36);
+      ctx.lineTo(-r * 0.60, r * 0.60);
       ctx.stroke();
 
       // Fierce glowing amber eyes
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = '#fef08a';
       ctx.strokeStyle = '#431407';
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.arc(r * 0.24, -r * 0.19, r * 0.135, 0, Math.PI * 2);
-      ctx.arc(r * 0.24, r * 0.19, r * 0.135, 0, Math.PI * 2);
+      ctx.arc(r * 0.24, -r * 0.19, r * 0.145, 0, Math.PI * 2);
+      ctx.arc(r * 0.24, r * 0.19, r * 0.145, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#7c2d12';
       ctx.beginPath();
-      ctx.arc(r * 0.28, -r * 0.19, r * 0.05, 0, Math.PI * 2);
-      ctx.arc(r * 0.28, r * 0.19, r * 0.05, 0, Math.PI * 2);
+      ctx.arc(r * 0.28, -r * 0.19, r * 0.055, 0, Math.PI * 2);
+      ctx.arc(r * 0.28, r * 0.19, r * 0.055, 0, Math.PI * 2);
       ctx.fill();
 
-      // Snout flame breath spark
-      const flameR = r * (0.17 + recoil * 0.24 + Math.sin(this.time * 15) * 0.035);
-      ctx.fillStyle = '#fb923c';
+      // Flickering snout flame breath spark
+      const flameR = r * (0.18 + recoil * 0.26 + Math.sin(this.time * 15) * 0.035);
+      ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.arc(r * 0.68, 0, flameR, 0, Math.PI * 2);
+      ctx.arc(r * 0.70, 0, flameR, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef9c3';
       ctx.beginPath();
-      ctx.arc(r * 0.68, 0, flameR * 0.55, 0, Math.PI * 2);
+      ctx.arc(r * 0.70, 0, flameR * 0.56, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -2048,48 +2507,52 @@ export class GameRenderer {
       const sy = cy + kickY * 0.5 + floatY;
 
       // Glowing aqua energy halo
-      const haloR = r * (0.94 + Math.sin(this.time * 6 + idlePhase) * 0.08);
+      const haloR = r * (0.92 + Math.sin(this.time * 6 + idlePhase) * 0.08);
       const hg = ctx.createRadialGradient(sx, sy, 2, sx, sy, haloR);
-      hg.addColorStop(0, 'rgba(94, 234, 212, 0.72)');
-      hg.addColorStop(0.65, 'rgba(20, 184, 166, 0.25)');
+      hg.addColorStop(0, 'rgba(94, 234, 212, 0.78)');
+      hg.addColorStop(0.65, 'rgba(20, 184, 166, 0.28)');
       hg.addColorStop(1, 'rgba(20, 184, 166, 0)');
       ctx.fillStyle = hg;
       ctx.beginPath();
       ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Orbiting electric pearls (2 at Lv.1, 3 at Lv.2, 4 at Lv.3!)
+      // Orbiting charged electric pearls (2 at Lv.1, 3 at Lv.2, 4 at Lv.3!)
       const orbCount = level + 1;
       for (let k = 0; k < orbCount; k++) {
         const a = this.time * 2.8 + (k * Math.PI * 2) / orbCount + idlePhase;
-        const ox = sx + Math.cos(a) * r * 0.74;
-        const oy = sy + Math.sin(a) * r * 0.54;
+        const ox = sx + Math.cos(a) * r * 0.72;
+        const oy = sy + Math.sin(a) * r * 0.52;
         ctx.fillStyle = level === 3 ? '#fef08a' : '#99f6e4';
-        ctx.strokeStyle = '#134e4a';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#0f3f3a';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(ox, oy, r * 0.16, 0, Math.PI * 2);
+        ctx.arc(ox, oy, r * 0.165, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ox - r * 0.04, oy - r * 0.04, r * 0.05, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Golden coral cradle ring at base of crystal
       ctx.fillStyle = '#f59e0b';
       ctx.strokeStyle = '#451a03';
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.ellipse(sx, sy + r * 0.36, r * 0.48, r * 0.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy + r * 0.36, r * 0.49, r * 0.21, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Tall faceted aquamarine-gold crystal prism diamond!
-      const cg = ctx.createLinearGradient(sx - r * 0.4, sy - r * 0.85, sx + r * 0.4, sy + r * 0.4);
+      // Tall multifaceted aquamarine-gold crystal prism obelisk
+      const cg = ctx.createLinearGradient(sx - r * 0.4, sy - r * 0.86, sx + r * 0.4, sy + r * 0.44);
       cg.addColorStop(0, '#ecfeff');
       cg.addColorStop(0.42, level === 3 ? '#fde047' : '#2dd4bf');
       cg.addColorStop(1, '#0f766e');
       ctx.fillStyle = cg;
-      ctx.strokeStyle = '#134e4a';
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = '#0f3f3a';
+      ctx.lineWidth = 2.3;
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(sx, sy - r * 0.88);
@@ -2100,18 +2563,18 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Inner crystal facet sheen & glowing electric core
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+      // Crisp inner crystal facet sheen & glowing electric core
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.64)';
       ctx.beginPath();
       ctx.moveTo(sx, sy - r * 0.82);
-      ctx.lineTo(sx - r * 0.04, sy + r * 0.36);
+      ctx.lineTo(sx - r * 0.03, sy + r * 0.36);
       ctx.lineTo(sx - r * 0.38, sy - r * 0.08);
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = '#fef9c3';
       ctx.beginPath();
-      ctx.arc(sx, sy - r * 0.1, r * (0.14 + recoil * 0.14), 0, Math.PI * 2);
+      ctx.arc(sx, sy - r * 0.1, r * (0.15 + recoil * 0.14), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -2182,45 +2645,74 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // Slowed frost ring when chilled by Storm Cloud
+    // Sparkling frost ring & ice crystals when chilled by Storm Cloud
     if (u.slowTimer > 0) {
       ctx.strokeStyle = '#7dd3fc';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.26)';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
       ctx.arc(cx, cy + bob, r * 1.32, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      for (let k = 0; k < 3; k++) {
+        const a = this.time * 2.2 + (k * Math.PI * 2) / 3 + u.id;
+        const ix = cx + Math.cos(a) * r * 1.32;
+        const iy = cy + bob + Math.sin(a) * r * 1.32;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ix, iy - 3.2);
+        ctx.lineTo(ix + 2.4, iy);
+        ctx.lineTo(ix, iy + 3.2);
+        ctx.lineTo(ix - 2.4, iy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     this._drawAttackerBody(ctx, u, cx, cy + bob, ts, wobble, heading);
     ctx.restore();
 
-    // Crisp Cartoon Health Bar + Lv / Boss Badges
+    // Crisp Glossy Cartoon Health Bar + 5-Point Upgrade Star
     const hpRatio = Math.max(0, Math.min(1, u.hp / u.maxHp));
     if (hpRatio < 0.999 || u.type !== 'fry' || u.tier >= 2) {
-      const bw = u.isBoss ? Math.max(40, r * 2.6) : Math.max(23, r * 2.3);
-      const bh = u.isBoss ? 6.4 : 4.4;
+      const bw = u.isBoss ? Math.max(42, r * 2.65) : Math.max(24, r * 2.35);
+      const bh = u.isBoss ? 6.8 : 4.8;
       const bx = cx - bw / 2;
-      const by = cy - r * (u.isBoss ? 1.62 : 1.42) + bob;
-      ctx.fillStyle = '#0f172a';
+      const by = cy - r * (u.isBoss ? 1.64 : 1.44) + bob;
+      ctx.fillStyle = '#0b1322';
       ctx.beginPath();
-      ctx.roundRect(bx - 1.4, by - 1.4, bw + 2.8, bh + 2.8, 3.5);
+      ctx.roundRect(bx - 1.5, by - 1.5, bw + 3, bh + 3, 4);
       ctx.fill();
-      ctx.fillStyle = u.isBoss ? '#f97316' : hpRatio > 0.55 ? '#4ade80' : hpRatio > 0.28 ? '#facc15' : '#ef4444';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw * hpRatio, bh, 2);
+      ctx.roundRect(bx, by, bw, bh, 2.5);
       ctx.fill();
-
-      // Tiny gold level star dot beside HP bar for Lv.2+ individual upgrades
-      if (u.tier >= 2) {
-        ctx.fillStyle = u.tier >= 4 ? '#f97316' : '#fde047';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
+      const fillW = Math.max(0, bw * hpRatio);
+      if (fillW > 0.5) {
+        ctx.fillStyle = u.isBoss ? '#f97316' : hpRatio > 0.55 ? '#4ade80' : hpRatio > 0.28 ? '#facc15' : '#ef4444';
         ctx.beginPath();
-        ctx.arc(bx - 4.2, by + bh / 2, 3.3, 0, Math.PI * 2);
+        ctx.roundRect(bx, by, fillW, bh, 2.5);
         ctx.fill();
-        ctx.stroke();
+        // Glossy top shine strip inside HP bar
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.beginPath();
+        ctx.roundRect(bx + 0.5, by + 0.4, Math.max(0, fillW - 1), bh * 0.42, 1.5);
+        ctx.fill();
+      }
+
+      // Crisp 5-point gold/amber star beside HP bar for Lv.2+ individual upgrades
+      if (u.tier >= 2) {
+        this._drawMiniStar(
+          ctx,
+          bx - 5.2,
+          by + bh / 2,
+          4.4,
+          u.tier >= 4 ? '#f97316' : '#fde047',
+          '#0f172a'
+        );
       }
     }
   }
@@ -2233,16 +2725,16 @@ export class GameRenderer {
     ctx.rotate(wobble);
 
     if (u.type === 'fry') {
-      // DELUXE HAND-INKED CARTOON SWISHFISH ADVENTURER (ref_01.webp!)
+      // DELUXE HAND-INKED CARTOON SWISHFISH ADVENTURER
       ctx.save();
       ctx.rotate(angle - Math.PI / 2);
       const wag = Math.sin(u.animPhase * 2.1) * r * 0.4;
       const flip = Math.sin(u.animPhase * 2.4) * r * 0.16;
 
-      // Expressive forked tail fin with inner fin rays
+      // Expressive forked tail fin
       ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#53687e';
-      ctx.strokeStyle = '#172533';
-      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = '#111c29';
+      ctx.lineWidth = 2.0;
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.52);
@@ -2272,16 +2764,22 @@ export class GameRenderer {
 
       // Plump slate-blue Swishfish body with cel-shaded gradient
       const bg = ctx.createRadialGradient(-r * 0.24, -r * 0.2, 1, 0, 0, r * 1.05);
-      bg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#adc3d8');
-      bg.addColorStop(0.65, u.hitFlash > 0 ? '#ffffff' : '#6c859e');
-      bg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#4a6075');
+      bg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#bfd4e8');
+      bg.addColorStop(0.62, u.hitFlash > 0 ? '#ffffff' : '#6c859e');
+      bg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#43586e');
       ctx.fillStyle = bg;
-      ctx.strokeStyle = '#172533';
-      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = '#111c29';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(0, 0, r * 0.84, r * 0.96, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Crisp cel-shaded glossy back crescent shine
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.24, -r * 0.34, r * 0.34, r * 0.16, -0.35, 0, Math.PI * 2);
+      ctx.fill();
 
       // Cute mottled slate spots along back
       ctx.fillStyle = 'rgba(30, 41, 59, 0.28)';
@@ -2293,12 +2791,12 @@ export class GameRenderer {
 
       // Serrated dorsal fin ridge (turns golden at Lv.4+!)
       ctx.fillStyle = lv >= 4 ? '#fde047' : '#475569';
-      ctx.strokeStyle = '#172533';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#111c29';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.78);
-      ctx.lineTo(-r * 0.13, -r * 0.46);
-      ctx.lineTo(r * 0.13, -r * 0.46);
+      ctx.lineTo(-r * 0.14, -r * 0.45);
+      ctx.lineTo(r * 0.14, -r * 0.45);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -2307,7 +2805,7 @@ export class GameRenderer {
       if (lv >= 2) {
         ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#ef4444';
         ctx.strokeStyle = '#450a0a';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.roundRect(-r * 0.74, -r * 0.12, r * 1.48, r * 0.26, r * 0.1);
         ctx.fill();
@@ -2322,17 +2820,22 @@ export class GameRenderer {
 
       // Broad pinkish-cream Swishfish hippo snout with nostrils & cheeky smile!
       ctx.fillStyle = '#fbd5c8';
-      ctx.strokeStyle = '#172533';
-      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = '#111c29';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.ellipse(0, r * 0.67, r * 0.62, r * 0.36, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Snout highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      // Snout highlight & rosy cheeks
+      ctx.fillStyle = 'rgba(255,255,255,0.52)';
       ctx.beginPath();
       ctx.ellipse(-r * 0.16, r * 0.56, r * 0.2, r * 0.09, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.48, r * 0.46, r * 0.10, 0, Math.PI * 2);
+      ctx.arc(r * 0.48, r * 0.46, r * 0.10, 0, Math.PI * 2);
       ctx.fill();
 
       // Two cute nostrils
@@ -2343,10 +2846,10 @@ export class GameRenderer {
       ctx.fill();
 
       // Big expressive glossy cartoon eyes with catchlights
-      const eyeR = u.hitFlash > 0 ? r * 0.23 : r * 0.19;
+      const eyeR = u.hitFlash > 0 ? r * 0.23 : r * 0.195;
       ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#172533';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#111c29';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(-r * 0.29, r * 0.24, eyeR, 0, Math.PI * 2);
       ctx.arc(r * 0.29, r * 0.24, eyeR, 0, Math.PI * 2);
@@ -2354,14 +2857,31 @@ export class GameRenderer {
       ctx.stroke();
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(-r * 0.29, r * 0.28, r * 0.095, 0, Math.PI * 2);
-      ctx.arc(r * 0.29, r * 0.28, r * 0.095, 0, Math.PI * 2);
+      ctx.arc(-r * 0.29, r * 0.28, r * 0.098, 0, Math.PI * 2);
+      ctx.arc(r * 0.29, r * 0.28, r * 0.098, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-r * 0.33, r * 0.23, r * 0.04, 0, Math.PI * 2);
-      ctx.arc(r * 0.25, r * 0.23, r * 0.04, 0, Math.PI * 2);
+      ctx.arc(-r * 0.33, r * 0.23, r * 0.044, 0, Math.PI * 2);
+      ctx.arc(r * 0.25, r * 0.23, r * 0.044, 0, Math.PI * 2);
       ctx.fill();
+
+      // Lv.3+ Adventurer Brass Aviator Goggles perched on forehead!
+      if (lv >= 3) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(-r * 0.25, -r * 0.02, r * 0.14, 0, Math.PI * 2);
+        ctx.arc(r * 0.25, -r * 0.02, r * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(-r * 0.29, -r * 0.06, r * 0.045, 0, Math.PI * 2);
+        ctx.arc(r * 0.21, -r * 0.06, r * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     } else if (u.type === 'brute') {
       // DELUXE ARMORED WISHE TRIBE WAR CART (ref_02.webp!)
@@ -2860,65 +3380,83 @@ export class GameRenderer {
     const dx = p.targetX - p.x;
     const dy = p.targetY - p.y;
     const len = Math.hypot(dx, dy) || 1;
-    const tx = px - (dx / len) * ts * 0.34;
-    const ty = py - (dy / len) * ts * 0.34;
+    const tx = px - (dx / len) * ts * 0.38;
+    const ty = py - (dy / len) * ts * 0.38;
 
     ctx.save();
     if (p.towerType === 'coral') {
-      // Glowing sun-pearl comet tail
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
-      ctx.lineWidth = Math.max(3, ts * 0.12);
+      // Glowing sun-pearl comet tail + bold outlined golden orb
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+      ctx.lineWidth = Math.max(3.6, ts * 0.13);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(px, py);
       ctx.stroke();
 
-      ctx.fillStyle = '#fef9c3';
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(px, py, Math.max(4, ts * 0.14), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (p.towerType === 'storm') {
-      ctx.strokeStyle = 'rgba(165, 180, 252, 0.6)';
-      ctx.lineWidth = Math.max(4, ts * 0.16);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(px, py);
-      ctx.stroke();
-
-      ctx.fillStyle = '#c4b5fd';
-      ctx.strokeStyle = '#312e81';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(px, py, Math.max(5.2, ts * 0.18), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const pr = Math.max(4.4, ts * 0.15);
       ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(px, py, Math.max(2.4, ts * 0.085), 0, Math.PI * 2);
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px - pr * 0.28, py - pr * 0.28, pr * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.towerType === 'storm') {
+      ctx.strokeStyle = 'rgba(165, 180, 252, 0.72)';
+      ctx.lineWidth = Math.max(4.6, ts * 0.17);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+
+      const pr = Math.max(5.5, ts * 0.185);
+      ctx.fillStyle = '#a5b4fc';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(px, py, pr * 0.48, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.towerType === 'rex') {
-      // Blazing volcanic fireball comet!
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
-      ctx.lineWidth = Math.max(6, ts * 0.24);
+      // Blazing outlined volcanic fireball comet!
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.72)';
+      ctx.lineWidth = Math.max(6.5, ts * 0.25);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(px, py);
       ctx.stroke();
 
-      const rad = Math.max(6.5, ts * 0.23);
+      const rad = Math.max(6.5, ts * 0.22);
       const grad = ctx.createRadialGradient(px, py, 1, px, py, rad * 1.45);
       grad.addColorStop(0, '#fef9c3');
-      grad.addColorStop(0.5, '#f97316');
+      grad.addColorStop(0.52, '#f97316');
       grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(px, py, rad * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fb923c';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.arc(px, py, rad * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(px, py, rad * 0.42, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -2951,7 +3489,7 @@ export class GameRenderer {
           const dx = x1 - x0;
           const dy = y1 - y0;
           const len = Math.hypot(dx, dy) || 1;
-          const jitter = Math.sin(this.time * 65 + k * 7) * 7;
+          const jitter = Math.sin(this.time * 65 + k * 7) * 7.5;
           const jx = mx - (dy / len) * jitter;
           const jy = my + (dx / len) * jitter;
           if (k === 0) ctx.moveTo(x0, y0);
@@ -2961,31 +3499,37 @@ export class GameRenderer {
         ctx.stroke();
       };
       ctx.globalAlpha = Math.min(1, inv * 1.25);
-      drawArc(6.2, 'rgba(45, 212, 191, 0.72)');
-      drawArc(2.6, '#fef9c3');
+      drawArc(7.2, 'rgba(15, 23, 42, 0.42)');
+      drawArc(5.6, 'rgba(45, 212, 191, 0.88)');
+      drawArc(2.4, '#ffffff');
       // Impact spark flashes on each chained enemy
       for (let k = 1; k < e.points.length; k++) {
         const px = ox + e.points[k].x * ts;
         const py = oy + e.points[k].y * ts;
         ctx.fillStyle = `rgba(153, 246, 228, ${inv})`;
         ctx.beginPath();
-        ctx.arc(px, py, ts * 0.26 * (0.6 + t * 0.6), 0, Math.PI * 2);
+        ctx.arc(px, py, ts * 0.28 * (0.6 + t * 0.6), 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (e.kind === 'storm_splash') {
       const r = e.radius * ts * (0.4 + t * 0.65);
-      ctx.fillStyle = `rgba(129, 140, 248, ${0.30 * inv})`;
-      ctx.strokeStyle = `rgba(224, 231, 255, ${0.92 * inv})`;
-      ctx.lineWidth = 2.6;
+      ctx.fillStyle = `rgba(129, 140, 248, ${0.32 * inv})`;
+      ctx.strokeStyle = `rgba(224, 231, 255, ${0.95 * inv})`;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = `rgba(125, 211, 252, ${0.8 * inv})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (e.kind === 'rex_hit' || e.kind === 'boss_spawn') {
       const r = e.radius * ts * (0.35 + t * 0.85);
-      ctx.fillStyle = `rgba(249, 115, 22, ${0.42 * inv})`;
-      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * inv})`;
-      ctx.lineWidth = 2.6;
+      ctx.fillStyle = `rgba(249, 115, 22, ${0.44 * inv})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.98 * inv})`;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
