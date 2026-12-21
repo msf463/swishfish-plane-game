@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=32" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -368,7 +368,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v31</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v32</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -846,10 +846,6 @@
             <div class="mw-intro-best-sub" id="introBestSubLine">Not cleared yet &bull; Par 1:15</div>
           </div>
 
-          <p class="mw-intro-desc" id="introWorldDesc">
-            Open crystal cavern — claim the 2 Power Shrines &amp; weave your maze!
-          </p>
-
           <div class="mw-intro-stats-strip">
             <div class="mw-intro-stat">
               <span class="mw-intro-stat-lbl">Lives</span>
@@ -868,12 +864,8 @@
           <div class="mw-intro-section-lbl">🗺️ Map Specials &amp; Hazards</div>
           <div class="mw-intro-features" id="introFeaturesList"></div>
 
-          <div class="mw-intro-tip-box" id="introTipBox">
-            <span class="mw-intro-tip-ico" aria-hidden="true">💡</span>
-            <p class="mw-intro-tip-text" id="introTipText">
-              Place your first towers on the two Gold Shrines, then zig-zag Cloud Shooters across the cavern.
-            </p>
-          </div>
+          <div class="mw-intro-section-lbl mw-intro-section-loadout" id="introLoadoutLbl">🎒 Active Loot &amp; Power-Ups</div>
+          <div class="mw-intro-loadout" id="introLoadoutList"></div>
 
           <div class="mw-intro-actions" id="introActionsRow">
             <button class="mw-secondary-btn mw-intro-back-btn mw-hidden" id="backFromLevelIntroBtn" type="button">
@@ -1074,6 +1066,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=31"></script>
+  <script type="module" src="src/main.js?v=32"></script>
 </body>
 </html>

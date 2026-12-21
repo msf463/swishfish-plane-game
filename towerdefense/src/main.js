@@ -45,7 +45,7 @@ import {
 } from './online.js?v=27';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v31';
+const APP_BUILD = 'v32';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1330,14 +1330,13 @@ class MazeWarsApp {
       introBestBanner: q('introBestBanner'),
       introBestScoreLine: q('introBestScoreLine'),
       introBestSubLine: q('introBestSubLine'),
-      introWorldDesc: q('introWorldDesc'),
       introLivesVal: q('introLivesVal'),
       introGoldVal: q('introGoldVal'),
       introOppLabel: q('introOppLabel'),
       introOppVal: q('introOppVal'),
       introFeaturesList: q('introFeaturesList'),
-      introTipBox: q('introTipBox'),
-      introTipText: q('introTipText'),
+      introLoadoutLbl: q('introLoadoutLbl'),
+      introLoadoutList: q('introLoadoutList'),
       backFromLevelIntroBtn: q('backFromLevelIntroBtn'),
       startLevelIntroBtn: q('startLevelIntroBtn'),
       pauseOverlay: q('pauseOverlay'),
@@ -2594,7 +2593,6 @@ class MazeWarsApp {
       ? `🤖 RANKED AI MATCH • WORLD ${map.level}`
       : `WORLD ${map.level} OF ${TOTAL_LEVELS} • CAMPAIGN`;
     this.el.introWorldTitle.textContent = map.name;
-    this.el.introWorldDesc.textContent = map.tagline || map.challenge || '';
 
     // Personal Best Score Banner for this world
     if (this.el.introBestBanner) {
@@ -2704,12 +2702,7 @@ class MazeWarsApp {
       })
       .join('');
 
-    if (map.tip) {
-      this.el.introTipText.textContent = map.tip;
-      this.el.introTipBox.classList.remove('mw-hidden');
-    } else {
-      this.el.introTipBox.classList.add('mw-hidden');
-    }
+    this._renderIntroActiveLoadout({ isPreview, isRankedAi, startGold });
 
     if (this.el.backFromLevelIntroBtn) {
       if (backTarget === 'levels') {
@@ -2728,6 +2721,179 @@ class MazeWarsApp {
       : isPreview
       ? `▶ Play Level ${map.level}`
       : `▶ Start Level ${map.level}`;
+  }
+
+  _renderIntroActiveLoadout({ isPreview = false, isRankedAi = false, startGold = START_GOLD } = {}) {
+    if (!this.el.introLoadoutList) return;
+    const items = [];
+    const r = this.renderer;
+    const pwrUrl = (id) => (r && typeof r.renderPowerIconDataUrl === 'function' ? r.renderPowerIconDataUrl(id) : '');
+    const dockUrl = (kind, id, lv = 1) =>
+      r && typeof r.renderDockIconDataUrl === 'function' ? r.renderDockIconDataUrl(kind, id, lv) : '';
+
+    if (!isPreview) {
+      const human = this.sim.boards[0];
+      const perks = this.sim.campaignPerks;
+
+      // 1. Glacier Freeze ability
+      if (human?.freezeUnlocked) {
+        items.push({
+          cls: 'mw-perk-freeze',
+          iconUrl: pwrUrl('freeze'),
+          fallback: '❄️',
+          title: 'Glacier Freeze',
+          sub: `${human.freezeDuration}s • ${human.freezeMaxCooldown}s CD`,
+        });
+      }
+
+      // 2. Active Power-Up Items (Ranked match item OR Campaign satchel inventory)
+      if (isRankedAi) {
+        const mItem = human?.matchItem;
+        if (mItem && !mItem.used && POWERUPS[mItem.id]) {
+          const pDef = POWERUPS[mItem.id];
+          items.push({
+            cls: 'mw-perk-power',
+            iconUrl: pwrUrl(mItem.id),
+            fallback: '🎒',
+            title: pDef.name,
+            sub: 'Match Item • 1×',
+          });
+        }
+      } else if (perks?.inventory) {
+        const shortSubById = {
+          turbo_clock: 'Cash 5s → 4s',
+          double_spawn: '2× every 5th unit',
+          nuke: 'Wipes your board',
+          overclock: '+1 Lv all towers',
+        };
+        for (const pid of SINGLE_USE_POWERUP_IDS) {
+          const qty = perks.inventory[pid] || 0;
+          if (qty <= 0) continue;
+          const pDef = POWERUPS[pid];
+          items.push({
+            cls: 'mw-perk-power',
+            iconUrl: pwrUrl(pid),
+            fallback: '⚡',
+            title: `${pDef.name} ×${qty}`,
+            sub: shortSubById[pid] || pDef.shortDesc,
+          });
+        }
+      }
+
+      // 3. Economy bonuses (Campaign round start gold bonus & permanent base income bonus)
+      if (!isRankedAi) {
+        const bonusGold = Math.max(0, Math.floor(startGold) - START_GOLD);
+        if (bonusGold > 0) {
+          items.push({
+            cls: 'mw-perk-gold',
+            iconUrl: pwrUrl('flawless'),
+            fallback: '💰',
+            title: `+${bonusGold}g Start Gold`,
+            sub: 'Active this round',
+          });
+        }
+        if ((perks?.bonusBaseIncome || 0) > 0) {
+          items.push({
+            cls: 'mw-perk-gold',
+            iconUrl: '',
+            fallback: '📈',
+            title: `+${perks.bonusBaseIncome}g Income`,
+            sub: 'Every income tick',
+          });
+        }
+      }
+
+      // 4. Unlocked Hero Tower & Hero Attacker
+      if (perks?.unlockedTowers?.prism) {
+        const bpLv = perks.startTowerBlueprints?.prism || 1;
+        items.push({
+          cls: 'mw-perk-unlock',
+          iconUrl: dockUrl('tower', 'prism', bpLv),
+          fallback: '💎',
+          title: bpLv > 1 ? `Pearl Prism Lv.${bpLv}` : 'Pearl Prism',
+          sub: 'Unlocked Tower',
+        });
+      }
+      if (perks?.unlockedAttackers?.drake) {
+        const uLv = perks.startUnitLevels?.drake || 1;
+        items.push({
+          cls: 'mw-perk-unlock',
+          iconUrl: dockUrl('attacker', 'drake', uLv),
+          fallback: '🐉',
+          title: uLv > 1 ? `Magma Drake Lv.${uLv}` : 'Magma Drake',
+          sub: 'Unlocked Attacker',
+        });
+      }
+
+      // 5. Permanent Starting Blueprint & Unit Level Upgrades (Campaign)
+      if (!isRankedAi && perks) {
+        for (const t of TOWER_LIST) {
+          if (t.id === 'prism') continue;
+          const bpLv = perks.startTowerBlueprints?.[t.id] || 1;
+          if (bpLv > 1) {
+            items.push({
+              cls: 'mw-perk-upgrade',
+              iconUrl: dockUrl('tower', t.id, bpLv),
+              fallback: '🛡️',
+              title: `${t.shortName} Lv.${bpLv}`,
+              sub: 'Start Blueprint',
+            });
+          }
+        }
+        for (const u of ATTACKER_LIST) {
+          if (u.id === 'drake') continue;
+          const uLv = perks.startUnitLevels?.[u.id] || 1;
+          if (uLv > 1) {
+            items.push({
+              cls: 'mw-perk-upgrade',
+              iconUrl: dockUrl('attacker', u.id, uLv),
+              fallback: '⚔️',
+              title: `${u.shortName} Lv.${uLv}`,
+              sub: 'Start Unit Lv',
+            });
+          }
+        }
+      }
+    }
+
+    if (this.el.introLoadoutLbl) {
+      this.el.introLoadoutLbl.textContent =
+        items.length > 0
+          ? `🎒 Active Loot & Power-Ups (${items.length})`
+          : '🎒 Active Loot & Power-Ups';
+    }
+
+    if (items.length === 0) {
+      const emptyMsg = isPreview
+        ? 'Fresh run — clear this world to earn Victory Loot & Power-Ups!'
+        : isRankedAi
+          ? 'No special unlocks active — earn Freeze & Hero Units in Campaign!'
+          : 'No bonus loot active yet — clear a world to earn Victory Loot & Power-Ups!';
+      this.el.introLoadoutList.innerHTML = `<div class="mw-intro-loadout-empty">${emptyMsg}</div>`;
+      return;
+    }
+
+    const singleClass = items.length === 1 ? ' mw-intro-loadout-single' : '';
+    this.el.introLoadoutList.innerHTML = `
+      <div class="mw-intro-loadout-grid${singleClass}">
+        ${items
+          .map((item) => {
+            const ico = item.iconUrl
+              ? `<img class="mw-intro-perk-ico" src="${item.iconUrl}" alt="" aria-hidden="true" />`
+              : `<span class="mw-intro-perk-emoji" aria-hidden="true">${item.fallback}</span>`;
+            return `
+              <div class="mw-intro-perk-chip ${item.cls}">
+                ${ico}
+                <div class="mw-intro-perk-copy">
+                  <strong>${item.title}</strong>
+                  <span>${item.sub}</span>
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
   }
 
   backFromLevelIntro() {
