@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=5" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -285,8 +285,8 @@
 
           <!-- Lower Menu Stack -->
           <div class="mw-title-bottom-dock">
-            <!-- Prestigious League & Ranking Showcase Module -->
-            <div class="mw-rank-showcase" id="titleProfileCard">
+            <!-- Compact League & Ranking Pill (Tap to view full Stats & MMR) -->
+            <div class="mw-rank-showcase mw-rank-compact" id="titleProfileCard">
               <div class="mw-rs-shine" aria-hidden="true"></div>
               <div class="mw-rs-top">
                 <div class="mw-rs-crest" id="titleTierCrest">
@@ -305,31 +305,12 @@
                   </div>
                 </div>
 
-                <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="What is MMR? Tap to learn how MMR works">
+                <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="View your stats and learn how MMR works">
                   <span class="mw-rs-mmr-q" aria-hidden="true">?</span>
                   <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
                   <span class="mw-rs-mmr-lbl">MMR</span>
                 </button>
               </div>
-
-              <!-- Next League Progress Track -->
-              <div class="mw-rs-progress-wrap">
-                <div class="mw-rs-progress-meta">
-                  <span id="titleProgressLeft">🐚 Bronze League</span>
-                  <span id="titleProgressRight">50 MMR to 🦈 Silver</span>
-                </div>
-                <div class="mw-rs-progress-track">
-                  <div class="mw-rs-progress-fill" id="titleProgressFill" style="width: 50%"></div>
-                </div>
-              </div>
-
-              <!-- Clean Competitive Stats Strip -->
-              <div class="mw-rs-footer">
-                <span class="mw-rs-stat-chip" id="titlePvpStat">⚔️ PvP 0-0</span>
-                <span class="mw-rs-stat-chip" id="titleRankedStat">🏅 Ranked 0-0</span>
-                <span class="mw-rs-stat-chip" id="titleCampStat">🗺️ 0/10</span>
-              </div>
-              <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
             </div>
 
             <!-- Primary Arcade CTAs -->
@@ -365,7 +346,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v21</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v22</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -456,23 +437,44 @@
         </div>
       </section>
 
-      <!-- OVERLAY: WHAT IS MMR? FUN EXPLAINER MODAL -->
+      <!-- OVERLAY: YOUR STATS & MMR GUIDE MODAL -->
       <section class="mw-overlay mw-hidden" id="mmrInfoOverlay">
         <div class="mw-card mw-info-card mw-mmr-modal-card">
           <div class="mw-info-header">
             <div>
-              <h2 class="mw-info-title">⚡ What Is MMR?</h2>
-              <p class="mw-info-sub">Your official SwishFish Maze Master power rating!</p>
+              <h2 class="mw-info-title">⚡ Your Stats &amp; MMR</h2>
+              <p class="mw-info-sub">Career record, league progress &amp; how MMR works!</p>
             </div>
             <button class="mw-info-close" id="closeMmrInfoBtn" type="button" aria-label="Close MMR Guide">✕</button>
           </div>
 
           <div class="mw-mmr-hero-banner">
-            <div class="mw-mmr-hero-crest" id="mmrModalCrestIco">🐚</div>
-            <div class="mw-mmr-hero-copy">
-              <div class="mw-mmr-hero-score" id="mmrModalScoreLine">Bronze League &bull; 1000 MMR</div>
-              <div class="mw-mmr-hero-next" id="mmrModalNextLine">Only 50 more MMR to jump into 🦈 Silver League!</div>
+            <div class="mw-mmr-hero-top">
+              <div class="mw-mmr-hero-crest" id="mmrModalCrestIco">🐚</div>
+              <div class="mw-mmr-hero-copy">
+                <div class="mw-mmr-hero-score" id="mmrModalScoreLine">Bronze League &bull; 1000 MMR</div>
+                <div class="mw-mmr-hero-next" id="mmrModalNextLine">Only 50 more MMR to jump into 🦈 Silver League!</div>
+              </div>
             </div>
+
+            <!-- Moved League Progress Track -->
+            <div class="mw-rs-progress-wrap mw-mmr-progress-wrap">
+              <div class="mw-rs-progress-meta">
+                <span id="titleProgressLeft">🐚 Bronze League</span>
+                <span id="titleProgressRight">50 MMR to 🦈 Silver</span>
+              </div>
+              <div class="mw-rs-progress-track">
+                <div class="mw-rs-progress-fill" id="titleProgressFill" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- Moved Competitive Stats Strip -->
+            <div class="mw-rs-footer mw-mmr-stats-footer">
+              <span class="mw-rs-stat-chip" id="titlePvpStat">⚔️ PvP 0-0</span>
+              <span class="mw-rs-stat-chip" id="titleRankedStat">🏅 Ranked 0-0</span>
+              <span class="mw-rs-stat-chip" id="titleCampStat">🗺️ 0/10</span>
+            </div>
+            <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
           </div>
 
           <div class="mw-info-scroll mw-mmr-scroll">
@@ -998,6 +1000,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=21"></script>
+  <script type="module" src="src/main.js?v=22"></script>
 </body>
 </html>

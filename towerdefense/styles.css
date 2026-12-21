@@ -3120,6 +3120,53 @@ html.mw-standalone .mw-title-shell {
   color: #78350f;
 }
 
+/* Sleek Compact Title Profile Card (Full stats live in the MMR popup!) */
+.mw-rank-compact {
+  border-radius: 15px;
+  padding: 7px 10px;
+}
+
+.mw-rank-compact .mw-rs-top {
+  gap: 8px;
+}
+
+.mw-rank-compact .mw-rs-crest {
+  width: 42px;
+  height: 44px;
+  flex: 0 0 42px;
+  border-radius: 11px 11px 16px 16px;
+}
+
+.mw-rank-compact .mw-rs-crest-ico {
+  font-size: 18px;
+}
+
+.mw-rank-compact .mw-rs-crest-lbl {
+  font-size: 7.2px;
+}
+
+.mw-rank-compact .mw-rs-identity {
+  gap: 2.5px;
+}
+
+.mw-rank-compact .mw-rs-name {
+  font-size: 14.5px;
+}
+
+.mw-rank-compact .mw-rs-mmr-medal {
+  min-width: 58px;
+  padding: 4px 8px;
+  border-radius: 11px;
+}
+
+.mw-rank-compact .mw-rs-mmr-val {
+  font-size: 15.5px;
+}
+
+.mw-rank-compact .mw-rs-mmr-lbl {
+  font-size: 7.8px;
+}
+
 /* Next League Progress Track */
 .mw-rs-progress-wrap {
   margin-top: 8px;
@@ -3460,28 +3507,44 @@ html.mw-standalone .mw-title-shell {
 
 .mw-mmr-hero-banner {
   display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 0;
+  padding: 10px 12px 9px;
   margin-bottom: 9px;
   border-radius: 15px;
   background: linear-gradient(135deg, #0b2440 0%, #103b66 60%, #0e4a6d 100%);
   border: 2px solid #f59e0b;
   box-shadow: 0 3px 0 rgba(120, 53, 15, 0.55);
   text-align: left;
+  flex: 0 0 auto;
+}
+
+.mw-mmr-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mw-mmr-progress-wrap {
+  margin-top: 8px;
+}
+
+.mw-mmr-stats-footer {
+  margin-top: 7px;
+  padding-top: 7px;
 }
 
 .mw-mmr-hero-crest {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
   border: 2px solid #78350f;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 25px;
-  flex: 0 0 46px;
+  font-size: 24px;
+  flex: 0 0 44px;
   box-shadow: 0 2px 0 #78350f;
 }
 

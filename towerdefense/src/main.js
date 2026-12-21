@@ -40,7 +40,7 @@ import {
 } from './online.js?v=14';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v21';
+const APP_BUILD = 'v22';
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1580,7 +1580,7 @@ class MazeWarsApp {
     if (this.el.titleProfileCard) {
       this.el.titleProfileCard.addEventListener('click', () => {
         this.sound.unlock();
-        this.openLeaderboard('overall');
+        this.openMmrInfo();
       });
     }
     this.el.openMpBtn.addEventListener('click', () => {
@@ -2398,15 +2398,17 @@ class MazeWarsApp {
 
   openMmrInfo() {
     if (!this.el.mmrInfoOverlay) return;
+    this.renderProfileSummary();
     const mmr = this.online.getOverallMmr();
     const tier = getRankTier(mmr);
     const nextTier = getNextRankTier(mmr);
+    const uname = this.online.getDisplayName();
 
     if (this.el.mmrModalCrestIco) {
       this.el.mmrModalCrestIco.textContent = tier.emoji;
     }
     if (this.el.mmrModalScoreLine) {
-      this.el.mmrModalScoreLine.textContent = `${tier.name} League • ${mmr} MMR`;
+      this.el.mmrModalScoreLine.textContent = `${uname} • ${mmr} MMR`;
     }
     if (this.el.mmrModalNextLine) {
       if (nextTier) {
