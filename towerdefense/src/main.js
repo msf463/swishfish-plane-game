@@ -39,7 +39,7 @@ import {
 } from './online.js?v=14';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v19';
+const APP_BUILD = 'v20';
 
 /**
  * Lightweight 60fps Cartoon Celebration Overlay Renderer:
@@ -1177,12 +1177,17 @@ class MazeWarsApp {
       titleRankedStat: q('titleRankedStat'),
       titleCampStat: q('titleCampStat'),
       titleUnlocksStrip: q('titleUnlocksStrip'),
+      mwVersionTag: q('mwVersionTag'),
       openAccountBtn: q('openAccountBtn'),
       startCampaignBtn: q('startCampaignBtn'),
       openMpBtn: q('openMpBtn'),
+      openLevelsBtn: q('openLevelsBtn'),
       openLeaderboardBtn: q('openLeaderboardBtn'),
       openGuideFromTitleBtn: q('openGuideFromTitleBtn'),
       openRulesBtn: q('openRulesBtn'),
+      levelsOverlay: q('levelsOverlay'),
+      closeLevelsBtn: q('closeLevelsBtn'),
+      closeLevelsDoneBtn: q('closeLevelsDoneBtn'),
       rulesOverlay: q('rulesOverlay'),
       closeRulesBtn: q('closeRulesBtn'),
       closeRulesDoneBtn: q('closeRulesDoneBtn'),
@@ -1306,15 +1311,38 @@ class MazeWarsApp {
   }
 
   _buildLevelPicker() {
+    if (this.el.mwVersionTag) {
+      this.el.mwVersionTag.textContent = APP_BUILD;
+    }
+    const biomeIcons = {
+      cave: '💎',
+      jungle: '🌴',
+      mine: '⛏️',
+      canyon: '🏜️',
+      ice_cave: '❄️',
+      grotto: '🍄',
+      ruins: '🏛️',
+      moa_grotto: '🪸',
+      sky_fortress: '☁️',
+      caldera: '🌋',
+    };
     this.el.levelPickerGrid.innerHTML = '';
     MAPS.forEach((m, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'mw-lp-btn';
-      btn.textContent = `${m.level}`;
+      btn.className = 'mw-world-card-btn';
       btn.title = `Level ${m.level}: ${m.name}`;
+      const ico = biomeIcons[m.biome] || '🗺️';
+      btn.innerHTML = `
+        <span class="mw-world-num-badge">${ico}</span>
+        <span class="mw-world-card-meta">
+          <span class="mw-world-card-lv">World ${m.level}</span>
+          <span class="mw-world-card-name">${m.name}</span>
+        </span>
+      `;
       btn.addEventListener('click', () => {
         this.sound.unlock();
+        if (this.el.levelsOverlay) this.el.levelsOverlay.classList.add('mw-hidden');
         this.requireAccountThen(
           () => this.startNewCampaign(idx),
           `Pick a SwishFish Username + 4-digit PIN (or sign in) to start Level ${m.level} and save your rank!`
@@ -1547,6 +1575,18 @@ class MazeWarsApp {
         'Create a SwishFish Username + 4-digit PIN (or sign in) to battle online in Ranked PvP, Friend Rooms & Ranked AI!'
       );
     });
+    if (this.el.openLevelsBtn && this.el.levelsOverlay) {
+      this.el.openLevelsBtn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.el.levelsOverlay.classList.remove('mw-hidden');
+      });
+      const closeLevels = () => this.el.levelsOverlay.classList.add('mw-hidden');
+      bindFastAction(this.el.closeLevelsBtn, closeLevels);
+      bindFastAction(this.el.closeLevelsDoneBtn, closeLevels);
+      this.el.levelsOverlay.addEventListener('click', (e) => {
+        if (e.target === this.el.levelsOverlay) closeLevels();
+      });
+    }
     this.el.openLeaderboardBtn.addEventListener('click', () => {
       this.sound.unlock();
       this.openLeaderboard('overall');
@@ -2076,6 +2116,16 @@ class MazeWarsApp {
     });
   }
 
+  _setScreenTheme(mode) {
+    const root = document.documentElement;
+    root.classList.remove('mw-on-splash', 'mw-on-title', 'mw-on-game');
+    root.classList.add(mode === 'splash' ? 'mw-on-splash' : mode === 'game' ? 'mw-on-game' : 'mw-on-title');
+    const meta = document.getElementById('mwThemeColor');
+    if (meta) {
+      meta.setAttribute('content', mode === 'splash' ? '#38bdf8' : mode === 'game' ? '#061e32' : '#2c654d');
+    }
+  }
+
   _clearSplashTimers() {
     if (!this._splashTimers) return;
     while (this._splashTimers.length > 0) {
@@ -2087,12 +2137,14 @@ class MazeWarsApp {
     const splash = this.el.splashOverlay;
     const stamp = this.el.splashStamp;
     if (!splash) {
+      this._setScreenTheme('title');
       this.el.titleOverlay.classList.remove('mw-hidden');
       return;
     }
 
     this._clearSplashTimers();
     this._splashActive = true;
+    this._setScreenTheme('splash');
     this.el.titleOverlay.classList.add('mw-hidden');
     splash.classList.remove('mw-hidden', 'mw-splash-shake');
     if (stamp) stamp.classList.remove('mw-stamped');
@@ -2133,6 +2185,7 @@ class MazeWarsApp {
       this.el.splashOverlay.classList.remove('mw-splash-shake');
     }
     if (this.sim.phase === PHASE.TITLE) {
+      this._setScreenTheme('title');
       this.el.titleOverlay.classList.remove('mw-hidden');
     }
   }
@@ -2144,6 +2197,7 @@ class MazeWarsApp {
     this.uiState.viewingEnemy = false;
     this.uiState.selectedTowerId = null;
     this._hideAllOverlays();
+    this._setScreenTheme('title');
     this.el.titleOverlay.classList.remove('mw-hidden');
     this.renderProfileSummary();
   }
@@ -3014,8 +3068,10 @@ class MazeWarsApp {
   _hideAllOverlays() {
     this._clearSplashTimers();
     this._splashActive = false;
+    this._setScreenTheme('game');
     if (this.el.splashOverlay) this.el.splashOverlay.classList.add('mw-hidden');
     this.el.titleOverlay.classList.add('mw-hidden');
+    if (this.el.levelsOverlay) this.el.levelsOverlay.classList.add('mw-hidden');
     this.el.rulesOverlay.classList.add('mw-hidden');
     if (this.el.mmrInfoOverlay) this.el.mmrInfoOverlay.classList.add('mw-hidden');
     this.el.mpOverlay.classList.add('mw-hidden');

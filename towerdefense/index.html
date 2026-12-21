@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Maze Wars" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#12362a" />
+  <meta name="theme-color" id="mwThemeColor" content="#2c654d" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <title>SwishFish Maze Wars — Competitive Tower Defense</title>
@@ -16,11 +16,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
-  <link rel="manifest" href="manifest.json?v=4" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="manifest" href="manifest.json?v=5" />
+  <link rel="stylesheet" href="styles.css?v=20" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
+  <div class="mw-ios-status-strip" aria-hidden="true"></div>
   <div class="mw-shell">
     <div class="mw-stage" id="stage">
 
@@ -279,86 +280,112 @@
             <div class="mw-hero-tag">⚔️ Build • Maze • Tap the Map!</div>
           </div>
 
-          <!-- Prestigious League & Ranking Showcase Module -->
-          <div class="mw-rank-showcase" id="titleProfileCard">
-            <div class="mw-rs-shine" aria-hidden="true"></div>
-            <div class="mw-rs-top">
-              <div class="mw-rs-crest" id="titleTierCrest">
-                <span class="mw-rs-crest-ico" id="titleTierIco">🐚</span>
-                <span class="mw-rs-crest-lbl" id="titleTierName">BRONZE</span>
-              </div>
+          <!-- Open Transparent Interactive Window showcasing live background gameplay -->
+          <div class="mw-title-map-window" aria-hidden="true"></div>
 
-              <div class="mw-rs-identity">
-                <div class="mw-rs-name-row">
-                  <strong class="mw-rs-name" id="titleUsername">SwishPlayer</strong>
-                  <span class="mw-rs-verified mw-hidden" id="titleVerifiedDot" title="SwishFish PIN Synced">✓</span>
+          <!-- Lower Menu Stack -->
+          <div class="mw-title-bottom-dock">
+            <!-- Prestigious League & Ranking Showcase Module -->
+            <div class="mw-rank-showcase" id="titleProfileCard">
+              <div class="mw-rs-shine" aria-hidden="true"></div>
+              <div class="mw-rs-top">
+                <div class="mw-rs-crest" id="titleTierCrest">
+                  <span class="mw-rs-crest-ico" id="titleTierIco">🐚</span>
+                  <span class="mw-rs-crest-lbl" id="titleTierName">BRONZE</span>
                 </div>
-                <div class="mw-rs-rank-row">
-                  <span class="mw-rs-global-pill" id="titleRankSub">🏆 Global #--</span>
-                  <button class="mw-rs-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
+
+                <div class="mw-rs-identity">
+                  <div class="mw-rs-name-row">
+                    <strong class="mw-rs-name" id="titleUsername">SwishPlayer</strong>
+                    <span class="mw-rs-verified mw-hidden" id="titleVerifiedDot" title="SwishFish PIN Synced">✓</span>
+                  </div>
+                  <div class="mw-rs-rank-row">
+                    <span class="mw-rs-global-pill" id="titleRankSub">🏆 Global #--</span>
+                    <button class="mw-rs-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
+                  </div>
+                </div>
+
+                <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="What is MMR? Tap to learn how MMR works">
+                  <span class="mw-rs-mmr-q" aria-hidden="true">?</span>
+                  <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
+                  <span class="mw-rs-mmr-lbl">MMR</span>
+                </button>
+              </div>
+
+              <!-- Next League Progress Track -->
+              <div class="mw-rs-progress-wrap">
+                <div class="mw-rs-progress-meta">
+                  <span id="titleProgressLeft">🐚 Bronze League</span>
+                  <span id="titleProgressRight">50 MMR to 🦈 Silver</span>
+                </div>
+                <div class="mw-rs-progress-track">
+                  <div class="mw-rs-progress-fill" id="titleProgressFill" style="width: 50%"></div>
                 </div>
               </div>
 
-              <button class="mw-rs-mmr-medal" id="titleMmrMedal" type="button" aria-label="What is MMR? Tap to learn how MMR works">
-                <span class="mw-rs-mmr-q" aria-hidden="true">?</span>
-                <span class="mw-rs-mmr-val" id="titleMmrVal">1000</span>
-                <span class="mw-rs-mmr-lbl">MMR</span>
-              </button>
-            </div>
-
-            <!-- Next League Progress Track -->
-            <div class="mw-rs-progress-wrap">
-              <div class="mw-rs-progress-meta">
-                <span id="titleProgressLeft">🐚 Bronze League</span>
-                <span id="titleProgressRight">50 MMR to 🦈 Silver</span>
+              <!-- Clean Competitive Stats Strip -->
+              <div class="mw-rs-footer">
+                <span class="mw-rs-stat-chip" id="titlePvpStat">⚔️ PvP 0-0</span>
+                <span class="mw-rs-stat-chip" id="titleRankedStat">🏅 Ranked 0-0</span>
+                <span class="mw-rs-stat-chip" id="titleCampStat">🗺️ 0/10</span>
               </div>
-              <div class="mw-rs-progress-track">
-                <div class="mw-rs-progress-fill" id="titleProgressFill" style="width: 50%"></div>
+              <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
+            </div>
+
+            <!-- Primary Arcade CTAs -->
+            <div class="mw-title-btns">
+              <button class="mw-primary-btn mw-hero-play-btn" id="startCampaignBtn" type="button">
+                <span class="mw-cta-main">▶ Play Campaign</span>
+                <span class="mw-cta-sub">10 Worlds &bull; 20 Lives &bull; Victory Loot</span>
+              </button>
+
+              <button class="mw-mp-cta-btn mw-hero-mp-btn" id="openMpBtn" type="button">
+                <span class="mw-cta-main">⚔️ Multiplayer</span>
+                <span class="mw-mp-cta-sub">Ranked PvP &bull; Friend Code &bull; Ranked AI</span>
+              </button>
+
+              <div class="mw-title-row-4">
+                <button class="mw-secondary-btn mw-levels-btn mw-mini-nav-btn" id="openLevelsBtn" type="button">
+                  <span class="mw-nav-ico">🗺️</span>
+                  <span>Levels</span>
+                </button>
+                <button class="mw-secondary-btn mw-rank-btn mw-mini-nav-btn" id="openLeaderboardBtn" type="button">
+                  <span class="mw-nav-ico">🏆</span>
+                  <span>Ranks</span>
+                </button>
+                <button class="mw-secondary-btn mw-guide-btn mw-mini-nav-btn" id="openGuideFromTitleBtn" type="button">
+                  <span class="mw-nav-ico">📖</span>
+                  <span>Units</span>
+                </button>
+                <button class="mw-secondary-btn mw-rules-btn mw-mini-nav-btn" id="openRulesBtn" type="button">
+                  <span class="mw-nav-ico">📜</span>
+                  <span>Rules</span>
+                </button>
               </div>
             </div>
+          </div>
+        </div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v20</div>
+      </section>
 
-            <!-- Clean Competitive Stats Strip -->
-            <div class="mw-rs-footer">
-              <span class="mw-rs-stat-chip" id="titlePvpStat">⚔️ PvP 0-0</span>
-              <span class="mw-rs-stat-chip" id="titleRankedStat">🏅 Ranked 0-0</span>
-              <span class="mw-rs-stat-chip" id="titleCampStat">🗺️ 0/10</span>
+      <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
+      <section class="mw-overlay mw-hidden" id="levelsOverlay">
+        <div class="mw-card mw-info-card mw-levels-modal-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title">🗺️ Select World</h2>
+              <p class="mw-info-sub">Jump directly into any of the 10 Maze Wars worlds!</p>
             </div>
-            <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
+            <button class="mw-info-close" id="closeLevelsBtn" type="button" aria-label="Close Levels">✕</button>
           </div>
 
-          <!-- Primary Arcade CTAs -->
-          <div class="mw-title-btns">
-            <button class="mw-primary-btn mw-hero-play-btn" id="startCampaignBtn" type="button">
-              <span class="mw-cta-main">▶ Play Campaign</span>
-              <span class="mw-cta-sub">10 Worlds &bull; 20 Lives &bull; Victory Loot</span>
-            </button>
-
-            <button class="mw-mp-cta-btn mw-hero-mp-btn" id="openMpBtn" type="button">
-              <span class="mw-cta-main">⚔️ Multiplayer</span>
-              <span class="mw-mp-cta-sub">Ranked PvP &bull; Friend Code &bull; Ranked AI</span>
-            </button>
-
-            <div class="mw-title-row-3">
-              <button class="mw-secondary-btn mw-rank-btn mw-mini-nav-btn" id="openLeaderboardBtn" type="button">
-                <span class="mw-nav-ico">🏆</span>
-                <span>Ranks</span>
-              </button>
-              <button class="mw-secondary-btn mw-guide-btn mw-mini-nav-btn" id="openGuideFromTitleBtn" type="button">
-                <span class="mw-nav-ico">📖</span>
-                <span>Units</span>
-              </button>
-              <button class="mw-secondary-btn mw-rules-btn mw-mini-nav-btn" id="openRulesBtn" type="button">
-                <span class="mw-nav-ico">📜</span>
-                <span>Rules</span>
-              </button>
-            </div>
+          <div class="mw-info-scroll mw-levels-scroll">
+            <div class="mw-world-list-grid" id="levelPickerGrid"></div>
           </div>
 
-          <!-- Sleek Translucent World Jump Bar -->
-          <div class="mw-level-picker mw-level-picker-glass">
-            <div class="mw-lp-label">🗺️ Quick Jump to World (1–10)</div>
-            <div class="mw-lp-grid" id="levelPickerGrid"></div>
-          </div>
+          <button class="mw-secondary-btn mw-info-done-btn" id="closeLevelsDoneBtn" type="button">
+            Back to Title
+          </button>
         </div>
       </section>
 
@@ -925,6 +952,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=19"></script>
+  <script type="module" src="src/main.js?v=20"></script>
 </body>
 </html>

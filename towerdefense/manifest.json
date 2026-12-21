@@ -4,10 +4,11 @@
   "description": "Fast-paced 10-level cartoon SwishFish competitive maze tower defense.",
   "start_url": "/towerdefense/",
   "scope": "/towerdefense/",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
-  "background_color": "#12362a",
-  "theme_color": "#12362a",
+  "background_color": "#2c654d",
+  "theme_color": "#2c654d",
   "icons": [
     {
       "src": "./assets/icons/icon-192.png?v=3",

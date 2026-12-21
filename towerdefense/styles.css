@@ -93,12 +93,56 @@ body {
   }
 }
 
+.mw-ios-status-strip {
+  display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+  .mw-ios-status-strip {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: max(env(safe-area-inset-top, 0px), 12px);
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: #2c654d;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  html.mw-on-splash .mw-ios-status-strip {
+    background-color: #38bdf8;
+  }
+
+  html.mw-on-title .mw-ios-status-strip {
+    background-color: #2c654d;
+  }
+
+  html.mw-on-game .mw-ios-status-strip {
+    background-color: #061e32;
+  }
+}
+
 html.mw-standalone,
 html.mw-standalone body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: min(100vh, calc(100% + env(safe-area-inset-top, 0px)));
+  min-height: 100%;
+  background: #2c654d;
+}
+
+html.mw-standalone.mw-on-splash,
+html.mw-standalone.mw-on-splash body {
+  background: #38bdf8;
+}
+
+html.mw-standalone.mw-on-game,
+html.mw-standalone.mw-on-game body {
   background: #061e32;
 }
 
@@ -106,6 +150,7 @@ html.mw-standalone .mw-shell,
 html.mw-standalone .mw-stage {
   width: 100%;
   height: 100%;
+  min-height: 100%;
   max-width: none;
   max-height: none;
   padding: 0;
@@ -145,8 +190,8 @@ html.mw-standalone .mw-overlay.mw-splash {
 }
 
 html.mw-standalone .mw-title-shell {
-  padding-top: max(20px, calc(env(safe-area-inset-top, 0px) + 14px));
-  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  padding-top: max(50px, calc(env(safe-area-inset-top, 0px) + 22px));
+  padding-bottom: max(42px, calc(env(safe-area-inset-bottom, 0px) + 34px));
 }
 
 .mw-top-left {
@@ -2719,21 +2764,53 @@ html.mw-standalone .mw-title-shell {
   z-index: 2;
   width: 100%;
   max-width: 386px;
+  height: 100%;
   max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(20px, calc(env(safe-area-inset-top) + 12px)) 16px max(18px, calc(env(safe-area-inset-bottom) + 10px));
+  padding: max(42px, calc(env(safe-area-inset-top) + 18px)) 16px max(42px, calc(env(safe-area-inset-bottom) + 34px));
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: center;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 0;
   text-align: center;
   pointer-events: none;
 }
 
 .mw-title-shell > * {
   pointer-events: auto;
+}
+
+.mw-title-map-window {
+  flex: 1 1 auto;
+  min-height: 68px;
+  pointer-events: none !important;
+}
+
+.mw-title-bottom-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+
+.mw-version-tag {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+  z-index: 4;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(6, 20, 28, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(241, 245, 249, 0.88);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  pointer-events: none;
 }
 
 /* Fun Animated 3D Stacked Cartoon MAZE WARS Logo */
@@ -3159,25 +3236,108 @@ html.mw-standalone .mw-title-shell {
   opacity: 0.86;
 }
 
-/* 3-Button Utility Strip (Ranks / Units / Rules) */
+/* 4-Button Utility Strip (Levels / Ranks / Units / Rules) */
 .mw-title-row-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 7px;
 }
 
+.mw-title-row-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
 .mw-mini-nav-btn {
   min-height: 46px;
-  padding: 5px 4px;
+  padding: 5px 3px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 900;
   border-radius: 13px;
   box-shadow: 0 3px 0 rgba(12, 34, 58, 0.55);
+}
+
+.mw-levels-btn {
+  background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%);
+  color: #064e3b;
+  border-color: #065f46;
+}
+
+.mw-levels-modal-card {
+  max-width: 396px;
+}
+
+.mw-world-list-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mw-world-card-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 8px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+}
+
+.mw-world-card-btn:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+.mw-world-num-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  border: 2px solid #0284c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex: 0 0 30px;
+}
+
+.mw-world-card-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mw-world-card-lv {
+  display: block;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #0284c7;
+}
+
+.mw-world-card-name {
+  display: block;
+  font-size: 11.2px;
+  font-weight: 950;
+  color: #0f172a;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mw-nav-ico {
