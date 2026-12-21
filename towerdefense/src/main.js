@@ -39,6 +39,7 @@ import {
 } from './online.js?v=14';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
+const APP_BUILD = 'v19';
 
 /**
  * Lightweight 60fps Cartoon Celebration Overlay Renderer:
@@ -1064,6 +1065,7 @@ class MazeWarsApp {
     this._splashActive = false;
     this._stampAudio = null;
     this.playSplashIntro();
+    this._initAutoUpdateCheck();
 
     this.online.onChange = () => this.renderProfileSummary();
     this.renderProfileSummary();
@@ -2040,6 +2042,38 @@ class MazeWarsApp {
     this.syncSelectionUI();
     this.syncHud(true);
     this.showToast(`Lv.${this.sim.map.level} ${this.sim.map.name} • ${this.sim.map.challenge}`, 'info', 2800);
+  }
+
+  _initAutoUpdateCheck() {
+    const checkNow = async () => {
+      if (this.sim.phase !== PHASE.TITLE) return;
+      try {
+        const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        const remote = data && typeof data.build === 'string' ? data.build.trim() : '';
+        if (!remote || remote === APP_BUILD) return;
+        const guardKey = 'mw_reloaded_build';
+        try {
+          if (sessionStorage.getItem(guardKey) === remote) return;
+          sessionStorage.setItem(guardKey, remote);
+        } catch {
+          // ignore storage errors
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.set('u', remote);
+        window.location.replace(url.toString());
+      } catch {
+        // offline or transient network error — ignore silently
+      }
+    };
+    setTimeout(checkNow, 1500);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkNow();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) checkNow();
+    });
   }
 
   _clearSplashTimers() {
