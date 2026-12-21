@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -239,22 +239,26 @@
         </div>
       </footer>
 
-      <!-- OVERLAY: TITLE / CAMPAIGN & ONLINE HUB -->
-      <section class="mw-overlay" id="titleOverlay">
+      <!-- OVERLAY: FUN ARCADE TITLE SCREEN -->
+      <section class="mw-overlay mw-title-overlay" id="titleOverlay">
         <div class="mw-card mw-title-card">
-          <div class="mw-brand-wrap">
-            <img
-              src="../assets/art/swishfish-brand-logo.webp"
-              alt="SwishFish"
-              class="mw-brand-logo"
-              onerror="this.style.display='none'"
-            />
-            <h1 class="mw-game-title">MAZE WARS</h1>
-            <p class="mw-game-sub">10 Worlds • Ranked PvP &amp; Campaign Tower Defense</p>
+          <!-- Animated Cartoon Hero Showcase -->
+          <div class="mw-title-hero">
+            <canvas class="mw-hero-canvas" id="titleHeroCanvas" aria-hidden="true"></canvas>
+            <div class="mw-hero-foreground">
+              <img
+                src="../assets/art/swishfish-brand-logo.webp"
+                alt="SwishFish"
+                class="mw-brand-logo"
+                onerror="this.style.display='none'"
+              />
+              <h1 class="mw-game-title">MAZE WARS</h1>
+              <div class="mw-hero-tag">Build • Maze • Battle Online!</div>
+            </div>
           </div>
 
-          <!-- Shared SwishFish Rank & Profile Card -->
-          <div class="mw-profile-card" id="titleProfileCard">
+          <!-- Sleek Compact SwishFish Rank & Account Pill -->
+          <div class="mw-profile-card mw-profile-compact" id="titleProfileCard">
             <div class="mw-pc-top">
               <div class="mw-pc-id">
                 <span class="mw-tier-badge" id="titleTierBadge">🐚 Bronze</span>
@@ -263,40 +267,116 @@
                   <span class="mw-pc-rank-sub" id="titleRankSub">Syncing rank...</span>
                 </div>
               </div>
-              <div class="mw-pc-mmr-box">
-                <span class="mw-pc-mmr-val" id="titleMmrVal">1000</span>
-                <span class="mw-pc-mmr-lbl">MMR</span>
+              <div class="mw-pc-right-group">
+                <div class="mw-pc-mmr-box">
+                  <span class="mw-pc-mmr-val" id="titleMmrVal">1000</span>
+                  <span class="mw-pc-mmr-lbl">MMR</span>
+                </div>
+                <button class="mw-pc-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
               </div>
-            </div>
-            <div class="mw-pc-bottom">
-              <div class="mw-pc-stats" id="titleStatsSummary">PvP 0-0 &bull; Campaign 0/10</div>
-              <button class="mw-pc-acct-btn" id="openAccountBtn" type="button">👤 Sign In</button>
             </div>
             <div class="mw-pc-unlocks mw-hidden" id="titleUnlocksStrip"></div>
           </div>
 
+          <!-- Primary Play CTAs -->
           <div class="mw-title-btns">
-            <button class="mw-primary-btn" id="startCampaignBtn" type="button">
-              ▶ 10-Level Campaign
+            <button class="mw-primary-btn mw-hero-play-btn" id="startCampaignBtn" type="button">
+              <span class="mw-cta-main">▶ Play Campaign</span>
+              <span class="mw-cta-sub">10 Worlds &bull; 20 Lives &bull; Victory Loot</span>
             </button>
-            <button class="mw-mp-cta-btn" id="openMpBtn" type="button">
-              <span>⚔️ Online Multiplayer &amp; Ranked</span>
-              <span class="mw-mp-cta-sub">Public PvP &bull; Friend Code &bull; Ranked AI</span>
+
+            <button class="mw-mp-cta-btn mw-hero-mp-btn" id="openMpBtn" type="button">
+              <span class="mw-cta-main">⚔️ Multiplayer</span>
+              <span class="mw-mp-cta-sub">Ranked PvP &bull; Friend Code &bull; Ranked AI</span>
             </button>
-            <div class="mw-title-row-2">
-              <button class="mw-secondary-btn mw-rank-btn" id="openLeaderboardBtn" type="button">
-                🏆 Rankings
+
+            <div class="mw-title-row-3">
+              <button class="mw-secondary-btn mw-rank-btn mw-mini-nav-btn" id="openLeaderboardBtn" type="button">
+                <span class="mw-nav-ico">🏆</span>
+                <span>Ranks</span>
               </button>
-              <button class="mw-secondary-btn mw-guide-btn" id="openGuideFromTitleBtn" type="button">
-                📖 Field Guide
+              <button class="mw-secondary-btn mw-guide-btn mw-mini-nav-btn" id="openGuideFromTitleBtn" type="button">
+                <span class="mw-nav-ico">📖</span>
+                <span>Units</span>
+              </button>
+              <button class="mw-secondary-btn mw-rules-btn mw-mini-nav-btn" id="openRulesBtn" type="button">
+                <span class="mw-nav-ico">📜</span>
+                <span>Rules</span>
               </button>
             </div>
           </div>
 
           <div class="mw-level-picker">
-            <div class="mw-lp-label">Jump to Campaign World (20 Lives):</div>
+            <div class="mw-lp-label">🗺️ Quick Jump to World (1–10):</div>
             <div class="mw-lp-grid" id="levelPickerGrid"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: HOW TO PLAY / GAME RULES -->
+      <section class="mw-overlay mw-hidden" id="rulesOverlay">
+        <div class="mw-card mw-info-card mw-rules-modal-card">
+          <div class="mw-info-header">
+            <div>
+              <h2 class="mw-info-title">📜 How to Play</h2>
+              <p class="mw-info-sub">Master mazing, economy &amp; ranked battles!</p>
+            </div>
+            <button class="mw-info-close" id="closeRulesBtn" type="button" aria-label="Close Rules">✕</button>
+          </div>
+
+          <div class="mw-info-scroll mw-rules-scroll">
+            <div class="mw-rule-card">
+              <div class="mw-rule-ico">🏗️</div>
+              <div>
+                <strong>Build a Winding Maze</strong>
+                <p>Tap a tower below, then tap open tiles to force attackers down long paths. You can never completely block the path to the Goal!</p>
+              </div>
+            </div>
+
+            <div class="mw-rule-card">
+              <div class="mw-rule-ico">💰</div>
+              <div>
+                <strong>Send Attackers = Grow Income</strong>
+                <p>Spend Gold anytime to send attackers at your rival's base. Every unit you send permanently raises your <b>+Gold every 5s</b> income!</p>
+              </div>
+            </div>
+
+            <div class="mw-rule-card">
+              <div class="mw-rule-ico">⬆️</div>
+              <div>
+                <strong>Custom Unit &amp; Tower Upgrades</strong>
+                <p>Tap <b>⚔️ UPGR</b> to level up individual attackers (Lv.1–5), or <b>🛡️ UPGR</b> so newly placed towers spawn pre-upgraded at Lv.2–3. Tap any placed tower to upgrade or sell it for 75% Gold.</p>
+              </div>
+            </div>
+
+            <div class="mw-rule-card">
+              <div class="mw-rule-ico">✨</div>
+              <div>
+                <strong>Special World Tiles</strong>
+                <p><b>★ Power Shrines</b> give towers +30% DMG &amp; +12% Range. <b>&gt; Speed Pads</b> turbo-boost enemies +55%. <b>+ Healing Springs</b> heal passing attackers.</p>
+              </div>
+            </div>
+
+            <div class="mw-rule-card">
+              <div class="mw-rule-ico">🎁</div>
+              <div>
+                <strong>20 Lives &amp; Victory Loot</strong>
+                <p>Your 20 Campaign Lives carry across all 10 worlds! After each clear, pick <b>+5 Lives</b>, <b>+100 Start Coins</b>, or trade <b>-5 ❤️</b> to unlock <b>Pearl Prism</b>, <b>Magma Drake</b>, or a permanent upgrade.</p>
+              </div>
+            </div>
+
+            <div class="mw-rule-card">
+              <div class="mw-rule-ico">⚔️</div>
+              <div>
+                <strong>Online Multiplayer &amp; Rankings</strong>
+                <p>Play Public Ranked PvP, Private Friend Rooms (4-letter code), or Ranked AI on random worlds. Unlocked Prism &amp; Drake carry into PvP! Fast Campaign clears + PvP wins raise your <b>Overall MMR</b>.</p>
+              </div>
+            </div>
+          </div>
+
+          <button class="mw-primary-btn mw-info-done-btn" id="closeRulesDoneBtn" type="button">
+            Got It! Let's Play
+          </button>
         </div>
       </section>
 
@@ -703,6 +783,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=11"></script>
+  <script type="module" src="src/main.js?v=12"></script>
 </body>
 </html>
