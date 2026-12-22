@@ -36,7 +36,7 @@ export const BOOST_TILE_SPEED_MULT = 1.55;
 export const HEAL_TILE_HP_RATE = 0.08; // 8% maxHp per second
 
 // Power-Up & Campaign Bonus Constants
-export const FLAWLESS_CLEAR_GOLD = 50; // Automatic bonus start gold when clearing a level with 0 lives lost
+export const FLAWLESS_CLEAR_GOLD = 25; // Automatic bonus start gold when clearing a level with 0 lives lost
 export const LOOT_GOLD_BONUS = 100; // Victory Loot coin war chest reward
 export const FREEZE_DURATIONS = [3.0, 4.0, 5.0]; // Glacier Freeze duration tiers (Lv.1..3)
 export const FREEZE_COOLDOWNS = [30, 25, 20]; // Glacier Freeze cooldown tiers in seconds (Lv.1..3)

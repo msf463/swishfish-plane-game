@@ -40,7 +40,7 @@ import {
   getUnitBounty,
   getUnitUpgradeCost,
   generatePostRoundLoot,
-} from './constants.js?v=38';
+} from './constants.js?v=39';
 import { MAPS } from './maps.js?v=31';
 import {
   idxOf,
