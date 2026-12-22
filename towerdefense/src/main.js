@@ -45,7 +45,7 @@ import {
 } from './online.js?v=33';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v34';
+const APP_BUILD = 'v35';
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
 
@@ -1693,6 +1693,12 @@ class MazeWarsApp {
   _bindDomEvents() {
     this.el.attackerStatsBtn.addEventListener('click', () => {
       if (this.tutorialActive) {
+        if (this.tutorialState?.step === 7) {
+          this.sound.unlock();
+          this.openInfoGuide('attackers');
+          this._tutorialOnUpgradeMenuOpened('attackers');
+          return;
+        }
         this.showToast('👆 Follow the highlighted tutorial step (or tap Skip)!', 'info');
         return;
       }
@@ -1701,6 +1707,12 @@ class MazeWarsApp {
     });
     this.el.towerStatsBtn.addEventListener('click', () => {
       if (this.tutorialActive) {
+        if (this.tutorialState?.step === 7) {
+          this.sound.unlock();
+          this.openInfoGuide('towers');
+          this._tutorialOnUpgradeMenuOpened('towers');
+          return;
+        }
         this.showToast('👆 Follow the highlighted tutorial step (or tap Skip)!', 'info');
         return;
       }
@@ -2159,6 +2171,9 @@ class MazeWarsApp {
       this.sim.paused = false;
     }
     this.pausedByInfo = false;
+    if (this.tutorialActive && this.tutorialState?.step === 7 && this.tutorialState.upgradeMenuOpened) {
+      this._applyTutorialStep(8);
+    }
   }
 
   upgradeIndividualAttacker(unitType) {
@@ -2176,6 +2191,10 @@ class MazeWarsApp {
     const def = ATTACKERS[unitType];
     const newSendCost = getUnitSendCost(unitType, res.level);
     this.showToast(`⚔️ ${def.name} → Lv.${res.level} (${newSendCost}g/send, +4g/5s)!`, 'info');
+    if (this.tutorialActive && this.tutorialState?.step === 7) {
+      this.el.tutProgressPill.textContent = `✅ Upgraded ${def.name} to Lv.${res.level}!`;
+      this.el.tutProgressPill.classList.remove('mw-hidden');
+    }
   }
 
   upgradeTowerBlueprint(towerType) {
@@ -2192,6 +2211,10 @@ class MazeWarsApp {
     this.renderInfoTab('towers', true);
     const def = TOWERS[towerType];
     this.showToast(`🛡️ New ${def.shortName}s now auto-build at Lv.${res.level}!`, 'info');
+    if (this.tutorialActive && this.tutorialState?.step === 7) {
+      this.el.tutProgressPill.textContent = `✅ New ${def.shortName}s now build at Lv.${res.level}!`;
+      this.el.tutProgressPill.classList.remove('mw-hidden');
+    }
   }
 
   renderInfoTab(tab, preserveScroll = false) {
@@ -3496,14 +3519,29 @@ class MazeWarsApp {
     requestAnimationFrame(() => this._positionTutorialSpotlight());
   }
 
+  _clearTutorialPulsePills() {
+    const els = [
+      this.el.humanLivesPill,
+      this.el.aiLivesPill,
+      this.el.towerStatsBtn,
+      this.el.attackerStatsBtn,
+    ];
+    for (const el of els) {
+      if (el) el.classList.remove('mw-tut-pulse-pill');
+    }
+  }
+
   _applyTutorialStep(step) {
     if (!this.tutorialActive || !this.tutorialState) return;
     const st = this.tutorialState;
+    const totalSteps = 10;
     st.step = step;
+    st.upgradeMenuOpened = false;
+    this._clearTutorialPulsePills();
 
-    // Render 7 progress dots
+    // Render 10 progress dots
     if (this.el.tutDots) {
-      this.el.tutDots.innerHTML = Array.from({ length: 7 }, (_, i) => {
+      this.el.tutDots.innerHTML = Array.from({ length: totalSteps }, (_, i) => {
         const n = i + 1;
         const cls = n < step ? 'mw-dot-done' : n === step ? 'mw-dot-active' : '';
         return `<span class="mw-tut-dot ${cls}"></span>`;
@@ -3521,7 +3559,7 @@ class MazeWarsApp {
 
     if (step === 1) {
       this.tutorialSimRunning = false;
-      this.el.tutStepBadge.textContent = 'STEP 1 / 7';
+      this.el.tutStepBadge.textContent = `STEP 1 / ${totalSteps}`;
       this.el.tutTitle.textContent = '🛡️ Pick Your First Defender';
       this.el.tutBody.innerHTML =
         'Tap <b>Cloud (25g)</b> in the bottom defense bar to pick your fast starter tower!';
@@ -3529,7 +3567,7 @@ class MazeWarsApp {
       st.spotlightEl = this.el.buildButtons.coral;
     } else if (step === 2) {
       this.tutorialSimRunning = false;
-      this.el.tutStepBadge.textContent = 'STEP 2 / 7';
+      this.el.tutStepBadge.textContent = `STEP 2 / ${totalSteps}`;
       this.el.tutTitle.textContent = '✨ Place on a Gold Power Shrine';
       this.el.tutBody.innerHTML =
         'Tap the glowing <b>Gold Star Shrine</b> on the board! Towers built here gain <b>+30% Damage &amp; +20% Range</b>.';
@@ -3540,7 +3578,7 @@ class MazeWarsApp {
       st.spotlightEl = this.el.canvas;
     } else if (step === 3) {
       this.tutorialSimRunning = false;
-      this.el.tutStepBadge.textContent = 'STEP 3 / 7';
+      this.el.tutStepBadge.textContent = `STEP 3 / ${totalSteps}`;
       this.el.tutTitle.textContent = '🐍 Snake the Attack Line!';
       this.el.tutBody.innerHTML =
         '<b>Best defense tip:</b> build walls to <b>SNAKE</b> enemies back &amp; forth! Tap all <b>3 glowing tiles</b> to stretch the path (never fully block Spawn → Goal).';
@@ -3553,7 +3591,7 @@ class MazeWarsApp {
       this.tutorialSimRunning = false;
       this.uiState.selectedBuildType = null;
       this.syncSelectionUI();
-      this.el.tutStepBadge.textContent = 'STEP 4 / 7';
+      this.el.tutStepBadge.textContent = `STEP 4 / ${totalSteps}`;
       this.el.tutTitle.textContent = '⚔️ Send Attackers (+Income!)';
       this.el.tutBody.innerHTML =
         'Tap <b>Fry (20g)</b> twice! Sending attackers rushes your rival AND <b>permanently increases your income (+4 each)</b>.';
@@ -3577,7 +3615,7 @@ class MazeWarsApp {
       this.sim.dispatchCommand(1, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
       this.sim.consumeEvents();
 
-      this.el.tutStepBadge.textContent = 'STEP 5 / 7';
+      this.el.tutStepBadge.textContent = `STEP 5 / ${totalSteps}`;
       this.el.tutTitle.textContent = '💰 Income Ring & Kill Bounties';
       this.el.tutBody.innerHTML =
         'Every <b>5 seconds</b> your income ring pays out automatically! Watch your gold climb as your snaked maze blasts incoming attackers for bonus bounty gold.';
@@ -3590,6 +3628,31 @@ class MazeWarsApp {
       st.spotlightEl = document.querySelector('.mw-top-center') || this.el.incomeBox;
     } else if (step === 6) {
       this.tutorialSimRunning = true;
+      this.el.tutStepBadge.textContent = `STEP 6 / ${totalSteps}`;
+      this.el.tutTitle.textContent = '❤️ Start With 20 Lives!';
+      this.el.tutBody.innerHTML =
+        'Top-left shows your <b>❤️ 20 Lives</b> (they carry across all 10 Campaign worlds!). Top-right shows your rival’s <b>💀 20 Lives</b>. Drop theirs to 0 first to win!';
+      card.classList.add('mw-tut-pos-bottom');
+      this.el.tutActionsRow.classList.remove('mw-hidden');
+      this.el.tutActionBtn.disabled = false;
+      this.el.tutActionBtn.textContent = 'Got it! Next →';
+      if (this.el.humanLivesPill) this.el.humanLivesPill.classList.add('mw-tut-pulse-pill');
+      if (this.el.aiLivesPill) this.el.aiLivesPill.classList.add('mw-tut-pulse-pill');
+      st.spotlightEl = document.querySelector('.mw-topbar') || this.el.humanLivesPill;
+    } else if (step === 7) {
+      this.tutorialSimRunning = false;
+      // Ensure player has enough practice gold to test an upgrade live if they want!
+      this.sim.boards[0].gold = Math.max(this.sim.boards[0].gold, 150);
+      this.el.tutStepBadge.textContent = `STEP 7 / ${totalSteps}`;
+      this.el.tutTitle.textContent = '⬆️ Upgrade Your Characters';
+      this.el.tutBody.innerHTML =
+        'Tap <b>🛡️ UPGR</b> or <b>⚔️ UPGR</b> on the left to upgrade towers &amp; attackers! Upgraded towers auto-build stronger, and upgraded attackers hit harder &amp; earn extra income.';
+      card.classList.add('mw-tut-pos-top');
+      if (this.el.towerStatsBtn) this.el.towerStatsBtn.classList.add('mw-tut-pulse-pill');
+      if (this.el.attackerStatsBtn) this.el.attackerStatsBtn.classList.add('mw-tut-pulse-pill');
+      st.spotlightEl = this.el.towerStatsBtn;
+    } else if (step === 8) {
+      this.tutorialSimRunning = true;
       // Ensure at least 2 friendly Fry units are actively racing across the opponent's maze to watch!
       const human = this.sim.boards[0];
       if (this.sim.boards[1].attackers.length < 2) {
@@ -3600,27 +3663,43 @@ class MazeWarsApp {
         this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
         this.sim.consumeEvents();
       }
-      this.el.tutStepBadge.textContent = 'STEP 6 / 7';
+      this.el.tutStepBadge.textContent = `STEP 8 / ${totalSteps}`;
       this.el.tutTitle.textContent = "👁️ Spy on Your Opponent's Base";
       this.el.tutBody.innerHTML =
         'Tap <b>👁️ Enemy Base</b> above to check your rival’s maze and watch your attackers race toward their Goal! (You can still send units while spying.)';
       card.classList.add('mw-tut-pos-bottom');
       st.spotlightEl = this.el.viewToggleBtn;
-    } else if (step === 7) {
+    } else if (step === 9) {
       this.tutorialSimRunning = true;
-      this.el.tutStepBadge.textContent = 'STEP 7 / 7';
+      this.el.tutStepBadge.textContent = `STEP 9 / ${totalSteps}`;
       this.el.tutTitle.textContent = '🏠 Return to Your Base';
       this.el.tutBody.innerHTML =
         'See your attackers pushing their maze? Tap <b>🏠 My Base</b> above (or the orange banner) anytime to jump back and keep building!';
       card.classList.add('mw-tut-pos-bottom');
       st.spotlightEl = this.el.viewToggleBtn;
-    } else if (step === 8) {
+    } else if (step === 10) {
       this.tutorialSimRunning = false;
-      this.el.tutStepBadge.textContent = 'BOOT CAMP COMPLETE!';
+      this.el.tutStepBadge.textContent = `STEP 10 / ${totalSteps} • READY!`;
       this.el.tutSkipBtn.classList.add('mw-hidden');
-      this.el.tutTitle.textContent = '🎉 You’re Ready to Battle!';
-      this.el.tutBody.innerHTML =
-        'Remember: <b>🐍 Snake your maze</b>, build on <b>✨ Gold Shrines</b>, send attackers to <b>💰 grow income</b>, and drop your rival’s 💀 Lives to 0 first!';
+      this.el.tutTitle.textContent = '🎁 Loot, 🏆 Rankings & Battle!';
+      this.el.tutBody.innerHTML = `
+        <div class="mw-tut-final-cards">
+          <div class="mw-tut-final-box mw-tut-final-loot">
+            <span class="mw-tut-final-ico" aria-hidden="true">🎁</span>
+            <div>
+              <strong>Win Rounds to Pick Victory Loot</strong>
+              <span>After each win, choose loot for the next round—extra ❤️ Lives, +100 Start Coins, Power-Ups like <b>Glacier Freeze</b>, or unlock <b>Pearl Prism</b> &amp; <b>Magma Drake</b>!</span>
+            </div>
+          </div>
+          <div class="mw-tut-final-box mw-tut-final-rank">
+            <span class="mw-tut-final-ico" aria-hidden="true">🏆</span>
+            <div>
+              <strong>Boost Your Multiplayer Ranking</strong>
+              <span>Winning Campaign &amp; PvP rounds (especially fast clears!) raises your <b>Global MMR &amp; Rank</b> for Online Multiplayer—and your unlocks come with you into PvP!</span>
+            </div>
+          </div>
+        </div>
+      `;
       layer.classList.add('mw-tut-blocking');
       card.classList.add('mw-tut-pos-center');
       this.el.tutActionsRow.classList.remove('mw-hidden');
@@ -3631,6 +3710,24 @@ class MazeWarsApp {
 
     this.syncHud(true);
     this._positionTutorialSpotlight();
+  }
+
+  _tutorialOnUpgradeMenuOpened() {
+    if (!this.tutorialActive || !this.tutorialState || this.tutorialState.step !== 7) return;
+    this.tutorialState.upgradeMenuOpened = true;
+    this._clearTutorialPulsePills();
+    this.tutorialState.spotlightEl = null;
+    this._positionTutorialSpotlight();
+
+    const card = this.el.tutCard;
+    card.classList.remove('mw-tut-pos-top', 'mw-tut-pos-center');
+    card.classList.add('mw-tut-pos-bottom');
+    this.el.tutTitle.textContent = '⬆️ Swipe & Upgrade Characters!';
+    this.el.tutBody.innerHTML =
+      'Swipe any card to preview Lv.2–3 and tap <b>Upgrade</b> anytime during battle! (You can also tap any placed tower on the board to upgrade or sell it.)';
+    this.el.tutActionsRow.classList.remove('mw-hidden');
+    this.el.tutActionBtn.disabled = false;
+    this.el.tutActionBtn.textContent = 'Got it! Next →';
   }
 
   _positionTutorialSpotlight() {
@@ -3743,10 +3840,21 @@ class MazeWarsApp {
 
   _handleTutorialActionClick() {
     if (!this.tutorialActive || !this.tutorialState) return;
-    if (this.tutorialState.step === 5) {
+    const step = this.tutorialState.step;
+    if (step === 5) {
       this.sound.playToggleView();
       this._applyTutorialStep(6);
-    } else if (this.tutorialState.step === 8) {
+    } else if (step === 6) {
+      this.sound.playToggleView();
+      this._applyTutorialStep(7);
+    } else if (step === 7) {
+      this.sound.playToggleView();
+      if (this.el.infoOverlay && !this.el.infoOverlay.classList.contains('mw-hidden')) {
+        this.closeInfoGuide(); // closeInfoGuide advances Step 7 -> Step 8
+      } else {
+        this._applyTutorialStep(8);
+      }
+    } else if (step === 10) {
       this._finishTutorial(false);
     }
   }
@@ -3754,6 +3862,7 @@ class MazeWarsApp {
   _finishTutorial(skipped = false) {
     if (!this.tutorialActive) return;
     const st = this.tutorialState;
+    this._clearTutorialPulsePills();
     this.tutorialActive = false;
     this.tutorialSimRunning = false;
     this.tutorialState = null;
@@ -3763,6 +3872,10 @@ class MazeWarsApp {
     this.uiState.selectedBuildType = null;
     this.uiState.selectedTowerId = null;
 
+    if (this.el.infoOverlay && !this.el.infoOverlay.classList.contains('mw-hidden')) {
+      this.el.infoOverlay.classList.add('mw-hidden');
+      this.pausedByInfo = false;
+    }
     if (this.el.tutorialOverlay) {
       this.el.tutorialOverlay.classList.add('mw-hidden', 'mw-tut-blocking');
     }
@@ -4441,7 +4554,7 @@ class MazeWarsApp {
     if (this.sim.phase !== PHASE.PLAYING) return;
     if (this.tutorialActive && this.tutorialState) {
       const step = this.tutorialState.step;
-      if (step !== 6 && step !== 7) {
+      if (step !== 8 && step !== 9) {
         this.showToast('👆 Follow the highlighted tutorial step!', 'info');
         return;
       }
@@ -4461,10 +4574,10 @@ class MazeWarsApp {
     this.syncHud(true);
 
     if (this.tutorialActive && this.tutorialState) {
-      if (this.tutorialState.step === 6 && this.uiState.viewingEnemy) {
-        this._applyTutorialStep(7);
-      } else if (this.tutorialState.step === 7 && !this.uiState.viewingEnemy) {
-        this._applyTutorialStep(8);
+      if (this.tutorialState.step === 8 && this.uiState.viewingEnemy) {
+        this._applyTutorialStep(9);
+      } else if (this.tutorialState.step === 9 && !this.uiState.viewingEnemy) {
+        this._applyTutorialStep(10);
       }
     }
   }

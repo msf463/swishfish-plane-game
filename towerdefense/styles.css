@@ -5147,6 +5147,75 @@ html.mw-standalone .mw-title-shell {
   cursor: default;
 }
 
+.mw-tut-pulse-pill {
+  position: relative;
+  z-index: 66 !important;
+  box-shadow: 0 0 0 3px #fde047, 0 0 16px 3px rgba(250, 204, 21, 0.85) !important;
+  animation: mwTutPillGlow 1.05s ease-in-out infinite !important;
+}
+
+@keyframes mwTutPillGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #fde047, 0 0 12px 2px rgba(250, 204, 21, 0.72);
+  }
+  50% {
+    box-shadow: 0 0 0 4px #fef08a, 0 0 22px 6px rgba(250, 204, 21, 1);
+  }
+}
+
+.mw-tut-final-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+  text-align: left;
+}
+
+.mw-tut-final-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.mw-tut-final-loot {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #f59e0b;
+}
+
+.mw-tut-final-rank {
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #3b82f6;
+}
+
+.mw-tut-final-ico {
+  font-size: 20px;
+  line-height: 1.1;
+  flex: 0 0 24px;
+  text-align: center;
+}
+
+.mw-tut-final-box strong {
+  display: block;
+  font-size: 12.2px;
+  font-weight: 950;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.mw-tut-final-box span {
+  display: block;
+  font-size: 11.2px;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+
 
 
 
