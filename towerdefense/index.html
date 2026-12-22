@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=35" />
+  <link rel="stylesheet" href="styles.css?v=36" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -368,7 +368,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v35</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v36</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -692,12 +692,72 @@
             <div class="mw-room-kicker">SHARE THIS ROOM CODE</div>
             <div class="mw-room-code-big" id="friendRoomCodeDisplay">----</div>
             <p class="mw-wait-sub" id="friendRoomWorldNote">Random World Ready &bull; Waiting for friend...</p>
+
+            <!-- Live Friend Onboarding / Tutorial Status Notice (v36) -->
+            <div class="mw-guest-status-box mw-guest-idle" id="friendGuestStatusBox">
+              <div class="mw-guest-status-row">
+                <span class="mw-guest-status-ico" id="friendGuestStatusIco" aria-hidden="true">⏳</span>
+                <div class="mw-guest-status-copy">
+                  <strong id="friendGuestStatusTitle">Waiting for friend to open link...</strong>
+                  <span id="friendGuestStatusSub">Share the link below — they’ll join automatically!</span>
+                </div>
+              </div>
+              <div class="mw-guest-prog-track mw-hidden" id="friendGuestProgTrack">
+                <div class="mw-guest-prog-fill" id="friendGuestProgFill" style="width: 10%"></div>
+              </div>
+            </div>
+
             <div class="mw-wait-actions">
               <button class="mw-primary-btn" id="copyFriendInviteBtn" type="button">
                 📋 Copy Invite Link
               </button>
               <button class="mw-secondary-btn" id="cancelFriendRoomBtn" type="button">
                 ✕ Cancel Room
+              </button>
+            </div>
+          </div>
+
+          <!-- TWO-PLAYER READY CHECK ROOM (v36) -->
+          <div class="mw-ready-room mw-hidden" id="mpReadyView">
+            <div class="mw-ready-world-banner">
+              <span class="mw-ready-room-tag" id="readyRoomCodeTag">ROOM ----</span>
+              <strong id="readyWorldTitle">🗺️ World 1: Crystal Cave</strong>
+            </div>
+
+            <div class="mw-ready-vs-row">
+              <div class="mw-ready-card" id="readyP1Card">
+                <div class="mw-ready-slot-lbl">HOST</div>
+                <div class="mw-ready-uname" id="readyP1Name">Player 1</div>
+                <div class="mw-ready-mmr" id="readyP1Mmr">1000 MMR</div>
+                <span class="mw-ready-pill mw-ready-waiting" id="readyP1Status">⏳ Not Ready</span>
+              </div>
+              <div class="mw-ready-vs-badge" aria-hidden="true">VS</div>
+              <div class="mw-ready-card" id="readyP2Card">
+                <div class="mw-ready-slot-lbl">GUEST</div>
+                <div class="mw-ready-uname" id="readyP2Name">Player 2</div>
+                <div class="mw-ready-mmr" id="readyP2Mmr">1000 MMR</div>
+                <span class="mw-ready-pill mw-ready-waiting" id="readyP2Status">⏳ Not Ready</span>
+              </div>
+            </div>
+
+            <div class="mw-mp-box mw-mp-box-item mw-ready-item-box">
+              <div class="mw-mp-box-head">
+                <strong>🎒 Your Match Power-Up (1×)</strong>
+                <span class="mw-mp-tag" id="readySelectedItemTag">Turbo Clock</span>
+              </div>
+              <div class="mw-mp-item-grid" id="readyItemPickerGrid"></div>
+            </div>
+
+            <p class="mw-ready-hint" id="readyStatusHint">
+              Tap Ready when you’re set — match starts with a 3-2-1 countdown once both players are ready!
+            </p>
+
+            <div class="mw-ready-actions">
+              <button class="mw-primary-btn mw-ready-go-btn" id="readyToggleBtn" type="button">
+                ✅ I’m Ready to Battle!
+              </button>
+              <button class="mw-secondary-btn mw-ready-leave-btn" id="leaveReadyRoomBtn" type="button">
+                ✕ Leave Room
               </button>
             </div>
           </div>
@@ -1099,9 +1159,16 @@
         </div>
       </section>
 
+      <!-- OVERLAY: SYNCHRONIZED 3-2-1-GO PVP MATCH COUNTDOWN (v36) -->
+      <section class="mw-countdown-overlay mw-hidden" id="matchCountdownOverlay" aria-live="assertive">
+        <div class="mw-countdown-kicker" id="matchCountdownKicker">⚔️ BOTH PLAYERS READY!</div>
+        <div class="mw-countdown-num" id="matchCountdownNum">3</div>
+        <div class="mw-countdown-sub" id="matchCountdownSub">Get ready to build your maze!</div>
+      </section>
+
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=35"></script>
+  <script type="module" src="src/main.js?v=36"></script>
 </body>
 </html>

@@ -835,6 +835,31 @@ export class MazeOnlineClient {
     });
   }
 
+  async pingFriendInvite(roomCode, status = 'setting_up', guestName = '', step = 0) {
+    const code = String(roomCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 4) return { ok: false, found: false };
+    try {
+      return await this._rpc('mw_ping_friend_invite', {
+        p_room_code: code,
+        p_status: status,
+        p_guest_name: String(guestName || '').trim().slice(0, 24),
+        p_step: Math.max(0, Math.min(10, Number(step) || 0)),
+      });
+    } catch {
+      return { ok: false, found: false };
+    }
+  }
+
+  async setFriendReady(matchId, ready = true, item = null) {
+    if (!this.deviceSecret || !matchId) return { ok: false, error: 'Room not active.' };
+    return this._rpc('mw_set_friend_ready', {
+      p_device_secret: this.deviceSecret,
+      p_match_id: matchId,
+      p_ready: Boolean(ready),
+      p_item: item || null,
+    });
+  }
+
   async reportMatchResult(matchId, winnerSlot, durationSec) {
     if (!this.deviceSecret || !matchId) return { ok: false };
     try {

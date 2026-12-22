@@ -42,10 +42,10 @@ import {
   getNextRankTier,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=33';
+} from './online.js?v=36';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v35';
+const APP_BUILD = 'v36';
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
 
@@ -1088,6 +1088,11 @@ class MazeWarsApp {
     this.tutorialActive = false;
     this.tutorialSimRunning = false;
     this.tutorialState = null;
+    this.readyRoomMatch = null;
+    this.readyRoomSlot = 1;
+    this.readyRoomMyReady = false;
+    this.friendGuestLastStatus = '';
+    this.matchCountdownTimers = [];
 
     this.sim.onLocalCommand = (cmd) => {
       if (this.pvpChannel && this.sim.isHumanPvp()) {
@@ -1341,6 +1346,7 @@ class MazeWarsApp {
       mpIdleView: q('mpIdleView'),
       mpSearchView: q('mpSearchView'),
       mpRoomWaitView: q('mpRoomWaitView'),
+      mpReadyView: q('mpReadyView'),
       mpQueueLivePill: q('mpQueueLivePill'),
       findRankedBtn: q('findRankedBtn'),
       createFriendRoomBtn: q('createFriendRoomBtn'),
@@ -1356,8 +1362,33 @@ class MazeWarsApp {
       cancelSearchBtn: q('cancelSearchBtn'),
       friendRoomCodeDisplay: q('friendRoomCodeDisplay'),
       friendRoomWorldNote: q('friendRoomWorldNote'),
+      friendGuestStatusBox: q('friendGuestStatusBox'),
+      friendGuestStatusIco: q('friendGuestStatusIco'),
+      friendGuestStatusTitle: q('friendGuestStatusTitle'),
+      friendGuestStatusSub: q('friendGuestStatusSub'),
+      friendGuestProgTrack: q('friendGuestProgTrack'),
+      friendGuestProgFill: q('friendGuestProgFill'),
       copyFriendInviteBtn: q('copyFriendInviteBtn'),
       cancelFriendRoomBtn: q('cancelFriendRoomBtn'),
+      readyRoomCodeTag: q('readyRoomCodeTag'),
+      readyWorldTitle: q('readyWorldTitle'),
+      readyP1Card: q('readyP1Card'),
+      readyP1Name: q('readyP1Name'),
+      readyP1Mmr: q('readyP1Mmr'),
+      readyP1Status: q('readyP1Status'),
+      readyP2Card: q('readyP2Card'),
+      readyP2Name: q('readyP2Name'),
+      readyP2Mmr: q('readyP2Mmr'),
+      readyP2Status: q('readyP2Status'),
+      readySelectedItemTag: q('readySelectedItemTag'),
+      readyItemPickerGrid: q('readyItemPickerGrid'),
+      readyStatusHint: q('readyStatusHint'),
+      readyToggleBtn: q('readyToggleBtn'),
+      leaveReadyRoomBtn: q('leaveReadyRoomBtn'),
+      matchCountdownOverlay: q('matchCountdownOverlay'),
+      matchCountdownKicker: q('matchCountdownKicker'),
+      matchCountdownNum: q('matchCountdownNum'),
+      matchCountdownSub: q('matchCountdownSub'),
       leaderboardOverlay: q('leaderboardOverlay'),
       closeLeaderboardBtn: q('closeLeaderboardBtn'),
       closeLeaderboardDoneBtn: q('closeLeaderboardDoneBtn'),
@@ -1531,33 +1562,39 @@ class MazeWarsApp {
   }
 
   _renderMpItemPicker() {
-    if (!this.el.mpItemPickerGrid) return;
     const selected = this.online.getSelectedMpItem();
-    if (this.el.mpSelectedItemTag && POWERUPS[selected]) {
-      this.el.mpSelectedItemTag.textContent = POWERUPS[selected].shortName;
-    }
-    this.el.mpItemPickerGrid.innerHTML = '';
-    for (const pid of SINGLE_USE_POWERUP_IDS) {
-      const p = POWERUPS[pid];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `mw-mp-item-btn${pid === selected ? ' mw-mp-item-selected' : ''}`;
-      btn.dataset.mpItem = pid;
-      const iconUrl = this.renderer.renderPowerIconDataUrl(pid);
-      btn.innerHTML = `
-        <img src="${iconUrl}" alt="" aria-hidden="true" />
-        <span class="mw-mp-item-copy">
-          <strong>${p.shortName}</strong>
-          <span>${p.shortDesc}</span>
-        </span>
-      `;
-      btn.addEventListener('click', () => {
-        this.sound.unlock();
-        this.sound.playToggleView();
-        this.online.setSelectedMpItem(pid);
-        this._renderMpItemPicker();
-      });
-      this.el.mpItemPickerGrid.appendChild(btn);
+    const labelText = POWERUPS[selected] ? POWERUPS[selected].shortName : 'Turbo Clock';
+    if (this.el.mpSelectedItemTag) this.el.mpSelectedItemTag.textContent = labelText;
+    if (this.el.readySelectedItemTag) this.el.readySelectedItemTag.textContent = labelText;
+
+    const containers = [this.el.mpItemPickerGrid, this.el.readyItemPickerGrid].filter(Boolean);
+    for (const grid of containers) {
+      grid.innerHTML = '';
+      for (const pid of SINGLE_USE_POWERUP_IDS) {
+        const p = POWERUPS[pid];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `mw-mp-item-btn${pid === selected ? ' mw-mp-item-selected' : ''}`;
+        btn.dataset.mpItem = pid;
+        const iconUrl = this.renderer.renderPowerIconDataUrl(pid);
+        btn.innerHTML = `
+          <img src="${iconUrl}" alt="" aria-hidden="true" />
+          <span class="mw-mp-item-copy">
+            <strong>${p.shortName}</strong>
+            <span>${p.shortDesc}</span>
+          </span>
+        `;
+        btn.addEventListener('click', () => {
+          this.sound.unlock();
+          this.sound.playToggleView();
+          this.online.setSelectedMpItem(pid);
+          this._renderMpItemPicker();
+          if (this.readyRoomMatch?.id) {
+            this.online.setFriendReady(this.readyRoomMatch.id, this.readyRoomMyReady, pid).catch(() => {});
+          }
+        });
+        grid.appendChild(btn);
+      }
     }
   }
 
@@ -2057,6 +2094,18 @@ class MazeWarsApp {
     });
     this.el.copyFriendInviteBtn.addEventListener('click', () => this.copyFriendInviteLink());
     this.el.cancelFriendRoomBtn.addEventListener('click', () => this.cancelFriendRoom());
+    if (this.el.readyToggleBtn) {
+      this.el.readyToggleBtn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.toggleFriendReady();
+      });
+    }
+    if (this.el.leaveReadyRoomBtn) {
+      this.el.leaveReadyRoomBtn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.leaveFriendReadyRoom();
+      });
+    }
 
     // Global Rankings Leaderboard controls
     bindFastAction(this.el.closeLeaderboardBtn, () => this.closeLeaderboard());
@@ -3539,6 +3588,12 @@ class MazeWarsApp {
     st.upgradeMenuOpened = false;
     this._clearTutorialPulsePills();
 
+    // Notify host live while an invited friend walks through the tutorial!
+    if (st.inviteRoom) {
+      const uname = this.online.isSignedIn() ? this.online.getDisplayName() : '';
+      this.online.pingFriendInvite(st.inviteRoom, 'tutorial', uname, step);
+    }
+
     // Render 10 progress dots
     if (this.el.tutDots) {
       this.el.tutDots.innerHTML = Array.from({ length: totalSteps }, (_, i) => {
@@ -3905,6 +3960,9 @@ class MazeWarsApp {
         const cleanUrl = `${window.location.origin}${window.location.pathname}`;
         window.history.replaceState({}, '', cleanUrl);
         this.finishSplash();
+        // Immediately notify the waiting host that their friend opened the invite link!
+        const initName = this.online.isSignedIn() ? this.online.getDisplayName() : '';
+        this.online.pingFriendInvite(room, 'setting_up', initName, 0).catch(() => {});
         this.requireAccountAndTutorialThen(
           () => {
             this.openMultiplayerHub();
@@ -4094,6 +4152,9 @@ class MazeWarsApp {
     this.el.mpIdleView.classList.toggle('mw-hidden', view !== 'idle');
     this.el.mpSearchView.classList.toggle('mw-hidden', view !== 'search');
     this.el.mpRoomWaitView.classList.toggle('mw-hidden', view !== 'room');
+    if (this.el.mpReadyView) {
+      this.el.mpReadyView.classList.toggle('mw-hidden', view !== 'ready');
+    }
   }
 
   openMultiplayerHub() {
@@ -4119,6 +4180,9 @@ class MazeWarsApp {
     }
     if (this.friendWaitMatchId) {
       this.cancelFriendRoom();
+    }
+    if (this.readyRoomMatch) {
+      this.leaveFriendReadyRoom();
     }
     this._stopLobbyTimers();
     this.el.mpOverlay.classList.add('mw-hidden');
@@ -4195,27 +4259,41 @@ class MazeWarsApp {
 
     this.friendWaitMatchId = res.match.id;
     this.friendRoomCode = res.room_code;
+    this.friendGuestLastStatus = '';
     const world = MAPS[res.match.map_index] || MAPS[0];
     this.el.friendRoomCodeDisplay.textContent = res.room_code;
     this.el.friendRoomWorldNote.textContent = `World: ${world.name} • Waiting for friend to join...`;
     this.el.copyFriendInviteBtn.textContent = '📋 Copy Invite Link';
+    this._renderFriendGuestStatus(null);
     this._setMpView('room');
+
+    // Sync host's currently chosen Match Power-Up into the room record right away
+    this.online.setFriendReady(res.match.id, false, this.online.getSelectedMpItem()).catch(() => {});
 
     this.friendPollTimer = setInterval(async () => {
       if (!this.friendWaitMatchId) return;
       const poll = await this.online.pollFriendRoom(this.friendWaitMatchId, false);
-      if (!poll?.ok) return;
-      if (poll.status === 'active' && poll.match) {
+      if (!poll?.ok || !this.friendWaitMatchId) return;
+      if (poll.status === 'waiting' && poll.match) {
+        this._renderFriendGuestStatus(poll.match);
+      } else if (poll.status === 'ready_check' && poll.match) {
         const match = poll.match;
         this.friendWaitMatchId = null;
         this._stopLobbyTimers();
-        this.startHumanPvpMatch(match, 1);
+        this.sound.playUpgrade();
+        if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
+        this.enterFriendReadyRoom(match, 1);
+      } else if (poll.status === 'active' && poll.match) {
+        const match = poll.match;
+        this.friendWaitMatchId = null;
+        this._stopLobbyTimers();
+        this.startHumanPvpMatch(match, 1, { withCountdown: true });
       } else if (poll.status === 'cancelled') {
         this.friendWaitMatchId = null;
         this._stopLobbyTimers();
         this._setMpView('idle');
       }
-    }, 1500);
+    }, 1200);
   }
 
   async joinFriendRoom(rawCode) {
@@ -4242,18 +4320,286 @@ class MazeWarsApp {
       return;
     }
 
-    this.startHumanPvpMatch(res.match, res.my_slot || 2);
+    const mySlot = res.my_slot || 2;
+    if (res.status === 'ready_check' || res.match.status === 'ready_check') {
+      this.sound.playUpgrade();
+      this.enterFriendReadyRoom(res.match, mySlot);
+    } else {
+      this.startHumanPvpMatch(res.match, mySlot, { withCountdown: true });
+    }
   }
 
   async cancelFriendRoom() {
     const mid = this.friendWaitMatchId;
     this.friendWaitMatchId = null;
     this.friendRoomCode = '';
+    this.friendGuestLastStatus = '';
     this._stopLobbyTimers();
     this._setMpView('idle');
     if (mid) {
       await this.online.pollFriendRoom(mid, true);
     }
+  }
+
+  _renderFriendGuestStatus(match) {
+    const box = this.el.friendGuestStatusBox;
+    if (!box) return;
+    const rawStatus = String(match?.guest_status || '').trim();
+    const guestName = String(match?.guest_name || '').trim();
+    const step = Math.max(1, Math.min(10, Number(match?.guest_step) || 1));
+
+    if (rawStatus === 'tutorial') {
+      box.className = 'mw-guest-status-box mw-guest-tutorial';
+      if (this.el.friendGuestStatusIco) this.el.friendGuestStatusIco.textContent = '🎓';
+      if (this.el.friendGuestStatusTitle) {
+        this.el.friendGuestStatusTitle.textContent = `${guestName || 'Your friend'} is doing the Tutorial (Step ${step} / 10)`;
+      }
+      if (this.el.friendGuestStatusSub) {
+        this.el.friendGuestStatusSub.textContent = 'They’ll auto-join your Ready Room as soon as they finish (or skip)!';
+      }
+      if (this.el.friendGuestProgTrack) this.el.friendGuestProgTrack.classList.remove('mw-hidden');
+      if (this.el.friendGuestProgFill) this.el.friendGuestProgFill.style.width = `${Math.round((step / 10) * 100)}%`;
+      if (this.friendGuestLastStatus !== 'tutorial') {
+        this.sound.playToggleView();
+      }
+    } else if (rawStatus === 'setting_up') {
+      box.className = 'mw-guest-status-box mw-guest-active';
+      if (this.el.friendGuestStatusIco) this.el.friendGuestStatusIco.textContent = '👤';
+      if (this.el.friendGuestStatusTitle) {
+        this.el.friendGuestStatusTitle.textContent = guestName
+          ? `${guestName} opened your link!`
+          : 'Friend opened your link!';
+      }
+      if (this.el.friendGuestStatusSub) {
+        this.el.friendGuestStatusSub.textContent = 'Setting up their SwishFish username & PIN...';
+      }
+      if (this.el.friendGuestProgTrack) this.el.friendGuestProgTrack.classList.add('mw-hidden');
+      if (this.friendGuestLastStatus !== 'setting_up') {
+        this.sound.playToggleView();
+      }
+    } else {
+      box.className = 'mw-guest-status-box mw-guest-idle';
+      if (this.el.friendGuestStatusIco) this.el.friendGuestStatusIco.textContent = '⏳';
+      if (this.el.friendGuestStatusTitle) {
+        this.el.friendGuestStatusTitle.textContent = 'Waiting for friend to open link...';
+      }
+      if (this.el.friendGuestStatusSub) {
+        this.el.friendGuestStatusSub.textContent = 'Share the link below — they’ll join automatically!';
+      }
+      if (this.el.friendGuestProgTrack) this.el.friendGuestProgTrack.classList.add('mw-hidden');
+    }
+
+    this.friendGuestLastStatus = rawStatus;
+  }
+
+  enterFriendReadyRoom(match, mySlot = 1) {
+    this._stopLobbyTimers();
+    this.readyRoomMatch = match;
+    this.readyRoomSlot = mySlot;
+    this.readyRoomMyReady = Boolean(mySlot === 1 ? match.p1_ready : match.p2_ready);
+
+    if (this.el.mpOverlay) {
+      this.el.mpOverlay.classList.remove('mw-hidden');
+    }
+    this._setMpView('ready');
+    this._renderMpItemPicker();
+    this._syncReadyRoomUI(match);
+
+    // Sync our selected Match Power-Up into the room record right away
+    this.online.setFriendReady(match.id, this.readyRoomMyReady, this.online.getSelectedMpItem()).catch(() => {});
+
+    this.friendPollTimer = setInterval(async () => {
+      if (!this.readyRoomMatch) return;
+      const poll = await this.online.pollFriendRoom(this.readyRoomMatch.id, false);
+      if (!this.readyRoomMatch || !poll?.ok) return;
+      if (poll.status === 'active' && poll.match) {
+        const m = poll.match;
+        const slot = this.readyRoomSlot;
+        this.readyRoomMatch = null;
+        this.readyRoomMyReady = false;
+        this._stopLobbyTimers();
+        this.startHumanPvpMatch(m, slot, { withCountdown: true });
+      } else if (poll.status === 'ready_check' && poll.match) {
+        const prevOppReady = Boolean(
+          this.readyRoomSlot === 1 ? this.readyRoomMatch.p2_ready : this.readyRoomMatch.p1_ready
+        );
+        const nextOppReady = Boolean(
+          this.readyRoomSlot === 1 ? poll.match.p2_ready : poll.match.p1_ready
+        );
+        this.readyRoomMatch = poll.match;
+        if (!prevOppReady && nextOppReady) {
+          this.sound.playUpgrade();
+          if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+        }
+        this._syncReadyRoomUI(poll.match);
+      } else if (poll.status === 'cancelled') {
+        this.readyRoomMatch = null;
+        this.readyRoomMyReady = false;
+        this._stopLobbyTimers();
+        this._setMpView('idle');
+        this.showToast('Opponent left the Friend Room.', 'info', 2600);
+      }
+    }, 1000);
+  }
+
+  _syncReadyRoomUI(match) {
+    if (!match) return;
+    const world = MAPS[match.map_index] || MAPS[0];
+    const p1Name = match.p1_name || 'Host';
+    const p2Name = match.p2_name || 'Friend';
+    const p1Mmr = Number(match.p1_mmr) || 1000;
+    const p2Mmr = Number(match.p2_mmr) || 1000;
+    const p1Ready = Boolean(match.p1_ready);
+    const p2Ready = Boolean(match.p2_ready);
+    const isP1 = this.readyRoomSlot === 1;
+    const myReady = isP1 ? p1Ready : p2Ready;
+    const oppReady = isP1 ? p2Ready : p1Ready;
+    const oppName = isP1 ? p2Name : p1Name;
+
+    this.readyRoomMyReady = myReady;
+
+    if (this.el.readyRoomCodeTag) {
+      this.el.readyRoomCodeTag.textContent = `ROOM ${match.room_code || '----'}`;
+    }
+    if (this.el.readyWorldTitle) {
+      this.el.readyWorldTitle.textContent = `🗺️ World ${(Number(match.map_index) || 0) + 1}: ${world.name}`;
+    }
+
+    if (this.el.readyP1Name) this.el.readyP1Name.textContent = `${p1Name}${isP1 ? ' (You)' : ''}`;
+    if (this.el.readyP1Mmr) this.el.readyP1Mmr.textContent = `${p1Mmr} MMR`;
+    if (this.el.readyP1Card) this.el.readyP1Card.classList.toggle('mw-card-ready', p1Ready);
+    if (this.el.readyP1Status) {
+      this.el.readyP1Status.textContent = p1Ready ? '✅ READY!' : '⏳ Not Ready';
+      this.el.readyP1Status.className = `mw-ready-pill ${p1Ready ? 'mw-ready-done' : 'mw-ready-waiting'}`;
+    }
+
+    if (this.el.readyP2Name) this.el.readyP2Name.textContent = `${p2Name}${!isP1 ? ' (You)' : ''}`;
+    if (this.el.readyP2Mmr) this.el.readyP2Mmr.textContent = `${p2Mmr} MMR`;
+    if (this.el.readyP2Card) this.el.readyP2Card.classList.toggle('mw-card-ready', p2Ready);
+    if (this.el.readyP2Status) {
+      this.el.readyP2Status.textContent = p2Ready ? '✅ READY!' : '⏳ Not Ready';
+      this.el.readyP2Status.className = `mw-ready-pill ${p2Ready ? 'mw-ready-done' : 'mw-ready-waiting'}`;
+    }
+
+    if (this.el.readyToggleBtn) {
+      this.el.readyToggleBtn.classList.toggle('mw-btn-is-ready', myReady);
+      this.el.readyToggleBtn.textContent = myReady
+        ? '✅ Ready! (Tap to Unready)'
+        : '✅ I’m Ready to Battle!';
+    }
+
+    if (this.el.readyStatusHint) {
+      if (p1Ready && p2Ready) {
+        this.el.readyStatusHint.textContent = 'Both players ready! Starting 3-2-1 countdown...';
+      } else if (myReady) {
+        this.el.readyStatusHint.textContent = `You’re locked in! Waiting for ${oppName} to tap Ready...`;
+      } else if (oppReady) {
+        this.el.readyStatusHint.textContent = `${oppName} is READY! Tap Ready below to launch the 3-2-1 countdown!`;
+      } else {
+        this.el.readyStatusHint.textContent =
+          'Pick your 1× Power-Up & tap Ready — match starts with a 3-2-1 countdown once both players are ready!';
+      }
+    }
+  }
+
+  async toggleFriendReady() {
+    if (!this.readyRoomMatch) return;
+    this.sound.unlock();
+    const nextReady = !this.readyRoomMyReady;
+    const mid = this.readyRoomMatch.id;
+    const item = this.online.getSelectedMpItem();
+    if (this.el.readyToggleBtn) this.el.readyToggleBtn.disabled = true;
+
+    const res = await this.online.setFriendReady(mid, nextReady, item);
+    if (this.el.readyToggleBtn) this.el.readyToggleBtn.disabled = false;
+
+    if (!res?.ok) {
+      this.showToast(res?.error || 'Could not update ready state.');
+      return;
+    }
+
+    if (nextReady) this.sound.playUpgrade();
+    else this.sound.playToggleView();
+
+    if (res.status === 'active' && res.match) {
+      const slot = this.readyRoomSlot;
+      this.readyRoomMatch = null;
+      this.readyRoomMyReady = false;
+      this._stopLobbyTimers();
+      this.startHumanPvpMatch(res.match, slot, { withCountdown: true });
+    } else if (res.match) {
+      this.readyRoomMatch = res.match;
+      this._syncReadyRoomUI(res.match);
+    }
+  }
+
+  async leaveFriendReadyRoom() {
+    const mid = this.readyRoomMatch?.id;
+    this.readyRoomMatch = null;
+    this.readyRoomMyReady = false;
+    this._stopLobbyTimers();
+    this._setMpView('idle');
+    if (mid) {
+      await this.online.pollFriendRoom(mid, true);
+    }
+  }
+
+  _clearMatchCountdown() {
+    if (Array.isArray(this.matchCountdownTimers)) {
+      for (const t of this.matchCountdownTimers) clearTimeout(t);
+      this.matchCountdownTimers = [];
+    }
+    if (this.el.matchCountdownOverlay) {
+      this.el.matchCountdownOverlay.classList.add('mw-hidden');
+    }
+  }
+
+  _startMatchCountdown(oppName, mapName) {
+    this._clearMatchCountdown();
+    const ov = this.el.matchCountdownOverlay;
+    if (!ov) return;
+
+    this.sim.paused = true;
+    ov.classList.remove('mw-hidden');
+    if (this.el.matchCountdownKicker) {
+      this.el.matchCountdownKicker.textContent = '⚔️ BOTH PLAYERS READY!';
+    }
+    if (this.el.matchCountdownSub) {
+      this.el.matchCountdownSub.textContent = `vs ${oppName} • ${mapName}`;
+    }
+
+    const showStep = (label, isGo = false) => {
+      const numEl = this.el.matchCountdownNum;
+      if (numEl) {
+        numEl.textContent = label;
+        numEl.style.animation = 'none';
+        void numEl.offsetWidth;
+        numEl.style.animation = '';
+      }
+      if (isGo) {
+        this.sound.playPowerUp();
+        if (navigator.vibrate) navigator.vibrate([90]);
+        if (this.el.matchCountdownSub) {
+          this.el.matchCountdownSub.textContent = 'Build your maze & send attackers!';
+        }
+        this.sim.paused = false;
+      } else {
+        this.sound.playToggleView();
+      }
+    };
+
+    showStep('3', false);
+    this.matchCountdownTimers.push(
+      setTimeout(() => showStep('2', false), 850),
+      setTimeout(() => showStep('1', false), 1700),
+      setTimeout(() => showStep('GO!', true), 2550),
+      setTimeout(() => {
+        if (this.el.matchCountdownOverlay) {
+          this.el.matchCountdownOverlay.classList.add('mw-hidden');
+        }
+        this.matchCountdownTimers = [];
+      }, 3150)
+    );
   }
 
   async copyFriendInviteLink() {
@@ -4288,6 +4634,11 @@ class MazeWarsApp {
     if (this.friendWaitMatchId) {
       this.online.pollFriendRoom(this.friendWaitMatchId, true);
       this.friendWaitMatchId = null;
+    }
+    if (this.readyRoomMatch) {
+      this.online.pollFriendRoom(this.readyRoomMatch.id, true);
+      this.readyRoomMatch = null;
+      this.readyRoomMyReady = false;
     }
     this._cleanupOnlineSession();
     this.victoryFx.clear();
@@ -4331,7 +4682,7 @@ class MazeWarsApp {
     this.openLevelIntro();
   }
 
-  startHumanPvpMatch(match, mySlot) {
+  startHumanPvpMatch(match, mySlot, { withCountdown = false } = {}) {
     this._cleanupOnlineSession();
     this.victoryFx.clear();
 
@@ -4340,6 +4691,8 @@ class MazeWarsApp {
     const oppMmr = Number(isP1 ? match.p2_mmr : match.p1_mmr) || 1000;
     const myUnlocks = this.online.getUnlockedAssets();
     const oppUnlocks = (isP1 ? match.p2_unlocks : match.p1_unlocks) || { prism: false, drake: false, freeze: false };
+    const myItem = (isP1 ? match.p1_item : match.p2_item) || this.online.getSelectedMpItem();
+    const oppItem = (isP1 ? match.p2_item : match.p1_item) || null;
     const mode = match.mode === 'friend' ? 'pvp_friend' : 'pvp_ranked';
 
     this.uiState.viewingEnemy = false;
@@ -4358,7 +4711,8 @@ class MazeWarsApp {
       seed: match.seed,
       myUnlocks,
       oppUnlocks,
-      myItem: this.online.getSelectedMpItem(),
+      myItem,
+      oppItem,
       matchMeta: {
         matchId: match.id,
         mySlot,
@@ -4406,8 +4760,12 @@ class MazeWarsApp {
     this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
-    const modeTag = mode === 'pvp_friend' ? '🔗 Friend Match' : '⚔️ Ranked PvP';
-    this.showToast(`${modeTag} vs ${oppName} (${oppMmr} MMR) • ${this.sim.map.name}`, 'info', 3200);
+    if (withCountdown) {
+      this._startMatchCountdown(oppName, this.sim.map.name);
+    } else {
+      const modeTag = mode === 'pvp_friend' ? '🔗 Friend Match' : '⚔️ Ranked PvP';
+      this.showToast(`${modeTag} vs ${oppName} (${oppMmr} MMR) • ${this.sim.map.name}`, 'info', 3200);
+    }
   }
 
   _forfeitActiveMatch() {
@@ -4422,6 +4780,9 @@ class MazeWarsApp {
 
   _cleanupOnlineSession() {
     this._stopLobbyTimers();
+    this._clearMatchCountdown();
+    this.readyRoomMatch = null;
+    this.readyRoomMyReady = false;
     if (this.queueActive) {
       this.queueActive = false;
       this.online.queueLeave();
@@ -4623,6 +4984,7 @@ class MazeWarsApp {
 
   _hideAllOverlays() {
     this._clearSplashTimers();
+    this._clearMatchCountdown();
     this._splashActive = false;
     this._setScreenTheme('game');
     if (this.el.splashOverlay) this.el.splashOverlay.classList.add('mw-hidden');
