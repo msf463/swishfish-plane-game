@@ -843,7 +843,7 @@ export class MazeOnlineClient {
         p_room_code: code,
         p_status: status,
         p_guest_name: String(guestName || '').trim().slice(0, 24),
-        p_step: Math.max(0, Math.min(10, Number(step) || 0)),
+        p_step: Math.max(0, Math.min(11, Number(step) || 0)),
       });
     } catch {
       return { ok: false, found: false };

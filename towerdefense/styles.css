@@ -5030,6 +5030,31 @@ html.mw-standalone .mw-title-shell {
   padding: 18px 16px;
 }
 
+.mw-tut-card.mw-tut-pos-overview {
+  top: 47%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  padding: 11px 13px;
+}
+
+.mw-tut-card.mw-tut-pos-overview .mw-tut-title {
+  font-size: 15.5px;
+  margin-bottom: 5px;
+}
+
+.mw-tut-card.mw-tut-pos-overview .mw-tut-final-cards {
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.mw-tut-card.mw-tut-pos-overview .mw-tut-final-box {
+  padding: 7px 9px;
+}
+
+.mw-tut-card.mw-tut-pos-overview .mw-tut-actions {
+  margin-top: 8px;
+}
+
 .mw-tut-head {
   display: flex;
   align-items: center;

@@ -65,7 +65,7 @@ declare
     else 'setting_up'
   end;
   v_name text := left(trim(coalesce(p_guest_name, '')), 24);
-  v_step smallint := greatest(0, least(10, coalesce(p_step, 0)));
+  v_step smallint := greatest(0, least(11, coalesce(p_step, 0)));
   v_match public.maze_wars_matches%rowtype;
 begin
   if length(v_code) <> 4 then

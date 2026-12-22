@@ -1580,6 +1580,102 @@ export class GameRenderer {
       }
     }
 
+    // 7c. Interactive Tutorial Step 1: Pulsing Spawn Gate (top) & Goal Chest (bottom) callouts
+    if (!uiState.viewingEnemy && uiState.tutorialShowSpawnGoal) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 6.5);
+      const drawZoneCallout = (tiles, { strokeColor, fillRgba, badgeBg, badgeBorder, badgeText, label, placeBelow }) => {
+        if (!Array.isArray(tiles) || tiles.length === 0) return;
+        let minC = Infinity;
+        let maxC = -Infinity;
+        let minR = Infinity;
+        let maxR = -Infinity;
+        for (let i = 0; i < tiles.length; i++) {
+          minC = Math.min(minC, tiles[i].col);
+          maxC = Math.max(maxC, tiles[i].col);
+          minR = Math.min(minR, tiles[i].row);
+          maxR = Math.max(maxR, tiles[i].row);
+        }
+        const zx = ox + minC * ts - 3;
+        const zy = oy + minR * ts - 3;
+        const zw = (maxC - minC + 1) * ts + 6;
+        const zh = (maxR - minR + 1) * ts + 6;
+        const cx = zx + zw / 2;
+
+        ctx.save();
+        ctx.fillStyle = fillRgba(0.18 + pulse * 0.16);
+        ctx.beginPath();
+        ctx.roundRect(zx, zy, zw, zh, 12);
+        ctx.fill();
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = strokeColor;
+        ctx.shadowBlur = 12 + pulse * 8;
+        ctx.beginPath();
+        ctx.roundRect(zx, zy, zw, zh, 12);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const bob = Math.sin(this.time * 6.5 + (placeBelow ? 0 : Math.PI)) * 2.5;
+        const fontSize = Math.max(11, Math.min(13.5, Math.round(ts * 0.36)));
+        ctx.font = `950 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const pillW = Math.min(boardW - 14, ctx.measureText(label).width + 20);
+        const pillH = Math.max(24, fontSize + 12);
+        const pillX = Math.max(ox + 7, Math.min(ox + boardW - 7 - pillW, cx - pillW / 2));
+        const pillY = placeBelow ? zy + zh + 10 + bob : zy - pillH - 10 + bob;
+
+        // Pointer triangle connecting pill to zone box
+        const tipX = Math.max(pillX + 14, Math.min(pillX + pillW - 14, cx));
+        ctx.fillStyle = badgeBg;
+        ctx.beginPath();
+        if (placeBelow) {
+          ctx.moveTo(tipX, pillY - 7);
+          ctx.lineTo(tipX - 7, pillY + 1);
+          ctx.lineTo(tipX + 7, pillY + 1);
+        } else {
+          ctx.moveTo(tipX, pillY + pillH + 7);
+          ctx.lineTo(tipX - 7, pillY + pillH - 1);
+          ctx.lineTo(tipX + 7, pillY + pillH - 1);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = badgeBg;
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+        ctx.fill();
+        ctx.strokeStyle = badgeBorder;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.fillStyle = badgeText;
+        ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+        ctx.restore();
+      };
+
+      drawZoneCallout(map.spawnTiles, {
+        strokeColor: '#38bdf8',
+        fillRgba: (a) => `rgba(56, 189, 248, ${a})`,
+        badgeBg: '#0c4a6e',
+        badgeBorder: '#7dd3fc',
+        badgeText: '#ffffff',
+        label: '▲ SPAWN — Attackers enter here!',
+        placeBelow: true,
+      });
+
+      drawZoneCallout(map.goalTiles, {
+        strokeColor: '#fb7185',
+        fillRgba: (a) => `rgba(251, 113, 133, ${a})`,
+        badgeBg: '#881337',
+        badgeBorder: '#fda4af',
+        badgeText: '#ffffff',
+        label: '▼ GOAL — Stop them reaching here!',
+        placeBelow: false,
+      });
+    }
+
     // 8. Attackers (sorted by Y for cartoon depth)
     const sortedAttackers = board.attackers.slice().sort((a, b) => a.y - b.y);
     for (let i = 0; i < sortedAttackers.length; i++) {
