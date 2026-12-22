@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -137,14 +137,21 @@
         <div class="mw-dock-row mw-row-send">
           <button class="mw-dock-stat-btn mw-dock-stat-send" id="attackerStatsBtn" type="button" title="Attacker Stats & Individual Upgrades">
             <span class="mw-stat-dot mw-hidden" id="attackerUpgradeDot"></span>
-            <span class="mw-stat-ico">⚔️</span>
+            <span class="mw-stat-svg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M5 19L15 9M12.5 5.5L18.5 5.5L18.5 11.5" stroke="#fffbeb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6.5 13.5L10.5 17.5" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M5 5.5L10.5 11" stroke="#fed7aa" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M13.5 14L18.5 19" stroke="#fed7aa" stroke-width="2.1" stroke-linecap="round"/>
+              </svg>
+            </span>
             <span class="mw-stat-lbl">UPGR</span>
           </button>
           <div class="mw-btn-group mw-btn-group-4" id="sendBtnGroup">
             <button class="mw-act-btn mw-send-btn" data-send="fry" id="sendFryBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-fry" aria-hidden="true"></span>
-                <span class="mw-btn-name">Fry</span>
+                <span class="mw-btn-name">Scout</span>
                 <span class="mw-lv-chip mw-hidden" id="lvFryTag">L2</span>
               </div>
               <div class="mw-btn-meta">
@@ -156,7 +163,7 @@
             <button class="mw-act-btn mw-send-btn" data-send="brute" id="sendBruteBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-brute" aria-hidden="true"></span>
-                <span class="mw-btn-name">Brute</span>
+                <span class="mw-btn-name">Cart</span>
                 <span class="mw-lv-chip mw-hidden" id="lvBruteTag">L2</span>
               </div>
               <div class="mw-btn-meta">
@@ -168,7 +175,7 @@
             <button class="mw-act-btn mw-send-btn" data-send="rider" id="sendRiderBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-rider" aria-hidden="true"></span>
-                <span class="mw-btn-name">Dash</span>
+                <span class="mw-btn-name">Copter</span>
                 <span class="mw-lv-chip mw-hidden" id="lvRiderTag">L2</span>
               </div>
               <div class="mw-btn-meta">
@@ -180,7 +187,7 @@
             <button class="mw-act-btn mw-send-btn mw-drake-btn mw-hidden" data-send="drake" id="sendDrakeBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-drake" aria-hidden="true"></span>
-                <span class="mw-btn-name">Drake</span>
+                <span class="mw-btn-name">Jet</span>
                 <span class="mw-lv-chip mw-hidden" id="lvDrakeTag">L2</span>
               </div>
               <div class="mw-btn-meta">
@@ -192,7 +199,7 @@
             <button class="mw-act-btn mw-send-btn mw-boss-btn" data-send="boss" id="sendBossBtn" type="button">
               <div class="mw-btn-top">
                 <span class="mw-unit-ico mw-ico-boss" aria-hidden="true"></span>
-                <span class="mw-btn-name">👑Boss</span>
+                <span class="mw-btn-name">King</span>
                 <span class="mw-lv-chip mw-hidden" id="lvBossTag">L2</span>
               </div>
               <div class="mw-btn-meta">
@@ -207,7 +214,12 @@
         <div class="mw-dock-row mw-row-build">
           <button class="mw-dock-stat-btn mw-dock-stat-build" id="towerStatsBtn" type="button" title="Tower Stats & Blueprint Upgrades">
             <span class="mw-stat-dot mw-hidden" id="towerUpgradeDot"></span>
-            <span class="mw-stat-ico">🛡️</span>
+            <span class="mw-stat-svg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 3L19 6V11.8C19 16.3 15.9 19.9 12 21.2C8.1 19.9 5 16.3 5 11.8V6L12 3Z" fill="rgba(224,242,254,0.18)" stroke="#e0f2fe" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M9 12.5L12 9.5L15 12.5M12 10V16" stroke="#fde047" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
             <span class="mw-stat-lbl">UPGR</span>
           </button>
           <div class="mw-btn-group" id="buildBtnGroup">
@@ -368,7 +380,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v37</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v38</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -440,7 +452,7 @@
               <div class="mw-rule-ico">🎁</div>
               <div>
                 <strong>20 Lives, Flawless Bonus &amp; Victory Loot</strong>
-                <p>Your 20 Campaign Lives carry across all 10 worlds! Clear a round with <b>0 lives lost</b> for an automatic <b>+50 Start Coins</b> bonus. After every win, pick from <b>+5 Lives</b>, <b>+100 Start Coins</b>, a Power-Up, or trade <b>-5 ❤️</b> for <b>Pearl Prism</b>, <b>Magma Drake</b>, or a permanent upgrade.</p>
+                <p>Your 20 Campaign Lives carry across all 10 worlds! Clear a round with <b>0 lives lost</b> for an automatic <b>+50 Start Coins</b> bonus. After every win, pick from <b>+5 Lives</b>, <b>+100 Start Coins</b>, a Power-Up, or trade <b>-5 ❤️</b> for <b>Pearl Prism</b>, <b>Wishe Jet</b>, or a permanent upgrade.</p>
               </div>
             </div>
 
@@ -1169,6 +1181,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=37"></script>
+  <script type="module" src="src/main.js?v=38"></script>
 </body>
 </html>

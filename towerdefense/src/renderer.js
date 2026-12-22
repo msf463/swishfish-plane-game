@@ -529,11 +529,11 @@ export class GameRenderer {
   renderDockIconDataUrl(kind, id, level = 1) {
     if (typeof document === 'undefined') return '';
     const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
+    c.width = 96;
+    c.height = 96;
     const ctx = c.getContext('2d');
     if (kind === 'tower') {
-      this._drawTowerSprite(ctx, id, level, 32, 32, 60, -0.35, 0, 1.1);
+      this._drawTowerSprite(ctx, id, level, 48, 48, 86, -0.35, 0, 1.1);
     } else {
       const fake = {
         id: 1,
@@ -546,7 +546,7 @@ export class GameRenderer {
         vy: 1,
         hp: 100,
         maxHp: 100,
-        radius: id === 'boss' ? 0.36 : 0.35,
+        radius: id === 'boss' ? 0.35 : id === 'fry' ? 0.36 : 0.34,
         slowTimer: 0,
         hitFlash: 0,
         boosted: false,
@@ -554,7 +554,7 @@ export class GameRenderer {
         animPhase: 0.45,
       };
       ctx.save();
-      this._drawAttackerBody(ctx, fake, 32, id === 'boss' ? 36 : 32, 62, 0, Math.PI / 2);
+      this._drawAttackerBody(ctx, fake, 48, id === 'boss' ? 54 : id === 'fry' ? 51 : 48, 92, 0, Math.PI / 2);
       ctx.restore();
     }
     return c.toDataURL('image/png');
@@ -3474,8 +3474,12 @@ export class GameRenderer {
     const cx = ox + u.x * ts;
     const cy = oy + u.y * ts;
     const r = u.radius * ts;
-    const bob = Math.abs(Math.sin(u.animPhase)) * (-ts * 0.12);
-    const wobble = Math.sin(u.animPhase) * 0.1;
+    const isFlyer = u.type === 'rider' || u.type === 'drake';
+    const hoverLift = isFlyer ? -ts * (0.20 + Math.sin(this.time * 5.2 + u.id) * 0.06) : 0;
+    const bob = isFlyer ? hoverLift : Math.abs(Math.sin(u.animPhase)) * (-ts * 0.13);
+    const wobble = isFlyer
+      ? Math.sin(this.time * 4.5 + u.id) * 0.06
+      : Math.sin(u.animPhase) * (u.type === 'fry' ? 0.13 : 0.09);
     const heading = Math.atan2(u.vy, u.vx);
 
     ctx.save();
@@ -3497,18 +3501,28 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Subtle movement dust/wake ripple
-    const wakeR = r * (0.95 + ((this.time * 2.2 + u.id * 0.3) % 0.5));
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.ellipse(cx - u.vx * r * 0.32, cy - u.vy * r * 0.32 + r * 0.35, wakeR * 0.72, wakeR * 0.36, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // Subtle movement dust/wake ripple (skip water wake for high flyers)
+    if (!isFlyer) {
+      const wakeR = r * (0.95 + ((this.time * 2.2 + u.id * 0.3) % 0.5));
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(cx - u.vx * r * 0.32, cy - u.vy * r * 0.32 + r * 0.35, wakeR * 0.72, wakeR * 0.36, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-    // Ground drop shadow
-    ctx.fillStyle = 'rgba(10, 12, 22, 0.38)';
+    // Ground drop shadow (softer & lower offset for flying Wishe Copter / Jet!)
+    ctx.fillStyle = isFlyer ? 'rgba(10, 14, 28, 0.28)' : 'rgba(10, 12, 22, 0.40)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + r * 0.6, r * 0.92, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      cx + (isFlyer ? r * 0.14 : 0),
+      cy + r * (isFlyer ? 0.82 : 0.62),
+      r * (isFlyer ? 0.86 : 0.92),
+      r * (isFlyer ? 0.36 : 0.42),
+      0,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
 
     // Emerald Healing Spring aura when regenerating HP!
@@ -3589,7 +3603,7 @@ export class GameRenderer {
       const bw = u.isBoss ? Math.max(42, r * 2.65) : Math.max(24, r * 2.35);
       const bh = u.isBoss ? 6.8 : 4.8;
       const bx = cx - bw / 2;
-      const by = cy - r * (u.isBoss ? 1.64 : 1.44) + bob;
+      const by = cy - r * (u.isBoss ? 1.66 : 1.46) + bob;
       ctx.fillStyle = '#0b1322';
       ctx.beginPath();
       ctx.roundRect(bx - 1.5, by - 1.5, bw + 3, bh + 3, 4);
@@ -3628,252 +3642,345 @@ export class GameRenderer {
   _drawAttackerBody(ctx, u, cx, cy, ts, wobble, angle) {
     const r = u.radius * ts;
     const lv = u.tier || 1;
+    const animPhase = u.animPhase ?? u.walkPhase ?? this.time * 5;
+    const hit = u.hitFlash > 0;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(wobble);
 
     if (u.type === 'fry') {
-      // DELUXE HAND-INKED CARTOON SWISHFISH ADVENTURER
+      // 1. WISHE SCOUT — Adorable Slate-Blue Wishe Runner on Foot (ref_02.webp!)
       ctx.save();
-      ctx.rotate(angle - Math.PI / 2);
-      const wag = Math.sin(u.animPhase * 2.1) * r * 0.4;
-      const flip = Math.sin(u.animPhase * 2.4) * r * 0.16;
+      const facingLeft = Math.cos(angle) < -0.25;
+      if (facingLeft) ctx.scale(-1, 1);
 
-      // Expressive forked tail fin
-      ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#53687e';
-      ctx.strokeStyle = '#111c29';
-      ctx.lineWidth = 2.0;
+      const stride = Math.sin(animPhase * 2.5);
+      const tailWag = Math.sin(animPhase * 3.1) * r * 0.22;
+
+      // Lv.5 Radiant Apex Golden Ring!
+      if (lv >= 5) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Cute pointed slate-blue Wishe tail wagging behind!
+      ctx.fillStyle = hit ? '#ffffff' : '#334155';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.7;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.52);
-      ctx.quadraticCurveTo(-r * 0.34 + wag * 0.5, -r * 0.95, -r * 0.54 + wag, -r * 1.26);
-      ctx.lineTo(wag * 0.45, -r * 0.98);
-      ctx.lineTo(r * 0.54 + wag, -r * 1.26);
-      ctx.quadraticCurveTo(r * 0.34 + wag * 0.5, -r * 0.95, 0, -r * 0.52);
+      ctx.moveTo(-r * 0.46, r * 0.26);
+      ctx.quadraticCurveTo(-r * 0.96, r * 0.12 + tailWag, -r * 1.12, -r * 0.16 + tailWag);
+      ctx.quadraticCurveTo(-r * 0.78, r * 0.32 + tailWag * 0.4, -r * 0.34, r * 0.50);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Little kicking hind feet
-      ctx.fillStyle = '#6c849c';
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.48, -r * 0.54 - flip * 0.6, r * 0.2, r * 0.14, -0.5, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.48, -r * 0.54 + flip * 0.6, r * 0.2, r * 0.14, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Paddling front webbed flippers
-      ctx.fillStyle = '#7e97b0';
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.84, r * 0.08 + flip, r * 0.28, r * 0.17, -0.45, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.84, r * 0.08 - flip, r * 0.28, r * 0.17, 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Plump slate-blue Swishfish body with cel-shaded gradient
-      const bg = ctx.createRadialGradient(-r * 0.24, -r * 0.2, 1, 0, 0, r * 1.05);
-      bg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#bfd4e8');
-      bg.addColorStop(0.62, u.hitFlash > 0 ? '#ffffff' : '#6c859e');
-      bg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#43586e');
-      ctx.fillStyle = bg;
-      ctx.strokeStyle = '#111c29';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.84, r * 0.96, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Crisp cel-shaded glossy back crescent shine
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.24, -r * 0.34, r * 0.34, r * 0.16, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Cute mottled slate spots along back
-      ctx.fillStyle = 'rgba(30, 41, 59, 0.28)';
-      ctx.beginPath();
-      ctx.arc(-r * 0.34, -r * 0.26, r * 0.13, 0, Math.PI * 2);
-      ctx.arc(r * 0.36, -r * 0.18, r * 0.11, 0, Math.PI * 2);
-      ctx.arc(-r * 0.18, -r * 0.52, r * 0.09, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Serrated dorsal fin ridge (turns golden at Lv.4+!)
-      ctx.fillStyle = lv >= 4 ? '#fde047' : '#475569';
-      ctx.strokeStyle = '#111c29';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.78);
-      ctx.lineTo(-r * 0.14, -r * 0.45);
-      ctx.lineTo(r * 0.14, -r * 0.45);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Lv.2+ Red/Gold Adventurer Bandana Scarf!
-      if (lv >= 2) {
-        ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#ef4444';
-        ctx.strokeStyle = '#450a0a';
-        ctx.lineWidth = 1.5;
+      // Lv.4+ Golden Crystal Backpack peeking behind!
+      if (lv >= 4) {
+        ctx.fillStyle = '#b45309';
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.roundRect(-r * 0.74, -r * 0.12, r * 1.48, r * 0.26, r * 0.1);
+        ctx.roundRect(-r * 0.86, -r * 0.14, r * 0.36, r * 0.56, r * 0.12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.78, -r * 0.14);
+        ctx.lineTo(-r * 0.68, -r * 0.42);
+        ctx.lineTo(-r * 0.56, -r * 0.14);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
 
-      // Soft cream belly shine
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.18, r * 0.46, r * 0.44, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Broad pinkish-cream Swishfish hippo snout with nostrils & cheeky smile!
-      ctx.fillStyle = '#fbd5c8';
-      ctx.strokeStyle = '#111c29';
+      // Animated sprinting feet (golden speed boots at Lv.4+!)
+      const footCol = lv >= 4 ? '#f59e0b' : '#f8cfa6';
+      ctx.fillStyle = hit ? '#ffffff' : footCol;
+      ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.ellipse(0, r * 0.67, r * 0.62, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.30 + stride * r * 0.24, r * 0.82 - Math.max(0, stride) * r * 0.12, r * 0.26, r * 0.15, stride * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(r * 0.28 - stride * r * 0.24, r * 0.82 - Math.max(0, -stride) * r * 0.12, r * 0.26, r * 0.15, -stride * 0.25, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Snout highlight & rosy cheeks
-      ctx.fillStyle = 'rgba(255,255,255,0.52)';
+      // Plump fuzzy slate-blue Wishe torso
+      const bodyG = ctx.createRadialGradient(-r * 0.18, r * 0.08, 1, 0, r * 0.26, r * 0.92);
+      bodyG.addColorStop(0, hit ? '#ffffff' : '#64748b');
+      bodyG.addColorStop(0.6, hit ? '#ffffff' : '#475569');
+      bodyG.addColorStop(1, hit ? '#ffffff' : '#1e293b');
+      ctx.fillStyle = bodyG;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.ellipse(-r * 0.16, r * 0.56, r * 0.2, r * 0.09, -0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
-      ctx.beginPath();
-      ctx.arc(-r * 0.48, r * 0.46, r * 0.10, 0, Math.PI * 2);
-      ctx.arc(r * 0.48, r * 0.46, r * 0.10, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Two cute nostrils
-      ctx.fillStyle = '#5c3c34';
-      ctx.beginPath();
-      ctx.arc(-r * 0.18, r * 0.71, r * 0.072, 0, Math.PI * 2);
-      ctx.arc(r * 0.18, r * 0.71, r * 0.072, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Big expressive glossy cartoon eyes with catchlights
-      const eyeR = u.hitFlash > 0 ? r * 0.23 : r * 0.195;
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#111c29';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(-r * 0.29, r * 0.24, eyeR, 0, Math.PI * 2);
-      ctx.arc(r * 0.29, r * 0.24, eyeR, 0, Math.PI * 2);
+      ctx.ellipse(0, r * 0.28, r * 0.68, r * 0.60, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Soft cream Wishe belly patch
+      ctx.fillStyle = hit ? '#ffffff' : '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(r * 0.06, r * 0.34, r * 0.40, r * 0.40, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lv.2+ Fluttering Red/Gold Explorer Scarf!
+      if (lv >= 2) {
+        const scarfFlap = Math.sin(animPhase * 3.4) * r * 0.16;
+        ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#ef4444';
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.48, -r * 0.02);
+        ctx.quadraticCurveTo(-r * 0.92, -r * 0.04 + scarfFlap, -r * 1.15, r * 0.14 + scarfFlap);
+        ctx.lineTo(-r * 0.88, r * 0.26 + scarfFlap * 0.7);
+        ctx.lineTo(-r * 0.44, r * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.56, -r * 0.04, r * 1.12, r * 0.20, r * 0.09);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Swinging back arm
+      ctx.fillStyle = hit ? '#ffffff' : '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.66, r * 0.24 - stride * r * 0.16, r * 0.20, r * 0.30, 0.35 - stride * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Front arm carrying glowing Amber Crystal Lantern!
+      const armY = r * 0.22 + stride * r * 0.14;
+      ctx.fillStyle = hit ? '#ffffff' : '#52657c';
+      ctx.beginPath();
+      ctx.ellipse(r * 0.66, armY, r * 0.20, r * 0.28, -0.45 + stride * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing Mini Crystal Lantern bobbing in paw!
+      const lx = r * 0.90;
+      const ly = armY + r * 0.22;
+      const lanGlow = ctx.createRadialGradient(lx, ly, 1, lx, ly, r * 0.48);
+      lanGlow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      lanGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = lanGlow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(lx - r * 0.16, ly - r * 0.18, r * 0.32, r * 0.36, r * 0.08);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(lx - r * 0.19, ly - r * 0.22, r * 0.38, r * 0.09);
+
+      // Cute round peach Wishe monkey ears
+      ctx.fillStyle = hit ? '#ffffff' : '#f8cfa6';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(-r * 0.62, -r * 0.34, r * 0.21, 0, Math.PI * 2);
+      ctx.arc(r * 0.62, -r * 0.34, r * 0.21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(225, 145, 110, 0.55)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.62, -r * 0.34, r * 0.10, 0, Math.PI * 2);
+      ctx.arc(r * 0.62, -r * 0.34, r * 0.10, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Big expressive slate-blue Wishe head + spiky hair tuft!
+      const headG = ctx.createRadialGradient(-r * 0.18, -r * 0.55, 1, 0, -r * 0.34, r * 0.72);
+      headG.addColorStop(0, hit ? '#ffffff' : '#64748b');
+      headG.addColorStop(0.65, hit ? '#ffffff' : '#3b4c63');
+      headG.addColorStop(1, hit ? '#ffffff' : '#1e293b');
+      ctx.fillStyle = headG;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.34, r * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Little spiky Wishe hair tuft on crown
+      ctx.fillStyle = hit ? '#ffffff' : '#334155';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.20, -r * 0.90);
+      ctx.lineTo(-r * 0.04, -r * 1.18);
+      ctx.lineTo(r * 0.08, -r * 0.94);
+      ctx.lineTo(r * 0.24, -r * 1.10);
+      ctx.lineTo(r * 0.26, -r * 0.86);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Warm peach-cream Wishe face mask (heart-brow shape like ref_02.webp!)
+      ctx.fillStyle = hit ? '#ffffff' : '#fde6c4';
+      ctx.beginPath();
+      ctx.arc(-r * 0.18, -r * 0.32, r * 0.31, 0, Math.PI * 2);
+      ctx.arc(r * 0.18, -r * 0.32, r * 0.31, 0, Math.PI * 2);
+      ctx.ellipse(0, -r * 0.16, r * 0.44, r * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rosy cheeks + determined cartoon eyes + furrowed Wishe V-brows!
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.48)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.32, -r * 0.15, r * 0.10, 0, Math.PI * 2);
+      ctx.arc(r * 0.32, -r * 0.15, r * 0.10, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(-r * 0.29, r * 0.28, r * 0.098, 0, Math.PI * 2);
-      ctx.arc(r * 0.29, r * 0.28, r * 0.098, 0, Math.PI * 2);
+      ctx.arc(-r * 0.19, -r * 0.28, r * 0.11, 0, Math.PI * 2);
+      ctx.arc(r * 0.21, -r * 0.28, r * 0.11, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-r * 0.33, r * 0.23, r * 0.044, 0, Math.PI * 2);
-      ctx.arc(r * 0.25, r * 0.23, r * 0.044, 0, Math.PI * 2);
+      ctx.arc(-r * 0.22, -r * 0.32, r * 0.042, 0, Math.PI * 2);
+      ctx.arc(r * 0.18, -r * 0.32, r * 0.042, 0, Math.PI * 2);
       ctx.fill();
 
-      // Lv.3+ Adventurer Brass Aviator Goggles perched on forehead!
+      // Grumpy/determined V-brows & tiny smirk
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.34, -r * 0.46);
+      ctx.lineTo(-r * 0.08, -r * 0.39);
+      ctx.moveTo(r * 0.36, -r * 0.46);
+      ctx.lineTo(r * 0.10, -r * 0.39);
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(r * 0.02, -r * 0.08, r * 0.12, 0.15, Math.PI - 0.25);
+      ctx.stroke();
+
+      // Lv.3+ Brass Miner Goggles perched on forehead!
       if (lv >= 3) {
         ctx.fillStyle = lv >= 5 ? '#fde047' : '#38bdf8';
         ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(-r * 0.25, -r * 0.02, r * 0.14, 0, Math.PI * 2);
-        ctx.arc(r * 0.25, -r * 0.02, r * 0.14, 0, Math.PI * 2);
+        ctx.arc(-r * 0.21, -r * 0.64, r * 0.16, 0, Math.PI * 2);
+        ctx.arc(r * 0.21, -r * 0.64, r * 0.16, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
         ctx.beginPath();
-        ctx.arc(-r * 0.29, -r * 0.06, r * 0.045, 0, Math.PI * 2);
-        ctx.arc(r * 0.21, -r * 0.06, r * 0.045, 0, Math.PI * 2);
+        ctx.arc(-r * 0.25, -r * 0.68, r * 0.05, 0, Math.PI * 2);
+        ctx.arc(r * 0.17, -r * 0.68, r * 0.05, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Lv.5 Apex Royal Mini-Crown & Golden Aura Ring!
+      // Lv.5 Royal Mini-Crown!
       if (lv >= 5) {
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.88)';
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
-        ctx.stroke();
         ctx.fillStyle = '#fde047';
         ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(-r * 0.26, -r * 0.26);
-        ctx.lineTo(-r * 0.30, -r * 0.56);
-        ctx.lineTo(-r * 0.08, -r * 0.38);
-        ctx.lineTo(0, -r * 0.62);
-        ctx.lineTo(r * 0.08, -r * 0.38);
-        ctx.lineTo(r * 0.30, -r * 0.56);
-        ctx.lineTo(r * 0.26, -r * 0.26);
+        ctx.moveTo(-r * 0.26, -r * 0.86);
+        ctx.lineTo(-r * 0.32, -r * 1.20);
+        ctx.lineTo(-r * 0.09, -r * 1.00);
+        ctx.lineTo(0, -r * 1.28);
+        ctx.lineTo(r * 0.09, -r * 1.00);
+        ctx.lineTo(r * 0.32, -r * 1.20);
+        ctx.lineTo(r * 0.26, -r * 0.86);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     } else if (u.type === 'brute') {
-      // DELUXE ARMORED WISHE TRIBE WAR CART (ref_02.webp!)
+      // 2. WISHE CART — Armored Wishe Tribe War-Cart / Hot-Rod (ref_02.webp!)
       ctx.save();
       ctx.rotate(angle - Math.PI / 2);
 
       // Lv.5 Blazing Golden War-Chariot Aura Ring!
       if (lv >= 5) {
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 1.20, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 4 rugged iron mine-cart wheels with spinning hub dots
-      ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#334155';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.6;
-      const wx = r * 0.92;
-      const wy = r * 0.52;
-      const wheelJitter = Math.sin(u.animPhase * 4) * 1.1;
+      // Twin brass exhaust pipes at rear puffing lively cartoon steam clouds!
+      const puff = (this.time * 4.5 + u.id * 0.7) % 1;
+      ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puff) * 0.65})`;
       ctx.beginPath();
-      ctx.roundRect(-wx - 3.5, -wy - 4.5 + wheelJitter, 7, 10, 2.5);
-      ctx.roundRect(wx - 3.5, -wy - 4.5 - wheelJitter, 7, 10, 2.5);
-      ctx.roundRect(-wx - 3.5, wy - 5.5 - wheelJitter, 7, 10, 2.5);
-      ctx.roundRect(wx - 3.5, wy - 5.5 + wheelJitter, 7, 10, 2.5);
+      ctx.arc(-r * 0.46, -r * (0.98 + puff * 0.55), r * (0.14 + puff * 0.16), 0, Math.PI * 2);
+      ctx.arc(r * 0.46, -r * (0.98 + ((puff + 0.5) % 1) * 0.55), r * (0.14 + ((puff + 0.5) % 1) * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = lv >= 3 ? '#f59e0b' : '#94a3b8';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.56, -r * 1.04, r * 0.22, r * 0.28, 3);
+      ctx.roundRect(r * 0.34, -r * 1.04, r * 0.22, r * 0.28, 3);
       ctx.fill();
       ctx.stroke();
 
-      // Spiked iron front battering ram!
-      ctx.fillStyle = lv >= 3 ? '#f59e0b' : '#94a3b8';
+      // 4 rugged iron mine-cart wheels with animated rolling bounce
+      ctx.fillStyle = lv >= 4 ? '#f59e0b' : '#334155';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.7;
+      const wx = r * 0.93;
+      const wy = r * 0.50;
+      const wheelJitter = Math.sin(animPhase * 4.2) * 1.2;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.65, r * 0.82);
-      ctx.lineTo(-r * 0.44, r * 1.15);
+      ctx.roundRect(-wx - 3.6, -wy - 4.8 + wheelJitter, 7.2, 10.5, 2.5);
+      ctx.roundRect(wx - 3.6, -wy - 4.8 - wheelJitter, 7.2, 10.5, 2.5);
+      ctx.roundRect(-wx - 3.6, wy - 5.5 - wheelJitter, 7.2, 10.5, 2.5);
+      ctx.roundRect(wx - 3.6, wy - 5.5 + wheelJitter, 7.2, 10.5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spiked front battering ram bumper!
+      ctx.fillStyle = lv >= 3 ? '#fbbf24' : '#cbd5e1';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.68, r * 0.80);
+      ctx.lineTo(-r * 0.45, r * 1.18);
       ctx.lineTo(-r * 0.22, r * 0.86);
-      ctx.lineTo(0, r * 1.2);
+      ctx.lineTo(0, r * 1.24);
       ctx.lineTo(r * 0.22, r * 0.86);
-      ctx.lineTo(r * 0.44, r * 1.15);
-      ctx.lineTo(r * 0.65, r * 0.82);
+      ctx.lineTo(r * 0.45, r * 1.18);
+      ctx.lineTo(r * 0.68, r * 0.80);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Heavy timber & riveted bronze armored hull
+      // Heavy timber & riveted bronze armored car chassis
       const hullG = ctx.createLinearGradient(-r, 0, r, 0);
-      hullG.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#b45309' : '#78350f');
-      hullG.addColorStop(0.5, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#f59e0b' : '#b45309');
-      hullG.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#b45309' : '#78350f');
+      hullG.addColorStop(0, hit ? '#ffffff' : lv >= 5 ? '#b45309' : '#78350f');
+      hullG.addColorStop(0.5, hit ? '#ffffff' : lv >= 5 ? '#f59e0b' : '#b45309');
+      hullG.addColorStop(1, hit ? '#ffffff' : lv >= 5 ? '#b45309' : '#78350f');
       ctx.fillStyle = hullG;
       ctx.strokeStyle = '#1c1917';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-r * 0.9, -r * 0.86, r * 1.8, r * 1.72, r * 0.34);
+      ctx.roundRect(-r * 0.90, -r * 0.86, r * 1.80, r * 1.72, r * 0.34);
       ctx.fill();
       ctx.stroke();
 
       // Brass inner armor bed + corner rivets
-      ctx.fillStyle = '#451a03';
+      ctx.fillStyle = '#3b1506';
       ctx.strokeStyle = lv >= 4 ? '#c084fc' : '#f59e0b';
       ctx.lineWidth = 2.0;
       ctx.beginPath();
@@ -3881,14 +3988,14 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Sparkling faceted treasure crystals heaped in rear (amethyst glow at Lv.4+!)
+      // Sparkling faceted treasure crystals heaped in rear bed!
       ctx.fillStyle = lv >= 4 ? '#d946ef' : '#38bdf8';
       ctx.strokeStyle = lv >= 4 ? '#4a044e' : '#0c4a6e';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.42, -r * 0.58);
-      ctx.lineTo(-r * 0.14, -r * 0.16);
-      ctx.lineTo(-r * 0.48, -r * 0.14);
+      ctx.moveTo(-r * 0.44, -r * 0.58);
+      ctx.lineTo(-r * 0.14, -r * 0.18);
+      ctx.lineTo(-r * 0.50, -r * 0.16);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -3897,47 +4004,63 @@ export class GameRenderer {
       ctx.strokeStyle = '#92400e';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(r * 0.06, -r * 0.68);
-      ctx.lineTo(r * 0.46, -r * 0.22);
-      ctx.lineTo(r * 0.06, r * 0.06);
-      ctx.lineTo(-r * 0.3, -r * 0.24);
+      ctx.moveTo(r * 0.08, -r * 0.66);
+      ctx.lineTo(r * 0.48, -r * 0.22);
+      ctx.lineTo(r * 0.08, r * 0.02);
+      ctx.lineTo(-r * 0.28, -r * 0.24);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Expressive Wishe Tribe Engineer Driver peeking over the front!
-      // Round little ears
-      ctx.fillStyle = '#fef3c7';
-      ctx.strokeStyle = '#1c1917';
-      ctx.lineWidth = 1.4;
+      // Authentic Slate-Blue Wishe Driver gripping the dashboard!
+      // Little slate paws gripping the front rail
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.arc(-r * 0.42, r * 0.22, r * 0.14, 0, Math.PI * 2);
-      ctx.arc(r * 0.42, r * 0.22, r * 0.14, 0, Math.PI * 2);
+      ctx.arc(-r * 0.34, r * 0.64, r * 0.13, 0, Math.PI * 2);
+      ctx.arc(r * 0.34, r * 0.64, r * 0.13, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Round head & brass miner helmet!
-      ctx.fillStyle = '#fde68a';
+      // Round peach Wishe ears
+      ctx.fillStyle = '#f8cfa6';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, r * 0.28, r * 0.39, 0, Math.PI * 2);
+      ctx.arc(-r * 0.46, r * 0.26, r * 0.15, 0, Math.PI * 2);
+      ctx.arc(r * 0.46, r * 0.26, r * 0.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Miner Helmet dome on top half
+      // Slate-blue fuzzy Wishe driver head + peach face
+      ctx.fillStyle = hit ? '#ffffff' : '#475569';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.26, r * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = hit ? '#ffffff' : '#fde6c4';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.36, r * 0.33, r * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass/Gold Miner Helmet dome on top half
       ctx.fillStyle = lv >= 2 ? '#facc15' : '#64748b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, r * 0.16, r * 0.41, Math.PI, 0);
+      ctx.arc(0, r * 0.16, r * 0.45, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Glowing golden miner headlamp at Lv.2+!
+      // Glowing golden miner headlamp beam at Lv.2+!
       if (lv >= 2) {
-        ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.34)';
         ctx.beginPath();
         ctx.moveTo(-r * 0.12, r * 0.14);
-        ctx.lineTo(-r * 0.46, r * 0.86);
-        ctx.lineTo(r * 0.46, r * 0.86);
+        ctx.lineTo(-r * 0.50, r * 0.96);
+        ctx.lineTo(r * 0.50, r * 0.96);
         ctx.lineTo(r * 0.12, r * 0.14);
         ctx.closePath();
         ctx.fill();
@@ -3945,242 +4068,343 @@ export class GameRenderer {
         ctx.strokeStyle = '#92400e';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(0, r * 0.14, r * 0.13, 0, Math.PI * 2);
+        ctx.arc(0, r * 0.15, r * 0.13, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
 
-      // Rosy cheeks + determined cartoon eyes!
-      ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+      // Rosy cheeks + determined eyes + angry Wishe V-brows
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.52)';
       ctx.beginPath();
-      ctx.arc(-r * 0.24, r * 0.4, r * 0.085, 0, Math.PI * 2);
-      ctx.arc(r * 0.24, r * 0.4, r * 0.085, 0, Math.PI * 2);
+      ctx.arc(-r * 0.24, r * 0.44, r * 0.08, 0, Math.PI * 2);
+      ctx.arc(r * 0.24, r * 0.44, r * 0.08, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(-r * 0.15, r * 0.34, r * 0.085, 0, Math.PI * 2);
-      ctx.arc(r * 0.15, r * 0.34, r * 0.085, 0, Math.PI * 2);
+      ctx.arc(-r * 0.15, r * 0.38, r * 0.085, 0, Math.PI * 2);
+      ctx.arc(r * 0.15, r * 0.38, r * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-r * 0.17, r * 0.35, r * 0.032, 0, Math.PI * 2);
+      ctx.arc(r * 0.13, r * 0.35, r * 0.032, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else if (u.type === 'rider') {
-      // DELUXE BIOLUMINESCENT MOA MOA SEA-DRAGON (ref_04.webp!)
+      // 3. WISHE COPTER — Steampunk Wishe Gyro-Copter Flying Vehicle (-2 ❤️!)
       ctx.save();
       ctx.rotate(angle - Math.PI / 2);
-      const swish = Math.sin(u.animPhase * 2.2) * r * 0.42;
-      const wingFlap = Math.sin(u.animPhase * 2.6) * r * 0.18;
+      const rotorSpin = this.time * 18 + (u.id || 1) * 1.7;
+      const flameLen = r * (0.48 + Math.sin(this.time * 34 + (u.id || 1)) * 0.16);
+      const scarfWave = Math.sin(this.time * 16 + (u.id || 1)) * r * 0.22;
 
-      // Sinuous glowing cyan forked dragon tail
-      ctx.fillStyle = lv >= 4 ? '#fde047' : '#22d3ee';
-      ctx.strokeStyle = '#083344';
-      ctx.lineWidth = 1.8;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.5);
-      ctx.quadraticCurveTo(swish * 0.35, -r * 1.0, -r * 0.48 + swish, -r * 1.45);
-      ctx.lineTo(swish * 0.55, -r * 1.12);
-      ctx.lineTo(r * 0.48 + swish, -r * 1.45);
-      ctx.quadraticCurveTo(swish * 0.35, -r * 1.0, 0, -r * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Sweeping translucent pectoral sea-wings (richer glow at Lv.2+, golden-edged at Lv.5!)
-      ctx.fillStyle = lv >= 5 ? 'rgba(253, 224, 71, 0.84)' : lv >= 3 ? 'rgba(56, 189, 248, 0.88)' : 'rgba(34, 211, 238, 0.72)';
-      ctx.strokeStyle = lv >= 4 ? '#f59e0b' : '#083344';
-      ctx.lineWidth = lv >= 2 ? 2.0 : 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.52, r * 0.15);
-      ctx.quadraticCurveTo(-r * 1.25, -r * 0.1 + wingFlap, -r * 0.96, -r * 0.55 + wingFlap);
-      ctx.lineTo(-r * 0.55, -r * 0.25);
-      ctx.closePath();
-      ctx.moveTo(r * 0.52, r * 0.15);
-      ctx.quadraticCurveTo(r * 1.25, -r * 0.1 - wingFlap, r * 0.96, -r * 0.55 - wingFlap);
-      ctx.lineTo(r * 0.55, -r * 0.25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Iridescent deep-sea indigo dragon body
-      const mg = ctx.createRadialGradient(-r * 0.16, r * 0.18, 2, 0, 0, r * 1.08);
-      mg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : lv >= 4 ? '#4c1d95' : '#3b5170');
-      mg.addColorStop(0.55, u.hitFlash > 0 ? '#ffffff' : lv >= 4 ? '#2e1065' : '#1e293b');
-      mg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#090f1d');
-      ctx.fillStyle = mg;
-      ctx.strokeStyle = lv >= 5 ? '#fde047' : '#020617';
-      ctx.lineWidth = lv >= 5 ? 2.4 : 2.1;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.8, r * 1.02, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Bioluminescent aqua dorsal spine & flank spots
-      ctx.fillStyle = lv >= 4 ? '#fde047' : lv >= 2 ? '#67e8f9' : '#22d3ee';
-      ctx.beginPath();
-      ctx.ellipse(0, -r * 0.24, r * 0.15, r * 0.44, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = lv >= 3 ? '#fef08a' : '#a5f3fc';
-      ctx.beginPath();
-      ctx.arc(-r * 0.42, -r * 0.16, r * 0.08, 0, Math.PI * 2);
-      ctx.arc(r * 0.42, -r * 0.16, r * 0.08, 0, Math.PI * 2);
-      ctx.arc(-r * 0.34, -r * 0.45, r * 0.065, 0, Math.PI * 2);
-      ctx.arc(r * 0.34, -r * 0.45, r * 0.065, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Lv.2+ Forehead Bioluminescent Diamond Crest (grows golden at Lv.5!)
-      if (lv >= 2) {
-        ctx.fillStyle = lv >= 5 ? '#fde047' : lv >= 3 ? '#f472b6' : '#67e8f9';
-        ctx.strokeStyle = '#083344';
-        ctx.lineWidth = 1.2;
+      // Lv.5 Golden Sky-Ace Halo!
+      if (lv >= 5) {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(0, r * 0.08);
-        ctx.lineTo(r * 0.16, r * 0.26);
-        ctx.lineTo(0, r * 0.42);
-        ctx.lineTo(-r * 0.16, r * 0.26);
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 4 Dramatic swept-back glowing bioluminescent aqua horns!
-      ctx.strokeStyle = '#083344';
-      ctx.lineWidth = 4.6;
-      ctx.lineCap = 'round';
+      // Animated Cyan-Gold Rear Thruster Jet Flame!
+      ctx.fillStyle = lv >= 4 ? '#facc15' : '#38bdf8';
       ctx.beginPath();
-      ctx.moveTo(-r * 0.34, r * 0.28);
-      ctx.quadraticCurveTo(-r * 0.85, r * 0.02, -r * 1.05, -r * 0.48);
-      ctx.moveTo(r * 0.34, r * 0.28);
-      ctx.quadraticCurveTo(r * 0.85, r * 0.02, r * 1.05, -r * 0.48);
-      ctx.stroke();
-
-      ctx.strokeStyle = lv >= 4 ? '#fef08a' : '#67e8f9';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.34, r * 0.28);
-      ctx.quadraticCurveTo(-r * 0.85, r * 0.02, -r * 1.05, -r * 0.48);
-      ctx.moveTo(r * 0.34, r * 0.28);
-      ctx.quadraticCurveTo(r * 0.85, r * 0.02, r * 1.05, -r * 0.48);
-      ctx.moveTo(-r * 0.24, r * 0.05);
-      ctx.lineTo(-r * 0.72, -r * 0.62);
-      ctx.moveTo(r * 0.24, r * 0.05);
-      ctx.lineTo(r * 0.72, -r * 0.62);
-      ctx.stroke();
-
-      // Fierce glowing cyan dragon eyes + bright pupils
-      ctx.fillStyle = lv >= 5 ? '#fef08a' : '#a5f3fc';
-      ctx.strokeStyle = '#083344';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.28, r * 0.46, r * 0.19, r * 0.15, 0.25, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.28, r * 0.46, r * 0.19, r * 0.15, -0.25, 0, Math.PI * 2);
+      ctx.moveTo(-r * 0.22, -r * 0.88);
+      ctx.lineTo(0, -r * 0.92 - flameLen);
+      ctx.lineTo(r * 0.22, -r * 0.88);
+      ctx.closePath();
       ctx.fill();
-      ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-r * 0.26, r * 0.48, r * 0.07, 0, Math.PI * 2);
-      ctx.arc(r * 0.26, r * 0.48, r * 0.07, 0, Math.PI * 2);
+      ctx.moveTo(-r * 0.10, -r * 0.88);
+      ctx.lineTo(0, -r * 0.90 - flameLen * 0.58);
+      ctx.lineTo(r * 0.10, -r * 0.88);
+      ctx.closePath();
       ctx.fill();
-      ctx.restore();
-    } else if (u.type === 'drake') {
-      // UNLOCKABLE WINGED MAGMA DRAKE (Slow-Immune Fire Flyer, -2 ❤️!)
-      ctx.save();
-      ctx.rotate(angle - Math.PI / 2);
-      const flap = Math.sin(u.animPhase * 2.8) * r * 0.34;
-      const tailWag = Math.sin(u.animPhase * 2.2) * r * 0.36;
 
-      // Fiery slow-immunity heat shimmer ring (evolves per level!)
-      ctx.strokeStyle = lv >= 4 ? 'rgba(216, 180, 254, 0.92)' : lv >= 2 ? 'rgba(253, 224, 71, 0.92)' : 'rgba(253, 224, 71, 0.65)';
-      ctx.lineWidth = lv >= 4 ? 2.6 : lv >= 2 ? 2.2 : 1.7;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * (lv >= 5 ? 1.2 : 1.12), 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Blazing flame-tipped drake tail
-      ctx.fillStyle = lv >= 4 ? '#facc15' : '#f97316';
-      ctx.strokeStyle = '#431407';
+      // Tail boom & twin steampunk stabilizer fins
+      ctx.fillStyle = lv >= 4 ? '#7c3aed' : '#0284c7';
+      ctx.strokeStyle = '#082f49';
       ctx.lineWidth = 1.7;
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.55);
-      ctx.quadraticCurveTo(tailWag * 0.5, -r * 1.0, tailWag, -r * 1.48);
-      ctx.quadraticCurveTo(tailWag * 0.3 + r * 0.24, -r * 1.0, 0, -r * 0.55);
+      ctx.moveTo(-r * 0.52, -r * 0.94);
+      ctx.lineTo(r * 0.52, -r * 0.94);
+      ctx.lineTo(r * 0.36, -r * 0.68);
+      ctx.lineTo(-r * 0.36, -r * 0.68);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = lv >= 4 ? '#ffffff' : '#fef08a';
-      ctx.beginPath();
-      ctx.arc(tailWag, -r * 1.46, r * (lv >= 2 ? 0.27 : 0.22), 0, Math.PI * 2);
-      ctx.fill();
 
-      // Wide flapping cartoon ember bat-wings!
-      ctx.fillStyle = lv >= 5 ? '#fef08a' : lv >= 3 ? '#facc15' : lv === 2 ? '#fdba74' : '#fb923c';
-      ctx.strokeStyle = '#431407';
-      ctx.lineWidth = 1.9;
+      // Swept Brass-Trimmed Glider Wings with glowing wingtip beacons!
+      const wingG = ctx.createLinearGradient(-r * 1.3, 0, r * 1.3, 0);
+      wingG.addColorStop(0, hit ? '#ffffff' : lv >= 5 ? '#facc15' : lv >= 4 ? '#8b5cf6' : '#0ea5e9');
+      wingG.addColorStop(0.5, hit ? '#ffffff' : lv >= 5 ? '#f59e0b' : '#0369a1');
+      wingG.addColorStop(1, hit ? '#ffffff' : lv >= 5 ? '#facc15' : lv >= 4 ? '#8b5cf6' : '#0ea5e9');
+      ctx.fillStyle = wingG;
+      ctx.strokeStyle = '#082f49';
+      ctx.lineWidth = 2.0;
       ctx.lineJoin = 'round';
-      // Left wing
       ctx.beginPath();
-      ctx.moveTo(-r * 0.42, r * 0.14);
-      ctx.lineTo(-r * 1.38, -r * 0.12 + flap);
-      ctx.quadraticCurveTo(-r * 1.08, -r * 0.58 + flap, -r * 0.78, -r * 0.48 + flap * 0.6);
-      ctx.lineTo(-r * 0.45, -r * 0.28);
+      ctx.moveTo(-r * 0.55, r * 0.30);
+      ctx.lineTo(-r * 1.36, -r * 0.04);
+      ctx.lineTo(-r * 1.24, -r * 0.34);
+      ctx.lineTo(-r * 0.48, -r * 0.16);
       ctx.closePath();
-      // Right wing
-      ctx.moveTo(r * 0.42, r * 0.14);
-      ctx.lineTo(r * 1.38, -r * 0.12 + flap);
-      ctx.quadraticCurveTo(r * 1.08, -r * 0.58 + flap, r * 0.78, -r * 0.48 + flap * 0.6);
-      ctx.lineTo(r * 0.45, -r * 0.28);
+      ctx.moveTo(r * 0.55, r * 0.30);
+      ctx.lineTo(r * 1.36, -r * 0.04);
+      ctx.lineTo(r * 1.24, -r * 0.34);
+      ctx.lineTo(r * 0.48, -r * 0.16);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Armored crimson-orange drake torso (obsidian-gold at Lv.5!)
-      const dg = ctx.createRadialGradient(-r * 0.16, r * 0.15, 2, 0, 0, r);
-      dg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#facc15' : lv >= 4 ? '#c084fc' : '#fb923c');
-      dg.addColorStop(0.6, u.hitFlash > 0 ? '#ffffff' : lv >= 5 ? '#dc2626' : lv >= 4 ? '#9333ea' : '#ea580c');
-      dg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#7f1d1d');
+      // Glowing wingtip lights (extra fiery at Lv.3+!)
+      ctx.fillStyle = lv >= 3 ? '#fde047' : '#67e8f9';
+      ctx.strokeStyle = '#082f49';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(-r * 1.28, -r * 0.14, r * 0.14, 0, Math.PI * 2);
+      ctx.arc(r * 1.28, -r * 0.14, r * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sleek Riveted Brass-and-Teal Flying Pod Fuselage
+      const podG = ctx.createRadialGradient(-r * 0.18, r * 0.20, 2, 0, 0, r * 1.05);
+      podG.addColorStop(0, hit ? '#ffffff' : lv >= 4 ? '#7c3aed' : '#38bdf8');
+      podG.addColorStop(0.55, hit ? '#ffffff' : lv >= 4 ? '#4c1d95' : '#0e7490');
+      podG.addColorStop(1, hit ? '#ffffff' : '#082f49');
+      ctx.fillStyle = podG;
+      ctx.strokeStyle = lv >= 5 ? '#fde047' : '#082f49';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.04, r * 0.72, r * 0.96, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass nose bumper & cockpit rim
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.18, r * 0.50, r * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.18, r * 0.45, r * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fluttering Red/Gold Ace Pilot Scarf trailing behind cockpit!
+      ctx.fillStyle = lv >= 4 ? '#fde047' : '#ef4444';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.18, -r * 0.14);
+      ctx.quadraticCurveTo(-r * 0.32 + scarfWave, -r * 0.56, -r * 0.12 + scarfWave * 1.2, -r * 0.86);
+      ctx.lineTo(r * 0.08 + scarfWave, -r * 0.76);
+      ctx.lineTo(r * 0.04, -r * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Adorable Wishe Ace Pilot inside cockpit!
+      ctx.fillStyle = '#f8cfa6';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(-r * 0.36, r * 0.22, r * 0.13, 0, Math.PI * 2);
+      ctx.arc(r * 0.36, r * 0.22, r * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hit ? '#ffffff' : '#475569';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.20, r * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = hit ? '#ffffff' : '#fde6c4';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.30, r * 0.27, r * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Big Shiny Brass Aviator Goggles on Pilot!
+      ctx.fillStyle = lv >= 4 ? '#fef08a' : '#67e8f9';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(-r * 0.16, r * 0.24, r * 0.15, 0, Math.PI * 2);
+      ctx.arc(r * 0.16, r * 0.24, r * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.20, r * 0.20, r * 0.048, 0, Math.PI * 2);
+      ctx.arc(r * 0.12, r * 0.20, r * 0.048, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spinning Overhead Rotor Motion-Blur Disc + Whirling Brass Blades!
+      ctx.save();
+      ctx.translate(0, -r * 0.06);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.rotate(rotorSpin);
+      const bladeCount = lv >= 3 ? 4 : 2;
+      ctx.fillStyle = lv >= 3 ? 'rgba(253, 224, 71, 0.90)' : 'rgba(226, 232, 240, 0.88)';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      for (let b = 0; b < bladeCount; b++) {
+        ctx.rotate((Math.PI * 2) / bladeCount);
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.10, -r * 1.04, r * 0.20, r * 0.96, r * 0.09);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Brass center rotor cap
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    } else if (u.type === 'drake') {
+      // 4. UNLOCKABLE WISHE JET — Slow-Immune Volcanic Rocket Flyer (-2 ❤️!)
+      ctx.save();
+      ctx.rotate(angle - Math.PI / 2);
+      const jetFlicker = r * (0.58 + Math.sin(this.time * 38 + (u.id || 1)) * 0.22);
+
+      // Fiery slow-immunity heat shimmer ring (evolves per level!)
+      ctx.strokeStyle = lv >= 4 ? 'rgba(216, 180, 254, 0.92)' : lv >= 2 ? 'rgba(253, 224, 71, 0.92)' : 'rgba(251, 146, 60, 0.72)';
+      ctx.lineWidth = lv >= 4 ? 2.6 : lv >= 2 ? 2.2 : 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (lv >= 5 ? 1.22 : 1.14), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Twin roaring afterburner flame cones!
+      const flameOuter = lv >= 4 ? '#c084fc' : '#f97316';
+      const flameInner = lv >= 4 ? '#ffffff' : '#fef08a';
+      for (const side of [-1, 1]) {
+        const fx = side * r * 0.34;
+        ctx.fillStyle = flameOuter;
+        ctx.beginPath();
+        ctx.moveTo(fx - r * 0.20, -r * 0.80);
+        ctx.lineTo(fx, -r * 0.84 - jetFlicker);
+        ctx.lineTo(fx + r * 0.20, -r * 0.80);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = flameInner;
+        ctx.beginPath();
+        ctx.moveTo(fx - r * 0.10, -r * 0.80);
+        ctx.lineTo(fx, -r * 0.82 - jetFlicker * 0.58);
+        ctx.lineTo(fx + r * 0.10, -r * 0.80);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Swept crimson-and-brass delta rocket wings!
+      ctx.fillStyle = lv >= 5 ? '#fde047' : lv >= 3 ? '#f59e0b' : '#ea580c';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 2.0;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.36, r * 0.52);
+      ctx.lineTo(-r * 1.34, -r * 0.44);
+      ctx.lineTo(-r * 1.12, -r * 0.76);
+      ctx.lineTo(-r * 0.34, -r * 0.54);
+      ctx.closePath();
+      ctx.moveTo(r * 0.36, r * 0.52);
+      ctx.lineTo(r * 1.34, -r * 0.44);
+      ctx.lineTo(r * 1.12, -r * 0.76);
+      ctx.lineTo(r * 0.34, -r * 0.54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Twin brass rocket pods on flanks
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.54, -r * 0.86, r * 0.32, r * 0.68, r * 0.10);
+      ctx.roundRect(r * 0.22, -r * 0.86, r * 0.32, r * 0.68, r * 0.10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pointed Crimson-Gold Rocket Fuselage
+      const dg = ctx.createRadialGradient(-r * 0.14, r * 0.22, 2, 0, 0, r * 1.1);
+      dg.addColorStop(0, hit ? '#ffffff' : lv >= 5 ? '#fef08a' : lv >= 4 ? '#c084fc' : '#fb923c');
+      dg.addColorStop(0.55, hit ? '#ffffff' : lv >= 5 ? '#dc2626' : lv >= 4 ? '#9333ea' : '#dc2626');
+      dg.addColorStop(1, hit ? '#ffffff' : '#7f1d1d');
       ctx.fillStyle = dg;
       ctx.strokeStyle = '#431407';
       ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.72, r * 0.96, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, r * 1.12);
+      ctx.quadraticCurveTo(r * 0.72, r * 0.48, r * 0.58, -r * 0.72);
+      ctx.lineTo(-r * 0.58, -r * 0.72);
+      ctx.quadraticCurveTo(-r * 0.72, r * 0.48, 0, r * 1.12);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Golden armored belly plates & curved horns
-      ctx.fillStyle = lv >= 2 ? '#fef08a' : '#fde047';
+      // Gilded Rocket Nosecone stripe
+      ctx.fillStyle = lv >= 3 ? '#fef08a' : '#facc15';
       ctx.beginPath();
-      ctx.ellipse(0, r * 0.16, r * 0.36, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, r * 1.10);
+      ctx.lineTo(r * 0.24, r * 0.66);
+      ctx.lineTo(-r * 0.24, r * 0.66);
+      ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = lv >= 4 ? '#ffffff' : '#fef08a';
-      ctx.lineWidth = lv >= 3 ? 3.2 : 2.8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.28, r * 0.38);
-      ctx.lineTo(-r * 0.72, -r * 0.22);
-      ctx.moveTo(r * 0.28, r * 0.38);
-      ctx.lineTo(r * 0.72, -r * 0.22);
-      ctx.stroke();
-
-      // Fierce glowing amber eyes
-      ctx.fillStyle = '#fef9c3';
+      // Fearless Wishe Rocket Pilot in open cockpit with Flame Helmet & Amber Visor!
+      ctx.fillStyle = '#f8cfa6';
       ctx.strokeStyle = '#431407';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(-r * 0.24, r * 0.46, r * 0.16, 0, Math.PI * 2);
-      ctx.arc(r * 0.24, r * 0.46, r * 0.16, 0, Math.PI * 2);
+      ctx.arc(-r * 0.38, r * 0.04, r * 0.13, 0, Math.PI * 2);
+      ctx.arc(r * 0.38, r * 0.04, r * 0.13, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#7c2d12';
+
+      // Flame-crested brass helmet
+      ctx.fillStyle = hit ? '#ffffff' : '#f59e0b';
       ctx.beginPath();
-      ctx.arc(-r * 0.24, r * 0.49, r * 0.065, 0, Math.PI * 2);
-      ctx.arc(r * 0.24, r * 0.49, r * 0.065, 0, Math.PI * 2);
+      ctx.arc(0, r * 0.02, r * 0.38, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+
+      // Glowing amber jet visor + cheeky grin peeking below
+      ctx.fillStyle = '#fde6c4';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.22, r * 0.24, r * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = lv >= 4 ? '#e9d5ff' : '#fef08a';
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.29, r * 0.02, r * 0.58, r * 0.21, r * 0.10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.fillRect(-r * 0.20, r * 0.06, r * 0.22, r * 0.06);
       ctx.restore();
     } else if (u.type === 'boss') {
-      // COLOSSAL CROWNED KING TITAN BOSS (-3 LIVES!)
-      const pulse = 1 + Math.sin(this.time * 7) * 0.055;
-      const stomp = Math.sin(u.animPhase * 1.8) * r * 0.16;
+      // 5. KING WISHE — Colossal Crowned Wishe Chieftain Boss (-3 ❤️, ref_02.webp!)
+      const pulse = 1 + Math.sin(this.time * 7) * 0.05;
+      const stomp = Math.sin(animPhase * 1.8) * r * 0.16;
+      const tailSwish = Math.sin(this.time * 5.2) * r * 0.22;
       ctx.scale(pulse, pulse);
 
-      // Pulsing magma boss ring (violet-gold shockwave at Lv.4, blazing gold sunburst at Lv.5!)
+      // Pulsing royal boss ring (violet-gold shockwave at Lv.4, blazing gold sunburst at Lv.5!)
       ctx.fillStyle = lv >= 4 ? 'rgba(168, 85, 247, 0.34)' : 'rgba(239, 68, 68, 0.34)';
       ctx.strokeStyle = lv >= 5 ? '#fef08a' : lv === 4 ? '#c084fc' : lv === 3 ? '#fb923c' : '#fde047';
       ctx.lineWidth = lv >= 4 ? 3.2 : 2.6;
@@ -4189,7 +4413,7 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Blazing flame mane behind boss at Lv.2+!
+      // Blazing royal flame mane behind King Wishe at Lv.2+!
       if (lv >= 2) {
         ctx.fillStyle = lv >= 5 ? '#fde047' : lv === 4 ? '#a855f7' : '#f97316';
         for (let k = 0; k < 8; k++) {
@@ -4201,101 +4425,183 @@ export class GameRenderer {
         }
       }
 
-      // Stomping clawed obsidian feet
-      ctx.fillStyle = '#450a0a';
+      // Long curling chestnut-brown King Wishe tail swishing behind!
       ctx.strokeStyle = '#1c0a0a';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = r * 0.28;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.ellipse(-r * 0.45, r * 0.8 + stomp, r * 0.26, r * 0.18, 0, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.45, r * 0.8 - stomp, r * 0.26, r * 0.18, 0, 0, Math.PI * 2);
+      ctx.moveTo(r * 0.56, r * 0.44);
+      ctx.quadraticCurveTo(r * 1.24, r * 0.48 + tailSwish, r * 1.18, -r * 0.08 + tailSwish);
+      ctx.stroke();
+      ctx.strokeStyle = '#8b5a2b';
+      ctx.lineWidth = r * 0.16;
+      ctx.stroke();
+
+      // Stomping armored King Wishe boots
+      ctx.fillStyle = '#451a03';
+      ctx.strokeStyle = '#1c0a0a';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.42, r * 0.84 + stomp, r * 0.28, r * 0.18, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.42, r * 0.84 - stomp, r * 0.28, r * 0.18, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Spiked obsidian shoulder pauldrons with steel horns
-      ctx.fillStyle = '#450a0a';
+      // Royal Crimson-Gold Spiked Shoulder Pauldrons!
+      ctx.fillStyle = '#991b1b';
       ctx.strokeStyle = '#1c0a0a';
       ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.arc(-r * 0.86, 0, r * 0.39, 0, Math.PI * 2);
-      ctx.arc(r * 0.86, 0, r * 0.39, 0, Math.PI * 2);
+      ctx.arc(-r * 0.84, r * 0.12, r * 0.36, 0, Math.PI * 2);
+      ctx.arc(r * 0.84, r * 0.12, r * 0.36, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Shoulder spikes
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.moveTo(-r * 1.04, -r * 0.16);
-      ctx.lineTo(-r * 1.38, -r * 0.34);
-      ctx.lineTo(-r * 0.96, r * 0.12);
+      ctx.moveTo(-r * 1.00, -r * 0.02);
+      ctx.lineTo(-r * 1.34, -r * 0.20);
+      ctx.lineTo(-r * 0.94, r * 0.22);
       ctx.closePath();
-      ctx.moveTo(r * 1.04, -r * 0.16);
-      ctx.lineTo(r * 1.38, -r * 0.34);
-      ctx.lineTo(r * 0.96, r * 0.12);
+      ctx.moveTo(r * 1.00, -r * 0.02);
+      ctx.lineTo(r * 1.34, -r * 0.20);
+      ctx.lineTo(r * 0.94, r * 0.22);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Armored crimson-volcanic Titan hull
-      const bg = ctx.createLinearGradient(0, -r, 0, r);
-      bg.addColorStop(0, u.hitFlash > 0 ? '#ffffff' : '#ef4444');
-      bg.addColorStop(0.55, u.hitFlash > 0 ? '#ffffff' : '#b91c1c');
-      bg.addColorStop(1, u.hitFlash > 0 ? '#ffffff' : '#7f1d1d');
-      ctx.fillStyle = bg;
+      // Broad Chestnut-Brown Furred King Wishe Torso + Crimson Royal Tunic!
+      const torsoG = ctx.createLinearGradient(0, -r * 0.2, 0, r * 0.9);
+      torsoG.addColorStop(0, hit ? '#ffffff' : '#9a5b2c');
+      torsoG.addColorStop(0.55, hit ? '#ffffff' : '#7c431b');
+      torsoG.addColorStop(1, hit ? '#ffffff' : '#4a230b');
+      ctx.fillStyle = torsoG;
       ctx.strokeStyle = '#1c0a0a';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(-r * 0.88, -r * 0.84, r * 1.76, r * 1.66, r * 0.44);
+      ctx.roundRect(-r * 0.78, -r * 0.12, r * 1.56, r * 0.98, r * 0.40);
       ctx.fill();
       ctx.stroke();
 
-      // Glowing molten core furnace chest plate
-      const cg = ctx.createRadialGradient(0, r * 0.28, 2, 0, r * 0.28, r * 0.54);
-      cg.addColorStop(0, '#fef9c3');
-      cg.addColorStop(0.5, '#f97316');
-      cg.addColorStop(1, '#991b1b');
-      ctx.fillStyle = cg;
+      // Royal crimson chest plate + golden belt buckle
+      ctx.fillStyle = hit ? '#ffffff' : '#b91c1c';
       ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.56, r * 0.06, r * 1.12, r * 0.66, r * 0.24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-r * 0.56, r * 0.54, r * 1.12, r * 0.14);
+      ctx.strokeRect(-r * 0.56, r * 0.54, r * 1.12, r * 0.14);
+
+      // Iconic Wishe Chieftain Fang/Tooth Necklace (from ref_02.webp!)
+      ctx.fillStyle = '#fef9c3';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.1;
+      for (const tx of [-0.32, -0.11, 0.11, 0.32]) {
+        ctx.beginPath();
+        ctx.moveTo(r * (tx - 0.07), r * 0.08);
+        ctx.lineTo(r * tx, r * 0.29);
+        ctx.lineTo(r * (tx + 0.07), r * 0.08);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Glowing Golden Crystal Royal Scepter gripped in left side!
+      ctx.save();
+      ctx.translate(-r * 0.98, r * 0.18 + stomp * 0.5);
+      ctx.rotate(-0.18);
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.62);
+      ctx.lineTo(0, -r * 0.68);
+      ctx.stroke();
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#78350f';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.ellipse(0, r * 0.3, r * 0.52, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, -r * 1.02);
+      ctx.lineTo(r * 0.22, -r * 0.72);
+      ctx.lineTo(0, -r * 0.48);
+      ctx.lineTo(-r * 0.22, -r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Big Round Peach King Wishe Ears!
+      ctx.fillStyle = hit ? '#ffffff' : '#f8cfa6';
+      ctx.strokeStyle = '#1c0a0a';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.arc(-r * 0.68, -r * 0.28, r * 0.22, 0, Math.PI * 2);
+      ctx.arc(r * 0.68, -r * 0.28, r * 0.22, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Tusked dragon grin jaw
+      // Broad Brown-Furred King Wishe Head
+      const headG = ctx.createRadialGradient(-r * 0.16, -r * 0.48, 2, 0, -r * 0.26, r * 0.76);
+      headG.addColorStop(0, hit ? '#ffffff' : '#b46932');
+      headG.addColorStop(0.6, hit ? '#ffffff' : '#8b4e22');
+      headG.addColorStop(1, hit ? '#ffffff' : '#4a230b');
+      ctx.fillStyle = headG;
+      ctx.strokeStyle = '#1c0a0a';
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.26, r * 0.66, r * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Broad Peach Wishe Face Mask
+      ctx.fillStyle = hit ? '#ffffff' : '#fde6c4';
+      ctx.beginPath();
+      ctx.arc(-r * 0.20, -r * 0.26, r * 0.29, 0, Math.PI * 2);
+      ctx.arc(r * 0.20, -r * 0.26, r * 0.29, 0, Math.PI * 2);
+      ctx.ellipse(0, -r * 0.08, r * 0.48, r * 0.30, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fierce Roaring Fang Jaw
       ctx.fillStyle = '#450a0a';
       ctx.beginPath();
-      ctx.roundRect(-r * 0.42, r * 0.04, r * 0.84, r * 0.2, 4);
+      ctx.roundRect(-r * 0.32, -r * 0.04, r * 0.64, r * 0.18, 4);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(-r * 0.32, r * 0.24);
-      ctx.lineTo(-r * 0.24, r * 0.02);
-      ctx.lineTo(-r * 0.16, r * 0.24);
-      ctx.moveTo(r * 0.32, r * 0.24);
-      ctx.lineTo(r * 0.24, r * 0.02);
-      ctx.lineTo(r * 0.16, r * 0.24);
+      ctx.moveTo(-r * 0.24, r * 0.14);
+      ctx.lineTo(-r * 0.18, -r * 0.04);
+      ctx.lineTo(-r * 0.11, r * 0.14);
+      ctx.moveTo(r * 0.24, r * 0.14);
+      ctx.lineTo(r * 0.18, -r * 0.04);
+      ctx.lineTo(r * 0.11, r * 0.14);
       ctx.fill();
 
-      // Fierce glowing boss eyes + angry V brow
+      // Fierce Glowing Golden Boss Eyes + Heavy Angry V-Brow!
       ctx.fillStyle = '#fef08a';
       ctx.strokeStyle = '#450a0a';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(-r * 0.31, -r * 0.16, r * 0.2, 0, Math.PI * 2);
-      ctx.arc(r * 0.31, -r * 0.16, r * 0.2, 0, Math.PI * 2);
+      ctx.arc(-r * 0.24, -r * 0.24, r * 0.16, 0, Math.PI * 2);
+      ctx.arc(r * 0.24, -r * 0.24, r * 0.16, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#7f1d1d';
       ctx.beginPath();
-      ctx.arc(-r * 0.28, -r * 0.14, r * 0.075, 0, Math.PI * 2);
-      ctx.arc(r * 0.28, -r * 0.14, r * 0.075, 0, Math.PI * 2);
+      ctx.arc(-r * 0.22, -r * 0.23, r * 0.068, 0, Math.PI * 2);
+      ctx.arc(r * 0.22, -r * 0.23, r * 0.068, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#1c0a0a';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.7;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-r * 0.54, -r * 0.36);
-      ctx.lineTo(-r * 0.08, -r * 0.22);
-      ctx.moveTo(r * 0.54, -r * 0.36);
-      ctx.lineTo(r * 0.08, -r * 0.22);
+      ctx.moveTo(-r * 0.46, -r * 0.42);
+      ctx.lineTo(-r * 0.06, -r * 0.29);
+      ctx.moveTo(r * 0.46, -r * 0.42);
+      ctx.lineTo(r * 0.06, -r * 0.29);
       ctx.stroke();
 
       // Gleaming Royal Golden Boss Crown with Ruby & Emerald Jewels!
@@ -4304,25 +4610,25 @@ export class GameRenderer {
       ctx.lineWidth = 1.9;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-r * 0.58, -r * 0.6);
-      ctx.lineTo(-r * 0.7, -r * 1.24);
-      ctx.lineTo(-r * 0.24, -r * 0.9);
-      ctx.lineTo(0, -r * 1.38);
-      ctx.lineTo(r * 0.24, -r * 0.9);
-      ctx.lineTo(r * 0.7, -r * 1.24);
-      ctx.lineTo(r * 0.58, -r * 0.6);
+      ctx.moveTo(-r * 0.56, -r * 0.66);
+      ctx.lineTo(-r * 0.68, -r * 1.28);
+      ctx.lineTo(-r * 0.22, -r * 0.94);
+      ctx.lineTo(0, -r * 1.40);
+      ctx.lineTo(r * 0.22, -r * 0.94);
+      ctx.lineTo(r * 0.68, -r * 1.28);
+      ctx.lineTo(r * 0.56, -r * 0.66);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#ef4444';
       ctx.beginPath();
-      ctx.arc(0, -r * 0.84, r * 0.14, 0, Math.PI * 2);
+      ctx.arc(0, -r * 0.88, r * 0.13, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#22c55e';
       ctx.beginPath();
-      ctx.arc(-r * 0.34, -r * 0.78, r * 0.085, 0, Math.PI * 2);
-      ctx.arc(r * 0.34, -r * 0.78, r * 0.085, 0, Math.PI * 2);
+      ctx.arc(-r * 0.32, -r * 0.82, r * 0.08, 0, Math.PI * 2);
+      ctx.arc(r * 0.32, -r * 0.82, r * 0.08, 0, Math.PI * 2);
       ctx.fill();
     }
 

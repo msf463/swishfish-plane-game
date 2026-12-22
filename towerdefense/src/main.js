@@ -26,13 +26,13 @@ import {
   getUnitTier,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=34';
+} from './constants.js?v=38';
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
-import { GameSimulation } from './simulation.js?v=34';
+import { GameSimulation } from './simulation.js?v=38';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=37';
+import { GameRenderer } from './renderer.js?v=38';
 import { InputController } from './input.js?v=33';
 import {
   MazeOnlineClient,
@@ -45,7 +45,7 @@ import {
 } from './online.js?v=37';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v37';
+const APP_BUILD = 'v38';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -2508,7 +2508,7 @@ class MazeWarsApp {
 
       const unitProfiles = {
         fry: {
-          tip: 'Fastest unit & best early eco! Scales cleanly up to Lv.5 royal speedsters.',
+          tip: 'Fast Wishe foot runner & best early eco! Upgrades add scarf, goggles, crystal pack & mini-crown.',
           bars: (hp, spd, inc) => [
             ['Health', Math.min(100, Math.round((hp / 535) * 100)), `${hp} HP`, '#ef4444'],
             ['Speed', Math.min(100, Math.round((spd / 3.0) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
@@ -2517,7 +2517,7 @@ class MazeWarsApp {
           ],
         },
         brute: {
-          tip: 'Heavy armored tank! Upgrades add golden headlamp, spiked ram & huge HP.',
+          tip: 'Armored Wishe war-cart! Upgrades add golden miner headlamp, spiked ram & blazing chariot hull.',
           bars: (hp, spd, inc) => [
             ['Health', Math.min(100, Math.round((hp / 2300) * 100)), `${hp} HP`, '#ef4444'],
             ['Speed', Math.min(100, Math.round((spd / 2.2) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
@@ -2526,7 +2526,7 @@ class MazeWarsApp {
           ],
         },
         rider: {
-          tip: 'Bioluminescent elite breaker! Deals -2 ❤️ on breach & tears through mazes.',
+          tip: 'Steampunk Wishe Gyro-Copter! Hovers fast with spinning brass blades & deals -2 ❤️ on breach!',
           bars: (hp, spd, inc) => [
             ['Health', Math.min(100, Math.round((hp / 4600) * 100)), `${hp} HP`, '#ef4444'],
             ['Speed', Math.min(100, Math.round((spd / 2.8) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
@@ -2535,7 +2535,7 @@ class MazeWarsApp {
           ],
         },
         drake: {
-          tip: 'Unlock via Victory Loot! Immune to Storm Cloud slow — flies right past slow traps!',
+          tip: 'Unlock via Victory Loot! Volcanic Wishe Rocket immune to Storm Cloud slow — rockets right past traps!',
           bars: (hp, spd, inc) => [
             ['Health', Math.min(100, Math.round((hp / 7600) * 100)), `${hp} HP`, '#ef4444'],
             ['Speed', Math.min(100, Math.round((spd / 2.7) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
@@ -2544,7 +2544,7 @@ class MazeWarsApp {
           ],
         },
         boss: {
-          tip: 'Crowned Mega Boss! Massive HP, deals -3 ❤️ on breach & crushes late-game mazes!',
+          tip: 'Crowned King Wishe Boss! Massive HP, royal crystal scepter, deals -3 ❤️ on breach!',
           bars: (hp, spd, inc) => [
             ['Health', Math.min(100, Math.round((hp / 13600) * 100)), `${hp} HP`, '#ef4444'],
             ['Speed', Math.min(100, Math.round((spd / 2.0) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
@@ -3009,7 +3009,7 @@ class MazeWarsApp {
           cls: 'mw-perk-unlock',
           iconUrl: dockUrl('attacker', 'drake', uLv),
           fallback: '🐉',
-          title: uLv > 1 ? `Magma Drake Lv.${uLv}` : 'Magma Drake',
+          title: uLv > 1 ? `Wishe Jet Lv.${uLv}` : 'Wishe Jet',
           sub: 'Unlocked Attacker',
         });
       }
@@ -3408,7 +3408,7 @@ class MazeWarsApp {
     if (this.el.titleUnlocksStrip) {
       const chips = [];
       if (unlocks.prism) chips.push('<span class="mw-unlock-chip">💎 Pearl Prism Ready</span>');
-      if (unlocks.drake) chips.push('<span class="mw-unlock-chip mw-unlock-chip-drake">🐉 Magma Drake Ready</span>');
+      if (unlocks.drake) chips.push('<span class="mw-unlock-chip mw-unlock-chip-drake">🚀 Wishe Jet Ready</span>');
       if (unlocks.freeze) chips.push('<span class="mw-unlock-chip mw-unlock-chip-freeze">❄️ Glacier Freeze Ready</span>');
       if (chips.length > 0) {
         this.el.titleUnlocksStrip.innerHTML = chips.join('');
@@ -3680,7 +3680,7 @@ class MazeWarsApp {
       this.el.tutStepBadge.textContent = `STEP 5 / ${totalSteps}`;
       this.el.tutTitle.textContent = '⚔️ Send Attackers (+Income!)';
       this.el.tutBody.innerHTML =
-        'Tap <b>Fry (20g)</b> twice! Sending attackers rushes your rival AND <b>permanently increases your income (+4 each)</b>.';
+        'Tap <b>Scout (20g)</b> twice! Sending attackers rushes your rival AND <b>permanently increases your income (+4 each)</b>.';
       card.classList.add('mw-tut-pos-top');
       this._syncTutorialSendProgress();
       st.spotlightEl = this.el.sendButtons.fry;
@@ -3774,7 +3774,7 @@ class MazeWarsApp {
             <span class="mw-tut-final-ico" aria-hidden="true">🎁</span>
             <div>
               <strong>Win Rounds to Pick Victory Loot</strong>
-              <span>After each win, choose loot for the next round—extra ❤️ Lives, +100 Start Coins, Power-Ups like <b>Glacier Freeze</b>, or unlock <b>Pearl Prism</b> &amp; <b>Magma Drake</b>!</span>
+              <span>After each win, choose loot for the next round—extra ❤️ Lives, +100 Start Coins, Power-Ups like <b>Glacier Freeze</b>, or unlock <b>Pearl Prism</b> &amp; <b>Wishe Jet</b>!</span>
             </div>
           </div>
           <div class="mw-tut-final-box mw-tut-final-rank">
@@ -3855,7 +3855,7 @@ class MazeWarsApp {
     if (!this.tutorialState) return;
     const sent = this.tutorialState.frysSent;
     const inc = this.sim.boards[0].income;
-    this.el.tutProgressPill.textContent = `🐟 Frys sent: ${sent} / 2 • Income: +${inc} / 5s`;
+    this.el.tutProgressPill.textContent = `🐾 Scouts sent: ${sent} / 2 • Income: +${inc} / 5s`;
     this.el.tutProgressPill.classList.remove('mw-hidden');
   }
 
@@ -5341,9 +5341,9 @@ class MazeWarsApp {
           this.sound.playBossSpawn();
           if (ev.senderId === 0) {
             const oppTag = this.sim.isCompetitiveMode() ? this.sim.matchMeta?.opponentName || 'Opponent' : 'AI';
-            this.showToast(`👑 King Titan Boss sent at ${oppTag}! (-3 ❤️)`, 'info');
+            this.showToast(`👑 King Wishe Boss sent at ${oppTag}! (-3 ❤️)`, 'info');
           } else {
-            this.showToast(`⚠️ INCOMING KING TITAN BOSS! (-3 ❤️)`, 'error');
+            this.showToast(`⚠️ INCOMING KING WISHE BOSS! (-3 ❤️)`, 'error');
           }
           this.hudDirty = true;
           break;
