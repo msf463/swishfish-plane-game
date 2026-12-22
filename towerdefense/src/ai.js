@@ -13,12 +13,12 @@ import {
   getTowerDeployCost,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=27';
+} from './constants.js?v=39';
 import { idxOf } from './pathfinding.js';
 
 export function buildRankedAiProfile(aiMmr = 1000) {
-  // Normalize 0.0 (Bronze ~900) .. 1.0 (Legend ~1950+)
-  const t = Math.max(0, Math.min(1, ((Number(aiMmr) || 1000) - 900) / 1050));
+  // Normalize 0.0 (Bronze ~900) .. 1.0 (Legend ~2700+)
+  const t = Math.max(0, Math.min(1, ((Number(aiMmr) || 1000) - 900) / 1800));
   return {
     goldMult: 0.96 + t * 0.24,
     incomeMult: 0.96 + t * 0.22,

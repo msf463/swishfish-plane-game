@@ -29,7 +29,7 @@ import {
 } from './constants.js?v=39';
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
 import { GameSimulation } from './simulation.js?v=39';
-import { AIController, buildRankedAiProfile } from './ai.js?v=24';
+import { AIController, buildRankedAiProfile } from './ai.js?v=43';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
 import { GameRenderer } from './renderer.js?v=38';
@@ -38,14 +38,18 @@ import {
   MazeOnlineClient,
   RealtimeMatchChannel,
   RANK_TIERS,
+  MAX_CAMPAIGN_MEDAL_MMR,
   getRankTier,
   getNextRankTier,
+  getLevelMedalMeta,
+  getNextLevelMedal,
+  gradeLevelClear,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=37';
+} from './online.js?v=43';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v42';
+const APP_BUILD = 'v43';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1468,6 +1472,12 @@ class MazeWarsApp {
       levelClearCard: q('levelClearCard'),
       victoryFxCanvas: q('victoryFxCanvas'),
       clearTitle: q('clearTitle'),
+      clearMedalShowcase: q('clearMedalShowcase'),
+      clearMedalIcon: q('clearMedalIcon'),
+      clearMedalTierName: q('clearMedalTierName'),
+      clearMedalScoreTag: q('clearMedalScoreTag'),
+      clearMedalBreakdown: q('clearMedalBreakdown'),
+      clearMedalMmrPill: q('clearMedalMmrPill'),
       clearRankBadge: q('clearRankBadge'),
       clearFlawlessBadge: q('clearFlawlessBadge'),
       clearLivesTile: q('clearLivesTile'),
@@ -1498,6 +1508,12 @@ class MazeWarsApp {
       pvpViewRankingsBtn: q('pvpViewRankingsBtn'),
       pvpBackTitleBtn: q('pvpBackTitleBtn'),
       victoryOverlay: q('victoryOverlay'),
+      winMedalShowcase: q('winMedalShowcase'),
+      winMedalIcon: q('winMedalIcon'),
+      winMedalTierName: q('winMedalTierName'),
+      winMedalScoreTag: q('winMedalScoreTag'),
+      winMedalBreakdown: q('winMedalBreakdown'),
+      winMedalMmrPill: q('winMedalMmrPill'),
       campaignWinRankBadge: q('campaignWinRankBadge'),
       winLivesVal: q('winLivesVal'),
       winKillsVal: q('winKillsVal'),
@@ -1686,8 +1702,8 @@ class MazeWarsApp {
       btn.className = `mw-world-card-btn${best?.cleared ? ' mw-world-cleared' : ''}`;
       btn.title = `Level ${m.level}: ${m.name}`;
       const ico = BIOME_ICONS[m.biome] || '🗺️';
-      const scoreBadge = best?.cleared
-        ? `<span class="mw-world-score-pill">⭐ ${best.bestScore}/${best.maxScore}</span>`
+      const scoreBadge = best?.cleared && best.medal
+        ? `<span class="mw-world-score-pill mw-wm-${best.medal.id}">${best.medal.emoji} ${best.medal.name}</span>`
         : '';
       btn.innerHTML = `
         <span class="mw-world-num-badge">${ico}</span>
@@ -2770,12 +2786,15 @@ class MazeWarsApp {
         const best = this.online.getLevelBestRecord(map.level);
         this.el.introBestBanner.classList.remove('mw-hidden');
         this.el.introBestBanner.classList.toggle('mw-best-cleared', best.cleared);
-        if (best.cleared) {
-          this.el.introBestScoreLine.textContent = `🏆 Best Score: ${best.bestScore} / ${best.maxScore} pts`;
-          this.el.introBestSubLine.textContent = `⚡ Fastest ${formatTimeShort(best.bestTime)} • ❤️ ${best.bestLives} Lives Saved`;
+        if (best.cleared && best.medal) {
+          const nextMedal = getNextLevelMedal(best.medal.id);
+          this.el.introBestScoreLine.textContent = `${best.medal.emoji} ${best.medal.name} Medal • ${best.rating}/100 (+${best.mmr}/50 MMR)`;
+          this.el.introBestSubLine.textContent = nextMedal
+            ? `⚡ Best ${formatTimeShort(best.bestTime)} (Par ${formatTimeShort(best.parSec)}) • Hit ${nextMedal.minRating}+ for ${nextMedal.emoji} +${nextMedal.mmr - best.mmr} MMR`
+            : `⚡ Best ${formatTimeShort(best.bestTime)} • Max 💎 Platinum Earned!`;
         } else {
-          this.el.introBestScoreLine.textContent = `🏆 Best Score: -- / ${best.maxScore} pts`;
-          this.el.introBestSubLine.textContent = `Not cleared yet • Target Par ${formatTimeShort(best.parSec)}`;
+          this.el.introBestScoreLine.textContent = `🏅 Medal: Unranked (0/50 MMR)`;
+          this.el.introBestSubLine.textContent = `Target Par ${formatTimeShort(best.parSec)} • 🥉+10 • 🥈+20 • 🥇+35 • 💎+50 MMR`;
         }
       }
     }
@@ -4098,7 +4117,7 @@ class MazeWarsApp {
     this.el.lbMyMmr.textContent = signedIn ? `${myMmr}` : '--';
     this.el.lbMyPvpRec.textContent = signedIn ? `${me?.pvp_wins || 0}-${me?.pvp_losses || 0}` : '--';
     this.el.lbMyRankedRec.textContent = signedIn ? `${me?.pvp_ranked_wins || 0}-${me?.pvp_ranked_losses || 0}` : '--';
-    this.el.lbMyCampScore.textContent = signedIn ? `${me?.campaign_score || 0}/600` : '--';
+    this.el.lbMyCampScore.textContent = signedIn ? `${me?.campaign_score || 0}/${MAX_CAMPAIGN_MEDAL_MMR}` : '--';
 
     const entries = data.entries || [];
     const guestBanner = !signedIn
@@ -4134,7 +4153,7 @@ class MazeWarsApp {
           tab === 'pvp'
             ? `${row.pvp_elo} Elo`
             : tab === 'campaign'
-            ? `${row.campaign_score} pts`
+            ? `${row.campaign_score} MMR`
             : `${row.overall_mmr} MMR`;
         const metaText =
           tab === 'campaign'
@@ -5406,13 +5425,65 @@ class MazeWarsApp {
     }
   }
 
+  _renderLevelMedalCard(prefix, { runGrade, clearSec, livesLost, mmrDelta = 0, medalUpgraded = false, prevTier = null, bestTier = null, syncing = false, signedIn = true }) {
+    const isWin = prefix === 'win';
+    const card = isWin ? this.el.winMedalShowcase : this.el.clearMedalShowcase;
+    const icoEl = isWin ? this.el.winMedalIcon : this.el.clearMedalIcon;
+    const tierEl = isWin ? this.el.winMedalTierName : this.el.clearMedalTierName;
+    const scoreEl = isWin ? this.el.winMedalScoreTag : this.el.clearMedalScoreTag;
+    const breakEl = isWin ? this.el.winMedalBreakdown : this.el.clearMedalBreakdown;
+    const mmrEl = isWin ? this.el.winMedalMmrPill : this.el.clearMedalMmrPill;
+    if (!card || !runGrade) return;
+
+    const meta = getLevelMedalMeta(runGrade.tier);
+    card.className = `mw-medal-showcase mw-medal-${meta.id}`;
+    // Replay celebratory slam animation cleanly
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+
+    if (icoEl) icoEl.textContent = meta.emoji;
+    if (tierEl) tierEl.textContent = isWin ? `WORLD 10 ${meta.name.toUpperCase()}` : `${meta.name.toUpperCase()} RANK`;
+    if (scoreEl) scoreEl.textContent = `${runGrade.rating}/100`;
+
+    const leakLabel = livesLost === 0 ? '0 leaks' : `${livesLost} leak${livesLost === 1 ? '' : 's'}`;
+    if (breakEl) {
+      breakEl.textContent = `⚡ ${formatTimeShort(clearSec)} (${runGrade.speedPts} Spd) • 🛡️ ${leakLabel} (${runGrade.defensePts} Def)`;
+    }
+
+    if (mmrEl) {
+      mmrEl.classList.remove('mw-mmr-claimed');
+      if (syncing) {
+        mmrEl.textContent = `✨ Grading ${meta.name} (+${meta.mmr} MMR max)...`;
+      } else if (!signedIn) {
+        mmrEl.textContent = `🏅 ${meta.name} (+${meta.mmr} MMR with Account)`;
+      } else if (mmrDelta > 0 && prevTier) {
+        const prevMeta = getLevelMedalMeta(prevTier);
+        mmrEl.textContent = `⬆️ ${prevMeta.name} → ${meta.name}! +${mmrDelta} MMR`;
+      } else if (mmrDelta > 0) {
+        mmrEl.textContent = `🎉 NEW ${meta.name.toUpperCase()}! +${mmrDelta} MMR`;
+      } else {
+        const heldMeta = getLevelMedalMeta(bestTier || meta.id);
+        const nextMedal = getNextLevelMedal(heldMeta.id);
+        mmrEl.classList.add('mw-mmr-claimed');
+        if (nextMedal) {
+          mmrEl.textContent = `✓ ${heldMeta.name} Claimed (+0 MMR • ${nextMedal.minRating}+ for ${nextMedal.emoji} +${nextMedal.mmr - heldMeta.mmr})`;
+        } else {
+          mmrEl.textContent = `💎 Max Platinum Already Claimed (+0 MMR)`;
+        }
+      }
+    }
+  }
+
   _showLevelClearOverlay() {
     this.input.resetPointerState();
     const human = this.sim.boards[0];
     const nextMap = MAPS[this.sim.levelIndex + 1];
     const startGoldNext = START_GOLD + this.sim.campaignPerks.bonusStartGold;
     const clearSec = Math.max(1, Math.round(this.sim.elapsed));
+    const livesLost = Math.max(0, (human.livesAtStart || human.lives) - human.lives);
     const flawless = Boolean(this.sim.lastClearFlawless);
+    const runGrade = gradeLevelClear(this.sim.map.level, clearSec, livesLost, human.lives);
 
     this.el.clearTitle.textContent = `${this.sim.map.name} Cleared!`;
     this.el.clearLivesVal.textContent = `❤️ ${human.lives}`;
@@ -5427,25 +5498,68 @@ class MazeWarsApp {
     }
 
     if (this.el.clearRankBadge) {
-      this.el.clearRankBadge.textContent = `⚡ Cleared in ${formatTimeShort(clearSec)} • Syncing Rank...`;
-      this.el.clearRankBadge.classList.remove('mw-hidden');
+      this.el.clearRankBadge.classList.add('mw-hidden');
     }
+
+    // Immediately show the fun animated Bronze/Silver/Gold/Platinum medal card!
+    const preBest = this.online.getLevelBestRecord(this.sim.map.level);
+    this._renderLevelMedalCard('clear', {
+      runGrade,
+      clearSec,
+      livesLost,
+      mmrDelta: Math.max(0, runGrade.mmr - (preBest.cleared ? preBest.mmr : 0)),
+      prevTier: preBest.cleared ? preBest.tier : null,
+      bestTier: preBest.cleared && preBest.mmr >= runGrade.mmr ? preBest.tier : runGrade.tier,
+      syncing: this.online.isSignedIn(),
+      signedIn: this.online.isSignedIn(),
+    });
+
     this.online
-      .recordCampaignClear(this.sim.map.level, clearSec, human.lives, {
-        prism: this.sim.campaignPerks.unlockedTowers.prism,
-        drake: this.sim.campaignPerks.unlockedAttackers.drake,
-        freeze: this.sim.campaignPerks.freezeUnlocked,
-      })
+      .recordCampaignClear(
+        this.sim.map.level,
+        clearSec,
+        human.lives,
+        {
+          prism: this.sim.campaignPerks.unlockedTowers.prism,
+          drake: this.sim.campaignPerks.unlockedAttackers.drake,
+          freeze: this.sim.campaignPerks.freezeUnlocked,
+        },
+        livesLost
+      )
       .then((res) => {
-        if (!this.el.clearRankBadge) return;
         if (res?.ok) {
-          const parts = [`⚡ ${formatTimeShort(clearSec)}`];
-          if (res.is_new_pb) parts.push('NEW SPEED PB!');
-          if (res.mmr_delta > 0) parts.push(`+${res.mmr_delta} MMR`);
-          else if (res.profile) parts.push(`${res.profile.overall_mmr} MMR`);
-          this.el.clearRankBadge.textContent = parts.join(' • ');
+          this._renderLevelMedalCard('clear', {
+            runGrade,
+            clearSec,
+            livesLost,
+            mmrDelta: Number(res.mmr_delta) || 0,
+            medalUpgraded: Boolean(res.medal_upgraded),
+            prevTier: res.prev_tier || null,
+            bestTier: res.best_medal?.tier || runGrade.tier,
+            syncing: false,
+            signedIn: true,
+          });
+          if (this.el.clearRankBadge) {
+            if (res.is_new_pb) {
+              this.el.clearRankBadge.textContent = `⚡ NEW SPEED PB! ${formatTimeShort(clearSec)}`;
+              this.el.clearRankBadge.classList.remove('mw-hidden');
+            } else {
+              this.el.clearRankBadge.classList.add('mw-hidden');
+            }
+          }
         } else {
-          this.el.clearRankBadge.textContent = `⚡ Cleared in ${formatTimeShort(clearSec)}`;
+          const loc = res?.local;
+          this._renderLevelMedalCard('clear', {
+            runGrade,
+            clearSec,
+            livesLost,
+            mmrDelta: loc?.localMmrDelta || 0,
+            medalUpgraded: Boolean(loc?.medalUpgraded),
+            prevTier: loc?.prevTier || null,
+            bestTier: loc?.bestMedal?.tier || runGrade.tier,
+            syncing: false,
+            signedIn: this.online.isSignedIn(),
+          });
         }
       });
 
@@ -5675,24 +5789,72 @@ class MazeWarsApp {
   }
 
   _showVictoryOverlay() {
+    const human = this.sim.boards[0];
     const clearSec = Math.max(1, Math.round(this.sim.elapsed));
-    this.el.winLivesVal.textContent = `❤️ ${this.sim.boards[0].lives}`;
+    const livesLost = Math.max(0, (human.livesAtStart || human.lives) - human.lives);
+    const runGrade = gradeLevelClear(this.sim.map.level, clearSec, livesLost, human.lives);
+
+    this.el.winLivesVal.textContent = `❤️ ${human.lives}`;
     this.el.winKillsVal.textContent = `${this.sim.totalKills}`;
     this.el.winSentVal.textContent = `${this.sim.totalSent}`;
+
+    const preBest = this.online.getLevelBestRecord(this.sim.map.level);
+    this._renderLevelMedalCard('win', {
+      runGrade,
+      clearSec,
+      livesLost,
+      mmrDelta: Math.max(0, runGrade.mmr - (preBest.cleared ? preBest.mmr : 0)),
+      prevTier: preBest.cleared ? preBest.tier : null,
+      bestTier: preBest.cleared && preBest.mmr >= runGrade.mmr ? preBest.tier : runGrade.tier,
+      syncing: this.online.isSignedIn(),
+      signedIn: this.online.isSignedIn(),
+    });
+
     if (this.el.campaignWinRankBadge) {
-      this.el.campaignWinRankBadge.textContent = `⚡ Level 10 Cleared in ${formatTimeShort(clearSec)} • Syncing Rank...`;
-      this.el.campaignWinRankBadge.classList.remove('mw-hidden');
+      this.el.campaignWinRankBadge.classList.add('mw-hidden');
     }
     this.online
-      .recordCampaignClear(this.sim.map.level, clearSec, this.sim.boards[0].lives, {
-        prism: this.sim.campaignPerks.unlockedTowers.prism,
-        drake: this.sim.campaignPerks.unlockedAttackers.drake,
-        freeze: this.sim.campaignPerks.freezeUnlocked,
-      })
+      .recordCampaignClear(
+        this.sim.map.level,
+        clearSec,
+        human.lives,
+        {
+          prism: this.sim.campaignPerks.unlockedTowers.prism,
+          drake: this.sim.campaignPerks.unlockedAttackers.drake,
+          freeze: this.sim.campaignPerks.freezeUnlocked,
+        },
+        livesLost
+      )
       .then((res) => {
-        if (!this.el.campaignWinRankBadge) return;
-        if (res?.ok && res.profile) {
-          this.el.campaignWinRankBadge.textContent = `⚡ ${formatTimeShort(clearSec)} • Campaign ${res.profile.campaign_score}/600 • ${res.profile.overall_mmr} MMR`;
+        if (res?.ok) {
+          this._renderLevelMedalCard('win', {
+            runGrade,
+            clearSec,
+            livesLost,
+            mmrDelta: Number(res.mmr_delta) || 0,
+            medalUpgraded: Boolean(res.medal_upgraded),
+            prevTier: res.prev_tier || null,
+            bestTier: res.best_medal?.tier || runGrade.tier,
+            syncing: false,
+            signedIn: true,
+          });
+          if (this.el.campaignWinRankBadge && res.profile) {
+            this.el.campaignWinRankBadge.textContent = `🏅 Campaign ${res.profile.campaign_score}/${MAX_CAMPAIGN_MEDAL_MMR} MMR • Total ${res.profile.overall_mmr} MMR`;
+            this.el.campaignWinRankBadge.classList.remove('mw-hidden');
+          }
+        } else {
+          const loc = res?.local;
+          this._renderLevelMedalCard('win', {
+            runGrade,
+            clearSec,
+            livesLost,
+            mmrDelta: loc?.localMmrDelta || 0,
+            medalUpgraded: Boolean(loc?.medalUpgraded),
+            prevTier: loc?.prevTier || null,
+            bestTier: loc?.bestMedal?.tier || runGrade.tier,
+            syncing: false,
+            signedIn: this.online.isSignedIn(),
+          });
         }
       });
 

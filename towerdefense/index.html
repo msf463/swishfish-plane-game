@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=42" />
+  <link rel="stylesheet" href="styles.css?v=43" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -380,7 +380,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v42</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v43</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -500,7 +500,7 @@
               <div class="mw-mmr-hero-crest" id="mmrModalCrestIco">🐚</div>
               <div class="mw-mmr-hero-copy">
                 <div class="mw-mmr-hero-score" id="mmrModalScoreLine">Bronze League &bull; 1000 MMR</div>
-                <div class="mw-mmr-hero-next" id="mmrModalNextLine">Only 50 more MMR to jump into 🦈 Silver League!</div>
+                <div class="mw-mmr-hero-next" id="mmrModalNextLine">Only 200 more MMR to jump into 🦈 Silver League!</div>
               </div>
             </div>
 
@@ -508,7 +508,7 @@
             <div class="mw-rs-progress-wrap mw-mmr-progress-wrap">
               <div class="mw-rs-progress-meta">
                 <span id="titleProgressLeft">🐚 Bronze League</span>
-                <span id="titleProgressRight">50 MMR to 🦈 Silver</span>
+                <span id="titleProgressRight">200 MMR to 🦈 Silver</span>
               </div>
               <div class="mw-rs-progress-track">
                 <div class="mw-rs-progress-fill" id="titleProgressFill" style="width: 50%"></div>
@@ -526,9 +526,8 @@
 
           <div class="mw-info-scroll mw-mmr-scroll">
             <div class="mw-mmr-section">
-              <div class="mw-mmr-section-head"><span>🧠</span> The Big Idea</div>
               <p>
-                <b>MMR</b> stands for <b>Matchmaking Rating</b> — think of it like your Reef Trophy Power! Every player starts at <b>1000 MMR</b> and levels up by building clever mazes, crushing fast speedruns, and out-battling rival fish.
+                <b>MMR</b> stands for <b>Matchmaking Rating</b> — think of it like your Reef Trophy Power! Every player starts at <b>1000 MMR</b> and climbs by earning Campaign Level Medals and out-battling rivals online.
               </p>
             </div>
 
@@ -536,10 +535,10 @@
               <div class="mw-mmr-section-head"><span>🚀</span> How You Earn MMR</div>
               <div class="mw-mmr-bullets">
                 <div class="mw-mmr-bullet">
-                  <span class="mw-mmr-bullet-ico">🗺️</span>
+                  <span class="mw-mmr-bullet-ico">🏅</span>
                   <div>
-                    <strong>Campaign Speedruns (up to +390 MMR!)</strong>
-                    <span>Every world (1–10) you conquer boosts your score — beating levels <b>faster</b> with more <b>❤️ Lives left</b> awards massive bonus points!</span>
+                    <strong>Campaign Level Medals (up to +500 MMR!)</strong>
+                    <span>Each world (1–10) grades your run on a <b>100-pt Mastery Score</b> (Speed vs Par + Lives Saved): <b>🥉 Bronze (+10)</b>, <b>🥈 Silver (+20)</b>, <b>🥇 Gold (+35)</b>, or <b>💎 Platinum (+50 MMR)</b>. Only your highest medal per level counts — replaying for the same rank never double-counts, while upgrading a medal awards the difference!</span>
                   </div>
                 </div>
                 <div class="mw-mmr-bullet">
@@ -808,7 +807,7 @@
               </div>
               <div class="mw-lb-stat">
                 <span>Campaign</span>
-                <strong id="lbMyCampScore">0/600</strong>
+                <strong id="lbMyCampScore">0/500</strong>
               </div>
             </div>
           </div>
@@ -994,12 +993,29 @@
         <canvas class="mw-fx-canvas" id="victoryFxCanvas" aria-hidden="true"></canvas>
         <div class="mw-card mw-clear-card" id="levelClearCard">
           <div class="mw-victory-banner">
-            <div class="mw-trophy-burst" aria-hidden="true">
-              <span class="mw-trophy-rays"></span>
-              <span class="mw-trophy-ico">🏆</span>
-            </div>
             <div class="mw-badge-pill mw-badge-win">★ ROUND VICTORY! ★</div>
             <h2 class="mw-ov-title" id="clearTitle">Crystal Cave Conquered!</h2>
+
+            <!-- ANIMATED LEVEL RANKING MEDAL SHOWCASE (Bronze / Silver / Gold / Platinum) -->
+            <div class="mw-medal-showcase mw-medal-gold" id="clearMedalShowcase">
+              <div class="mw-medal-emblem-wrap" aria-hidden="true">
+                <span class="mw-medal-rays"></span>
+                <span class="mw-medal-disc">
+                  <span class="mw-medal-ico" id="clearMedalIcon">🥇</span>
+                </span>
+                <span class="mw-medal-sparkle mw-ms-1">✦</span>
+                <span class="mw-medal-sparkle mw-ms-2">✦</span>
+              </div>
+              <div class="mw-medal-copy">
+                <div class="mw-medal-top-row">
+                  <span class="mw-medal-tier-name" id="clearMedalTierName">GOLD CLEAR</span>
+                  <span class="mw-medal-score-tag" id="clearMedalScoreTag">92/100</span>
+                </div>
+                <div class="mw-medal-breakdown" id="clearMedalBreakdown">⚡ 1:12 • 0 leaks • 66 Spd + 30 Def</div>
+                <div class="mw-medal-mmr-pill" id="clearMedalMmrPill">+35 MMR</div>
+              </div>
+            </div>
+
             <div class="mw-clear-badges-row">
               <div class="mw-clear-rank-pill mw-hidden" id="clearRankBadge">⚡ 0:58 &bull; +15 MMR</div>
               <div class="mw-clear-flawless-pill mw-hidden" id="clearFlawlessBadge">🛡️ Flawless! +25 Start Coins</div>
@@ -1091,6 +1107,24 @@
           <div class="mw-badge-pill mw-badge-gold">🏆 CAMPAIGN CHAMPION!</div>
           <h2 class="mw-ov-title">All 10 Realms Conquered!</h2>
           <p class="mw-ov-sub">You out-mazed &amp; out-scaled Swishasaurus Rex's Caldera!</p>
+          <div class="mw-medal-showcase mw-medal-platinum" id="winMedalShowcase">
+            <div class="mw-medal-emblem-wrap" aria-hidden="true">
+              <span class="mw-medal-rays"></span>
+              <span class="mw-medal-disc">
+                <span class="mw-medal-ico" id="winMedalIcon">💎</span>
+              </span>
+              <span class="mw-medal-sparkle mw-ms-1">✦</span>
+              <span class="mw-medal-sparkle mw-ms-2">✦</span>
+            </div>
+            <div class="mw-medal-copy">
+              <div class="mw-medal-top-row">
+                <span class="mw-medal-tier-name" id="winMedalTierName">WORLD 10 PLATINUM</span>
+                <span class="mw-medal-score-tag" id="winMedalScoreTag">96/100</span>
+              </div>
+              <div class="mw-medal-breakdown" id="winMedalBreakdown">⚡ 2:10 • 0 leaks • 70 Spd + 30 Def</div>
+              <div class="mw-medal-mmr-pill" id="winMedalMmrPill">+50 MMR</div>
+            </div>
+          </div>
           <div class="mw-clear-rank-pill mw-hidden" id="campaignWinRankBadge">⚡ Campaign Score Updated!</div>
           <div class="mw-stats-grid">
             <div class="mw-stat-tile">
@@ -1181,6 +1215,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=42"></script>
+  <script type="module" src="src/main.js?v=43"></script>
 </body>
 </html>

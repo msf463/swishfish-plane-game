@@ -14,13 +14,33 @@ const MW_UNLOCKS_KEY = 'swishfish_mw_unlocks_v1';
 const MW_LEVEL_RECORDS_KEY = 'swishfish_mw_level_records_v1';
 
 export const RANK_TIERS = [
-  { id: 'bronze', name: 'Bronze', emoji: '🐚', min: 0, max: 1049, color: '#e2a36b', bg: 'rgba(180, 112, 58, 0.28)' },
-  { id: 'silver', name: 'Silver', emoji: '🦈', min: 1050, max: 1249, color: '#c8dfee', bg: 'rgba(148, 184, 210, 0.28)' },
-  { id: 'gold', name: 'Gold', emoji: '🌟', min: 1250, max: 1449, color: '#ffd166', bg: 'rgba(245, 190, 56, 0.28)' },
-  { id: 'platinum', name: 'Platinum', emoji: '💎', min: 1450, max: 1649, color: '#6ce8ff', bg: 'rgba(64, 212, 245, 0.26)' },
-  { id: 'diamond', name: 'Diamond', emoji: '🔮', min: 1650, max: 1899, color: '#c49bff', bg: 'rgba(155, 96, 255, 0.28)' },
-  { id: 'legend', name: 'Legend', emoji: '👑', min: 1900, max: 99999, color: '#ff9c54', bg: 'rgba(255, 130, 52, 0.32)' },
+  { id: 'bronze', name: 'Bronze', emoji: '🐚', min: 0, max: 1199, color: '#e2a36b', bg: 'rgba(180, 112, 58, 0.28)' },
+  { id: 'silver', name: 'Silver', emoji: '🦈', min: 1200, max: 1499, color: '#c8dfee', bg: 'rgba(148, 184, 210, 0.28)' },
+  { id: 'gold', name: 'Gold', emoji: '🌟', min: 1500, max: 1849, color: '#ffd166', bg: 'rgba(245, 190, 56, 0.28)' },
+  { id: 'platinum', name: 'Platinum', emoji: '💎', min: 1850, max: 2249, color: '#6ce8ff', bg: 'rgba(64, 212, 245, 0.26)' },
+  { id: 'diamond', name: 'Diamond', emoji: '🔮', min: 2250, max: 2699, color: '#c49bff', bg: 'rgba(155, 96, 255, 0.28)' },
+  { id: 'legend', name: 'Legend', emoji: '👑', min: 2700, max: 99999, color: '#ff9c54', bg: 'rgba(255, 130, 52, 0.32)' },
 ];
+
+export const MAX_CAMPAIGN_MEDAL_MMR = 500;
+
+export const LEVEL_MEDAL_TIERS = [
+  { id: 'bronze', name: 'Bronze', emoji: '🥉', minRating: 0, mmr: 10, color: '#b45309', accent: '#f59e0b' },
+  { id: 'silver', name: 'Silver', emoji: '🥈', minRating: 65, mmr: 20, color: '#475569', accent: '#94a3b8' },
+  { id: 'gold', name: 'Gold', emoji: '🥇', minRating: 80, mmr: 35, color: '#b45309', accent: '#facc15' },
+  { id: 'platinum', name: 'Platinum', emoji: '💎', minRating: 94, mmr: 50, color: '#0369a1', accent: '#38bdf8' },
+];
+
+export function getLevelMedalMeta(tierId = 'bronze') {
+  const id = String(tierId || 'bronze').toLowerCase();
+  return LEVEL_MEDAL_TIERS.find((m) => m.id === id) || LEVEL_MEDAL_TIERS[0];
+}
+
+export function getNextLevelMedal(tierId = 'bronze') {
+  const cur = getLevelMedalMeta(tierId);
+  const idx = LEVEL_MEDAL_TIERS.findIndex((m) => m.id === cur.id);
+  return idx >= 0 && idx < LEVEL_MEDAL_TIERS.length - 1 ? LEVEL_MEDAL_TIERS[idx + 1] : null;
+}
 
 export function getRankTier(mmr = 1000) {
   const val = Number(mmr) || 1000;
@@ -43,44 +63,69 @@ export function formatTimeShort(sec) {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
-export function getLevelMaxScore(level) {
-  const lv = Math.max(1, Math.min(10, Number(level) || 1));
-  return 27 + lv * 6;
-}
-
 export function getLevelParSec(level) {
   const lv = Math.max(1, Math.min(10, Number(level) || 1));
   return 65 + lv * 10;
 }
 
-export function computeLevelCampaignScore(level, timeSec, livesLeft) {
+// Discrete quantitative 0-100 Level Mastery Rating -> Bronze (+10) / Silver (+20) / Gold (+35) / Platinum (+50 MMR)
+// Matches server-side public.mw_grade_level_clear() identically!
+export function gradeLevelClear(level, timeSec, livesLost = null, livesLeft = 20) {
   const lv = Math.max(1, Math.min(10, Number(level) || 1));
-  const t = Math.max(10, Number(timeSec) || 300);
-  const lives = Math.max(1, Math.min(25, Number(livesLeft) || 1));
-  const maxPts = getLevelMaxScore(lv);
-  const par = getLevelParSec(lv);
-  const basePts = maxPts * 0.4;
-  const speedEff = Math.min(1.0, Math.max(0.15, (par * 2.2 - t) / (par * 1.2)));
-  const speedPts = maxPts * 0.45 * speedEff;
-  const lifePts = maxPts * 0.15 * Math.min(1.0, lives / 20.0);
-  return Math.min(maxPts, Math.round(basePts + speedPts + lifePts));
+  const t = Math.max(8, Math.min(1800, Number(timeSec) || 120));
+  const parSec = getLevelParSec(lv);
+  const speedEff = Math.min(1.0, Math.max(0.22, (parSec * 2.2 - t) / (parSec * 1.2)));
+  const speedPts = Math.round(70 * speedEff);
+
+  let defensePts;
+  if (livesLost !== null && livesLost !== undefined && Number.isFinite(Number(livesLost))) {
+    const lost = Math.max(0, Math.min(30, Math.round(Number(livesLost))));
+    if (lost === 0) defensePts = 30;
+    else if (lost <= 2) defensePts = 24;
+    else if (lost <= 5) defensePts = 18;
+    else if (lost <= 9) defensePts = 12;
+    else defensePts = 6;
+  } else {
+    const lives = Math.max(1, Math.min(30, Number(livesLeft) || 1));
+    defensePts = Math.round(30 * Math.min(1.0, Math.max(0.2, lives / 20.0)));
+  }
+
+  const rating = Math.max(20, Math.min(100, speedPts + defensePts));
+  let medal = LEVEL_MEDAL_TIERS[0];
+  for (let i = LEVEL_MEDAL_TIERS.length - 1; i >= 0; i--) {
+    if (rating >= LEVEL_MEDAL_TIERS[i].minRating) {
+      medal = LEVEL_MEDAL_TIERS[i];
+      break;
+    }
+  }
+
+  return {
+    tier: medal.id,
+    medal,
+    rating,
+    mmr: medal.mmr,
+    speedPts,
+    defensePts,
+    parSec,
+    livesLost: livesLost !== null && livesLost !== undefined ? Math.max(0, Math.round(Number(livesLost))) : null,
+  };
 }
 
 const RANKED_AI_ROSTER = [
-  { name: 'BubblesBot', minMmr: 0, maxMmr: 1099 },
-  { name: 'CoralSniper', minMmr: 0, maxMmr: 1199 },
-  { name: 'ReefTactician', minMmr: 1050, maxMmr: 1349 },
-  { name: 'FrostfinAI', minMmr: 1150, maxMmr: 1449 },
-  { name: 'VoltWhisker', minMmr: 1250, maxMmr: 1599 },
-  { name: 'PrismWarden', minMmr: 1400, maxMmr: 1749 },
-  { name: 'MagmaRexAI', minMmr: 1550, maxMmr: 1949 },
-  { name: 'AbyssOverlord', minMmr: 1750, maxMmr: 9999 },
+  { name: 'BubblesBot', minMmr: 0, maxMmr: 1249 },
+  { name: 'CoralSniper', minMmr: 1050, maxMmr: 1449 },
+  { name: 'ReefTactician', minMmr: 1200, maxMmr: 1649 },
+  { name: 'FrostfinAI', minMmr: 1400, maxMmr: 1899 },
+  { name: 'VoltWhisker', minMmr: 1650, maxMmr: 2149 },
+  { name: 'PrismWarden', minMmr: 1900, maxMmr: 2399 },
+  { name: 'MagmaRexAI', minMmr: 2200, maxMmr: 2649 },
+  { name: 'AbyssOverlord', minMmr: 2500, maxMmr: 9999 },
 ];
 
 export function pickRankedAiOpponent(myMmr = 1000) {
-  const base = Math.max(880, Math.min(2050, Math.round(Number(myMmr) || 1000)));
-  const jitter = Math.round((Math.random() - 0.42) * 90);
-  const aiMmr = Math.max(880, Math.min(2100, base + jitter));
+  const base = Math.max(880, Math.min(2850, Math.round(Number(myMmr) || 1000)));
+  const jitter = Math.round((Math.random() - 0.42) * 110);
+  const aiMmr = Math.max(880, Math.min(2900, base + jitter));
   const pool = RANKED_AI_ROSTER.filter((r) => aiMmr >= r.minMmr && aiMmr <= r.maxMmr);
   const chosen = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : RANKED_AI_ROSTER[0];
   return {
@@ -89,9 +134,9 @@ export function pickRankedAiOpponent(myMmr = 1000) {
     tier: getRankTier(aiMmr),
     // Higher-MMR Ranked AI may also field unlocked units & Glacier Freeze!
     unlocks: {
-      prism: aiMmr >= 1280,
-      drake: aiMmr >= 1420,
-      freeze: aiMmr >= 1340,
+      prism: aiMmr >= 1450,
+      freeze: aiMmr >= 1600,
+      drake: aiMmr >= 1750,
     },
   };
 }
@@ -525,29 +570,66 @@ export class MazeOnlineClient {
     return {};
   }
 
-  _saveLocalLevelRecord(level, durationSec, livesLeft) {
-    const key = String(Math.max(1, Math.min(10, Number(level) || 1)));
+  _saveLocalLevelRecord(level, durationSec, livesLeft, livesLost = null) {
+    const lv = Math.max(1, Math.min(10, Number(level) || 1));
+    const key = String(lv);
     const sec = Math.max(1, Math.round((Number(durationSec) || 60) * 10) / 10);
-    const lives = Math.max(1, Math.min(25, Math.round(Number(livesLeft) || 1)));
+    const lives = Math.max(1, Math.min(30, Math.round(Number(livesLeft) || 1)));
+    const runGrade = gradeLevelClear(lv, sec, livesLost, lives);
+
     const prev = this.localLevelRecords[key] || {};
+    const prevBest = this.getLevelBestRecord(lv);
+    const prevMedal = prevBest.cleared ? prevBest.bestMedal : null;
+    const prevMmr = prevMedal ? Number(prevMedal.mmr) || 0 : 0;
+    const prevRating = prevMedal ? Number(prevMedal.rating) || 0 : 0;
+
     const bestTime = prev.bestTime != null ? Math.min(prev.bestTime, sec) : sec;
     const bestLives = prev.bestLives != null ? Math.max(prev.bestLives, lives) : lives;
-    this.localLevelRecords[key] = { bestTime, bestLives };
+
+    let bestMedal = prev.bestMedal || null;
+    const prevLocalMmr = bestMedal ? Number(bestMedal.mmr) || 0 : 0;
+    const prevLocalRating = bestMedal ? Number(bestMedal.rating) || 0 : 0;
+    if (!bestMedal || runGrade.mmr > prevLocalMmr || (runGrade.mmr === prevLocalMmr && runGrade.rating > prevLocalRating)) {
+      bestMedal = {
+        tier: runGrade.tier,
+        rating: runGrade.rating,
+        mmr: runGrade.mmr,
+        speed_pts: runGrade.speedPts,
+        defense_pts: runGrade.defensePts,
+        par_sec: runGrade.parSec,
+        best_time: sec,
+        lives_lost: runGrade.livesLost,
+      };
+    }
+
+    this.localLevelRecords[key] = { bestTime, bestLives, bestMedal };
     try {
       localStorage.setItem(MW_LEVEL_RECORDS_KEY, JSON.stringify(this.localLevelRecords));
     } catch {
       // ignore
     }
+
+    const medalUpgraded = runGrade.mmr > prevMmr;
+    const localMmrDelta = Math.max(0, runGrade.mmr - prevMmr);
+    return {
+      runGrade,
+      prevTier: prevMedal ? prevMedal.tier : null,
+      prevMmr,
+      prevRating,
+      bestMedal: runGrade.mmr > prevMmr || (runGrade.mmr === prevMmr && runGrade.rating > prevRating) ? bestMedal : prevMedal || bestMedal,
+      medalUpgraded,
+      localMmrDelta,
+    };
   }
 
   getLevelBestRecord(level) {
     const lv = Math.max(1, Math.min(10, Number(level) || 1));
     const key = String(lv);
-    const maxScore = getLevelMaxScore(lv);
     const parSec = getLevelParSec(lv);
 
     const pTimes = this.profile?.campaign_best_times || {};
     const pLives = this.profile?.campaign_best_lives || {};
+    const pMedals = this.profile?.campaign_best_medals || {};
     const localRec = this.localLevelRecords?.[key] || null;
 
     const remoteTime = pTimes[key] != null ? Number(pTimes[key]) : null;
@@ -558,13 +640,68 @@ export class MazeOnlineClient {
     const times = [remoteTime, localTime].filter((v) => v != null && Number.isFinite(v));
     const livesArr = [remoteLives, localLives].filter((v) => v != null && Number.isFinite(v));
 
-    if (times.length === 0) {
-      return { cleared: false, bestScore: 0, maxScore, bestTime: null, bestLives: null, parSec };
+    const remoteMedal = pMedals[key] || null;
+    const localMedal = localRec?.bestMedal || null;
+
+    if (times.length === 0 && !remoteMedal && !localMedal) {
+      return {
+        cleared: false,
+        tier: null,
+        medal: null,
+        rating: 0,
+        mmr: 0,
+        maxMmr: 50,
+        bestMedal: null,
+        bestTime: null,
+        bestLives: null,
+        parSec,
+      };
     }
-    const bestTime = Math.min(...times);
-    const bestLives = livesArr.length > 0 ? Math.max(...livesArr) : 1;
-    const bestScore = computeLevelCampaignScore(lv, bestTime, bestLives);
-    return { cleared: true, bestScore, maxScore, bestTime, bestLives, parSec };
+
+    const bestTime = times.length > 0 ? Math.min(...times) : Number(remoteMedal?.best_time || localMedal?.best_time || parSec);
+    const bestLives = livesArr.length > 0 ? Math.max(...livesArr) : 20;
+
+    // Pick strictly highest medal MMR (tie-break by rating) across remote + local
+    const candidates = [remoteMedal, localMedal].filter(Boolean);
+    let chosen = null;
+    for (const c of candidates) {
+      const cMmr = Number(c.mmr) || getLevelMedalMeta(c.tier).mmr;
+      const cRating = Number(c.rating) || 0;
+      if (
+        !chosen ||
+        cMmr > (Number(chosen.mmr) || 0) ||
+        (cMmr === (Number(chosen.mmr) || 0) && cRating > (Number(chosen.rating) || 0))
+      ) {
+        chosen = { ...c, mmr: cMmr, rating: cRating };
+      }
+    }
+
+    if (!chosen) {
+      const graded = gradeLevelClear(lv, bestTime, null, bestLives);
+      chosen = {
+        tier: graded.tier,
+        rating: graded.rating,
+        mmr: graded.mmr,
+        speed_pts: graded.speedPts,
+        defense_pts: graded.defensePts,
+        par_sec: parSec,
+        best_time: bestTime,
+      };
+    }
+
+    const medalMeta = getLevelMedalMeta(chosen.tier);
+    return {
+      cleared: true,
+      tier: medalMeta.id,
+      medal: medalMeta,
+      rating: Number(chosen.rating) || 0,
+      mmr: Number(chosen.mmr) || medalMeta.mmr,
+      maxMmr: 50,
+      bestMedal: chosen,
+      bestTime,
+      bestLives,
+      parSec,
+    };
   }
 
   async _persistDeviceSecret(secret) {
@@ -759,25 +896,29 @@ export class MazeOnlineClient {
     return this.syncProfile();
   }
 
-  async recordCampaignClear(level, durationSec, livesLeft, unlocks = null) {
-    this._saveLocalLevelRecord(level, durationSec, livesLeft);
+  async recordCampaignClear(level, durationSec, livesLeft, unlocks = null, livesLost = null) {
+    const localSummary = this._saveLocalLevelRecord(level, durationSec, livesLeft, livesLost);
     if (unlocks) this._saveLocalUnlocks(unlocks);
-    if (!this.deviceSecret) return null;
+    if (!this.deviceSecret) return { ok: false, offline: true, local: localSummary };
     try {
-      const data = await this._rpc('mw_record_campaign_clear', {
+      const payload = {
         p_device_secret: this.deviceSecret,
         p_level: level,
         p_duration_sec: Math.round((Number(durationSec) || 60) * 10) / 10,
         p_lives_left: Math.max(1, Math.round(Number(livesLeft) || 1)),
         p_unlocked_assets: this.getUnlockedAssets(),
-      });
+      };
+      if (livesLost !== null && livesLost !== undefined && Number.isFinite(Number(livesLost))) {
+        payload.p_lives_lost = Math.max(0, Math.round(Number(livesLost)));
+      }
+      const data = await this._rpc('mw_record_campaign_clear', payload);
       if (data?.ok && data.profile) {
         this.profile = data.profile;
         this.onChange?.();
       }
-      return data;
+      return data ? { ...data, local: localSummary } : { ok: false, offline: true, local: localSummary };
     } catch {
-      return null;
+      return { ok: false, offline: true, local: localSummary };
     }
   }
 
