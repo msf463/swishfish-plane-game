@@ -45,7 +45,7 @@ import {
 } from './online.js?v=37';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v39';
+const APP_BUILD = 'v40';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -5492,15 +5492,76 @@ class MazeWarsApp {
     const coreChoices = choices.filter((c) => c.group !== 'power');
     const powerChoices = choices.filter((c) => c.group === 'power');
 
+    const scrollContainer = this.el.levelClearCard || this.el.levelClearOverlay;
+    let lastScrollDragAt = 0;
+
     const attachPickHandlers = (card, choice, cantAffordLives) => {
-      const pickHandler = (e) => {
+      let startX = 0;
+      let startY = 0;
+      let startScrollTop = 0;
+      let didDrag = false;
+
+      card.addEventListener(
+        'touchstart',
+        (e) => {
+          const t = e.touches && e.touches[0];
+          if (!t) return;
+          startX = t.clientX;
+          startY = t.clientY;
+          startScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+          didDrag = false;
+        },
+        { passive: true }
+      );
+
+      card.addEventListener(
+        'touchmove',
+        (e) => {
+          const t = e.touches && e.touches[0];
+          if (!t) return;
+          const dx = Math.abs(t.clientX - startX);
+          const dy = Math.abs(t.clientY - startY);
+          const curScroll = scrollContainer ? scrollContainer.scrollTop : 0;
+          if (dx > 8 || dy > 8 || Math.abs(curScroll - startScrollTop) > 2) {
+            didDrag = true;
+          }
+        },
+        { passive: true }
+      );
+
+      card.addEventListener(
+        'touchend',
+        () => {
+          const curScroll = scrollContainer ? scrollContainer.scrollTop : 0;
+          if (didDrag || Math.abs(curScroll - startScrollTop) > 2) {
+            didDrag = true;
+            lastScrollDragAt = performance.now();
+          }
+        },
+        { passive: true }
+      );
+
+      card.addEventListener(
+        'touchcancel',
+        () => {
+          didDrag = true;
+          lastScrollDragAt = performance.now();
+        },
+        { passive: true }
+      );
+
+      card.addEventListener('click', (e) => {
+        if (didDrag || performance.now() - lastScrollDragAt < 350) {
+          didDrag = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         if (cantAffordLives) return;
         this._handleLootPick(choice, card);
-      };
-      card.addEventListener('touchend', pickHandler, { passive: false });
-      card.addEventListener('click', pickHandler);
+      });
     };
 
     coreChoices.forEach((choice) => {
