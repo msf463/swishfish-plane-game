@@ -45,7 +45,7 @@ import {
 } from './online.js?v=37';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v40';
+const APP_BUILD = 'v41';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -2358,40 +2358,55 @@ class MazeWarsApp {
         ? 'Swipe any defense ⇄ to preview Lv.1–3, or upgrade blueprints!'
         : 'Swipe any defense ⇄ to preview stats, icons & cost from Lv.1 to Lv.3!';
 
+      // Unified global scale across ALL defenses & ALL levels (Lv.1-3) for true apples-to-apples comparison
+      let maxTowerDmg = 1;
+      let maxTowerRate = 1;
+      let maxTowerRange = 1;
+      for (const t of TOWER_LIST) {
+        for (const lvSt of t.levels) {
+          if (lvSt.damage > maxTowerDmg) maxTowerDmg = lvSt.damage;
+          if (lvSt.fireRate > maxTowerRate) maxTowerRate = lvSt.fireRate;
+          if (lvSt.range > maxTowerRange) maxTowerRange = lvSt.range;
+        }
+      }
+      const towerDmgPct = (dmg) => Math.max(6, Math.min(100, Math.round(Math.pow(dmg / maxTowerDmg, 0.58) * 100)));
+      const towerRatePct = (rate) => Math.max(6, Math.min(100, Math.round((rate / maxTowerRate) * 100)));
+      const towerRangePct = (rng) => Math.max(6, Math.min(100, Math.round((rng / maxTowerRange) * 100)));
+
       const towerProfiles = {
         coral: {
-          tip: 'Best cheap maze builder! Rapid fire shreds Scout Frys early.',
+          tip: 'Best cheap maze builder! Rapid fire shreds Wishe Scouts early.',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 30) * 100)), `${st.damage} dmg`, '#f59e0b'],
-            ['Speed', Math.min(100, Math.round((st.fireRate / 3.0) * 100)), `${st.fireRate.toFixed(1)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Strength', towerDmgPct(st.damage), `${st.damage} dmg`, '#f59e0b'],
+            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(1)}/s`, '#22c55e'],
+            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
             ['Utility', 34 + (st.level - 1) * 14, 'Single Hit', '#818cf8'],
           ],
         },
         storm: {
-          tip: 'Essential choke-point tower! Slows swarms & Bosses by 35% for 2s.',
+          tip: 'Essential choke-point tower! Slows swarms & King Wishes by 35% for 2s.',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 40) * 100)), `${st.damage} AoE`, '#f59e0b'],
-            ['Speed', Math.min(100, Math.round((st.fireRate / 1.8) * 100)), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Strength', towerDmgPct(st.damage), `${st.damage} AoE`, '#f59e0b'],
+            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
             ['Utility', Math.min(100, 72 + (st.level - 1) * 14), `Slow • ${(st.splashRadius || 1.2).toFixed(1)}r`, '#818cf8'],
           ],
         },
         rex: {
-          tip: 'Volcanic boss-killer! Massive range snipes Brutes & King Titans.',
+          tip: 'Volcanic boss-killer! Massive range snipes Wishe Carts & King Wishes.',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 190) * 100)), `${st.damage} dmg`, '#ef4444'],
-            ['Speed', Math.min(100, Math.round((st.fireRate / 1.2) * 100)), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Strength', towerDmgPct(st.damage), `${st.damage} dmg`, '#ef4444'],
+            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
             ['Utility', 64 + (st.level - 1) * 16, 'Boss Sniper', '#818cf8'],
           ],
         },
         prism: {
           tip: 'Unlock via Victory Loot! Bounces Chain Lightning across 3–5 enemies at once!',
           bars: (st) => [
-            ['Strength', Math.min(100, Math.round((st.damage / 74) * 100)), `${st.damage} ×${st.chainTargets || 3}`, '#14b8a6'],
-            ['Speed', Math.min(100, Math.round((st.fireRate / 2.0) * 100)), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', Math.min(100, Math.round((st.range / 4.7) * 100)), `${st.range.toFixed(1)}`, '#38bdf8'],
+            ['Strength', towerDmgPct(st.damage), `${st.damage} ×${st.chainTargets || 3}`, '#14b8a6'],
+            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
             ['Utility', Math.min(100, 70 + (st.level - 1) * 15), `${st.chainTargets || 3}-Hit Chain`, '#818cf8'],
           ],
         },
@@ -2506,51 +2521,58 @@ class MazeWarsApp {
         ? 'Swipe any attacker ⇄ to preview Lv.1–5, or upgrade in battle!'
         : 'Swipe any attacker ⇄ to preview stats, icons & cost from Lv.1 to Lv.5!';
 
+      // Unified global scale across ALL attackers & ALL levels (Lv.1-5) so relative strength is directly comparable!
+      const topTier = UNIT_LEVEL_TIERS[UNIT_LEVEL_TIERS.length - 1];
+      let maxUnitHp = 1;
+      let maxUnitSpd = 1;
+      let maxUnitInc = 1;
+      let maxUnitBreach = 1;
+      for (const a of ATTACKER_LIST) {
+        const topHp = Math.round(a.hp * topTier.hpMult);
+        const topSpd = a.speed * topTier.speedMult;
+        const topInc = Math.round(a.incomeBonus * topTier.incomeMult);
+        if (topHp > maxUnitHp) maxUnitHp = topHp;
+        if (topSpd > maxUnitSpd) maxUnitSpd = topSpd;
+        if (topInc > maxUnitInc) maxUnitInc = topInc;
+        if (a.lifeDamage > maxUnitBreach) maxUnitBreach = a.lifeDamage;
+      }
+      const unitHpPct = (hp) => Math.max(5, Math.min(100, Math.round(Math.pow(hp / maxUnitHp, 0.5) * 100)));
+      const unitSpdPct = (spd) => Math.max(8, Math.min(100, Math.round((spd / maxUnitSpd) * 100)));
+      const unitIncPct = (inc) => Math.max(6, Math.min(100, Math.round(Math.pow(inc / maxUnitInc, 0.55) * 100)));
+      const unitBreachPct = (dmg) => Math.min(100, Math.round((dmg / maxUnitBreach) * 100));
+
+      const buildUnitBars = (def, hp, spd, inc) => [
+        ['Health', unitHpPct(hp), `${hp} HP`, '#ef4444'],
+        ['Speed', unitSpdPct(spd), `${spd.toFixed(1)} t/s`, '#22c55e'],
+        ['Income', unitIncPct(inc), `+${inc}/5s`, '#eab308'],
+        [
+          'Breach',
+          unitBreachPct(def.lifeDamage),
+          def.isBoss ? `-${def.lifeDamage} ❤️ BOSS` : `-${def.lifeDamage} ❤️`,
+          def.isBoss ? '#dc2626' : '#f97316',
+        ],
+      ];
+
       const unitProfiles = {
         fry: {
           tip: 'Fast Wishe foot runner & best early eco! Upgrades add scarf, goggles, crystal pack & mini-crown.',
-          bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 535) * 100)), `${hp} HP`, '#ef4444'],
-            ['Speed', Math.min(100, Math.round((spd / 3.0) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Income', Math.min(100, Math.round((inc / 12) * 100)), `+${inc}/5s`, '#eab308'],
-            ['Breach', 34, '-1 ❤️', '#f97316'],
-          ],
+          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.fry, hp, spd, inc),
         },
         brute: {
           tip: 'Armored Wishe war-cart! Upgrades add golden miner headlamp, spiked ram & blazing chariot hull.',
-          bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 2300) * 100)), `${hp} HP`, '#ef4444'],
-            ['Speed', Math.min(100, Math.round((spd / 2.2) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Income', Math.min(100, Math.round((inc / 28) * 100)), `+${inc}/5s`, '#eab308'],
-            ['Breach', 34, '-1 ❤️', '#f97316'],
-          ],
+          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.brute, hp, spd, inc),
         },
         rider: {
           tip: 'Steampunk Wishe Gyro-Copter! Hovers fast with spinning brass blades & deals -2 ❤️ on breach!',
-          bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 4600) * 100)), `${hp} HP`, '#ef4444'],
-            ['Speed', Math.min(100, Math.round((spd / 2.8) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Income', Math.min(100, Math.round((inc / 58) * 100)), `+${inc}/5s`, '#eab308'],
-            ['Breach', 68, '-2 ❤️', '#f97316'],
-          ],
+          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.rider, hp, spd, inc),
         },
         drake: {
           tip: 'Unlock via Victory Loot! Volcanic Wishe Rocket immune to Storm Cloud slow — rockets right past traps!',
-          bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 7600) * 100)), `${hp} HP`, '#ef4444'],
-            ['Speed', Math.min(100, Math.round((spd / 2.7) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Income', Math.min(100, Math.round((inc / 84) * 100)), `+${inc}/5s`, '#eab308'],
-            ['Breach', 70, '-2 ❤️', '#f97316'],
-          ],
+          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.drake, hp, spd, inc),
         },
         boss: {
           tip: 'Crowned King Wishe Boss! Massive HP, royal crystal scepter, deals -3 ❤️ on breach!',
-          bars: (hp, spd, inc) => [
-            ['Health', Math.min(100, Math.round((hp / 13600) * 100)), `${hp} HP`, '#ef4444'],
-            ['Speed', Math.min(100, Math.round((spd / 2.0) * 100)), `${spd.toFixed(1)} t/s`, '#22c55e'],
-            ['Income', Math.min(100, Math.round((inc / 110) * 100)), `+${inc}/5s`, '#eab308'],
-            ['Breach', 100, '-3 ❤️ BOSS', '#dc2626'],
-          ],
+          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.boss, hp, spd, inc),
         },
       };
 
