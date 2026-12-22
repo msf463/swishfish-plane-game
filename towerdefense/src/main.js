@@ -45,7 +45,7 @@ import {
 } from './online.js?v=37';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v41';
+const APP_BUILD = 'v42';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -2358,58 +2358,40 @@ class MazeWarsApp {
         ? 'Swipe any defense ⇄ to preview Lv.1–3, or upgrade blueprints!'
         : 'Swipe any defense ⇄ to preview stats, icons & cost from Lv.1 to Lv.3!';
 
-      // Unified global scale across ALL defenses & ALL levels (Lv.1-3) for true apples-to-apples comparison
+      // Unified linear global scale across ALL defenses & ALL levels (Lv.1-3) for true apples-to-apples comparison
       let maxTowerDmg = 1;
       let maxTowerRate = 1;
+      let maxTowerDps = 1;
       let maxTowerRange = 1;
       for (const t of TOWER_LIST) {
         for (const lvSt of t.levels) {
+          const dps = lvSt.damage * lvSt.fireRate;
           if (lvSt.damage > maxTowerDmg) maxTowerDmg = lvSt.damage;
           if (lvSt.fireRate > maxTowerRate) maxTowerRate = lvSt.fireRate;
+          if (dps > maxTowerDps) maxTowerDps = dps;
           if (lvSt.range > maxTowerRange) maxTowerRange = lvSt.range;
         }
       }
-      const towerDmgPct = (dmg) => Math.max(6, Math.min(100, Math.round(Math.pow(dmg / maxTowerDmg, 0.58) * 100)));
-      const towerRatePct = (rate) => Math.max(6, Math.min(100, Math.round((rate / maxTowerRate) * 100)));
-      const towerRangePct = (rng) => Math.max(6, Math.min(100, Math.round((rng / maxTowerRange) * 100)));
+      const towerDmgPct = (dmg) => Math.max(4, Math.min(100, Math.round((dmg / maxTowerDmg) * 100)));
+      const towerRatePct = (rate) => Math.max(4, Math.min(100, Math.round((rate / maxTowerRate) * 100)));
+      const towerDpsPct = (dps) => Math.max(4, Math.min(100, Math.round((dps / maxTowerDps) * 100)));
+      const towerRangePct = (rng) => Math.max(4, Math.min(100, Math.round((rng / maxTowerRange) * 100)));
 
-      const towerProfiles = {
-        coral: {
-          tip: 'Best cheap maze builder! Rapid fire shreds Wishe Scouts early.',
-          bars: (st) => [
-            ['Strength', towerDmgPct(st.damage), `${st.damage} dmg`, '#f59e0b'],
-            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(1)}/s`, '#22c55e'],
-            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', 34 + (st.level - 1) * 14, 'Single Hit', '#818cf8'],
-          ],
-        },
-        storm: {
-          tip: 'Essential choke-point tower! Slows swarms & King Wishes by 35% for 2s.',
-          bars: (st) => [
-            ['Strength', towerDmgPct(st.damage), `${st.damage} AoE`, '#f59e0b'],
-            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', Math.min(100, 72 + (st.level - 1) * 14), `Slow • ${(st.splashRadius || 1.2).toFixed(1)}r`, '#818cf8'],
-          ],
-        },
-        rex: {
-          tip: 'Volcanic boss-killer! Massive range snipes Wishe Carts & King Wishes.',
-          bars: (st) => [
-            ['Strength', towerDmgPct(st.damage), `${st.damage} dmg`, '#ef4444'],
-            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', 64 + (st.level - 1) * 16, 'Boss Sniper', '#818cf8'],
-          ],
-        },
-        prism: {
-          tip: 'Unlock via Victory Loot! Bounces Chain Lightning across 3–5 enemies at once!',
-          bars: (st) => [
-            ['Strength', towerDmgPct(st.damage), `${st.damage} ×${st.chainTargets || 3}`, '#14b8a6'],
-            ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
-            ['Range', towerRangePct(st.range), `${st.range.toFixed(1)}`, '#38bdf8'],
-            ['Utility', Math.min(100, 70 + (st.level - 1) * 15), `${st.chainTargets || 3}-Hit Chain`, '#818cf8'],
-          ],
-        },
+      const buildTowerBars = (def, st) => {
+        const dps = st.damage * st.fireRate;
+        const dmgColor = def.id === 'rex' ? '#ef4444' : def.id === 'prism' ? '#14b8a6' : '#f59e0b';
+        return [
+          ['Damage', towerDmgPct(st.damage), `${st.damage} dmg`, dmgColor],
+          ['Speed', towerRatePct(st.fireRate), `${st.fireRate.toFixed(2)}/s`, '#22c55e'],
+          ['DPS', towerDpsPct(dps), `${Math.round(dps)} dps`, '#818cf8'],
+          ['Range', towerRangePct(st.range), `${st.range.toFixed(2)} tiles`, '#38bdf8'],
+        ];
+      };
+
+      const getTowerRoleLabel = (def, st) => {
+        if (def.id === 'storm') return `AoE Splash (${(st.splashRadius || 1.2).toFixed(1)}t) • 35% Slow`;
+        if (def.id === 'prism') return `Chain Lightning (${st.chainTargets || 3} Hits)`;
+        return def.subtitle;
       };
 
       const unlockedTowerCount = TOWER_LIST.filter(
@@ -2418,7 +2400,6 @@ class MazeWarsApp {
       this.el.tabTowersBtn.textContent = `🛡️ Defenses (${unlockedTowerCount})`;
 
       for (const def of TOWER_LIST) {
-        const p = towerProfiles[def.id];
         const isLocked = !!def.unlockable && !this.sim.campaignPerks.unlockedTowers[def.id];
         const bpLv = inGame ? human.towerBlueprints[def.id] || 1 : 1;
         const maxLv = def.levels.length;
@@ -2471,12 +2452,12 @@ class MazeWarsApp {
           </div>
           <div class="mw-bars-grid"></div>
           ${upgradeBlock}
-          <div class="mw-uc-tip">💡 ${p.tip}</div>
         `;
         container.appendChild(card);
 
         const canvas = card.querySelector('canvas');
         const costPill = card.querySelector('.mw-uc-cost-pill');
+        const roleEl = card.querySelector('.mw-uc-role');
         const barsEl = card.querySelector('.mw-bars-grid');
         const prevBtn = card.querySelector('.mw-lv-prev');
         const nextBtn = card.querySelector('.mw-lv-next');
@@ -2491,11 +2472,12 @@ class MazeWarsApp {
 
           costPill.className = `mw-uc-cost-pill mw-pill-lv${lv}`;
           costPill.textContent = isLocked ? `Lv.${lv} • ${deployCost}g` : `Lv.${lv}/${maxLv} • ${deployCost}g`;
+          roleEl.textContent = getTowerRoleLabel(def, st);
           hintEl.textContent = inGame && lv === bpLv ? `★ Lv.${lv} Active` : `⇄ Lv.${lv}/${maxLv}`;
           prevBtn.disabled = lv <= 1;
           nextBtn.disabled = lv >= maxLv;
           dotEls.forEach((d, idx) => d.classList.toggle('mw-dot-active', idx + 1 === lv));
-          barsEl.innerHTML = p.bars(st).map((b) => barHtml(...b)).join('');
+          barsEl.innerHTML = buildTowerBars(def, st).map((b) => barHtml(...b)).join('');
           this.renderer.renderPortrait(canvas, 'tower', def.id, lv);
           if (animate) {
             canvas.classList.remove('mw-portrait-pop');
@@ -2537,44 +2519,21 @@ class MazeWarsApp {
         if (a.lifeDamage > maxUnitBreach) maxUnitBreach = a.lifeDamage;
       }
       const unitHpPct = (hp) => Math.max(5, Math.min(100, Math.round(Math.pow(hp / maxUnitHp, 0.5) * 100)));
-      const unitSpdPct = (spd) => Math.max(8, Math.min(100, Math.round((spd / maxUnitSpd) * 100)));
-      const unitIncPct = (inc) => Math.max(6, Math.min(100, Math.round(Math.pow(inc / maxUnitInc, 0.55) * 100)));
+      const unitSpdPct = (spd) => Math.max(6, Math.min(100, Math.round((spd / maxUnitSpd) * 100)));
+      const unitIncPct = (inc) => Math.max(4, Math.min(100, Math.round((inc / maxUnitInc) * 100)));
       const unitBreachPct = (dmg) => Math.min(100, Math.round((dmg / maxUnitBreach) * 100));
 
       const buildUnitBars = (def, hp, spd, inc) => [
-        ['Health', unitHpPct(hp), `${hp} HP`, '#ef4444'],
-        ['Speed', unitSpdPct(spd), `${spd.toFixed(1)} t/s`, '#22c55e'],
-        ['Income', unitIncPct(inc), `+${inc}/5s`, '#eab308'],
+        ['Health', unitHpPct(hp), `${hp.toLocaleString()} HP`, '#ef4444'],
+        ['Speed', unitSpdPct(spd), `${spd.toFixed(2)} t/s`, '#22c55e'],
+        ['Income', unitIncPct(inc), `+${inc}g/${INCOME_INTERVAL}s`, '#eab308'],
         [
           'Breach',
           unitBreachPct(def.lifeDamage),
-          def.isBoss ? `-${def.lifeDamage} ❤️ BOSS` : `-${def.lifeDamage} ❤️`,
+          `-${def.lifeDamage} ❤️`,
           def.isBoss ? '#dc2626' : '#f97316',
         ],
       ];
-
-      const unitProfiles = {
-        fry: {
-          tip: 'Fast Wishe foot runner & best early eco! Upgrades add scarf, goggles, crystal pack & mini-crown.',
-          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.fry, hp, spd, inc),
-        },
-        brute: {
-          tip: 'Armored Wishe war-cart! Upgrades add golden miner headlamp, spiked ram & blazing chariot hull.',
-          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.brute, hp, spd, inc),
-        },
-        rider: {
-          tip: 'Steampunk Wishe Gyro-Copter! Hovers fast with spinning brass blades & deals -2 ❤️ on breach!',
-          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.rider, hp, spd, inc),
-        },
-        drake: {
-          tip: 'Unlock via Victory Loot! Volcanic Wishe Rocket immune to Storm Cloud slow — rockets right past traps!',
-          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.drake, hp, spd, inc),
-        },
-        boss: {
-          tip: 'Crowned King Wishe Boss! Massive HP, royal crystal scepter, deals -3 ❤️ on breach!',
-          bars: (hp, spd, inc) => buildUnitBars(ATTACKERS.boss, hp, spd, inc),
-        },
-      };
 
       const unlockedUnitCount = ATTACKER_LIST.filter(
         (u) => !u.unlockable || this.sim.campaignPerks.unlockedAttackers[u.id]
@@ -2582,7 +2541,6 @@ class MazeWarsApp {
       this.el.tabAttackersBtn.textContent = `⚔️ Attackers (${unlockedUnitCount})`;
 
       for (const def of ATTACKER_LIST) {
-        const p = unitProfiles[def.id];
         const isLocked = !!def.unlockable && !this.sim.campaignPerks.unlockedAttackers[def.id];
         const unitLv = inGame ? human.unitLevels[def.id] || 1 : 1;
         const maxLv = UNIT_LEVEL_TIERS.length;
@@ -2605,7 +2563,7 @@ class MazeWarsApp {
               </div>`
             : `<div class="mw-uc-upgrade-wrap">
                 <button class="mw-uc-upgrade-btn" data-unit-upgrade="${def.id}" type="button" ${canAfford ? '' : 'disabled'}>
-                  <span>⬆ Upgrade → Lv.${unitLv + 1} (${nextHp} HP • ${nextSendCost}g)</span>
+                  <span>⬆ Upgrade → Lv.${unitLv + 1} (${nextHp.toLocaleString()} HP • ${nextSendCost}g)</span>
                   <span class="mw-uc-upgrade-cost">💰 ${upCost}g</span>
                 </button>
               </div>`
@@ -2636,7 +2594,6 @@ class MazeWarsApp {
           </div>
           <div class="mw-bars-grid"></div>
           ${upgradeBlock}
-          <div class="mw-uc-tip">💡 ${p.tip}</div>
         `;
         container.appendChild(card);
 
@@ -2663,7 +2620,7 @@ class MazeWarsApp {
           prevBtn.disabled = lv <= 1;
           nextBtn.disabled = lv >= maxLv;
           dotEls.forEach((d, idx) => d.classList.toggle('mw-dot-active', idx + 1 === lv));
-          barsEl.innerHTML = p.bars(hp, spd, inc).map((b) => barHtml(...b)).join('');
+          barsEl.innerHTML = buildUnitBars(def, hp, spd, inc).map((b) => barHtml(...b)).join('');
           this.renderer.renderPortrait(canvas, 'attacker', def.id, lv);
           if (animate) {
             canvas.classList.remove('mw-portrait-pop');
@@ -5103,7 +5060,7 @@ class MazeWarsApp {
     this.el.tbName.textContent = tower.empowered ? `✨ ${def.name}` : def.name;
     this.el.tbLevel.textContent = `Lv.${tower.level}/3`;
 
-    let statStr = `DMG ${st.damage} • RNG ${st.range.toFixed(1)} • ${st.fireRate.toFixed(1)}/s`;
+    let statStr = `DMG ${st.damage} • RNG ${st.range.toFixed(2)} • ${st.fireRate.toFixed(2)}/s`;
     if (tower.empowered) statStr += ' • Shrine +30%';
     else if (def.slowFactor > 0) statStr += ' • 35% Slow';
     this.el.tbStats.textContent = statStr;

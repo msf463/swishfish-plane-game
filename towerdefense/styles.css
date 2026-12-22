@@ -1695,7 +1695,7 @@ html.mw-standalone .mw-title-shell {
 
 .mw-bar-row {
   display: grid;
-  grid-template-columns: 70px 1fr 78px;
+  grid-template-columns: 62px 1fr 78px;
   align-items: center;
   gap: 8px;
 }
@@ -1726,6 +1726,7 @@ html.mw-standalone .mw-title-shell {
   color: var(--ink);
   text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .mw-uc-tip {
