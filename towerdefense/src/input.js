@@ -80,9 +80,13 @@ export class InputController {
 
       this.downTile = tile;
 
-      // Tapping an existing tower ALWAYS selects it (even if build mode is active!)
+      // Tapping an existing tower ALWAYS selects it (skipped during interactive tutorial so players don't accidentally open sell bar)
       const existing = this.sim.getTowerAt(0, tile.col, tile.row);
       if (existing) {
+        if (this.uiState.tutorialMode) {
+          this.callbacks.onToast('✨ Tap one of the glowing TAP! tiles!', 'info');
+          return;
+        }
         this.isDraggingPreview = false;
         this.uiState.hoverTile = null;
         this.uiState.hoverPreview = null;
@@ -168,6 +172,11 @@ export class InputController {
   _attemptPlace(col, row) {
     const towerType = this.uiState.selectedBuildType;
     if (!towerType) return;
+    if (this.callbacks.canPlaceTile && !this.callbacks.canPlaceTile(col, row)) {
+      this.uiState.invalidFlash = { col, row, timer: 0.35 };
+      this.sound.playInvalid();
+      return;
+    }
     const res = this.sim.dispatchCommand(0, {
       type: CMD.PLACE_TOWER,
       towerType,
@@ -180,6 +189,9 @@ export class InputController {
       this.callbacks.onToast(res.error || 'Cannot Place Here!', 'error');
     } else {
       this.callbacks.onHudDirty();
+      if (this.callbacks.onTowerPlaced) {
+        this.callbacks.onTowerPlaced(col, row, towerType);
+      }
     }
   }
 
@@ -187,6 +199,9 @@ export class InputController {
     const sendOnce = () => {
       this.sound.unlock();
       if (this.sim.phase !== PHASE.PLAYING || this.sim.paused) return;
+      if (this.callbacks.canSendUnit && !this.callbacks.canSendUnit(unitType)) {
+        return;
+      }
       const res = this.sim.dispatchCommand(0, {
         type: CMD.SEND_ATTACKER,
         unitType,
@@ -196,6 +211,9 @@ export class InputController {
         this.callbacks.onToast(res.error || 'Cannot Send!', 'error');
       } else if (res.ok) {
         this.callbacks.onHudDirty();
+        if (this.callbacks.onAttackerSent) {
+          this.callbacks.onAttackerSent(unitType);
+        }
       }
     };
 

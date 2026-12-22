@@ -32,8 +32,8 @@ import { GameSimulation } from './simulation.js?v=31';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=29';
-import { InputController } from './input.js';
+import { GameRenderer } from './renderer.js?v=33';
+import { InputController } from './input.js?v=33';
 import {
   MazeOnlineClient,
   RealtimeMatchChannel,
@@ -42,10 +42,67 @@ import {
   getNextRankTier,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=27';
+} from './online.js?v=33';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v32';
+const APP_BUILD = 'v33';
+const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
+const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
+
+function readTutorialCookie() {
+  try {
+    const parts = (document.cookie || '').split(';');
+    for (const part of parts) {
+      const eq = part.indexOf('=');
+      if (eq < 0) continue;
+      if (part.slice(0, eq).trim() === TUTORIAL_COOKIE_NAME) {
+        return decodeURIComponent(part.slice(eq + 1).trim()) === '1';
+      }
+    }
+  } catch {
+    // ignore cookie errors
+  }
+  return false;
+}
+
+function writeTutorialCookie() {
+  try {
+    document.cookie = `${TUTORIAL_COOKIE_NAME}=1; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // ignore cookie errors
+  }
+}
+
+function readTutorialStorage() {
+  try {
+    const raw = localStorage.getItem(TUTORIAL_STORAGE_KEY);
+    if (!raw) return { done: false, users: {} };
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        done: Boolean(parsed.done),
+        users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { done: false, users: {} };
+}
+
+function writeTutorialStorage(username = '') {
+  try {
+    const cur = readTutorialStorage();
+    cur.done = true;
+    const uname = String(username || '').trim().toLowerCase();
+    if (uname && uname !== 'new player') {
+      cur.users[uname] = true;
+    }
+    localStorage.setItem(TUTORIAL_STORAGE_KEY, JSON.stringify(cur));
+  } catch {
+    // ignore
+  }
+}
 const BIOME_ICONS = {
   cave: '💎',
   jungle: '🌴',
@@ -1028,6 +1085,9 @@ class MazeWarsApp {
     this.pvpResultReported = false;
     this.pendingRankedAiOpp = null;
     this.lbTab = 'overall';
+    this.tutorialActive = false;
+    this.tutorialSimRunning = false;
+    this.tutorialState = null;
 
     this.sim.onLocalCommand = (cmd) => {
       if (this.pvpChannel && this.sim.isHumanPvp()) {
@@ -1056,6 +1116,10 @@ class MazeWarsApp {
         upgradeSelected: () => this.upgradeSelectedTower(),
         sellSelected: () => this.sellSelectedTower(),
         openAttackerUpgrades: () => this.openInfoGuide('attackers'),
+        canPlaceTile: (col, row) => this._tutorialCanPlaceTile(col, row),
+        onTowerPlaced: (col, row, towerType) => this._tutorialOnTowerPlaced(col, row, towerType),
+        canSendUnit: (unitType) => this._tutorialCanSendUnit(unitType),
+        onAttackerSent: (unitType) => this._tutorialOnAttackerSent(unitType),
       },
     });
 
@@ -1066,6 +1130,9 @@ class MazeWarsApp {
     const syncSize = () => {
       this.input.resetPointerState();
       this.renderer.resize();
+      if (this.tutorialActive) {
+        this._positionTutorialSpotlight();
+      }
     };
     syncSize();
     window.addEventListener('resize', syncSize);
@@ -1350,6 +1417,19 @@ class MazeWarsApp {
       closeItemSatchelBtn: q('closeItemSatchelBtn'),
       resumeFromSatchelBtn: q('resumeFromSatchelBtn'),
       rulesPowerupsList: q('rulesPowerupsList'),
+      replayTutorialBtn: q('replayTutorialBtn'),
+      tutorialOverlay: q('tutorialOverlay'),
+      tutSpotlight: q('tutSpotlight'),
+      tutInvitePill: q('tutInvitePill'),
+      tutCard: q('tutCard'),
+      tutStepBadge: q('tutStepBadge'),
+      tutDots: q('tutDots'),
+      tutSkipBtn: q('tutSkipBtn'),
+      tutTitle: q('tutTitle'),
+      tutBody: q('tutBody'),
+      tutProgressPill: q('tutProgressPill'),
+      tutActionsRow: q('tutActionsRow'),
+      tutActionBtn: q('tutActionBtn'),
       mpItemPickerGrid: q('mpItemPickerGrid'),
       mpSelectedItemTag: q('mpSelectedItemTag'),
       levelClearOverlay: q('levelClearOverlay'),
@@ -1612,10 +1692,18 @@ class MazeWarsApp {
 
   _bindDomEvents() {
     this.el.attackerStatsBtn.addEventListener('click', () => {
+      if (this.tutorialActive) {
+        this.showToast('👆 Follow the highlighted tutorial step (or tap Skip)!', 'info');
+        return;
+      }
       this.sound.unlock();
       this.openInfoGuide('attackers');
     });
     this.el.towerStatsBtn.addEventListener('click', () => {
+      if (this.tutorialActive) {
+        this.showToast('👆 Follow the highlighted tutorial step (or tap Skip)!', 'info');
+        return;
+      }
       this.sound.unlock();
       this.openInfoGuide('towers');
     });
@@ -1705,14 +1793,18 @@ class MazeWarsApp {
       const muted = this.sound.toggleMute();
       this.el.btnMute.textContent = muted ? '🔇' : '🔊';
     });
-    this.el.btnPause.addEventListener('click', () => this.togglePause());
+    this.el.btnPause.addEventListener('click', () => {
+      if (this.tutorialActive) return;
+      this.togglePause();
+    });
 
     this.el.startCampaignBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.requireAccountThen(
-        () => this.startNewCampaign(0),
-        'Create a SwishFish Username + 4-digit PIN (or sign in with your Plane Game account) to start your Campaign & join the Global Leaderboard!'
-      );
+      this.requireAccountAndTutorialThen(() => this.startNewCampaign(0), {
+        promptMessage:
+          'Create a SwishFish Username + 4-digit PIN (or sign in with your Plane Game account) to start your Campaign & join the Global Leaderboard!',
+        ctaLabel: '▶ Start Level 1!',
+      });
     });
     this.el.resumeBtn.addEventListener('click', () => this.togglePause(false));
     this.el.restartCampaignFromPauseBtn.addEventListener('click', () => this.startNewCampaign(0));
@@ -1808,10 +1900,11 @@ class MazeWarsApp {
     }
     this.el.openMpBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.requireAccountThen(
-        () => this.openMultiplayerHub(),
-        'Create a SwishFish Username + 4-digit PIN (or sign in) to battle online in Ranked PvP, Friend Rooms & Ranked AI!'
-      );
+      this.requireAccountAndTutorialThen(() => this.openMultiplayerHub(), {
+        promptMessage:
+          'Create a SwishFish Username + 4-digit PIN (or sign in) to battle online in Ranked PvP, Friend Rooms & Ranked AI!',
+        ctaLabel: '⚔️ Open Multiplayer!',
+      });
     });
     if (this.el.openLevelsBtn && this.el.levelsOverlay) {
       this.el.openLevelsBtn.addEventListener('click', () => {
@@ -1837,6 +1930,29 @@ class MazeWarsApp {
     const closeRules = () => this.el.rulesOverlay.classList.add('mw-hidden');
     bindFastAction(this.el.closeRulesBtn, closeRules);
     bindFastAction(this.el.closeRulesDoneBtn, closeRules);
+    if (this.el.replayTutorialBtn) {
+      bindFastAction(this.el.replayTutorialBtn, () => {
+        this.sound.unlock();
+        closeRules();
+        this.startInteractiveTutorial({
+          isReplay: true,
+          ctaLabel: '🏠 Back to Title',
+          onComplete: () => this.showTitle(),
+        });
+      });
+    }
+    if (this.el.tutSkipBtn) {
+      bindFastAction(this.el.tutSkipBtn, () => {
+        this.sound.unlock();
+        this._finishTutorial(true);
+      });
+    }
+    if (this.el.tutActionBtn) {
+      bindFastAction(this.el.tutActionBtn, () => {
+        this.sound.unlock();
+        this._handleTutorialActionClick();
+      });
+    }
     this.el.rulesOverlay.addEventListener('click', (e) => {
       if (e.target === this.el.rulesOverlay) closeRules();
     });
@@ -2928,12 +3044,15 @@ class MazeWarsApp {
       this.el.levelIntroOverlay.classList.add('mw-hidden');
       this.introPreviewLevelIndex = null;
       this.introBackTarget = null;
-      this.requireAccountThen(
+      this.requireAccountAndTutorialThen(
         () => {
           this.sound.playUpgrade();
           this.startNewCampaign(idx, { skipIntro: true });
         },
-        `Pick a SwishFish Username + 4-digit PIN (or sign in) to play Level ${lv} and save your best score!`
+        {
+          promptMessage: `Pick a SwishFish Username + 4-digit PIN (or sign in) to play Level ${lv} and save your best score!`,
+          ctaLabel: `▶ Play Level ${lv}!`,
+        }
       );
       return;
     }
@@ -3255,6 +3374,415 @@ class MazeWarsApp {
     this.openAccountModal(promptMessage);
   }
 
+  hasCompletedTutorial() {
+    const uname = this.online.isSignedIn() ? String(this.online.getDisplayName() || '').trim().toLowerCase() : '';
+    const store = readTutorialStorage();
+    if (uname && store.users[uname]) return true;
+    if (readTutorialCookie() || store.done) return true;
+    if (this.online.hasExistingGameHistory()) {
+      // Returning veteran on a new device/browser: auto-persist cookie so they skip cleanly
+      this.markTutorialCompleted();
+      return true;
+    }
+    return false;
+  }
+
+  markTutorialCompleted() {
+    const uname = this.online.isSignedIn() ? this.online.getDisplayName() : '';
+    writeTutorialCookie();
+    writeTutorialStorage(uname);
+  }
+
+  requireAccountAndTutorialThen(actionFn, { promptMessage = '', ctaLabel = '▶ Start Playing!', inviteRoom = '' } = {}) {
+    this.requireAccountThen(() => {
+      if (this.hasCompletedTutorial()) {
+        actionFn();
+        return;
+      }
+      this.startInteractiveTutorial({
+        onComplete: actionFn,
+        ctaLabel,
+        inviteRoom,
+        isReplay: false,
+      });
+    }, promptMessage);
+  }
+
+  startInteractiveTutorial({ onComplete = null, ctaLabel = '▶ Start Level 1!', inviteRoom = '', isReplay = false } = {}) {
+    this._cleanupOnlineSession();
+    this.input.resetPointerState();
+    this._hideAllOverlays();
+
+    // Load Crystal Cave (World 1) as a safe practice arena with starter snake flanks & 200g practice gold
+    this.sim.startCampaign(0);
+    this.sim.paused = false;
+    this.ai.reset(0);
+
+    const human = this.sim.boards[0];
+    const enemy = this.sim.boards[1];
+    human.gold = 200;
+    enemy.gold = 200;
+
+    // Pre-place right-flank starter towers on row 3 & row 8 so sealing row 5 creates an unmistakable 15 -> 23 tile S-curve snake!
+    const starterTowers = [
+      [6, 3], [7, 3], [8, 3],
+      [6, 8], [7, 8], [8, 8],
+    ];
+    for (const [col, row] of starterTowers) {
+      human.gold += 25;
+      this.sim.dispatchCommand(0, { type: CMD.PLACE_TOWER, towerType: 'coral', col, row });
+    }
+    human.gold = 200;
+
+    // Pre-place a few enemy towers so spying on Opponent's Base in Step 6 looks like a real match!
+    for (const [col, row] of [[3, 5], [5, 5], [4, 8]]) {
+      enemy.gold += 25;
+      this.sim.dispatchCommand(1, { type: CMD.PLACE_TOWER, towerType: 'coral', col, row });
+    }
+    enemy.gold = 200;
+    human.popups = [];
+    human.particles = [];
+    enemy.popups = [];
+    enemy.particles = [];
+    for (const t of human.towers) t.buildAnim = 0;
+    for (const t of enemy.towers) t.buildAnim = 0;
+    this.sim.consumeEvents();
+
+    this.uiState.viewingEnemy = false;
+    this.uiState.selectedBuildType = null;
+    this.uiState.selectedTowerId = null;
+    this.uiState.hoverTile = null;
+    this.uiState.hoverPreview = null;
+    this.uiState.tutorialMode = true;
+    this.uiState.tutorialTargetTiles = [];
+
+    this.tutorialActive = true;
+    this.tutorialSimRunning = false;
+    this.tutorialState = {
+      step: 1,
+      snakeTargets: [
+        { col: 2, row: 5, label: 'TAP' },
+        { col: 4, row: 5, label: 'TAP' },
+        { col: 5, row: 5, label: 'TAP' },
+      ],
+      snakePlaced: 0,
+      frysSent: 0,
+      payoutSeen: false,
+      startIncomeTicks: 0,
+      onComplete,
+      ctaLabel,
+      inviteRoom: inviteRoom || '',
+      isReplay: Boolean(isReplay),
+    };
+
+    this.syncUnlockVisibility();
+    this.syncSelectionUI();
+    this.syncHud(true);
+
+    if (this.el.tutInvitePill) {
+      if (inviteRoom) {
+        this.el.tutInvitePill.textContent = `🔗 Friend Room ${inviteRoom} waiting — finish Boot Camp (or Skip) to join!`;
+        this.el.tutInvitePill.classList.remove('mw-hidden');
+      } else {
+        this.el.tutInvitePill.classList.add('mw-hidden');
+      }
+    }
+
+    if (this.el.tutorialOverlay) {
+      this.el.tutorialOverlay.classList.remove('mw-hidden', 'mw-tut-blocking');
+    }
+    this.renderer.resize();
+    this._applyTutorialStep(1);
+    requestAnimationFrame(() => this._positionTutorialSpotlight());
+  }
+
+  _applyTutorialStep(step) {
+    if (!this.tutorialActive || !this.tutorialState) return;
+    const st = this.tutorialState;
+    st.step = step;
+
+    // Render 7 progress dots
+    if (this.el.tutDots) {
+      this.el.tutDots.innerHTML = Array.from({ length: 7 }, (_, i) => {
+        const n = i + 1;
+        const cls = n < step ? 'mw-dot-done' : n === step ? 'mw-dot-active' : '';
+        return `<span class="mw-tut-dot ${cls}"></span>`;
+      }).join('');
+    }
+
+    const card = this.el.tutCard;
+    const layer = this.el.tutorialOverlay;
+    card.classList.remove('mw-tut-pos-top', 'mw-tut-pos-bottom', 'mw-tut-pos-center');
+    layer.classList.remove('mw-tut-blocking');
+    this.el.tutProgressPill.classList.add('mw-hidden');
+    this.el.tutActionsRow.classList.add('mw-hidden');
+    this.el.tutSkipBtn.classList.remove('mw-hidden');
+    this.uiState.tutorialTargetTiles = [];
+
+    if (step === 1) {
+      this.tutorialSimRunning = false;
+      this.el.tutStepBadge.textContent = 'STEP 1 / 7';
+      this.el.tutTitle.textContent = '🛡️ Pick Your First Defender';
+      this.el.tutBody.innerHTML =
+        'Tap <b>Cloud (25g)</b> in the bottom defense bar to pick your fast starter tower!';
+      card.classList.add('mw-tut-pos-top');
+      st.spotlightEl = this.el.buildButtons.coral;
+    } else if (step === 2) {
+      this.tutorialSimRunning = false;
+      this.el.tutStepBadge.textContent = 'STEP 2 / 7';
+      this.el.tutTitle.textContent = '✨ Place on a Gold Power Shrine';
+      this.el.tutBody.innerHTML =
+        'Tap the glowing <b>Gold Star Shrine</b> on the board! Towers built here gain <b>+30% Damage &amp; +20% Range</b>.';
+      card.classList.add('mw-tut-pos-bottom');
+      this.uiState.selectedBuildType = 'coral';
+      this.syncSelectionUI();
+      this.uiState.tutorialTargetTiles = [{ col: 3, row: 5, label: 'TAP!' }];
+      st.spotlightEl = this.el.canvas;
+    } else if (step === 3) {
+      this.tutorialSimRunning = false;
+      this.el.tutStepBadge.textContent = 'STEP 3 / 7';
+      this.el.tutTitle.textContent = '🐍 Snake the Attack Line!';
+      this.el.tutBody.innerHTML =
+        '<b>Best defense tip:</b> build walls to <b>SNAKE</b> enemies back &amp; forth! Tap all <b>3 glowing tiles</b> to stretch the path (never fully block Spawn → Goal).';
+      card.classList.add('mw-tut-pos-bottom');
+      this.uiState.selectedBuildType = 'coral';
+      this.syncSelectionUI();
+      this._syncTutorialSnakeTargets();
+      st.spotlightEl = this.el.canvas;
+    } else if (step === 4) {
+      this.tutorialSimRunning = false;
+      this.uiState.selectedBuildType = null;
+      this.syncSelectionUI();
+      this.el.tutStepBadge.textContent = 'STEP 4 / 7';
+      this.el.tutTitle.textContent = '⚔️ Send Attackers (+Income!)';
+      this.el.tutBody.innerHTML =
+        'Tap <b>Fry (20g)</b> twice! Sending attackers rushes your rival AND <b>permanently increases your income (+4 each)</b>.';
+      card.classList.add('mw-tut-pos-top');
+      this._syncTutorialSendProgress();
+      st.spotlightEl = this.el.sendButtons.fry;
+    } else if (step === 5) {
+      // Unpause practice sim to demonstrate live 5s income payout + enemies walking through the snaked maze!
+      this.tutorialSimRunning = true;
+      st.startIncomeTicks = this.sim.boards[0].incomeTicks;
+      st.payoutSeen = false;
+      this.sim.boards[0].incomeTimer = Math.max(0, INCOME_INTERVAL - 1.25);
+      this.sim.incomeTimer = this.sim.boards[0].incomeTimer;
+
+      // Spawn 2 practice enemies onto the player's board so they visibly wind through the snaked maze & drop bounty gold!
+      const enemy = this.sim.boards[1];
+      enemy.gold = Math.max(enemy.gold, 100);
+      enemy.sendCooldowns.fry = 0;
+      this.sim.dispatchCommand(1, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
+      enemy.sendCooldowns.fry = 0;
+      this.sim.dispatchCommand(1, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
+      this.sim.consumeEvents();
+
+      this.el.tutStepBadge.textContent = 'STEP 5 / 7';
+      this.el.tutTitle.textContent = '💰 Income Ring & Kill Bounties';
+      this.el.tutBody.innerHTML =
+        'Every <b>5 seconds</b> your income ring pays out automatically! Watch your gold climb as your snaked maze blasts incoming attackers for bonus bounty gold.';
+      card.classList.add('mw-tut-pos-bottom');
+      this.el.tutProgressPill.textContent = `⏱️ Next payout: +${this.sim.boards[0].income}g incoming...`;
+      this.el.tutProgressPill.classList.remove('mw-hidden');
+      this.el.tutActionsRow.classList.remove('mw-hidden');
+      this.el.tutActionBtn.disabled = false;
+      this.el.tutActionBtn.textContent = 'Got it! Next →';
+      st.spotlightEl = document.querySelector('.mw-top-center') || this.el.incomeBox;
+    } else if (step === 6) {
+      this.tutorialSimRunning = true;
+      // Ensure at least 2 friendly Fry units are actively racing across the opponent's maze to watch!
+      const human = this.sim.boards[0];
+      if (this.sim.boards[1].attackers.length < 2) {
+        human.gold += 40;
+        human.sendCooldowns.fry = 0;
+        this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
+        human.sendCooldowns.fry = 0;
+        this.sim.dispatchCommand(0, { type: CMD.SEND_ATTACKER, unitType: 'fry' });
+        this.sim.consumeEvents();
+      }
+      this.el.tutStepBadge.textContent = 'STEP 6 / 7';
+      this.el.tutTitle.textContent = "👁️ Spy on Your Opponent's Base";
+      this.el.tutBody.innerHTML =
+        'Tap <b>👁️ Enemy Base</b> above to check your rival’s maze and watch your attackers race toward their Goal! (You can still send units while spying.)';
+      card.classList.add('mw-tut-pos-bottom');
+      st.spotlightEl = this.el.viewToggleBtn;
+    } else if (step === 7) {
+      this.tutorialSimRunning = true;
+      this.el.tutStepBadge.textContent = 'STEP 7 / 7';
+      this.el.tutTitle.textContent = '🏠 Return to Your Base';
+      this.el.tutBody.innerHTML =
+        'See your attackers pushing their maze? Tap <b>🏠 My Base</b> above (or the orange banner) anytime to jump back and keep building!';
+      card.classList.add('mw-tut-pos-bottom');
+      st.spotlightEl = this.el.viewToggleBtn;
+    } else if (step === 8) {
+      this.tutorialSimRunning = false;
+      this.el.tutStepBadge.textContent = 'BOOT CAMP COMPLETE!';
+      this.el.tutSkipBtn.classList.add('mw-hidden');
+      this.el.tutTitle.textContent = '🎉 You’re Ready to Battle!';
+      this.el.tutBody.innerHTML =
+        'Remember: <b>🐍 Snake your maze</b>, build on <b>✨ Gold Shrines</b>, send attackers to <b>💰 grow income</b>, and drop your rival’s 💀 Lives to 0 first!';
+      layer.classList.add('mw-tut-blocking');
+      card.classList.add('mw-tut-pos-center');
+      this.el.tutActionsRow.classList.remove('mw-hidden');
+      this.el.tutActionBtn.disabled = false;
+      this.el.tutActionBtn.textContent = st.ctaLabel || '▶ Start Playing!';
+      st.spotlightEl = null;
+    }
+
+    this.syncHud(true);
+    this._positionTutorialSpotlight();
+  }
+
+  _positionTutorialSpotlight() {
+    if (!this.tutorialActive || !this.tutorialState || !this.el.tutSpotlight) return;
+    const target = this.tutorialState.spotlightEl;
+    const spot = this.el.tutSpotlight;
+    if (!target || typeof target.getBoundingClientRect !== 'function') {
+      spot.style.left = '-9999px';
+      spot.style.top = '-9999px';
+      spot.style.width = '0px';
+      spot.style.height = '0px';
+      return;
+    }
+    const r = target.getBoundingClientRect();
+    const pad = target === this.el.canvas ? 2 : 5;
+    spot.style.left = `${Math.max(2, r.left - pad)}px`;
+    spot.style.top = `${Math.max(2, r.top - pad)}px`;
+    spot.style.width = `${Math.max(12, r.width + pad * 2)}px`;
+    spot.style.height = `${Math.max(12, r.height + pad * 2)}px`;
+  }
+
+  _syncTutorialSnakeTargets() {
+    if (!this.tutorialState) return;
+    const remaining = this.tutorialState.snakeTargets.filter(
+      (t) => !this.sim.getTowerAt(0, t.col, t.row)
+    );
+    this.uiState.tutorialTargetTiles = remaining;
+    const placed = 3 - remaining.length;
+    this.tutorialState.snakePlaced = placed;
+    const pathLen = Math.round(this.sim.boards[0].pathLength || 15);
+    this.el.tutProgressPill.textContent =
+      placed >= 3
+        ? `🐍 Awesome! Path snaked to ${pathLen} tiles!`
+        : `🐍 Snake tiles placed: ${placed} / 3 • Path: ${pathLen} tiles`;
+    this.el.tutProgressPill.classList.remove('mw-hidden');
+  }
+
+  _syncTutorialSendProgress() {
+    if (!this.tutorialState) return;
+    const sent = this.tutorialState.frysSent;
+    const inc = this.sim.boards[0].income;
+    this.el.tutProgressPill.textContent = `🐟 Frys sent: ${sent} / 2 • Income: +${inc} / 5s`;
+    this.el.tutProgressPill.classList.remove('mw-hidden');
+  }
+
+  _tutorialCanPlaceTile(col, row) {
+    if (!this.tutorialActive || !this.tutorialState) return true;
+    const st = this.tutorialState;
+    if (st.step !== 2 && st.step !== 3) {
+      this.showToast('👆 Follow the highlighted tutorial step!', 'info');
+      return false;
+    }
+    const allowed = this.uiState.tutorialTargetTiles.some((t) => t.col === col && t.row === row);
+    if (!allowed) {
+      this.showToast('✨ Tap one of the glowing TAP! tiles on the board!', 'info');
+      return false;
+    }
+    return true;
+  }
+
+  _tutorialOnTowerPlaced(col, row) {
+    if (!this.tutorialActive || !this.tutorialState) return;
+    const st = this.tutorialState;
+    this._processEvents();
+    this.syncHud(true);
+
+    if (st.step === 2 && col === 3 && row === 5) {
+      this.sound.playUpgrade();
+      this._applyTutorialStep(3);
+    } else if (st.step === 3) {
+      this._syncTutorialSnakeTargets();
+      if (this.uiState.tutorialTargetTiles.length === 0) {
+        this.sound.playUpgrade();
+        setTimeout(() => {
+          if (this.tutorialActive && this.tutorialState?.step === 3) {
+            this._applyTutorialStep(4);
+          }
+        }, 550);
+      }
+    }
+  }
+
+  _tutorialCanSendUnit(unitType) {
+    if (!this.tutorialActive || !this.tutorialState) return true;
+    if (this.tutorialState.step === 4 && unitType === 'fry') {
+      this.sim.boards[0].sendCooldowns.fry = 0; // allow instant 2-tap without waiting
+      return true;
+    }
+    this.showToast('👆 Follow the highlighted tutorial step!', 'info');
+    return false;
+  }
+
+  _tutorialOnAttackerSent(unitType) {
+    if (!this.tutorialActive || !this.tutorialState) return;
+    if (this.tutorialState.step === 4 && unitType === 'fry') {
+      this.tutorialState.frysSent += 1;
+      this._processEvents();
+      this.syncHud(true);
+      this._syncTutorialSendProgress();
+      if (this.tutorialState.frysSent >= 2) {
+        this.sound.playUpgrade();
+        setTimeout(() => {
+          if (this.tutorialActive && this.tutorialState?.step === 4) {
+            this._applyTutorialStep(5);
+          }
+        }, 420);
+      }
+    }
+  }
+
+  _handleTutorialActionClick() {
+    if (!this.tutorialActive || !this.tutorialState) return;
+    if (this.tutorialState.step === 5) {
+      this.sound.playToggleView();
+      this._applyTutorialStep(6);
+    } else if (this.tutorialState.step === 8) {
+      this._finishTutorial(false);
+    }
+  }
+
+  _finishTutorial(skipped = false) {
+    if (!this.tutorialActive) return;
+    const st = this.tutorialState;
+    this.tutorialActive = false;
+    this.tutorialSimRunning = false;
+    this.tutorialState = null;
+    this.uiState.tutorialMode = false;
+    this.uiState.tutorialTargetTiles = [];
+    this.uiState.viewingEnemy = false;
+    this.uiState.selectedBuildType = null;
+    this.uiState.selectedTowerId = null;
+
+    if (this.el.tutorialOverlay) {
+      this.el.tutorialOverlay.classList.add('mw-hidden', 'mw-tut-blocking');
+    }
+    if (this.el.tutInvitePill) {
+      this.el.tutInvitePill.classList.add('mw-hidden');
+    }
+
+    // Save completion to BOTH browser cookie and localStorage!
+    this.markTutorialCompleted();
+
+    if (!skipped) {
+      this.sound.playUpgrade();
+    }
+    if (typeof st?.onComplete === 'function') {
+      st.onComplete();
+    } else {
+      this.showTitle();
+    }
+  }
+
   _checkInviteRoomParam() {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -3264,11 +3792,18 @@ class MazeWarsApp {
         const cleanUrl = `${window.location.origin}${window.location.pathname}`;
         window.history.replaceState({}, '', cleanUrl);
         this.finishSplash();
-        this.requireAccountThen(() => {
-          this.openMultiplayerHub();
-          this.el.friendCodeInput.value = room;
-          this.joinFriendRoom(room);
-        }, `Sign in or create a SwishFish Username + 4-digit PIN to join Friend Room ${room}!`);
+        this.requireAccountAndTutorialThen(
+          () => {
+            this.openMultiplayerHub();
+            this.el.friendCodeInput.value = room;
+            this.joinFriendRoom(room);
+          },
+          {
+            promptMessage: `Sign in or create a SwishFish Username + 4-digit PIN to join Friend Room ${room}!`,
+            ctaLabel: `⚔️ Join Friend Room ${room}!`,
+            inviteRoom: room,
+          }
+        );
       }
     } catch {
       // ignore
@@ -3864,6 +4399,27 @@ class MazeWarsApp {
   }
 
   toggleBuildTool(towerType) {
+    if (this.tutorialActive && this.tutorialState) {
+      const step = this.tutorialState.step;
+      if (step === 1 && towerType === 'coral') {
+        this.input.resetPointerState();
+        this.uiState.viewingEnemy = false;
+        this.uiState.selectedTowerId = null;
+        this.uiState.selectedBuildType = 'coral';
+        this.syncSelectionUI();
+        this.sound.playUpgrade();
+        this._applyTutorialStep(2);
+        return;
+      }
+      if ((step === 2 || step === 3) && towerType === 'coral') {
+        this.uiState.selectedBuildType = 'coral';
+        this.syncSelectionUI();
+        return;
+      }
+      this.showToast('👆 Follow the highlighted tutorial step!', 'info');
+      return;
+    }
+
     this.input.resetPointerState();
     const wasViewingEnemy = this.uiState.viewingEnemy;
     if (wasViewingEnemy) {
@@ -3883,6 +4439,13 @@ class MazeWarsApp {
 
   toggleEnemyView() {
     if (this.sim.phase !== PHASE.PLAYING) return;
+    if (this.tutorialActive && this.tutorialState) {
+      const step = this.tutorialState.step;
+      if (step !== 6 && step !== 7) {
+        this.showToast('👆 Follow the highlighted tutorial step!', 'info');
+        return;
+      }
+    }
     const now = performance.now();
     if (now - this.viewToggledAt < 220) return;
     this.viewToggledAt = now;
@@ -3896,6 +4459,14 @@ class MazeWarsApp {
     this.uiState.hoverPreview = null;
     this.syncSelectionUI();
     this.syncHud(true);
+
+    if (this.tutorialActive && this.tutorialState) {
+      if (this.tutorialState.step === 6 && this.uiState.viewingEnemy) {
+        this._applyTutorialStep(7);
+      } else if (this.tutorialState.step === 7 && !this.uiState.viewingEnemy) {
+        this._applyTutorialStep(8);
+      }
+    }
   }
 
   upgradeSelectedTower() {
@@ -3946,6 +4517,8 @@ class MazeWarsApp {
     if (this.el.levelsOverlay) this.el.levelsOverlay.classList.add('mw-hidden');
     this.el.rulesOverlay.classList.add('mw-hidden');
     if (this.el.mmrInfoOverlay) this.el.mmrInfoOverlay.classList.add('mw-hidden');
+    if (this.el.tutorialOverlay) this.el.tutorialOverlay.classList.add('mw-hidden', 'mw-tut-blocking');
+    if (this.el.tutInvitePill) this.el.tutInvitePill.classList.add('mw-hidden');
     this.el.mpOverlay.classList.add('mw-hidden');
     this.el.leaderboardOverlay.classList.add('mw-hidden');
     this.el.accountOverlay.classList.add('mw-hidden');
@@ -4593,34 +5166,60 @@ class MazeWarsApp {
     }
 
     if (this.sim.phase === PHASE.PLAYING && !this.sim.paused) {
-      this.accumulator += rawDt;
-      while (this.accumulator >= FIXED_DT) {
-        this.ai.update(this.sim, FIXED_DT);
-        this.sim.step(FIXED_DT);
-        this.accumulator -= FIXED_DT;
-      }
-
-      // Live Human PvP: 2.0s board heartbeat + opponent disconnect watchdog
-      if (this.sim.isHumanPvp() && this.pvpChannel) {
-        this.pvpSyncAccum += rawDt;
-        if (this.pvpSyncAccum >= 2.0) {
-          this.pvpSyncAccum = 0;
-          this.pvpChannel.sendSync(this.sim.getLocalBoardSyncSnapshot());
+      if (this.tutorialActive) {
+        if (this.tutorialSimRunning) {
+          this.accumulator += rawDt;
+          while (this.accumulator >= FIXED_DT) {
+            // Keep practice boards safe so tutorial never ends early
+            if (this.sim.boards[0].lives < 5) this.sim.boards[0].lives = 20;
+            if (this.sim.boards[1].lives < 5) this.sim.boards[1].lives = 20;
+            this.sim.step(FIXED_DT);
+            this.accumulator -= FIXED_DT;
+          }
+          if (
+            this.tutorialState &&
+            this.tutorialState.step === 5 &&
+            !this.tutorialState.payoutSeen &&
+            this.sim.boards[0].incomeTicks > this.tutorialState.startIncomeTicks
+          ) {
+            this.tutorialState.payoutSeen = true;
+            this.el.tutProgressPill.textContent = `✅ Paid +${this.sim.boards[0].income}g! Income pays every 5s!`;
+          }
+        } else {
+          this.accumulator = 0;
         }
-        const silentMs = this.pvpChannel.msSinceLastRemote();
-        if (silentMs > 22000 && this.sim.elapsed > 10) {
-          this.sim.forceMatchOutcome(true, 'Opponent disconnected');
-        } else if (silentMs > 9000 && this.sim.elapsed > 6 && this.el.pvpConnBanner) {
-          const secsLeft = Math.max(1, Math.ceil((22000 - silentMs) / 1000));
-          this.el.pvpConnBanner.textContent = `📡 Waiting for opponent... (${secsLeft}s)`;
-          this.el.pvpConnBanner.classList.remove('mw-hidden');
-        } else if (silentMs <= 9000 && this.pvpChannel.joined && this.el.pvpConnBanner) {
-          this.el.pvpConnBanner.classList.add('mw-hidden');
+        this._processEvents();
+        this.syncHud(false);
+      } else {
+        this.accumulator += rawDt;
+        while (this.accumulator >= FIXED_DT) {
+          this.ai.update(this.sim, FIXED_DT);
+          this.sim.step(FIXED_DT);
+          this.accumulator -= FIXED_DT;
         }
-      }
 
-      this._processEvents();
-      this.syncHud(false);
+        // Live Human PvP: 2.0s board heartbeat + opponent disconnect watchdog
+        if (this.sim.isHumanPvp() && this.pvpChannel) {
+          this.pvpSyncAccum += rawDt;
+          if (this.pvpSyncAccum >= 2.0) {
+            this.pvpSyncAccum = 0;
+            this.pvpChannel.sendSync(this.sim.getLocalBoardSyncSnapshot());
+          }
+          const silentMs = this.pvpChannel.msSinceLastRemote();
+          if (silentMs > 22000 && this.sim.elapsed > 10) {
+            this.sim.forceMatchOutcome(true, 'Opponent disconnected');
+          } else if (silentMs > 9000 && this.sim.elapsed > 6 && this.el.pvpConnBanner) {
+            const secsLeft = Math.max(1, Math.ceil((22000 - silentMs) / 1000));
+            this.el.pvpConnBanner.textContent = `📡 Waiting for opponent... (${secsLeft}s)`;
+            this.el.pvpConnBanner.classList.remove('mw-hidden');
+          } else if (silentMs <= 9000 && this.pvpChannel.joined && this.el.pvpConnBanner) {
+            this.el.pvpConnBanner.classList.add('mw-hidden');
+          }
+        }
+
+        this._processEvents();
+        this.syncHud(false);
+      }
     }
 
     this.renderer.render(this.sim, this.uiState, rawDt);

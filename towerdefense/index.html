@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=32" />
+  <link rel="stylesheet" href="styles.css?v=33" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -368,7 +368,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v32</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v33</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -461,9 +461,14 @@
             </div>
           </div>
 
-          <button class="mw-primary-btn mw-info-done-btn" id="closeRulesDoneBtn" type="button">
-            Got It! Let's Play
-          </button>
+          <div class="mw-rules-footer-btns">
+            <button class="mw-secondary-btn mw-rules-tut-btn" id="replayTutorialBtn" type="button">
+              🎓 Replay Tutorial
+            </button>
+            <button class="mw-primary-btn mw-info-done-btn" id="closeRulesDoneBtn" type="button">
+              Got It! Let's Play
+            </button>
+          </div>
         </div>
       </section>
 
@@ -1063,9 +1068,40 @@
         </div>
       </section>
 
+      <!-- OVERLAY: INTERACTIVE CLICK-THROUGH BOOT CAMP TUTORIAL (v33) -->
+      <section class="mw-tut-layer mw-hidden" id="tutorialOverlay" aria-live="polite">
+        <div class="mw-tut-spotlight" id="tutSpotlight" aria-hidden="true"></div>
+        <div class="mw-tut-invite-pill mw-hidden" id="tutInvitePill">
+          🔗 Friend Room waiting — finish quick Boot Camp to join!
+        </div>
+
+        <div class="mw-tut-card mw-tut-pos-top" id="tutCard" role="dialog" aria-label="Interactive Tutorial">
+          <div class="mw-tut-head">
+            <div class="mw-tut-step-meta">
+              <span class="mw-tut-badge" id="tutStepBadge">STEP 1 / 7</span>
+              <div class="mw-tut-dots" id="tutDots" aria-hidden="true"></div>
+            </div>
+            <button class="mw-tut-skip-btn" id="tutSkipBtn" type="button">Skip ✕</button>
+          </div>
+
+          <h3 class="mw-tut-title" id="tutTitle">🛡️ Pick Your First Defender</h3>
+          <p class="mw-tut-body" id="tutBody">
+            Tap <b>Cloud (25g)</b> below to select your starter tower!
+          </p>
+
+          <div class="mw-tut-progress-pill mw-hidden" id="tutProgressPill"></div>
+
+          <div class="mw-tut-actions mw-hidden" id="tutActionsRow">
+            <button class="mw-primary-btn mw-tut-cta-btn" id="tutActionBtn" type="button">
+              Got it! →
+            </button>
+          </div>
+        </div>
+      </section>
+
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=32"></script>
+  <script type="module" src="src/main.js?v=33"></script>
 </body>
 </html>

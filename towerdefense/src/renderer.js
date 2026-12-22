@@ -1533,6 +1533,53 @@ export class GameRenderer {
       ctx.stroke();
     }
 
+    // 7b. Interactive Tutorial Target Tile Highlights (pulsing gold glow + TAP! pill)
+    if (!uiState.viewingEnemy && Array.isArray(uiState.tutorialTargetTiles) && uiState.tutorialTargetTiles.length > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 7.5);
+      for (let i = 0; i < uiState.tutorialTargetTiles.length; i++) {
+        const tgt = uiState.tutorialTargetTiles[i];
+        const tx = ox + tgt.col * ts;
+        const ty = oy + tgt.row * ts;
+        const pad = 2 - pulse * 1.5;
+
+        ctx.save();
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.26 + pulse * 0.24})`;
+        ctx.beginPath();
+        ctx.roundRect(tx + 2, ty + 2, ts - 4, ts - 4, 8);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.85 + pulse * 0.15})`;
+        ctx.lineWidth = 3.2;
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 10 + pulse * 8;
+        ctx.beginPath();
+        ctx.roundRect(tx + pad, ty + pad, ts - pad * 2, ts - pad * 2, 9);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Floating bouncing TAP! pill centered on tile
+        const bob = Math.sin(this.time * 8 + i * 0.8) * 2.5;
+        const lbl = tgt.label || 'TAP!';
+        ctx.font = `950 ${Math.max(10, Math.round(ts * 0.27))}px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const pillW = Math.max(ts * 0.86, ctx.measureText(lbl).width + 10);
+        const pillH = Math.max(15, ts * 0.42);
+        const px = tx + ts / 2 - pillW / 2;
+        const py = ty + ts / 2 - pillH / 2 + bob;
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, pillH, 999);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(lbl, tx + ts / 2, py + pillH / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+
     // 8. Attackers (sorted by Y for cartoon depth)
     const sortedAttackers = board.attackers.slice().sort((a, b) => a.y - b.y);
     for (let i = 0; i < sortedAttackers.length; i++) {

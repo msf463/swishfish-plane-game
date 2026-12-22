@@ -4904,5 +4904,249 @@ html.mw-standalone .mw-title-shell {
   color: #334155;
 }
 
+.mw-rules-footer-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mw-rules-footer-btns .mw-rules-tut-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.mw-rules-footer-btns .mw-info-done-btn {
+  flex: 1 1 auto;
+  margin-top: 0;
+}
+
+/* ==================== INTERACTIVE CLICK-THROUGH TUTORIAL (v33) ==================== */
+.mw-tut-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mw-tut-layer.mw-tut-blocking {
+  pointer-events: auto;
+  background: rgba(4, 15, 28, 0.72);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.mw-tut-spotlight {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 0;
+  height: 0;
+  border-radius: 14px;
+  border: 3px solid #fde047;
+  box-shadow:
+    0 0 0 9999px rgba(4, 15, 28, 0.7),
+    0 0 18px 4px rgba(250, 204, 21, 0.75);
+  pointer-events: none;
+  transition: left 0.22s ease, top 0.22s ease, width 0.22s ease, height 0.22s ease;
+  animation: mwTutGlow 1.35s ease-in-out infinite;
+}
+
+.mw-tut-layer.mw-tut-blocking .mw-tut-spotlight {
+  opacity: 0;
+}
+
+@keyframes mwTutGlow {
+  0%, 100% {
+    border-color: #fde047;
+    box-shadow:
+      0 0 0 9999px rgba(4, 15, 28, 0.68),
+      0 0 14px 3px rgba(250, 204, 21, 0.65);
+  }
+  50% {
+    border-color: #fef9c3;
+    box-shadow:
+      0 0 0 9999px rgba(4, 15, 28, 0.68),
+      0 0 24px 6px rgba(250, 204, 21, 0.95);
+  }
+}
+
+.mw-tut-invite-pill {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 66;
+  max-width: calc(100vw - 24px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0284c7, #0369a1);
+  border: 2px solid #bae6fd;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.mw-tut-card {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(364px, calc(100vw - 20px));
+  z-index: 65;
+  pointer-events: auto;
+  background: linear-gradient(180deg, #fffdf5 0%, #fef9e7 100%);
+  color: #0f172a;
+  border: 3px solid #0f172a;
+  border-radius: 18px;
+  padding: 12px 13px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52), 0 4px 0 #0f172a;
+  text-align: left;
+  transition: top 0.22s ease, bottom 0.22s ease;
+}
+
+.mw-tut-card.mw-tut-pos-top {
+  top: calc(env(safe-area-inset-top, 0px) + 114px);
+  bottom: auto;
+}
+
+.mw-tut-card.mw-tut-pos-bottom {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+.mw-tut-card.mw-tut-pos-center {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  padding: 18px 16px;
+}
+
+.mw-tut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.mw-tut-step-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mw-tut-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fde047;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.4px;
+}
+
+.mw-tut-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mw-tut-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.mw-tut-dot.mw-dot-done {
+  background: #22c55e;
+}
+
+.mw-tut-dot.mw-dot-active {
+  background: #f59e0b;
+  transform: scale(1.3);
+}
+
+.mw-tut-skip-btn {
+  border: 1.5px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #475569;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mw-tut-skip-btn:active {
+  transform: scale(0.95);
+}
+
+.mw-tut-title {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+  font-weight: 950;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.mw-tut-card.mw-tut-pos-center .mw-tut-title {
+  font-size: 19px;
+  margin-bottom: 7px;
+}
+
+.mw-tut-body {
+  margin: 0;
+  font-size: 12.6px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #334155;
+}
+
+.mw-tut-body b {
+  color: #0f172a;
+  font-weight: 950;
+}
+
+.mw-tut-progress-pill {
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+  border: 1.5px solid #16a34a;
+  color: #14532d;
+  font-size: 11.8px;
+  font-weight: 950;
+  text-align: center;
+}
+
+.mw-tut-actions {
+  margin-top: 10px;
+}
+
+.mw-tut-cta-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14.5px;
+}
+
+.mw-tut-cta-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+
 
 

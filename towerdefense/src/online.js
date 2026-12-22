@@ -614,6 +614,18 @@ export class MazeOnlineClient {
     return Number(this.profile?.overall_mmr) || 1000;
   }
 
+  hasExistingGameHistory() {
+    if (Object.keys(this.localLevelRecords || {}).length > 0) return true;
+    const p = this.profile;
+    if (!p) return false;
+    if (Object.keys(p.campaign_best_times || {}).length > 0) return true;
+    if ((Number(p.campaign_score) || 0) > 0) return true;
+    if ((Number(p.pvp_wins) || 0) + (Number(p.pvp_losses) || 0) > 0) return true;
+    if ((Number(p.ranked_wins) || 0) + (Number(p.ranked_losses) || 0) > 0) return true;
+    if ((Number(p.mp_wins) || 0) + (Number(p.mp_losses) || 0) > 0) return true;
+    return false;
+  }
+
   async init() {
     // Recover device_secret across localStorage, cookie, IndexedDB, CacheStorage (shared with Plane Game!)
     if (!this.deviceSecret) {
