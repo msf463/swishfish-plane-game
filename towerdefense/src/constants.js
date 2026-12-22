@@ -37,7 +37,7 @@ export const HEAL_TILE_HP_RATE = 0.08; // 8% maxHp per second
 
 // Power-Up & Campaign Bonus Constants
 export const FLAWLESS_CLEAR_GOLD = 50; // Automatic bonus start gold when clearing a level with 0 lives lost
-export const LOOT_GOLD_BONUS = 200; // Victory Loot coin war chest reward
+export const LOOT_GOLD_BONUS = 100; // Victory Loot coin war chest reward
 export const FREEZE_DURATIONS = [3.0, 4.0, 5.0]; // Glacier Freeze duration tiers (Lv.1..3)
 export const FREEZE_COOLDOWNS = [30, 25, 20]; // Glacier Freeze cooldown tiers in seconds (Lv.1..3)
 export const TURBO_CLOCK_MULT = 0.80; // 20% faster income countdown (5.0s -> 4.0s)
@@ -376,7 +376,7 @@ export function getTowerDeployCost(towerType, blueprintLevel) {
  * Generates the post-round Victory Loot options for the campaign draft between levels:
  *  Core Row:
  *    1) +5 Extra Campaign Lives
- *    2) +200 Extra Starting Coins (next round)
+ *    2) +100 Extra Starting Coins (next round)
  *    3) Unlock a brand-new character (Pearl Prism / Magma Drake) OR a permanent campaign upgrade (-5 ❤️)
  *  Power-Ups Grid (all shown nicely so the player can pick any 1 reward!):
  *    - Glacier Freeze unlock (3s / 30s CD), OR once unlocked: Freeze Duration (+1s) & Freeze Cooldown (-5s)

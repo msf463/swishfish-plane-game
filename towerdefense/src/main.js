@@ -26,9 +26,9 @@ import {
   getUnitTier,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=27';
+} from './constants.js?v=34';
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
-import { GameSimulation } from './simulation.js?v=31';
+import { GameSimulation } from './simulation.js?v=34';
 import { AIController, buildRankedAiProfile } from './ai.js?v=24';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
@@ -45,7 +45,7 @@ import {
 } from './online.js?v=33';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v33';
+const APP_BUILD = 'v34';
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
 
