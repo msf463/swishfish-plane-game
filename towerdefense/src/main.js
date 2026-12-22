@@ -49,7 +49,7 @@ import {
 } from './online.js?v=43';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v43';
+const APP_BUILD = 'v44';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1098,6 +1098,9 @@ class MazeWarsApp {
     this.readyRoomMyReady = false;
     this.friendGuestLastStatus = '';
     this.matchCountdownTimers = [];
+    this.joiningFriendRoom = false;
+    this.mpOpenedAt = 0;
+    this.mpCurrentView = 'idle';
 
     this.sim.onLocalCommand = (cmd) => {
       if (this.pvpChannel && this.sim.isHumanPvp()) {
@@ -1351,6 +1354,9 @@ class MazeWarsApp {
       mpIdleView: q('mpIdleView'),
       mpSearchView: q('mpSearchView'),
       mpRoomWaitView: q('mpRoomWaitView'),
+      mpJoiningView: q('mpJoiningView'),
+      mpJoiningTitle: q('mpJoiningTitle'),
+      mpJoiningSub: q('mpJoiningSub'),
       mpReadyView: q('mpReadyView'),
       mpQueueLivePill: q('mpQueueLivePill'),
       findRankedBtn: q('findRankedBtn'),
@@ -2077,12 +2083,28 @@ class MazeWarsApp {
       });
     }
 
-    // Multiplayer Hub controls
-    bindFastAction(this.el.closeMpBtn, () => this.closeMultiplayerHub());
+    // Multiplayer Hub controls (never let stray backdrop taps or post-tutorial ghost clicks cancel a Friend/Ready room!)
+    bindFastAction(this.el.closeMpBtn, () => {
+      if (this.mpCurrentView !== 'idle' || this.joiningFriendRoom) return;
+      if (performance.now() - this.mpOpenedAt < 450) return;
+      this.closeMultiplayerHub();
+    });
     this.el.mpOverlay.addEventListener('click', (e) => {
-      if (e.target === this.el.mpOverlay) this.closeMultiplayerHub();
+      if (e.target !== this.el.mpOverlay) return;
+      if (
+        this.mpCurrentView !== 'idle' ||
+        this.joiningFriendRoom ||
+        this.friendWaitMatchId ||
+        this.readyRoomMatch ||
+        this.queueActive ||
+        performance.now() - this.mpOpenedAt < 450
+      ) {
+        return;
+      }
+      this.closeMultiplayerHub();
     });
     this.el.findRankedBtn.addEventListener('click', () => {
+      if (this.joiningFriendRoom || performance.now() - this.mpOpenedAt < 450) return;
       this.sound.unlock();
       this.startRankedQueue();
     });
@@ -2092,6 +2114,8 @@ class MazeWarsApp {
       this.startRankedAiMatch();
     });
     this.el.fightRankedAiBtn.addEventListener('click', () => {
+      if (this.joiningFriendRoom || this.readyRoomMatch || this.friendWaitMatchId) return;
+      if (performance.now() - this.mpOpenedAt < 450) return;
       this.sound.unlock();
       this.startRankedAiMatch();
     });
@@ -3960,6 +3984,13 @@ class MazeWarsApp {
     this.uiState.selectedBuildType = null;
     this.uiState.selectedTowerId = null;
 
+    // CRITICAL: Stop & pause the tutorial's World 1 practice AI simulation immediately!
+    // Otherwise _frame() would start stepping the AI live behind the Multiplayer Hub / Ready Room!
+    this.sim.phase = PHASE.TITLE;
+    this.sim.paused = true;
+    this.accumulator = 0;
+    this.input.resetPointerState();
+
     if (this.el.infoOverlay && !this.el.infoOverlay.classList.contains('mw-hidden')) {
       this.el.infoOverlay.classList.add('mw-hidden');
       this.pausedByInfo = false;
@@ -3978,6 +4009,10 @@ class MazeWarsApp {
       this.sound.playUpgrade();
     }
     if (typeof st?.onComplete === 'function') {
+      // Keep clean title backdrop underneath any modal opened by onComplete (e.g. Multiplayer Hub)
+      if (this.el.titleOverlay) {
+        this.el.titleOverlay.classList.remove('mw-hidden');
+      }
       st.onComplete();
     } else {
       this.showTitle();
@@ -3998,9 +4033,7 @@ class MazeWarsApp {
         this.online.pingFriendInvite(room, 'setting_up', initName, 0).catch(() => {});
         this.requireAccountAndTutorialThen(
           () => {
-            this.openMultiplayerHub();
-            this.el.friendCodeInput.value = room;
-            this.joinFriendRoom(room);
+            this.openMultiplayerHub({ autoJoinRoom: room });
           },
           {
             promptMessage: `Sign in or create a SwishFish Username + 4-digit PIN to join Friend Room ${room}!`,
@@ -4182,18 +4215,30 @@ class MazeWarsApp {
   }
 
   _setMpView(view) {
+    this.mpCurrentView = view;
     this.el.mpIdleView.classList.toggle('mw-hidden', view !== 'idle');
     this.el.mpSearchView.classList.toggle('mw-hidden', view !== 'search');
     this.el.mpRoomWaitView.classList.toggle('mw-hidden', view !== 'room');
+    if (this.el.mpJoiningView) {
+      this.el.mpJoiningView.classList.toggle('mw-hidden', view !== 'joining');
+    }
     if (this.el.mpReadyView) {
       this.el.mpReadyView.classList.toggle('mw-hidden', view !== 'ready');
     }
+    // Hide top-right ✕ while in an active room/join/ready/search view so accidental taps (or
+    // double-taps from tutorial Skip ✕) can never kill the room — each view has its own Leave/Cancel button!
+    if (this.el.closeMpBtn) {
+      this.el.closeMpBtn.classList.toggle('mw-hidden', view !== 'idle');
+    }
   }
 
-  openMultiplayerHub() {
+  openMultiplayerHub({ autoJoinRoom = '' } = {}) {
     this._stopLobbyTimers();
+    this.mpOpenedAt = performance.now();
     this.el.mpFriendMsg.classList.add('mw-hidden');
-    this._setMpView('idle');
+    if (this.sim.phase !== PHASE.PLAYING) {
+      this.sim.paused = true;
+    }
 
     // Refresh matched Ranked AI preview for player's current MMR
     const opp = pickRankedAiOpponent(this.online.getOverallMmr());
@@ -4201,13 +4246,37 @@ class MazeWarsApp {
     this.el.mpAiPreviewTag.textContent = `${opp.tier.emoji} ${opp.mmr} MMR`;
     this.el.mpAiDesc.textContent = `Challenger ready: ${opp.name} (${opp.tier.name} ${opp.mmr} MMR) on a random world — updates your Ranked Rating!`;
 
+    const joinCode = String(autoJoinRoom || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+
+    if (joinCode.length === 4) {
+      this.el.friendCodeInput.value = joinCode;
+      if (this.el.mpJoiningTitle) {
+        this.el.mpJoiningTitle.textContent = `Joining Room ${joinCode}...`;
+      }
+      if (this.el.mpJoiningSub) {
+        this.el.mpJoiningSub.textContent = 'Entering your friend’s Ready Room...';
+      }
+      this._setMpView('joining');
+    } else {
+      this._setMpView('idle');
+    }
+
     this.renderProfileSummary();
     this.el.mpOverlay.classList.remove('mw-hidden');
-    // Refresh live queue count in background
-    this.online.syncProfile();
+
+    if (joinCode.length === 4) {
+      this.joinFriendRoom(joinCode);
+    } else {
+      // Refresh live queue count in background
+      this.online.syncProfile();
+    }
   }
 
   closeMultiplayerHub() {
+    if (this.joiningFriendRoom) return;
     if (this.queueActive) {
       this.cancelRankedQueue();
     }
@@ -4219,6 +4288,9 @@ class MazeWarsApp {
     }
     this._stopLobbyTimers();
     this.el.mpOverlay.classList.add('mw-hidden');
+    if (this.sim.phase !== PHASE.PLAYING && this.el.titleOverlay) {
+      this.el.titleOverlay.classList.remove('mw-hidden');
+    }
   }
 
   _stopLobbyTimers() {
@@ -4330,24 +4402,36 @@ class MazeWarsApp {
   }
 
   async joinFriendRoom(rawCode) {
+    if (this.joiningFriendRoom) return;
     const code = String(rawCode || '')
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '');
     this.el.mpFriendMsg.classList.add('mw-hidden');
     if (code.length !== 4) {
+      this._setMpView('idle');
       this.el.mpFriendMsg.textContent = 'Enter a 4-character room code.';
       this.el.mpFriendMsg.classList.remove('mw-hidden');
       return;
     }
 
+    this.joiningFriendRoom = true;
     this.el.joinFriendRoomBtn.disabled = true;
     this.el.joinFriendRoomBtn.textContent = '...';
-    const res = await this.online.joinFriendRoom(code);
-    this.el.joinFriendRoomBtn.disabled = false;
-    this.el.joinFriendRoomBtn.textContent = 'Join';
+    if (this.el.mpJoiningTitle) this.el.mpJoiningTitle.textContent = `Joining Room ${code}...`;
+    this._setMpView('joining');
+
+    let res = null;
+    try {
+      res = await this.online.joinFriendRoom(code);
+    } finally {
+      this.joiningFriendRoom = false;
+      this.el.joinFriendRoomBtn.disabled = false;
+      this.el.joinFriendRoomBtn.textContent = 'Join';
+    }
 
     if (!res?.ok || !res.match) {
+      this._setMpView('idle');
       this.el.mpFriendMsg.textContent = res?.error || 'Room not found.';
       this.el.mpFriendMsg.classList.remove('mw-hidden');
       return;

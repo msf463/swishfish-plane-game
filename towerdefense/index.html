@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=44" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -380,7 +380,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v43</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v44</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -726,6 +726,16 @@
                 ✕ Cancel Room
               </button>
             </div>
+          </div>
+
+          <!-- JOINING FRIEND ROOM VIEW (prevents accidental idle/AI taps while auto-joining!) -->
+          <div class="mw-mp-wait-view mw-hidden" id="mpJoiningView">
+            <div class="mw-radar-spinner" aria-hidden="true">
+              <span class="mw-radar-ring"></span>
+              <span class="mw-radar-core">🔗</span>
+            </div>
+            <h3 class="mw-wait-title" id="mpJoiningTitle">Joining Friend Room...</h3>
+            <p class="mw-wait-sub" id="mpJoiningSub">Connecting to your friend’s Ready Room...</p>
           </div>
 
           <!-- TWO-PLAYER READY CHECK ROOM (v36) -->
@@ -1215,6 +1225,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=43"></script>
+  <script type="module" src="src/main.js?v=44"></script>
 </body>
 </html>
