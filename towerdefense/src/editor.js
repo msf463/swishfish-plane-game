@@ -10,7 +10,7 @@ import {
 import { SUPABASE_CONFIG } from '../../src/config.js';
 import { computeFlowField, extractSpawnPreviewPaths, getAveragePathLength } from './pathfinding.js';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=29';
+import { GameRenderer } from './renderer.js?v=47';
 
 const ADMIN_SESSION_LS_KEY = 'swishfish_admin_session_v1';
 const ADMIN_SESSION_SS_KEY = 'swishfish_admin_session_tmp_v1';

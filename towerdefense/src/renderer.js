@@ -1755,16 +1755,24 @@ export class GameRenderer {
 
   _drawBoardVignette(ctx, ox, oy, w, h) {
     ctx.save();
+    // Subtle warm top-left studio key-light wash for rich depth without reducing clarity
+    const sun = ctx.createLinearGradient(ox, oy, ox + w * 0.72, oy + h * 0.62);
+    sun.addColorStop(0, 'rgba(254, 249, 195, 0.11)');
+    sun.addColorStop(0.55, 'rgba(254, 249, 195, 0.03)');
+    sun.addColorStop(1, 'rgba(254, 249, 195, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(ox, oy, w, h);
+
     const grad = ctx.createRadialGradient(
       ox + w / 2,
       oy + h / 2,
       Math.min(w, h) * 0.38,
       ox + w / 2,
       oy + h / 2,
-      Math.max(w, h) * 0.72
+      Math.max(w, h) * 0.74
     );
     grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(8, 10, 20, 0.24)');
+    grad.addColorStop(1, 'rgba(6, 10, 20, 0.25)');
     ctx.fillStyle = grad;
     ctx.fillRect(ox, oy, w, h);
     ctx.restore();
@@ -1779,9 +1787,14 @@ export class GameRenderer {
       const my = ((m.y + dir * this.time * m.spd) % 1 + 1) % 1;
       const mx = ox + m.x * boardW + Math.sin(this.time * 2.1 + m.wobble) * 10;
       const py = oy + my * boardH;
-      const twinkle = 0.5 + Math.sin(this.time * 4.2 + m.wobble) * 0.5;
-      ctx.globalAlpha = twinkle;
+      const twinkle = 0.45 + Math.sin(this.time * 4.2 + m.wobble) * 0.55;
+      // Soft luminous outer halo around each drifting firefly / snow / ember mote
+      ctx.globalAlpha = twinkle * 0.26;
       ctx.fillStyle = palette.moteColor;
+      ctx.beginPath();
+      ctx.arc(mx, py, m.r * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = twinkle;
       ctx.beginPath();
       ctx.arc(mx, py, m.r, 0, Math.PI * 2);
       ctx.fill();
@@ -2057,6 +2070,39 @@ export class GameRenderer {
       }
     }
 
+    // Pass 1.5: Soft Grounding Directional Cast Shadows under connected rock walls
+    if (palette.prop !== 'palm_jungle') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(6, 16, 22, 0.28)';
+      const sRad = ts * 0.26;
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (grid[r][c] !== TILE.ROCK) continue;
+          const up = this._tileAt(grid, c, r - 1) === TILE.ROCK;
+          const down = this._tileAt(grid, c, r + 1) === TILE.ROCK;
+          const left = this._tileAt(grid, c - 1, r) === TILE.ROCK;
+          const right = this._tileAt(grid, c + 1, r) === TILE.ROCK;
+          const padL = left ? 0 : 2;
+          const padR = right ? 0 : 2;
+          const padT = up ? 0 : 2;
+          const padB = down ? 0 : 2;
+          const rx = ox + c * ts + padL + 3.2;
+          const ry = oy + r * ts + padT + 5.8;
+          const rw = ts - padL - padR + (right ? 1 : 0.5);
+          const rh = ts - padT - padB + (down ? 1 : 1.5);
+          ctx.beginPath();
+          ctx.roundRect(rx, ry, rw, rh, [
+            !up && !left ? sRad : 0,
+            !up && !right ? sRad : 0,
+            !down && !right ? sRad : 0,
+            !down && !left ? sRad : 0,
+          ]);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     // Pass 2: Chunky Homepage-Style 2.5D Cartoon Obstacles, Palms, Toadstools, Crystals & Marble
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -2072,12 +2118,27 @@ export class GameRenderer {
     this._drawGoalSanctuaryChest(ctx, gx, gy, ts);
   }
 
+  _drawSparkle4(ctx, x, y, size, color = '#fef9c3') {
+    if (size <= 0.6) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -size);
+    ctx.quadraticCurveTo(0, 0, size, 0);
+    ctx.quadraticCurveTo(0, 0, 0, size);
+    ctx.quadraticCurveTo(0, 0, -size, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -size);
+    ctx.fill();
+    ctx.restore();
+  }
+
   _drawGoalSanctuaryChest(ctx, cx, cy, ts) {
     ctx.save();
-    const glowR = ts * (0.96 + Math.sin(this.time * 3.5) * 0.12);
+    const glowR = ts * (1.02 + Math.sin(this.time * 3.5) * 0.14);
     const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, glowR);
-    aura.addColorStop(0, 'rgba(254, 240, 138, 0.74)');
-    aura.addColorStop(0.6, 'rgba(250, 204, 21, 0.24)');
+    aura.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+    aura.addColorStop(0.58, 'rgba(250, 204, 21, 0.28)');
     aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -2135,12 +2196,11 @@ export class GameRenderer {
     ctx.arc(cx, by + ch * 0.46, 1.7, 0, Math.PI * 2);
     ctx.fill();
 
-    // Twinkling sparkle above chest
-    const sp = 0.55 + Math.sin(this.time * 6.5) * 0.45;
-    ctx.fillStyle = `rgba(255, 255, 255, ${sp})`;
-    ctx.beginPath();
-    ctx.arc(bx + cw * 0.85, by + 2, 2.4 * sp + 1, 0, Math.PI * 2);
-    ctx.fill();
+    // Twinkling 4-point star sparkles above chest
+    const sp1 = 0.55 + Math.sin(this.time * 5.2) * 0.45;
+    const sp2 = 0.55 + Math.cos(this.time * 4.6 + 1.2) * 0.45;
+    this._drawSparkle4(ctx, bx + cw * 0.88, by + 1, 5.2 * sp1, '#ffffff');
+    this._drawSparkle4(ctx, bx + cw * 0.12, by + 4, 4.0 * sp2, '#fef08a');
 
     // Crisp ★ GOAL ★ banner pill
     const labelFont = Math.max(8, Math.floor(ts * 0.24));
@@ -2904,14 +2964,39 @@ export class GameRenderer {
     const cy = oy + tower.y * ts;
     const tx = ox + tower.col * ts;
     const ty = oy + tower.row * ts;
-    const popScale = 1 + Math.sin(tower.buildAnim * Math.PI) * 0.24;
-    const squashX = 1 + tower.recoil * 0.14;
-    const squashY = 1 - tower.recoil * 0.12;
+    const t = this.time;
+    const ph = tower.idlePhase || tower.id * 1.13;
+    const popScale = 1 + Math.sin(tower.buildAnim * Math.PI) * 0.26;
+    const breathe = Math.sin(t * 3.8 + ph) * 0.032;
+    const recoil = tower.recoil || 0;
+    const squashX = 1 + breathe + recoil * 0.18;
+    const squashY = 1 - breathe - recoil * 0.14;
+    const lungeDist = tower.type === 'rex' ? recoil * ts * 0.14 : 0;
+    const lungeX = Math.cos(tower.aimAngle || 0) * lungeDist;
+    const lungeY = Math.sin(tower.aimAngle || 0) * lungeDist;
 
     ctx.save();
+    // Subtle colored ambient floor glow grounding each tower onto the arena!
+    const auraColor =
+      tower.type === 'coral'
+        ? 'rgba(254, 240, 138, 0.30)'
+        : tower.type === 'storm'
+          ? 'rgba(129, 140, 248, 0.28)'
+          : tower.type === 'prism'
+            ? 'rgba(45, 212, 191, 0.36)'
+            : 'rgba(251, 146, 60, 0.34)';
+    const auraPulse = 0.88 + Math.sin(t * 3.4 + ph) * 0.12 + recoil * 0.24;
+    const ag = ctx.createRadialGradient(cx, cy, 2, cx, cy, ts * 0.72 * auraPulse);
+    ag.addColorStop(0, auraColor);
+    ag.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ts * 0.72 * auraPulse, 0, Math.PI * 2);
+    ctx.fill();
+
     // Crisp Square Glowing Power Shrine Halo (matches homepage shrine tile highlight!)
     if (tower.empowered) {
-      const pulse = 0.78 + Math.sin(this.time * 5 + tower.id) * 0.22;
+      const pulse = 0.78 + Math.sin(t * 5 + tower.id) * 0.22;
       ctx.fillStyle = `rgba(250, 204, 21, ${0.42 * pulse})`;
       ctx.beginPath();
       ctx.roundRect(tx + 0.5, ty + 0.5, ts - 1, ts - 1, 9);
@@ -2929,7 +3014,7 @@ export class GameRenderer {
       this._drawTileBrackets(ctx, tx, ty, ts, '#fef08a', 0.8);
     }
 
-    ctx.translate(cx, cy);
+    ctx.translate(cx + lungeX, cy + lungeY);
     ctx.scale(popScale * squashX, popScale * squashY);
     ctx.translate(-cx, -cy);
 
@@ -2945,6 +3030,102 @@ export class GameRenderer {
       tower.idlePhase || 0,
       !!tower.empowered
     );
+
+    // Live per-tower ambient & firing juice overlays!
+    if (tower.type === 'coral') {
+      // Orbiting twinkling golden star-sparks around Cloud Shooter
+      const a = t * 2.4 + ph;
+      const sx = cx + Math.cos(a) * ts * 0.44;
+      const sy = cy + Math.sin(a) * ts * 0.34;
+      this._drawSparkle4(ctx, sx, sy, 3.2 + Math.sin(t * 7 + ph) * 1.0, '#fef9c3');
+    } else if (tower.type === 'storm') {
+      // Delicate continuous falling rain streaks + intermittent electric spark
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.78)';
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        const drop = (t * 44 + i * 11 + tower.id * 7) % 13;
+        const rx = cx + i * ts * 0.16;
+        const ry = cy + ts * 0.04 + drop * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 1.2, ry + 3.8);
+        ctx.stroke();
+      }
+      if (Math.sin(t * 11 + tower.id) > 0.72 || recoil > 0.35) {
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - ts * 0.30, cy - ts * 0.14);
+        ctx.lineTo(cx - ts * 0.16, cy - ts * 0.24);
+        ctx.lineTo(cx - ts * 0.06, cy - ts * 0.16);
+        ctx.stroke();
+      }
+    } else if (tower.type === 'prism') {
+      // Orbiting luminous cyan energy motes + live crackling mini-arcs!
+      for (let i = 0; i < 2; i++) {
+        const a = t * 3.1 + ph + i * Math.PI;
+        const mx = cx + Math.cos(a) * ts * 0.40;
+        const my = cy + Math.sin(a) * ts * 0.28;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (Math.sin(t * 14 + tower.id) > 0.25 || recoil > 0.2) {
+        const side = Math.sin(t * 9 + tower.id) >= 0 ? 1 : -1;
+        ctx.strokeStyle = '#a5f3fc';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + side * ts * 0.12, cy - ts * 0.28);
+        ctx.lineTo(cx + side * ts * 0.32, cy - ts * 0.04);
+        ctx.lineTo(cx + side * ts * 0.20, cy + ts * 0.18);
+        ctx.stroke();
+      }
+    } else if (tower.type === 'rex') {
+      // Pulsing warm molten ember glow on Rex's crest + fiery directional breath cone on fire!
+      const fl = 0.72 + Math.sin(t * 16 + tower.id) * 0.28;
+      const eg = ctx.createRadialGradient(cx, cy - ts * 0.24, 1, cx, cy - ts * 0.24, ts * 0.24 * fl);
+      eg.addColorStop(0, 'rgba(254, 249, 195, 0.82)');
+      eg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(cx, cy - ts * 0.24, ts * 0.24 * fl, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (recoil > 0.3) {
+        const mf = (recoil - 0.3) / 0.7;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(tower.aimAngle || 0);
+        const bg = ctx.createLinearGradient(ts * 0.15, 0, ts * (0.25 + 0.62 * mf), 0);
+        bg.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
+        bg.addColorStop(0.5, 'rgba(249, 115, 22, 0.72)');
+        bg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(ts * 0.15, 0);
+        ctx.lineTo(ts * (0.25 + 0.62 * mf), -ts * 0.22 * mf);
+        ctx.lineTo(ts * (0.25 + 0.62 * mf), ts * 0.22 * mf);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Crisp directional muzzle flash star bloom when firing!
+    if (recoil > 0.38 && tower.type !== 'rex') {
+      const mf = (recoil - 0.38) / 0.62;
+      const mx = cx + Math.cos(tower.aimAngle || 0) * ts * 0.32;
+      const my = cy + Math.sin(tower.aimAngle || 0) * ts * 0.32;
+      this._drawSparkle4(
+        ctx,
+        mx,
+        my,
+        ts * 0.30 * mf,
+        tower.type === 'prism' ? '#a5f3fc' : tower.type === 'storm' ? '#c7d2fe' : '#fef9c3'
+      );
+    }
 
     // Crisp gleaming golden Power Shrine star badge in top-right corner
     if (tower.empowered) {
@@ -3471,16 +3652,26 @@ export class GameRenderer {
   }
 
   _drawAttacker(ctx, u, ox, oy, ts) {
-    const cx = ox + u.x * ts;
-    const cy = oy + u.y * ts;
+    const t = this.time;
+    const hitRatio = u.hitFlash > 0 ? Math.min(1, u.hitFlash / 0.13) : 0;
+    const hitShakeX = hitRatio > 0 ? Math.sin(t * 90 + u.id) * 2.2 * hitRatio : 0;
+    const hitShakeY = hitRatio > 0 ? Math.cos(t * 82 + u.id) * 1.4 * hitRatio : 0;
+    const cx = ox + u.x * ts + hitShakeX;
+    const cy = oy + u.y * ts + hitShakeY;
     const r = u.radius * ts;
     const isFlyer = u.type === 'rider' || u.type === 'drake';
-    const hoverLift = isFlyer ? -ts * (0.20 + Math.sin(this.time * 5.2 + u.id) * 0.06) : 0;
-    const bob = isFlyer ? hoverLift : Math.abs(Math.sin(u.animPhase)) * (-ts * 0.13);
+    const hoverLift = isFlyer ? -ts * (0.20 + Math.sin(t * 5.2 + u.id) * 0.06) : 0;
+    const stride = Math.abs(Math.sin(u.animPhase));
+    const bob = isFlyer
+      ? hoverLift
+      : u.type === 'brute'
+        ? -Math.abs(Math.sin(u.animPhase * 1.6)) * (ts * 0.06)
+        : stride * (-ts * (u.type === 'fry' ? 0.16 : 0.13));
     const wobble = isFlyer
-      ? Math.sin(this.time * 4.5 + u.id) * 0.06
-      : Math.sin(u.animPhase) * (u.type === 'fry' ? 0.13 : 0.09);
+      ? Math.sin(t * 4.5 + u.id) * 0.07
+      : Math.sin(u.animPhase) * (u.type === 'fry' ? 0.15 : u.type === 'brute' ? 0.05 : 0.09);
     const heading = Math.atan2(u.vy, u.vx);
+    const rumbleX = u.type === 'brute' ? Math.sin(t * 46 + u.id) * 0.75 : 0;
 
     ctx.save();
     // Cartoon Speed-Boost Streak Lines when zooming across a Boost Pad!
@@ -3495,15 +3686,51 @@ export class GameRenderer {
         const ly = s * r * 0.48;
         ctx.beginPath();
         ctx.moveTo(-r * 0.8, ly);
-        ctx.lineTo(-r * (1.75 + Math.sin(this.time * 24 + s) * 0.25), ly);
+        ctx.lineTo(-r * (1.75 + Math.sin(t * 24 + s) * 0.25), ly);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Subtle movement dust/wake ripple (skip water wake for high flyers)
-    if (!isFlyer) {
-      const wakeR = r * (0.95 + ((this.time * 2.2 + u.id * 0.3) % 0.5));
+    // Wishe Cart sweeping forward golden headlamp light cone!
+    if (u.type === 'brute') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(heading);
+      const lg = ctx.createLinearGradient(r * 0.2, 0, r * 2.4, 0);
+      lg.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+      lg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.2, 0);
+      ctx.lineTo(r * 2.4, -r * 0.82);
+      ctx.lineTo(r * 2.4, r * 0.82);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Subtle movement dust/wake ripple (or Boss stomp ring / Copter exhaust smoke puffs!)
+    if (isFlyer) {
+      for (let p = 0; p < 2; p++) {
+        const ph = (t * 2.6 + u.id * 0.7 + p * 0.5) % 1;
+        const px = cx - Math.cos(heading) * r * (0.85 + ph * 1.15);
+        const py = cy + bob - Math.sin(heading) * r * (0.85 + ph * 1.15) - ph * 4;
+        ctx.fillStyle = `rgba(241, 245, 249, ${(1 - ph) * 0.58})`;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1.5, r * (0.20 + ph * 0.16)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (u.isBoss) {
+      // Rhythmic King Wishe heavy ground-stomp shockwave ring!
+      const stomp = (t * 1.65 + u.id * 0.4) % 1;
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - stomp) * 0.52})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + r * 0.55, r * (0.85 + stomp * 0.9), r * (0.38 + stomp * 0.4), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      const wakeR = r * (0.95 + ((t * 2.2 + u.id * 0.3) % 0.5));
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -3512,13 +3739,14 @@ export class GameRenderer {
     }
 
     // Ground drop shadow (softer & lower offset for flying Wishe Copter / Jet!)
-    ctx.fillStyle = isFlyer ? 'rgba(10, 14, 28, 0.28)' : 'rgba(10, 12, 22, 0.40)';
+    const shScale = isFlyer ? 0.86 : 1 - stride * 0.14;
+    ctx.fillStyle = isFlyer ? 'rgba(10, 14, 28, 0.28)' : 'rgba(10, 12, 22, 0.42)';
     ctx.beginPath();
     ctx.ellipse(
       cx + (isFlyer ? r * 0.14 : 0),
       cy + r * (isFlyer ? 0.82 : 0.62),
-      r * (isFlyer ? 0.86 : 0.92),
-      r * (isFlyer ? 0.36 : 0.42),
+      r * (isFlyer ? 0.86 : 0.94) * shScale,
+      r * (isFlyer ? 0.36 : 0.42) * shScale,
       0,
       0,
       Math.PI * 2
@@ -3527,7 +3755,7 @@ export class GameRenderer {
 
     // Emerald Healing Spring aura when regenerating HP!
     if (u.healing) {
-      const hpPulse = 0.75 + Math.sin(this.time * 9 + u.id) * 0.25;
+      const hpPulse = 0.75 + Math.sin(t * 9 + u.id) * 0.25;
       ctx.fillStyle = `rgba(74, 222, 128, ${0.32 * hpPulse})`;
       ctx.strokeStyle = '#86efac';
       ctx.lineWidth = 2;
@@ -3550,6 +3778,18 @@ export class GameRenderer {
       ctx.stroke();
     }
 
+    // Royal golden glow under King Wishe Boss
+    if (u.isBoss) {
+      const bp = 0.88 + Math.sin(t * 4.5 + u.id) * 0.14;
+      const ba = ctx.createRadialGradient(cx, cy + bob, 2, cx, cy + bob, r * 1.55 * bp);
+      ba.addColorStop(0, 'rgba(250, 204, 21, 0.36)');
+      ba.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = ba;
+      ctx.beginPath();
+      ctx.arc(cx, cy + bob, r * 1.55 * bp, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Sparkling frost ring & ice crystals when chilled by Storm Cloud
     if (u.slowTimer > 0) {
       ctx.strokeStyle = '#7dd3fc';
@@ -3560,7 +3800,7 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
       for (let k = 0; k < 3; k++) {
-        const a = this.time * 2.2 + (k * Math.PI * 2) / 3 + u.id;
+        const a = t * 2.2 + (k * Math.PI * 2) / 3 + u.id;
         const ix = cx + Math.cos(a) * r * 1.32;
         const iy = cy + bob + Math.sin(a) * r * 1.32;
         ctx.fillStyle = '#e0f2fe';
@@ -3577,7 +3817,44 @@ export class GameRenderer {
       }
     }
 
-    this._drawAttackerBody(ctx, u, cx, cy + bob, ts, wobble, heading);
+    // Apply elastic landing squash-and-stretch on runners (Scout & Boss)
+    ctx.save();
+    if (u.type === 'fry' || u.isBoss) {
+      const sq = (1 - stride) * (u.type === 'fry' ? 0.11 : 0.06);
+      ctx.translate(cx + rumbleX, cy + bob + r * 0.4);
+      ctx.scale(1 + sq, 1 - sq * 0.9);
+      ctx.translate(-(cx + rumbleX), -(cy + bob + r * 0.4));
+    }
+    this._drawAttackerBody(ctx, u, cx + rumbleX, cy + bob, ts, wobble, heading);
+    ctx.restore();
+
+    // Crisp bright impact flash ring when damaged!
+    if (hitRatio > 0.15) {
+      ctx.strokeStyle = `rgba(255, 255, 255, ${hitRatio * 0.92})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy + bob, r * (1.05 + (1 - hitRatio) * 0.35), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Live per-attacker signature animated glints (Copter rotor motion disc, Boss crown sparkle)
+    if (isFlyer) {
+      const spinW = Math.max(4, Math.abs(Math.cos(t * 34 + u.id)) * r * 1.15);
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + bob - r * 0.65, r * 1.05, r * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.85)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - spinW, cy + bob - r * 0.65);
+      ctx.lineTo(cx + spinW, cy + bob - r * 0.65);
+      ctx.stroke();
+    } else if (u.isBoss) {
+      this._drawSparkle4(ctx, cx + r * 0.18, cy + bob - r * 1.08, 4.4 + Math.sin(t * 8 + u.id) * 1.2, '#fef9c3');
+    }
+
     if (u.frozen) {
       // Translucent cartoon glacier ice-block around frozen attacker!
       const ir = r * 1.12;
@@ -4641,19 +4918,28 @@ export class GameRenderer {
     const dx = p.targetX - p.x;
     const dy = p.targetY - p.y;
     const len = Math.hypot(dx, dy) || 1;
-    const tx = px - (dx / len) * ts * 0.38;
-    const ty = py - (dy / len) * ts * 0.38;
+    const ang = Math.atan2(dy, dx);
+    const tx = px - (dx / len) * ts * 0.42;
+    const ty = py - (dy / len) * ts * 0.42;
 
     ctx.save();
     if (p.towerType === 'coral') {
-      // Glowing sun-pearl comet tail + bold outlined golden orb
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
-      ctx.lineWidth = Math.max(3.6, ts * 0.13);
-      ctx.lineCap = 'round';
+      // Tapered glowing golden star-comet tail + bold outlined golden orb!
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      const tailLen = Math.max(16, ts * 0.56);
+      const tg = ctx.createLinearGradient(0, 0, -tailLen, 0);
+      tg.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+      tg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = tg;
       ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(px, py);
-      ctx.stroke();
+      ctx.moveTo(0, -ts * 0.11);
+      ctx.lineTo(-tailLen, 0);
+      ctx.lineTo(0, ts * 0.11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
 
       const pr = Math.max(4.4, ts * 0.15);
       ctx.fillStyle = '#fde047';
@@ -4663,10 +4949,7 @@ export class GameRenderer {
       ctx.arc(px, py, pr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(px - pr * 0.28, py - pr * 0.28, pr * 0.38, 0, Math.PI * 2);
-      ctx.fill();
+      this._drawSparkle4(ctx, px, py, pr * 0.92, '#ffffff');
     } else if (p.towerType === 'storm') {
       ctx.strokeStyle = 'rgba(165, 180, 252, 0.72)';
       ctx.lineWidth = Math.max(4.6, ts * 0.17);
@@ -4689,23 +4972,32 @@ export class GameRenderer {
       ctx.arc(px, py, pr * 0.48, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.towerType === 'rex') {
-      // Blazing outlined volcanic fireball comet!
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.72)';
-      ctx.lineWidth = Math.max(6.5, ts * 0.25);
-      ctx.lineCap = 'round';
+      // Tapered blazing volcanic fireball comet!
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      const tailLen = Math.max(22, ts * 0.72);
+      const tg = ctx.createLinearGradient(0, 0, -tailLen, 0);
+      tg.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+      tg.addColorStop(0.4, 'rgba(249, 115, 22, 0.78)');
+      tg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = tg;
       ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(px, py);
-      ctx.stroke();
+      ctx.moveTo(0, -ts * 0.17);
+      ctx.lineTo(-tailLen, 0);
+      ctx.lineTo(0, ts * 0.17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
 
       const rad = Math.max(6.5, ts * 0.22);
-      const grad = ctx.createRadialGradient(px, py, 1, px, py, rad * 1.45);
+      const grad = ctx.createRadialGradient(px, py, 1, px, py, rad * 1.48);
       grad.addColorStop(0, '#fef9c3');
       grad.addColorStop(0.52, '#f97316');
       grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(px, py, rad * 1.45, 0, Math.PI * 2);
+      ctx.arc(px, py, rad * 1.48, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#fb923c';
@@ -4786,6 +5078,26 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
       ctx.stroke();
+      // Sky-to-ground jagged cyan thunderbolt strike on initial impact!
+      if (t < 0.55) {
+        const ba = 1 - t / 0.55;
+        ctx.save();
+        ctx.globalAlpha = ba;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 5.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, cy - ts * 1.85);
+        ctx.lineTo(cx + 7, cy - ts * 1.05);
+        ctx.lineTo(cx - 4, cy - ts * 0.48);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+        ctx.restore();
+      }
     } else if (e.kind === 'rex_hit' || e.kind === 'boss_spawn') {
       const r = e.radius * ts * (0.35 + t * 0.85);
       ctx.fillStyle = `rgba(249, 115, 22, ${0.44 * inv})`;
@@ -4872,11 +5184,15 @@ export class GameRenderer {
   _drawPopup(ctx, p, ox, oy, ts) {
     const t = Math.min(1, p.age / p.duration);
     const alpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+    // Snappy comic spring pop-in overshoot (0.65 -> 1.22 -> 1.0)
+    const popScale = t < 0.16 ? 0.65 + (t / 0.16) * 0.57 : t < 0.30 ? 1.22 - ((t - 0.16) / 0.14) * 0.22 : 1.0;
     const x = ox + p.x * ts;
     const y = oy + p.y * ts - t * (p.isIncome ? 28 : 22);
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
+    ctx.translate(x, y);
+    ctx.scale(popScale, popScale);
     const fontSize = Math.round((p.isIncome ? 15 : 12) * (p.scale || 1));
     ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
@@ -4884,9 +5200,9 @@ export class GameRenderer {
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.lineWidth = 3.5;
     ctx.lineJoin = 'round';
-    ctx.strokeText(p.text, x, y);
+    ctx.strokeText(p.text, 0, 0);
     ctx.fillStyle = p.color;
-    ctx.fillText(p.text, x, y);
+    ctx.fillText(p.text, 0, 0);
     ctx.restore();
   }
 

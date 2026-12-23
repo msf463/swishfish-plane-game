@@ -30,9 +30,9 @@ import {
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
 import { GameSimulation } from './simulation.js?v=46';
 import { AIController, buildRankedAiProfile } from './ai.js?v=46';
-import { SoundEngine } from './audio.js?v=27';
+import { SoundEngine } from './audio.js?v=47';
 import { AssetManager } from './assets.js';
-import { GameRenderer } from './renderer.js?v=38';
+import { GameRenderer } from './renderer.js?v=47';
 import { InputController } from './input.js?v=33';
 import {
   MazeOnlineClient,
@@ -49,7 +49,7 @@ import {
 } from './online.js?v=43';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v46';
+const APP_BUILD = 'v47';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
