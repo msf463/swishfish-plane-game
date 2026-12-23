@@ -49,7 +49,7 @@ import {
 } from './online.js?v=43';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v44';
+const APP_BUILD = 'v45';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1177,9 +1177,12 @@ class MazeWarsApp {
         return null;
       }
     })();
+    const initialInviteRoom = this._peekInviteRoomParam();
     if (testMapParam) {
       this.startNewCampaign(testMapParam - 1);
       this.showToast(`🧪 Playtesting Custom World ${testMapParam} — Tap Back to return to Editor!`, 'info', 4200);
+    } else if (initialInviteRoom) {
+      this.finishSplash();
     } else {
       this.playSplashIntro();
     }
@@ -1189,7 +1192,7 @@ class MazeWarsApp {
     this.renderProfileSummary();
     this.online.init().then(() => {
       this.renderProfileSummary();
-      this._checkInviteRoomParam();
+      this._checkInviteRoomParam(initialInviteRoom);
     });
     if (!testMapParam) {
       loadPublishedMapsFromCloud({ applyToLiveMaps: true }).then((res) => {
@@ -3163,7 +3166,18 @@ class MazeWarsApp {
 
   _initAutoUpdateCheck() {
     const checkNow = async () => {
-      if (this.sim.phase !== PHASE.TITLE) return;
+      if (
+        this.sim.phase !== PHASE.TITLE ||
+        this.tutorialActive ||
+        this.joiningFriendRoom ||
+        this.friendWaitMatchId ||
+        this.readyRoomMatch ||
+        this.queueActive ||
+        (this.el.accountOverlay && !this.el.accountOverlay.classList.contains('mw-hidden')) ||
+        (this.el.mpOverlay && !this.el.mpOverlay.classList.contains('mw-hidden'))
+      ) {
+        return;
+      }
       try {
         const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res || !res.ok) return;
@@ -4019,12 +4033,50 @@ class MazeWarsApp {
     }
   }
 
-  _checkInviteRoomParam() {
+  _peekInviteRoomParam() {
     try {
       const params = new URLSearchParams(window.location.search);
-      const room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      let room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (room.length !== 4 && window.location.hash) {
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        room = (hashParams.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      }
       if (room.length === 4) {
-        // Clear query param cleanly without reloading so refresh doesn't re-trigger
+        try {
+          sessionStorage.setItem('mw_pending_invite_room', JSON.stringify({ room, ts: Date.now() }));
+        } catch {
+          // ignore storage errors
+        }
+        return room;
+      }
+      // Fallback: recover pending invite if the browser refreshed right after opening the link
+      try {
+        const saved = JSON.parse(sessionStorage.getItem('mw_pending_invite_room') || 'null');
+        if (saved && typeof saved.room === 'string' && saved.room.length === 4 && Date.now() - (saved.ts || 0) < 300000) {
+          return saved.room;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  }
+
+  _checkInviteRoomParam(preDetectedRoom = '') {
+    try {
+      const room = (preDetectedRoom || this._peekInviteRoomParam() || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+      if (room.length === 4) {
+        try {
+          sessionStorage.removeItem('mw_pending_invite_room');
+        } catch {
+          // ignore
+        }
+        // Clear query/hash cleanly without reloading so future manual refreshes don't re-trigger
         const cleanUrl = `${window.location.origin}${window.location.pathname}`;
         window.history.replaceState({}, '', cleanUrl);
         this.finishSplash();
@@ -4723,19 +4775,26 @@ class MazeWarsApp {
 
   async copyFriendInviteLink() {
     if (!this.friendRoomCode) return;
-    const url = `${window.location.origin}${window.location.pathname}?room=${this.friendRoomCode}`;
-    const text = `Battle me in SwishFish Maze Wars! Room Code: ${this.friendRoomCode} — ${url}`;
+    const rawPath = window.location.pathname || '/towerdefense/';
+    const cleanPath = rawPath.endsWith('/') || rawPath.endsWith('.html') ? rawPath : `${rawPath}/`;
+    const url = `${window.location.origin}${cleanPath}?room=${this.friendRoomCode}`;
+    const shareText = `Battle me in SwishFish Maze Wars! Room Code: ${this.friendRoomCode}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'SwishFish Maze Wars', text, url });
+        // Pass URL ONLY in `url` (never duplicated inside `text`!) so iOS/Android share sheets send 1 clean link
+        await navigator.share({ title: 'SwishFish Maze Wars', text: shareText, url });
         this.el.copyFriendInviteBtn.textContent = '✓ Invite Shared!';
+        setTimeout(() => {
+          if (this.el.copyFriendInviteBtn) this.el.copyFriendInviteBtn.textContent = '📋 Copy Invite Link';
+        }, 2000);
         return;
       }
-    } catch {
-      // fall through to clipboard
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      // fall through to clipboard if share API failed
     }
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(`${shareText}\n${url}`);
       this.el.copyFriendInviteBtn.textContent = '✓ Invite Link Copied!';
     } catch {
       this.el.copyFriendInviteBtn.textContent = `Code: ${this.friendRoomCode}`;
