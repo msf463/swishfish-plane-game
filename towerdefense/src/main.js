@@ -51,7 +51,7 @@ import {
 } from './online.js?v=49';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v51';
+const APP_BUILD = 'v52';
 const TUTORIAL_TOTAL_STEPS = 5;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1977,7 +1977,11 @@ class MazeWarsApp {
 
     this.el.btnMute.addEventListener('click', () => {
       const muted = this.sound.toggleMute();
-      this.el.btnMute.textContent = muted ? '🔇' : '🔊';
+      this.el.btnMute.classList.toggle('mw-is-muted', muted);
+      const onIco = this.el.btnMute.querySelector('.mw-mute-on');
+      const offIco = this.el.btnMute.querySelector('.mw-mute-off');
+      if (onIco) onIco.classList.toggle('mw-hidden', muted);
+      if (offIco) offIco.classList.toggle('mw-hidden', !muted);
     });
     this.el.btnPause.addEventListener('click', () => {
       if (this.tutorialActive) return;
@@ -5323,11 +5327,11 @@ class MazeWarsApp {
       : 'AI BASE';
     this.el.viewToggleBtn.classList.toggle('mw-viewing-enemy', enemy);
     this.el.viewToggleText.textContent = enemy
-      ? '🏠 My Base'
+      ? 'My Base'
       : this.sim.isCompetitiveMode()
-      ? `👁️ ${this.sim.matchMeta?.opponentName || 'Rival'}`
-      : '👁️ Enemy Base';
-    this.el.enemyBannerBtn.textContent = `👁️ WATCHING ${oppLabel.toUpperCase()} • Tap to Return to My Base`;
+      ? `${this.sim.matchMeta?.opponentName || 'Rival'}`
+      : 'Enemy Base';
+    this.el.enemyBannerBtn.textContent = `WATCHING ${oppLabel.toUpperCase()} • Tap to Return to My Base`;
     this.el.enemyBannerBtn.classList.toggle('mw-hidden', !enemy);
 
     const tower = !enemy && this.uiState.selectedTowerId ? this.sim.getTowerById(0, this.uiState.selectedTowerId) : null;
@@ -5473,13 +5477,13 @@ class MazeWarsApp {
     if (this.sim.isCompetitiveMode()) {
       const badge =
         this.sim.matchMode === 'pvp_friend'
-          ? '🔗 Friend'
+          ? 'FRIEND'
           : this.sim.matchMode === 'ranked_ai'
-          ? '🤖 Ranked'
-          : '⚔️ PvP';
+          ? 'RANKED'
+          : 'PVP';
       this.el.levelPill.textContent = badge;
     } else {
-      this.el.levelPill.textContent = `Lv ${this.sim.map.level}/${TOTAL_LEVELS}`;
+      this.el.levelPill.textContent = `LV ${this.sim.map.level}/${TOTAL_LEVELS}`;
     }
 
     this.el.goldVal.textContent = `${Math.floor(human.gold)}`;
