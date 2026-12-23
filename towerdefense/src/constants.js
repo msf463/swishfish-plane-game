@@ -511,7 +511,7 @@ export function generatePostRoundLoot(perks, clearedLevel) {
     heroChoice.lifeCost = 5;
   }
 
-  // Power-Ups Grid: Glacier Freeze unlock/upgrades + all 4 single-use items!
+  // Power-Ups Grid: ALWAYS 6 uniform cards (2 rows x 3 cols) matching the 3 Core cards above (9 identical-size tiles!)
   const powerChoices = [];
   if (!perks.freezeUnlocked) {
     powerChoices.push({
@@ -520,10 +520,25 @@ export function generatePostRoundLoot(perks, clearedLevel) {
       kind: 'unlock_freeze',
       badge: 'UNLOCK!',
       title: 'Glacier Freeze',
-      subtitle: '3s Freeze • 30s CD',
+      subtitle: '3s • 30s CD',
       desc: 'Unlock Freeze for Campaign & Multiplayer! Stops attackers while cash keeps clicking.',
       accent: POWERUPS.freeze.accent,
       bgGrad: POWERUPS.freeze.bgGrad,
+      art: { type: 'power', id: 'freeze' },
+    });
+    powerChoices.push({
+      id: 'locked_freeze_cd',
+      group: 'power',
+      kind: 'upgrade_freeze_cd',
+      locked: true,
+      lockLabel: '🔒 Locked',
+      lockReason: 'Unlock Glacier Freeze first!',
+      badge: 'LOCKED',
+      title: 'Freeze 25s CD',
+      subtitle: 'Get Freeze first',
+      desc: 'Unlock Glacier Freeze first to upgrade its cooldown!',
+      accent: '#64748b',
+      bgGrad: ['#e2e8f0', '#cbd5e1'],
       art: { type: 'power', id: 'freeze' },
     });
   } else {
@@ -545,7 +560,25 @@ export function generatePostRoundLoot(perks, clearedLevel) {
         bgGrad: ['#e0f2fe', '#bae6fd'],
         art: { type: 'power', id: 'freeze' },
       });
+    } else {
+      const maxD = FREEZE_DURATIONS[FREEZE_DURATIONS.length - 1];
+      powerChoices.push({
+        id: 'maxed_freeze_dur',
+        group: 'power',
+        kind: 'upgrade_freeze_dur',
+        locked: true,
+        lockLabel: '✓ Maxed',
+        lockReason: 'Freeze duration is already maxed!',
+        badge: 'MAXED',
+        title: `Freeze ${maxD}s`,
+        subtitle: 'Max duration',
+        desc: 'Glacier Freeze duration is already at max level!',
+        accent: '#64748b',
+        bgGrad: ['#e2e8f0', '#cbd5e1'],
+        art: { type: 'power', id: 'freeze' },
+      });
     }
+
     if (cdTier < FREEZE_COOLDOWNS.length) {
       const curCd = FREEZE_COOLDOWNS[cdTier - 1];
       const nextCd = FREEZE_COOLDOWNS[cdTier];
@@ -556,14 +589,38 @@ export function generatePostRoundLoot(perks, clearedLevel) {
         nextTier: cdTier + 1,
         badge: 'UPGRADE',
         title: `Freeze ${nextCd}s CD`,
-        subtitle: `${curCd}s → ${nextCd}s Cooldown`,
+        subtitle: `${curCd}s → ${nextCd}s CD`,
         desc: `Cuts Glacier Freeze cooldown from ${curCd}s down to ${nextCd}s!`,
         accent: '#0891b2',
         bgGrad: ['#ecfeff', '#a5f3fc'],
         art: { type: 'power', id: 'freeze' },
       });
+    } else {
+      const minCd = FREEZE_COOLDOWNS[FREEZE_COOLDOWNS.length - 1];
+      powerChoices.push({
+        id: 'maxed_freeze_cd',
+        group: 'power',
+        kind: 'upgrade_freeze_cd',
+        locked: true,
+        lockLabel: '✓ Maxed',
+        lockReason: 'Freeze cooldown is already maxed!',
+        badge: 'MAXED',
+        title: `Freeze ${minCd}s CD`,
+        subtitle: 'Fastest CD',
+        desc: 'Glacier Freeze cooldown is already at max level!',
+        accent: '#64748b',
+        bgGrad: ['#e2e8f0', '#cbd5e1'],
+        art: { type: 'power', id: 'freeze' },
+      });
     }
   }
+
+  const compactItemSubs = {
+    turbo_clock: '20% faster cash',
+    double_spawn: '2× every 5th unit',
+    nuke: 'Wipe all enemies',
+    overclock: 'All towers +1 Lv',
+  };
 
   for (const pid of SINGLE_USE_POWERUP_IDS) {
     const p = POWERUPS[pid];
@@ -575,7 +632,7 @@ export function generatePostRoundLoot(perks, clearedLevel) {
       targetId: pid,
       badge: p.badge,
       title: p.name,
-      subtitle: p.shortDesc,
+      subtitle: compactItemSubs[pid] || p.shortDesc,
       ownedCount: owned,
       desc: p.rulesDesc,
       accent: p.accent,

@@ -40,7 +40,7 @@ import {
   getUnitBounty,
   getUnitUpgradeCost,
   generatePostRoundLoot,
-} from './constants.js?v=39';
+} from './constants.js?v=46';
 import { MAPS } from './maps.js?v=31';
 import {
   idxOf,
@@ -425,6 +425,7 @@ export class GameSimulation {
     }
     const choice = this.pendingLootChoices.find((c) => c.id === choiceId);
     if (!choice) return { ok: false, error: 'Invalid loot choice' };
+    if (choice.locked) return { ok: false, error: choice.lockReason || 'Locked!' };
 
     const lifeCost = Number(choice.lifeCost) || 0;
     if (lifeCost > 0 && this.boards[0].lives <= lifeCost) {
@@ -449,6 +450,7 @@ export class GameSimulation {
     const targetId = choiceId || this.selectedLootChoice?.id;
     const choice = this.pendingLootChoices.find((c) => c.id === targetId);
     if (!choice) return { ok: false, error: 'Invalid loot choice' };
+    if (choice.locked) return { ok: false, error: choice.lockReason || 'Locked!' };
 
     const lifeCost = Number(choice.lifeCost) || 0;
     if (lifeCost > 0) {

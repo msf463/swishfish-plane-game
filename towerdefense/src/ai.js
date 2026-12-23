@@ -13,7 +13,7 @@ import {
   getTowerDeployCost,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=39';
+} from './constants.js?v=46';
 import { idxOf } from './pathfinding.js';
 
 export function buildRankedAiProfile(aiMmr = 1000) {

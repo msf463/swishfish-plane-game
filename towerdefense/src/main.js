@@ -26,10 +26,10 @@ import {
   getUnitTier,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=39';
+} from './constants.js?v=46';
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
-import { GameSimulation } from './simulation.js?v=39';
-import { AIController, buildRankedAiProfile } from './ai.js?v=43';
+import { GameSimulation } from './simulation.js?v=46';
+import { AIController, buildRankedAiProfile } from './ai.js?v=46';
 import { SoundEngine } from './audio.js?v=27';
 import { AssetManager } from './assets.js';
 import { GameRenderer } from './renderer.js?v=38';
@@ -49,7 +49,7 @@ import {
 } from './online.js?v=43';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v45';
+const APP_BUILD = 'v46';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -5800,61 +5800,56 @@ class MazeWarsApp {
       });
     };
 
-    coreChoices.forEach((choice) => {
+    const renderUniformLootCard = (choice, targetGrid) => {
       const lifeCost = Number(choice.lifeCost) || 0;
-      const cantAffordLives = lifeCost > 0 && human.lives <= lifeCost;
+      const isLocked = Boolean(choice.locked);
+      const cantAffordLives = !isLocked && lifeCost > 0 && human.lives <= lifeCost;
+      const isDisabled = isLocked || cantAffordLives;
+
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `mw-loot-card${cantAffordLives ? ' mw-loot-unaffordable' : ''}`;
+      card.className = `mw-loot-card${isLocked ? ' mw-loot-locked' : cantAffordLives ? ' mw-loot-unaffordable' : ''}`;
       card.dataset.lootId = choice.id;
-      card.disabled = cantAffordLives;
-      card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
-      const costPillHtml =
-        lifeCost > 0
-          ? `<span class="mw-loot-cost${cantAffordLives ? ' mw-loot-cost-locked' : ''}">${
-              cantAffordLives ? `Need ${lifeCost + 1}+ ❤️` : `Costs -${lifeCost} ❤️`
-            }</span>`
-          : '';
+      card.disabled = isDisabled;
+      if (!isLocked) {
+        card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
+      }
+
+      let footerPillHtml = '';
+      if (isLocked) {
+        footerPillHtml = `<span class="mw-loot-lock-pill">${choice.lockLabel || '🔒 Locked'}</span>`;
+      } else if (lifeCost > 0) {
+        footerPillHtml = `<span class="mw-loot-cost${cantAffordLives ? ' mw-loot-cost-locked' : ''}">${
+          cantAffordLives ? `Need ${lifeCost + 1}+ ❤️` : `Costs -${lifeCost} ❤️`
+        }</span>`;
+      } else if (choice.ownedCount > 0) {
+        footerPillHtml = `<span class="mw-loot-owned-tag">Own ×${choice.ownedCount}</span>`;
+      }
+
+      const lockArtOverlay = isLocked ? `<span class="mw-loot-lock-overlay" aria-hidden="true">${choice.badge === 'MAXED' ? '✓' : '🔒'}</span>` : '';
+
       card.innerHTML = `
-        <span class="mw-loot-badge" style="background:${choice.accent}">${choice.badge}</span>
-        <canvas class="mw-loot-art" width="136" height="136"></canvas>
+        <span class="mw-loot-badge" style="background:${isLocked ? '#64748b' : choice.accent}">${choice.badge}</span>
+        <span class="mw-loot-art-wrap">
+          <canvas class="mw-loot-art" width="128" height="128"></canvas>
+          ${lockArtOverlay}
+        </span>
         <span class="mw-loot-title">${choice.title}</span>
         <span class="mw-loot-sub">${choice.subtitle}</span>
-        ${costPillHtml}
+        ${footerPillHtml}
       `;
-      coreGrid.appendChild(card);
+      targetGrid.appendChild(card);
       this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
-      attachPickHandlers(card, choice, cantAffordLives);
-    });
+      attachPickHandlers(card, choice, isDisabled);
+    };
+
+    coreChoices.forEach((choice) => renderUniformLootCard(choice, coreGrid));
 
     if (powerGrid) {
       if (this.el.lootPowerHeading) {
         this.el.lootPowerHeading.classList.toggle('mw-hidden', powerChoices.length === 0);
       }
-      powerChoices.forEach((choice, idx) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        const isFeatured = idx === 0 && powerChoices.length % 2 === 1;
-        card.className = `mw-loot-card mw-loot-power-card${isFeatured ? ' mw-loot-power-featured' : ''}`;
-        card.dataset.lootId = choice.id;
-        card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
-        const ownedTag =
-          choice.ownedCount > 0 ? `<span class="mw-loot-owned-tag">Own ×${choice.ownedCount}</span>` : '';
-        card.innerHTML = `
-          <canvas class="mw-loot-art" width="96" height="96"></canvas>
-          <div class="mw-loot-power-copy">
-            <div class="mw-loot-power-top">
-              <span class="mw-loot-badge" style="background:${choice.accent}">${choice.badge}</span>
-              ${ownedTag}
-            </div>
-            <span class="mw-loot-title">${choice.title}</span>
-            <span class="mw-loot-sub">${choice.subtitle}</span>
-          </div>
-        `;
-        powerGrid.appendChild(card);
-        this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
-        attachPickHandlers(card, choice, false);
-      });
+      powerChoices.forEach((choice) => renderUniformLootCard(choice, powerGrid));
     }
 
     this._hideAllOverlays();
