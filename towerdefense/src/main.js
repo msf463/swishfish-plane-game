@@ -49,7 +49,7 @@ import {
 } from './online.js?v=43';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v47';
+const APP_BUILD = 'v48';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1181,10 +1181,8 @@ class MazeWarsApp {
     if (testMapParam) {
       this.startNewCampaign(testMapParam - 1);
       this.showToast(`🧪 Playtesting Custom World ${testMapParam} — Tap Back to return to Editor!`, 'info', 4200);
-    } else if (initialInviteRoom) {
-      this.finishSplash();
     } else {
-      this.playSplashIntro();
+      this.finishSplash();
     }
     this._initAutoUpdateCheck();
 

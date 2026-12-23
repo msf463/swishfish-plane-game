@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="mw-on-title">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -11,13 +11,11 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <title>SwishFish Maze Wars — Competitive Tower Defense</title>
-  <link rel="preload" as="image" href="../assets/art/splash-welcome.jpg?v=4" />
-  <link rel="preload" as="image" href="../assets/art/swishfish-brand-logo.webp" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -274,26 +272,8 @@
         </div>
       </footer>
 
-      <!-- OVERLAY: SWISHFISH ADVENTURES LANDING SPLASH SCREEN -->
-      <section class="mw-overlay mw-splash" id="splashOverlay">
-        <div class="mw-splash-brand-stage">
-          <img
-            class="mw-splash-brand-img"
-            src="../assets/art/swishfish-brand-logo.webp"
-            alt="SwishFish"
-            onerror="this.src='../assets/art/swishfish-brand-logo.png'"
-          />
-          <div id="splashStamp" class="mw-splash-stamp">ADVENTURES</div>
-        </div>
-        <div class="mw-splash-footer">
-          <div class="mw-splash-only">only available at:</div>
-          <div class="mw-splash-url">www.swishfish.com</div>
-          <div class="mw-splash-tap">Tap anywhere to enter</div>
-        </div>
-      </section>
-
       <!-- OVERLAY: LIVE INTERACTIVE MAP TITLE SCREEN -->
-      <section class="mw-overlay mw-title-overlay mw-hidden" id="titleOverlay">
+      <section class="mw-overlay mw-title-overlay" id="titleOverlay">
         <canvas class="mw-title-bg-canvas" id="titleHeroCanvas"></canvas>
         <div class="mw-title-shell">
           <!-- Animated Playful Cartoon MAZE WARS Logo (tappable!) -->
@@ -380,7 +360,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v47</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v48</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -1225,6 +1205,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=47"></script>
+  <script type="module" src="src/main.js?v=48"></script>
 </body>
 </html>
