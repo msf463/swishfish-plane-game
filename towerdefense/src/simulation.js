@@ -27,6 +27,8 @@ import {
   DOUBLE_SPAWN_EVERY,
   POWERUPS,
   SINGLE_USE_POWERUP_IDS,
+  MANUAL_MP_LOOT_IDS,
+  MP_LOOT_IDS,
   CMD,
   PHASE,
   TOWERS,
@@ -40,7 +42,7 @@ import {
   getUnitBounty,
   getUnitUpgradeCost,
   generatePostRoundLoot,
-} from './constants.js?v=46';
+} from './constants.js?v=49';
 import { MAPS } from './maps.js?v=31';
 import {
   idxOf,
@@ -144,6 +146,9 @@ export class GameSimulation {
     const freezeDuration = FREEZE_DURATIONS[Math.max(0, Math.min(FREEZE_DURATIONS.length - 1, freezeDurTier - 1))];
     const freezeMaxCooldown = FREEZE_COOLDOWNS[Math.max(0, Math.min(FREEZE_COOLDOWNS.length - 1, freezeCdTier - 1))];
 
+    const turboClockActive = Boolean(powerConfig?.turboClockActive);
+    const doubleSpawnActive = Boolean(powerConfig?.doubleSpawnActive);
+
     return {
       id: playerId,
       lives,
@@ -151,7 +156,7 @@ export class GameSimulation {
       gold: startGold,
       income: baseIncome,
       incomeTimer: 0,
-      incomeInterval: INCOME_INTERVAL,
+      incomeInterval: turboClockActive ? INCOME_INTERVAL * TURBO_CLOCK_MULT : INCOME_INTERVAL,
       // Individual attacker levels (Lv.1..5)
       unitLevels: isAi
         ? { fry: 1, brute: 1, rider: 1, drake: 1, boss: 1 }
@@ -186,11 +191,12 @@ export class GameSimulation {
       freezeMaxCooldown,
       freezeTimer: 0,
       freezeCooldown: 0,
-      turboClockActive: false,
-      doubleSpawnActive: false,
+      turboClockActive,
+      doubleSpawnActive,
       doubleSpawnCounter: 0,
       nukeFlashTimer: 0,
       overclockFlashTimer: 0,
+      matchLootId: powerConfig?.matchLootId || null,
       matchItem: powerConfig?.matchItem ? { id: powerConfig.matchItem, used: false } : null,
     };
   }
@@ -255,31 +261,80 @@ export class GameSimulation {
       freeze: Boolean(oppUnlocks?.freeze),
     };
 
-    const p0Eco = { startGold: START_GOLD, baseIncome: BASE_INCOME };
-    const p1Eco = aiEcoMult
+    const resolveMpLoot = (rawId, baseLives, baseEco, hasFreeze) => {
+      let lootId = MP_LOOT_IDS.includes(rawId) ? rawId : null;
+      if ((lootId === 'freeze_dur' || lootId === 'freeze_cd') && !hasFreeze) {
+        lootId = null;
+      }
+      const eco = { startGold: baseEco.startGold, baseIncome: baseEco.baseIncome };
+      let lives = baseLives;
+      let freezeDurTier = 1;
+      let freezeCdTier = 1;
+      let turboClockActive = false;
+      let doubleSpawnActive = false;
+      let matchItem = null;
+
+      switch (lootId) {
+        case 'extra_lives':
+          lives += 5;
+          break;
+        case 'extra_gold':
+          eco.startGold += LOOT_GOLD_BONUS;
+          break;
+        case 'bonus_income':
+          eco.baseIncome += 10;
+          break;
+        case 'freeze_dur':
+          freezeDurTier = 2;
+          break;
+        case 'freeze_cd':
+          freezeCdTier = 2;
+          break;
+        case 'turbo_clock':
+          // Full-level power-up: auto-activated immediately at match start!
+          turboClockActive = true;
+          break;
+        case 'double_spawn':
+          // Full-level power-up: auto-activated immediately at match start!
+          doubleSpawnActive = true;
+          break;
+        case 'nuke':
+        case 'overclock':
+          matchItem = lootId;
+          break;
+      }
+
+      return {
+        lives,
+        eco,
+        powerConfig: {
+          freezeUnlocked: hasFreeze,
+          freezeDurTier,
+          freezeCdTier,
+          turboClockActive,
+          doubleSpawnActive,
+          matchLootId: lootId,
+          matchItem: MANUAL_MP_LOOT_IDS.includes(matchItem) ? matchItem : null,
+        },
+      };
+    };
+
+    const p0BaseEco = { startGold: START_GOLD, baseIncome: BASE_INCOME };
+    const p1BaseEco = aiEcoMult
       ? {
           startGold: Math.round(START_GOLD * (aiEcoMult.goldMult || 1)),
           baseIncome: Math.round(BASE_INCOME * (aiEcoMult.incomeMult || 1)),
         }
       : { startGold: START_GOLD, baseIncome: BASE_INCOME };
 
-    const validMyItem = SINGLE_USE_POWERUP_IDS.includes(myItem) ? myItem : 'turbo_clock';
-    const validOppItem = SINGLE_USE_POWERUP_IDS.includes(oppItem) ? oppItem : null;
+    const validMyLoot = MP_LOOT_IDS.includes(myItem) ? myItem : 'turbo_clock';
+    const p0Setup = resolveMpLoot(validMyLoot, HUMAN_START_LIVES, p0BaseEco, perks.freezeUnlocked);
+    const p1Setup = resolveMpLoot(oppItem, AI_START_LIVES, p1BaseEco, this.opponentUnlocks.freeze);
 
-    this.humanCampaignLives = HUMAN_START_LIVES;
+    this.humanCampaignLives = p0Setup.lives;
     this.boards = [
-      this._createBoard(0, this.map, HUMAN_START_LIVES, p0Eco, {
-        freezeUnlocked: perks.freezeUnlocked,
-        freezeDurTier: 1,
-        freezeCdTier: 1,
-        matchItem: validMyItem,
-      }),
-      this._createBoard(1, this.map, AI_START_LIVES, p1Eco, {
-        freezeUnlocked: this.opponentUnlocks.freeze,
-        freezeDurTier: 1,
-        freezeCdTier: 1,
-        matchItem: validOppItem,
-      }),
+      this._createBoard(0, this.map, p0Setup.lives, p0Setup.eco, p0Setup.powerConfig),
+      this._createBoard(1, this.map, p1Setup.lives, p1Setup.eco, p1Setup.powerConfig),
     ];
     this.phase = PHASE.PLAYING;
     this.paused = false;

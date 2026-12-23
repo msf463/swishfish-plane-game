@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -360,7 +360,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v48</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v49</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -587,7 +587,7 @@
                 <h2 class="mw-info-title">⚔️ Online Multiplayer</h2>
                 <span class="mw-mp-mmr-pill" id="mpMyMmrPill">🐚 1000 MMR</span>
               </div>
-              <p class="mw-info-sub">Random World &bull; Pick 1 Power-Up + Unlocked Arsenal!</p>
+              <p class="mw-info-sub">Random World &bull; Pick 1 Loot Perk Before Battle!</p>
             </div>
             <button class="mw-info-close" id="closeMpBtn" type="button" aria-label="Close Multiplayer">✕</button>
           </div>
@@ -597,16 +597,8 @@
             <span class="mw-mp-arsenal-tags" id="mpArsenalTags">Standard Units</span>
           </div>
 
-          <!-- IDLE VIEW: Match Power-Up Picker + All 3 Modes -->
+          <!-- IDLE VIEW: Clean 3-Mode Multiplayer Hub (Loot chosen right before Ready!) -->
           <div class="mw-info-scroll mw-mp-body" id="mpIdleView">
-            <div class="mw-mp-box mw-mp-box-item">
-              <div class="mw-mp-box-head">
-                <strong>🎒 Match Power-Up (Pick 1)</strong>
-                <span class="mw-mp-tag" id="mpSelectedItemTag">Turbo Cash</span>
-              </div>
-              <div class="mw-mp-item-grid" id="mpItemPickerGrid"></div>
-            </div>
-
             <div class="mw-mp-box mw-mp-box-ranked">
               <div class="mw-mp-box-head">
                 <strong>🌐 Public Ranked PvP</strong>
@@ -718,48 +710,53 @@
             <p class="mw-wait-sub" id="mpJoiningSub">Connecting to your friend’s Ready Room...</p>
           </div>
 
-          <!-- TWO-PLAYER READY CHECK ROOM (v36) -->
+          <!-- PRE-MATCH READY ROOM WITH CAMPAIGN-STYLE LOOT PICKER (v49) -->
           <div class="mw-ready-room mw-hidden" id="mpReadyView">
-            <div class="mw-ready-world-banner">
-              <span class="mw-ready-room-tag" id="readyRoomCodeTag">ROOM ----</span>
-              <strong id="readyWorldTitle">🗺️ World 1: Crystal Cave</strong>
+            <div class="mw-ready-scroll" id="readyRoomScroll">
+              <div class="mw-ready-world-banner">
+                <span class="mw-ready-room-tag" id="readyRoomCodeTag">ROOM ----</span>
+                <strong id="readyWorldTitle">🗺️ World 1: Crystal Cave</strong>
+              </div>
+
+              <div class="mw-ready-vs-row">
+                <div class="mw-ready-card" id="readyP1Card">
+                  <div class="mw-ready-slot-lbl" id="readyP1SlotLbl">HOST</div>
+                  <div class="mw-ready-uname" id="readyP1Name">Player 1</div>
+                  <div class="mw-ready-mmr" id="readyP1Mmr">1000 MMR</div>
+                  <span class="mw-ready-pill mw-ready-waiting" id="readyP1Status">⏳ Not Ready</span>
+                </div>
+                <div class="mw-ready-vs-badge" aria-hidden="true">VS</div>
+                <div class="mw-ready-card" id="readyP2Card">
+                  <div class="mw-ready-slot-lbl" id="readyP2SlotLbl">GUEST</div>
+                  <div class="mw-ready-uname" id="readyP2Name">Player 2</div>
+                  <div class="mw-ready-mmr" id="readyP2Mmr">1000 MMR</div>
+                  <span class="mw-ready-pill mw-ready-waiting" id="readyP2Status">⏳ Not Ready</span>
+                </div>
+              </div>
+
+              <div class="mw-loot-section mw-ready-loot-section">
+                <div class="mw-ready-loot-head">
+                  <div class="mw-loot-heading"><span>🎁</span> Pick 1 Match Loot!</div>
+                  <span class="mw-mp-tag" id="readySelectedItemTag">Turbo Cash</span>
+                </div>
+                <div class="mw-loot-grid" id="readyLootCoreGrid"></div>
+                <div class="mw-loot-sub-divider mw-ready-loot-divider">⚡ OR PICK A POWER-UP</div>
+                <div class="mw-loot-power-grid" id="readyLootPowerGrid"></div>
+              </div>
             </div>
 
-            <div class="mw-ready-vs-row">
-              <div class="mw-ready-card" id="readyP1Card">
-                <div class="mw-ready-slot-lbl">HOST</div>
-                <div class="mw-ready-uname" id="readyP1Name">Player 1</div>
-                <div class="mw-ready-mmr" id="readyP1Mmr">1000 MMR</div>
-                <span class="mw-ready-pill mw-ready-waiting" id="readyP1Status">⏳ Not Ready</span>
+            <div class="mw-ready-footer">
+              <p class="mw-ready-hint" id="readyStatusHint">
+                Pick any loot perk above &amp; tap Ready — full-level perks activate automatically!
+              </p>
+              <div class="mw-ready-actions">
+                <button class="mw-primary-btn mw-ready-go-btn" id="readyToggleBtn" type="button">
+                  ✅ I’m Ready to Battle!
+                </button>
+                <button class="mw-secondary-btn mw-ready-leave-btn" id="leaveReadyRoomBtn" type="button">
+                  ✕ Leave Room
+                </button>
               </div>
-              <div class="mw-ready-vs-badge" aria-hidden="true">VS</div>
-              <div class="mw-ready-card" id="readyP2Card">
-                <div class="mw-ready-slot-lbl">GUEST</div>
-                <div class="mw-ready-uname" id="readyP2Name">Player 2</div>
-                <div class="mw-ready-mmr" id="readyP2Mmr">1000 MMR</div>
-                <span class="mw-ready-pill mw-ready-waiting" id="readyP2Status">⏳ Not Ready</span>
-              </div>
-            </div>
-
-            <div class="mw-mp-box mw-mp-box-item mw-ready-item-box">
-              <div class="mw-mp-box-head">
-                <strong>🎒 Your Match Power-Up (1×)</strong>
-                <span class="mw-mp-tag" id="readySelectedItemTag">Turbo Clock</span>
-              </div>
-              <div class="mw-mp-item-grid" id="readyItemPickerGrid"></div>
-            </div>
-
-            <p class="mw-ready-hint" id="readyStatusHint">
-              Tap Ready when you’re set — match starts with a 3-2-1 countdown once both players are ready!
-            </p>
-
-            <div class="mw-ready-actions">
-              <button class="mw-primary-btn mw-ready-go-btn" id="readyToggleBtn" type="button">
-                ✅ I’m Ready to Battle!
-              </button>
-              <button class="mw-secondary-btn mw-ready-leave-btn" id="leaveReadyRoomBtn" type="button">
-                ✕ Leave Room
-              </button>
             </div>
           </div>
         </div>
@@ -1205,6 +1202,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=48"></script>
+  <script type="module" src="src/main.js?v=49"></script>
 </body>
 </html>

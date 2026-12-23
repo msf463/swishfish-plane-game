@@ -44,6 +44,18 @@ export const TURBO_CLOCK_MULT = 0.80; // 20% faster income countdown (5.0s -> 4.
 export const DOUBLE_SPAWN_EVERY = 5; // Every 5th attacker sent spawns a free twin
 
 export const SINGLE_USE_POWERUP_IDS = ['turbo_clock', 'double_spawn', 'nuke', 'overclock'];
+export const MANUAL_MP_LOOT_IDS = ['nuke', 'overclock'];
+export const MP_LOOT_IDS = [
+  'extra_lives',
+  'extra_gold',
+  'bonus_income',
+  'freeze_dur',
+  'freeze_cd',
+  'turbo_clock',
+  'double_spawn',
+  'nuke',
+  'overclock',
+];
 
 export const POWERUPS = {
   freeze: {
@@ -642,4 +654,197 @@ export function generatePostRoundLoot(perks, clearedLevel) {
   }
 
   return [livesChoice, goldChoice, heroChoice, ...powerChoices];
+}
+
+/**
+ * Generates the 9 uniform Campaign-style Loot cards selectable right before a Multiplayer match.
+ * Full-level perks (Lives, Gold, Income Charter, Freeze upgrades, Turbo Clock, Double Spawn)
+ * activate automatically at match start; tactical instants (Nuke, Overclock) appear as 1-tap HUD buttons.
+ */
+export function generateMultiplayerLootChoices(unlocks = null) {
+  const hasFreeze = Boolean(unlocks?.freeze);
+
+  const coreChoices = [
+    {
+      id: 'extra_lives',
+      group: 'core',
+      kind: 'lives',
+      autoActive: true,
+      badge: 'SURVIVAL',
+      title: '+5 Extra Lives',
+      shortName: '+5 Lives',
+      subtitle: 'Start with 25 ❤️',
+      desc: 'Start this match with 25 Lives instead of 20 — active right away!',
+      accent: '#ef4444',
+      bgGrad: ['#fff1f2', '#fecdd3'],
+      art: { type: 'lives' },
+    },
+    {
+      id: 'extra_gold',
+      group: 'core',
+      kind: 'gold',
+      amount: LOOT_GOLD_BONUS,
+      autoActive: true,
+      badge: 'HEAD START',
+      title: `+${LOOT_GOLD_BONUS} Start Coins`,
+      shortName: `+${LOOT_GOLD_BONUS}g Start`,
+      subtitle: 'Golden War Chest',
+      desc: `Begin the match with +${LOOT_GOLD_BONUS} bonus Gold right away!`,
+      accent: '#eab308',
+      bgGrad: ['#fefce8', '#fef08a'],
+      art: { type: 'gold' },
+    },
+    {
+      id: 'bonus_income',
+      group: 'core',
+      kind: 'perm_income',
+      amount: 10,
+      autoActive: true,
+      badge: 'ECONOMY',
+      title: '+10g/5s Charter',
+      shortName: '+10g/5s',
+      subtitle: 'Royal Economy',
+      desc: 'Start the match with +10 extra base income every tick — active right away!',
+      accent: '#16a34a',
+      bgGrad: ['#f0fdf4', '#bbf7d0'],
+      art: { type: 'gold' },
+    },
+  ];
+
+  const freezeChoices = hasFreeze
+    ? [
+        {
+          id: 'freeze_dur',
+          group: 'power',
+          kind: 'upgrade_freeze_dur',
+          autoActive: true,
+          badge: 'AUTO-ACTIVE',
+          title: 'Freeze 4s',
+          shortName: 'Freeze 4s',
+          subtitle: '3s → 4s Freeze',
+          desc: 'Extends Glacier Freeze duration from 3s to 4s for the whole match!',
+          accent: '#0284c7',
+          bgGrad: ['#e0f2fe', '#bae6fd'],
+          art: { type: 'power', id: 'freeze' },
+        },
+        {
+          id: 'freeze_cd',
+          group: 'power',
+          kind: 'upgrade_freeze_cd',
+          autoActive: true,
+          badge: 'AUTO-ACTIVE',
+          title: 'Freeze 25s CD',
+          shortName: 'Freeze 25s CD',
+          subtitle: '30s → 25s CD',
+          desc: 'Cuts Glacier Freeze cooldown from 30s down to 25s for the whole match!',
+          accent: '#0891b2',
+          bgGrad: ['#ecfeff', '#a5f3fc'],
+          art: { type: 'power', id: 'freeze' },
+        },
+      ]
+    : [
+        {
+          id: 'freeze_dur',
+          group: 'power',
+          kind: 'upgrade_freeze_dur',
+          locked: true,
+          lockLabel: '🔒 Locked',
+          lockReason: 'Unlock Glacier Freeze in Campaign first!',
+          badge: 'LOCKED',
+          title: 'Freeze 4s',
+          shortName: 'Freeze 4s',
+          subtitle: 'Unlock Freeze',
+          desc: 'Unlock Glacier Freeze in Campaign first to equip Freeze upgrades in Multiplayer!',
+          accent: '#64748b',
+          bgGrad: ['#e2e8f0', '#cbd5e1'],
+          art: { type: 'power', id: 'freeze' },
+        },
+        {
+          id: 'freeze_cd',
+          group: 'power',
+          kind: 'upgrade_freeze_cd',
+          locked: true,
+          lockLabel: '🔒 Locked',
+          lockReason: 'Unlock Glacier Freeze in Campaign first!',
+          badge: 'LOCKED',
+          title: 'Freeze 25s CD',
+          shortName: 'Freeze 25s CD',
+          subtitle: 'Unlock Freeze',
+          desc: 'Unlock Glacier Freeze in Campaign first to equip Freeze upgrades in Multiplayer!',
+          accent: '#64748b',
+          bgGrad: ['#e2e8f0', '#cbd5e1'],
+          art: { type: 'power', id: 'freeze' },
+        },
+      ];
+
+  const powerChoices = [
+    ...freezeChoices,
+    {
+      id: 'turbo_clock',
+      group: 'power',
+      kind: 'power_item',
+      targetId: 'turbo_clock',
+      autoActive: true,
+      badge: 'AUTO-ACTIVE',
+      title: POWERUPS.turbo_clock.name,
+      shortName: POWERUPS.turbo_clock.shortName,
+      subtitle: '20% faster cash',
+      desc: 'Automatically active all match — income ticks every 4.0s instead of 5.0s!',
+      accent: POWERUPS.turbo_clock.accent,
+      bgGrad: POWERUPS.turbo_clock.bgGrad,
+      art: { type: 'power', id: 'turbo_clock' },
+    },
+    {
+      id: 'double_spawn',
+      group: 'power',
+      kind: 'power_item',
+      targetId: 'double_spawn',
+      autoActive: true,
+      badge: 'AUTO-ACTIVE',
+      title: POWERUPS.double_spawn.name,
+      shortName: POWERUPS.double_spawn.shortName,
+      subtitle: '2× every 5th unit',
+      desc: 'Automatically active all match — every 5th attacker sent spawns a free twin!',
+      accent: POWERUPS.double_spawn.accent,
+      bgGrad: POWERUPS.double_spawn.bgGrad,
+      art: { type: 'power', id: 'double_spawn' },
+    },
+    {
+      id: 'nuke',
+      group: 'power',
+      kind: 'power_item',
+      targetId: 'nuke',
+      autoActive: false,
+      badge: 'INSTANT',
+      title: POWERUPS.nuke.name,
+      shortName: POWERUPS.nuke.shortName,
+      subtitle: 'Wipe all enemies',
+      desc: POWERUPS.nuke.rulesDesc,
+      accent: POWERUPS.nuke.accent,
+      bgGrad: POWERUPS.nuke.bgGrad,
+      art: { type: 'power', id: 'nuke' },
+    },
+    {
+      id: 'overclock',
+      group: 'power',
+      kind: 'power_item',
+      targetId: 'overclock',
+      autoActive: false,
+      badge: 'INSTANT',
+      title: POWERUPS.overclock.name,
+      shortName: POWERUPS.overclock.shortName,
+      subtitle: 'All towers +1 Lv',
+      desc: POWERUPS.overclock.rulesDesc,
+      accent: POWERUPS.overclock.accent,
+      bgGrad: POWERUPS.overclock.bgGrad,
+      art: { type: 'power', id: 'overclock' },
+    },
+  ];
+
+  return [...coreChoices, ...powerChoices];
+}
+
+export function getMultiplayerLootMeta(lootId) {
+  const all = generateMultiplayerLootChoices({ freeze: true });
+  return all.find((c) => c.id === lootId) || all.find((c) => c.id === 'turbo_clock');
 }

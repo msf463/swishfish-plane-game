@@ -536,9 +536,23 @@ export class MazeOnlineClient {
   }
 
   getSelectedMpItem() {
+    const allowed = [
+      'extra_lives',
+      'extra_gold',
+      'bonus_income',
+      'freeze_dur',
+      'freeze_cd',
+      'turbo_clock',
+      'double_spawn',
+      'nuke',
+      'overclock',
+    ];
     try {
       const val = localStorage.getItem('mw_mp_item_v1');
-      if (val && ['turbo_clock', 'double_spawn', 'nuke', 'overclock'].includes(val)) {
+      if (val && allowed.includes(val)) {
+        if ((val === 'freeze_dur' || val === 'freeze_cd') && !this.getUnlockedAssets()?.freeze) {
+          return 'turbo_clock';
+        }
         return val;
       }
     } catch {
@@ -548,7 +562,21 @@ export class MazeOnlineClient {
   }
 
   setSelectedMpItem(itemId) {
-    const valid = ['turbo_clock', 'double_spawn', 'nuke', 'overclock'].includes(itemId) ? itemId : 'turbo_clock';
+    const allowed = [
+      'extra_lives',
+      'extra_gold',
+      'bonus_income',
+      'freeze_dur',
+      'freeze_cd',
+      'turbo_clock',
+      'double_spawn',
+      'nuke',
+      'overclock',
+    ];
+    let valid = allowed.includes(itemId) ? itemId : 'turbo_clock';
+    if ((valid === 'freeze_dur' || valid === 'freeze_cd') && !this.getUnlockedAssets()?.freeze) {
+      valid = 'turbo_clock';
+    }
     try {
       localStorage.setItem('mw_mp_item_v1', valid);
     } catch {

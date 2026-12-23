@@ -4762,14 +4762,17 @@ html.mw-standalone .mw-title-shell {
 }
 
 .mw-clear-card .mw-loot-grid,
-.mw-clear-card .mw-loot-power-grid {
+.mw-clear-card .mw-loot-power-grid,
+.mw-ready-room .mw-loot-grid,
+.mw-ready-room .mw-loot-power-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: 6px;
 }
 
-.mw-clear-card .mw-loot-card {
+.mw-clear-card .mw-loot-card,
+.mw-ready-room .mw-loot-card {
   width: 100%;
   height: 146px;
   min-height: 146px;
@@ -4779,7 +4782,14 @@ html.mw-standalone .mw-title-shell {
   border-radius: 13px;
 }
 
-.mw-clear-card .mw-loot-art-wrap {
+.mw-ready-room .mw-loot-card {
+  height: 138px;
+  min-height: 138px;
+  animation: none;
+}
+
+.mw-clear-card .mw-loot-art-wrap,
+.mw-ready-room .mw-loot-art-wrap {
   position: relative;
   width: 52px;
   height: 52px;
@@ -4789,7 +4799,8 @@ html.mw-standalone .mw-title-shell {
   justify-content: center;
 }
 
-.mw-clear-card .mw-loot-art {
+.mw-clear-card .mw-loot-art,
+.mw-ready-room .mw-loot-art {
   width: 52px;
   height: 52px;
   border-radius: 11px;
@@ -4797,7 +4808,8 @@ html.mw-standalone .mw-title-shell {
   display: block;
 }
 
-.mw-clear-card .mw-loot-badge {
+.mw-clear-card .mw-loot-badge,
+.mw-ready-room .mw-loot-badge {
   font-size: 8px;
   padding: 2px 5px;
   letter-spacing: 0.3px;
@@ -4807,13 +4819,15 @@ html.mw-standalone .mw-title-shell {
   text-overflow: ellipsis;
 }
 
-.mw-clear-card .mw-loot-title {
+.mw-clear-card .mw-loot-title,
+.mw-ready-room .mw-loot-title {
   font-size: 10.5px;
   font-weight: 950;
   line-height: 1.12;
 }
 
-.mw-clear-card .mw-loot-sub {
+.mw-clear-card .mw-loot-sub,
+.mw-ready-room .mw-loot-sub {
   font-size: 9px;
   font-weight: 800;
   line-height: 1.15;
@@ -4821,7 +4835,10 @@ html.mw-standalone .mw-title-shell {
 
 .mw-clear-card .mw-loot-cost,
 .mw-clear-card .mw-loot-owned-tag,
-.mw-clear-card .mw-loot-lock-pill {
+.mw-clear-card .mw-loot-lock-pill,
+.mw-ready-room .mw-loot-cost,
+.mw-ready-room .mw-loot-owned-tag,
+.mw-ready-room .mw-loot-lock-pill {
   margin-top: auto;
 }
 
@@ -5503,8 +5520,58 @@ html.mw-standalone .mw-title-shell {
 .mw-ready-room {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 8px;
   padding-top: 2px;
+}
+
+.mw-ready-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 1px;
+  padding-bottom: 4px;
+}
+
+.mw-ready-loot-section {
+  margin: 0;
+  padding: 9px 7px 9px;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #f59e0b;
+  border-radius: 16px;
+}
+
+.mw-ready-loot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+  padding: 0 2px;
+}
+
+.mw-ready-loot-head .mw-loot-heading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.mw-ready-loot-divider {
+  margin: 8px 0 6px;
+}
+
+.mw-ready-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1.5px solid rgba(15, 23, 42, 0.1);
 }
 
 .mw-ready-world-banner {
@@ -5517,6 +5584,7 @@ html.mw-standalone .mw-title-shell {
   background: linear-gradient(135deg, #0b2942 0%, #164e63 100%);
   border: 2px solid #0f172a;
   color: #ffffff;
+  flex: 0 0 auto;
 }
 
 .mw-ready-room-tag {
@@ -5543,6 +5611,7 @@ html.mw-standalone .mw-title-shell {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: stretch;
   gap: 6px;
+  flex: 0 0 auto;
 }
 
 .mw-ready-card {
@@ -5551,7 +5620,7 @@ html.mw-standalone .mw-title-shell {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 9px 6px;
+  padding: 7px 6px;
   border-radius: 13px;
   border: 2.5px solid #cbd5e1;
   background: #ffffff;
@@ -5573,7 +5642,7 @@ html.mw-standalone .mw-title-shell {
 }
 
 .mw-ready-uname {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 950;
   color: #0f172a;
   max-width: 100%;
@@ -5583,10 +5652,10 @@ html.mw-standalone .mw-title-shell {
 }
 
 .mw-ready-mmr {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: #475569;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .mw-ready-pill {
@@ -5611,40 +5680,36 @@ html.mw-standalone .mw-title-shell {
 
 .mw-ready-vs-badge {
   align-self: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   background: #0f172a;
   color: #fde047;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 950;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.mw-ready-item-box {
-  margin: 0;
-}
-
 .mw-ready-hint {
   margin: 0;
-  font-size: 11.2px;
+  font-size: 11px;
   font-weight: 750;
   color: #475569;
   text-align: center;
-  line-height: 1.3;
+  line-height: 1.28;
 }
 
 .mw-ready-actions {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .mw-ready-go-btn {
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   font-size: 15px;
 }
 
@@ -5655,7 +5720,7 @@ html.mw-standalone .mw-title-shell {
 
 .mw-ready-leave-btn {
   width: 100%;
-  min-height: 38px;
+  min-height: 36px;
   font-size: 12.5px;
 }
 

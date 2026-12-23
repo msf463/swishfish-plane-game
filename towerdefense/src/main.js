@@ -26,9 +26,11 @@ import {
   getUnitTier,
   getUnitSendCost,
   getUnitUpgradeCost,
-} from './constants.js?v=46';
+  generateMultiplayerLootChoices,
+  getMultiplayerLootMeta,
+} from './constants.js?v=49';
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
-import { GameSimulation } from './simulation.js?v=46';
+import { GameSimulation } from './simulation.js?v=49';
 import { AIController, buildRankedAiProfile } from './ai.js?v=46';
 import { SoundEngine } from './audio.js?v=47';
 import { AssetManager } from './assets.js';
@@ -46,10 +48,10 @@ import {
   gradeLevelClear,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=43';
+} from './online.js?v=49';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v48';
+const APP_BUILD = 'v49';
 const TUTORIAL_TOTAL_STEPS = 11;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1096,6 +1098,7 @@ class MazeWarsApp {
     this.readyRoomMatch = null;
     this.readyRoomSlot = 1;
     this.readyRoomMyReady = false;
+    this.readyRoomAiConfig = null;
     this.friendGuestLastStatus = '';
     this.matchCountdownTimers = [];
     this.joiningFriendRoom = false;
@@ -1382,18 +1385,22 @@ class MazeWarsApp {
       friendGuestProgFill: q('friendGuestProgFill'),
       copyFriendInviteBtn: q('copyFriendInviteBtn'),
       cancelFriendRoomBtn: q('cancelFriendRoomBtn'),
+      readyRoomScroll: q('readyRoomScroll'),
       readyRoomCodeTag: q('readyRoomCodeTag'),
       readyWorldTitle: q('readyWorldTitle'),
       readyP1Card: q('readyP1Card'),
+      readyP1SlotLbl: q('readyP1SlotLbl'),
       readyP1Name: q('readyP1Name'),
       readyP1Mmr: q('readyP1Mmr'),
       readyP1Status: q('readyP1Status'),
       readyP2Card: q('readyP2Card'),
+      readyP2SlotLbl: q('readyP2SlotLbl'),
       readyP2Name: q('readyP2Name'),
       readyP2Mmr: q('readyP2Mmr'),
       readyP2Status: q('readyP2Status'),
       readySelectedItemTag: q('readySelectedItemTag'),
-      readyItemPickerGrid: q('readyItemPickerGrid'),
+      readyLootCoreGrid: q('readyLootCoreGrid'),
+      readyLootPowerGrid: q('readyLootPowerGrid'),
       readyStatusHint: q('readyStatusHint'),
       readyToggleBtn: q('readyToggleBtn'),
       leaveReadyRoomBtn: q('leaveReadyRoomBtn'),
@@ -1473,8 +1480,6 @@ class MazeWarsApp {
       tutProgressPill: q('tutProgressPill'),
       tutActionsRow: q('tutActionsRow'),
       tutActionBtn: q('tutActionBtn'),
-      mpItemPickerGrid: q('mpItemPickerGrid'),
-      mpSelectedItemTag: q('mpSelectedItemTag'),
       levelClearOverlay: q('levelClearOverlay'),
       levelClearCard: q('levelClearCard'),
       victoryFxCanvas: q('victoryFxCanvas'),
@@ -1586,40 +1591,160 @@ class MazeWarsApp {
   }
 
   _renderMpItemPicker() {
-    const selected = this.online.getSelectedMpItem();
-    const labelText = POWERUPS[selected] ? POWERUPS[selected].shortName : 'Turbo Clock';
-    if (this.el.mpSelectedItemTag) this.el.mpSelectedItemTag.textContent = labelText;
-    if (this.el.readySelectedItemTag) this.el.readySelectedItemTag.textContent = labelText;
+    const coreGrid = this.el.readyLootCoreGrid;
+    const powerGrid = this.el.readyLootPowerGrid;
+    const unlocks = this.online.getUnlockedAssets();
+    const choices = generateMultiplayerLootChoices(unlocks);
+    const selectedId = this.online.getSelectedMpItem();
+    const selectedMeta = getMultiplayerLootMeta(selectedId);
 
-    const containers = [this.el.mpItemPickerGrid, this.el.readyItemPickerGrid].filter(Boolean);
-    for (const grid of containers) {
-      grid.innerHTML = '';
-      for (const pid of SINGLE_USE_POWERUP_IDS) {
-        const p = POWERUPS[pid];
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `mw-mp-item-btn${pid === selected ? ' mw-mp-item-selected' : ''}`;
-        btn.dataset.mpItem = pid;
-        const iconUrl = this.renderer.renderPowerIconDataUrl(pid);
-        btn.innerHTML = `
-          <img src="${iconUrl}" alt="" aria-hidden="true" />
-          <span class="mw-mp-item-copy">
-            <strong>${p.shortName}</strong>
-            <span>${p.shortDesc}</span>
-          </span>
-        `;
-        btn.addEventListener('click', () => {
-          this.sound.unlock();
-          this.sound.playToggleView();
-          this.online.setSelectedMpItem(pid);
-          this._renderMpItemPicker();
-          if (this.readyRoomMatch?.id) {
-            this.online.setFriendReady(this.readyRoomMatch.id, this.readyRoomMyReady, pid).catch(() => {});
-          }
-        });
-        grid.appendChild(btn);
-      }
+    if (this.el.readySelectedItemTag) {
+      this.el.readySelectedItemTag.textContent = selectedMeta?.shortName || 'Turbo Cash';
     }
+    if (!coreGrid || !powerGrid) return;
+
+    coreGrid.innerHTML = '';
+    powerGrid.innerHTML = '';
+
+    const scrollContainer = this.el.readyRoomScroll;
+    let lastScrollDragAt = 0;
+
+    const applySelectionVisuals = (activeId) => {
+      const allCards = this.el.mpReadyView
+        ? this.el.mpReadyView.querySelectorAll('.mw-loot-card')
+        : [];
+      allCards.forEach((el) => {
+        el.classList.remove('mw-loot-picked', 'mw-loot-dimmed');
+        const oldStamp = el.querySelector('.mw-loot-stamp');
+        if (oldStamp) oldStamp.remove();
+        if (el.dataset.mpItem === activeId) {
+          el.classList.add('mw-loot-picked');
+          const stamp = document.createElement('span');
+          stamp.className = 'mw-loot-stamp';
+          stamp.textContent = '✓ SELECTED';
+          el.appendChild(stamp);
+        } else if (!el.classList.contains('mw-loot-locked')) {
+          el.classList.add('mw-loot-dimmed');
+        }
+      });
+    };
+
+    const renderMpLootCard = (choice, targetGrid) => {
+      const isLocked = Boolean(choice.locked);
+      const isPicked = !isLocked && choice.id === selectedId;
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `mw-loot-card${isLocked ? ' mw-loot-locked' : isPicked ? ' mw-loot-picked' : ' mw-loot-dimmed'}`;
+      card.dataset.mpItem = choice.id;
+      card.disabled = isLocked;
+      if (!isLocked) {
+        card.style.background = `linear-gradient(180deg, ${choice.bgGrad[0]} 0%, ${choice.bgGrad[1]} 100%)`;
+      }
+
+      const footerPillHtml = isLocked
+        ? `<span class="mw-loot-lock-pill">${choice.lockLabel || '🔒 Locked'}</span>`
+        : '';
+      const lockArtOverlay = isLocked
+        ? `<span class="mw-loot-lock-overlay" aria-hidden="true">🔒</span>`
+        : '';
+      const stampHtml = isPicked ? `<span class="mw-loot-stamp">✓ SELECTED</span>` : '';
+
+      card.innerHTML = `
+        <span class="mw-loot-badge" style="background:${isLocked ? '#64748b' : choice.accent}">${choice.badge}</span>
+        <span class="mw-loot-art-wrap">
+          <canvas class="mw-loot-art" width="128" height="128"></canvas>
+          ${lockArtOverlay}
+        </span>
+        <span class="mw-loot-title">${choice.title}</span>
+        <span class="mw-loot-sub">${choice.subtitle}</span>
+        ${footerPillHtml}
+        ${stampHtml}
+      `;
+      targetGrid.appendChild(card);
+      this.renderer.renderLootArt(card.querySelector('canvas'), choice.art);
+
+      if (isLocked) return;
+
+      let startX = 0;
+      let startY = 0;
+      let startScrollTop = 0;
+      let didDrag = false;
+
+      card.addEventListener(
+        'touchstart',
+        (e) => {
+          const t = e.touches && e.touches[0];
+          if (!t) return;
+          startX = t.clientX;
+          startY = t.clientY;
+          startScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+          didDrag = false;
+        },
+        { passive: true }
+      );
+
+      card.addEventListener(
+        'touchmove',
+        (e) => {
+          const t = e.touches && e.touches[0];
+          if (!t) return;
+          const dx = Math.abs(t.clientX - startX);
+          const dy = Math.abs(t.clientY - startY);
+          const curScroll = scrollContainer ? scrollContainer.scrollTop : 0;
+          if (dx > 8 || dy > 8 || Math.abs(curScroll - startScrollTop) > 2) {
+            didDrag = true;
+          }
+        },
+        { passive: true }
+      );
+
+      card.addEventListener(
+        'touchend',
+        () => {
+          const curScroll = scrollContainer ? scrollContainer.scrollTop : 0;
+          if (didDrag || Math.abs(curScroll - startScrollTop) > 2) {
+            didDrag = true;
+            lastScrollDragAt = performance.now();
+          }
+        },
+        { passive: true }
+      );
+
+      card.addEventListener(
+        'touchcancel',
+        () => {
+          didDrag = true;
+          lastScrollDragAt = performance.now();
+        },
+        { passive: true }
+      );
+
+      card.addEventListener('click', (e) => {
+        if (didDrag || performance.now() - lastScrollDragAt < 350) {
+          didDrag = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        this.sound.unlock();
+        const savedId = this.online.setSelectedMpItem(choice.id);
+        this.sound.playLootClaim();
+        if (this.el.readySelectedItemTag) {
+          const meta = getMultiplayerLootMeta(savedId);
+          this.el.readySelectedItemTag.textContent = meta?.shortName || choice.title;
+        }
+        applySelectionVisuals(savedId);
+        if (this.readyRoomMatch?.id) {
+          this.online.setFriendReady(this.readyRoomMatch.id, this.readyRoomMyReady, savedId).catch(() => {});
+        }
+      });
+    };
+
+    choices.filter((c) => c.group !== 'power').forEach((c) => renderMpLootCard(c, coreGrid));
+    choices.filter((c) => c.group === 'power').forEach((c) => renderMpLootCard(c, powerGrid));
   }
 
   openItemSatchel() {
@@ -2097,6 +2222,7 @@ class MazeWarsApp {
         this.joiningFriendRoom ||
         this.friendWaitMatchId ||
         this.readyRoomMatch ||
+        this.readyRoomAiConfig ||
         this.queueActive ||
         performance.now() - this.mpOpenedAt < 450
       ) {
@@ -2112,13 +2238,13 @@ class MazeWarsApp {
     this.el.cancelSearchBtn.addEventListener('click', () => this.cancelRankedQueue());
     this.el.searchFightAiBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.startRankedAiMatch();
+      this.enterAiReadyRoom();
     });
     this.el.fightRankedAiBtn.addEventListener('click', () => {
-      if (this.joiningFriendRoom || this.readyRoomMatch || this.friendWaitMatchId) return;
+      if (this.joiningFriendRoom || this.readyRoomMatch || this.readyRoomAiConfig || this.friendWaitMatchId) return;
       if (performance.now() - this.mpOpenedAt < 450) return;
       this.sound.unlock();
-      this.startRankedAiMatch();
+      this.enterAiReadyRoom();
     });
     this.el.createFriendRoomBtn.addEventListener('click', () => {
       this.sound.unlock();
@@ -2958,17 +3084,17 @@ class MazeWarsApp {
         });
       }
 
-      // 2. Active Power-Up Items (Ranked match item OR Campaign satchel inventory)
+      // 2. Active Power-Up Items (Competitive match loot OR Campaign satchel inventory)
       if (isRankedAi) {
-        const mItem = human?.matchItem;
-        if (mItem && !mItem.used && POWERUPS[mItem.id]) {
-          const pDef = POWERUPS[mItem.id];
+        const lootId = human?.matchLootId || human?.matchItem?.id;
+        if (lootId) {
+          const meta = getMultiplayerLootMeta(lootId);
           items.push({
             cls: 'mw-perk-power',
-            iconUrl: pwrUrl(mItem.id),
-            fallback: '🎒',
-            title: pDef.name,
-            sub: 'Match Item • 1×',
+            iconUrl: POWERUPS[lootId] ? pwrUrl(lootId) : lootId === 'freeze_dur' || lootId === 'freeze_cd' ? pwrUrl('freeze') : '',
+            fallback: lootId === 'extra_lives' ? '❤️' : lootId === 'extra_gold' || lootId === 'bonus_income' ? '💰' : '🎁',
+            title: meta?.title || 'Match Loot',
+            sub: meta?.autoActive ? 'Auto-Active • Full Match' : 'Match Item • 1×',
           });
         }
       } else if (perks?.inventory) {
@@ -3170,6 +3296,7 @@ class MazeWarsApp {
         this.joiningFriendRoom ||
         this.friendWaitMatchId ||
         this.readyRoomMatch ||
+        this.readyRoomAiConfig ||
         this.queueActive ||
         (this.el.accountOverlay && !this.el.accountOverlay.classList.contains('mw-hidden')) ||
         (this.el.mpOverlay && !this.el.mpOverlay.classList.contains('mw-hidden'))
@@ -4333,7 +4460,7 @@ class MazeWarsApp {
     if (this.friendWaitMatchId) {
       this.cancelFriendRoom();
     }
-    if (this.readyRoomMatch) {
+    if (this.readyRoomMatch || this.readyRoomAiConfig) {
       this.leaveFriendReadyRoom();
     }
     this._stopLobbyTimers();
@@ -4373,7 +4500,12 @@ class MazeWarsApp {
       if (res.status === 'matched' && res.match) {
         this.queueActive = false;
         this._stopLobbyTimers();
-        this.startHumanPvpMatch(res.match, res.my_slot);
+        if (res.match.status === 'ready_check') {
+          this.sound.playUpgrade();
+          this.enterFriendReadyRoom(res.match, res.my_slot);
+        } else {
+          this.startHumanPvpMatch(res.match, res.my_slot, { withCountdown: true });
+        }
         return;
       }
       const sec = Math.max(0, Math.round((Date.now() - this.queueStartedAt) / 1000));
@@ -4561,8 +4693,77 @@ class MazeWarsApp {
     this.friendGuestLastStatus = rawStatus;
   }
 
+  enterAiReadyRoom() {
+    if (this.queueActive) {
+      this.queueActive = false;
+      this.online.queueLeave();
+    }
+    if (this.friendWaitMatchId) {
+      this.online.pollFriendRoom(this.friendWaitMatchId, true);
+      this.friendWaitMatchId = null;
+    }
+    if (this.readyRoomMatch) {
+      this.online.pollFriendRoom(this.readyRoomMatch.id, true);
+      this.readyRoomMatch = null;
+      this.readyRoomMyReady = false;
+    }
+    this._stopLobbyTimers();
+
+    const opp = this.pendingRankedAiOpp || pickRankedAiOpponent(this.online.getOverallMmr());
+    this.pendingRankedAiOpp = null;
+    const mapIndex = Math.floor(Math.random() * TOTAL_LEVELS);
+    const seed = Math.floor(Math.random() * 900000) + 10000;
+    this.readyRoomAiConfig = { opp, mapIndex, seed };
+
+    if (this.el.mpOverlay) {
+      this.el.mpOverlay.classList.remove('mw-hidden');
+    }
+    this._setMpView('ready');
+    this._renderMpItemPicker();
+    if (this.el.readyRoomScroll) this.el.readyRoomScroll.scrollTop = 0;
+
+    const world = MAPS[mapIndex] || MAPS[0];
+    const myName = this.online.getDisplayName() || 'You';
+    const myMmr = this.online.getOverallMmr();
+
+    if (this.el.readyRoomCodeTag) this.el.readyRoomCodeTag.textContent = 'RANKED AI';
+    if (this.el.readyWorldTitle) this.el.readyWorldTitle.textContent = `🗺️ World ${mapIndex + 1}: ${world.name}`;
+
+    if (this.el.readyP1SlotLbl) this.el.readyP1SlotLbl.textContent = 'YOU';
+    if (this.el.readyP1Name) this.el.readyP1Name.textContent = myName;
+    if (this.el.readyP1Mmr) this.el.readyP1Mmr.textContent = `${myMmr} MMR`;
+    if (this.el.readyP1Card) this.el.readyP1Card.classList.remove('mw-card-ready');
+    if (this.el.readyP1Status) {
+      this.el.readyP1Status.textContent = '🎁 Picking Loot';
+      this.el.readyP1Status.className = 'mw-ready-pill mw-ready-waiting';
+    }
+
+    if (this.el.readyP2SlotLbl) this.el.readyP2SlotLbl.textContent = 'AI CHALLENGER';
+    if (this.el.readyP2Name) this.el.readyP2Name.textContent = opp.name;
+    if (this.el.readyP2Mmr) this.el.readyP2Mmr.textContent = `${opp.mmr} MMR`;
+    if (this.el.readyP2Card) this.el.readyP2Card.classList.add('mw-card-ready');
+    if (this.el.readyP2Status) {
+      this.el.readyP2Status.textContent = '✅ READY!';
+      this.el.readyP2Status.className = 'mw-ready-pill mw-ready-done';
+    }
+
+    if (this.el.readyToggleBtn) {
+      this.el.readyToggleBtn.classList.remove('mw-btn-is-ready');
+      this.el.readyToggleBtn.disabled = false;
+      this.el.readyToggleBtn.textContent = '✅ I’m Ready to Battle!';
+    }
+    if (this.el.leaveReadyRoomBtn) {
+      this.el.leaveReadyRoomBtn.textContent = '← Back to Multiplayer';
+    }
+    if (this.el.readyStatusHint) {
+      this.el.readyStatusHint.textContent =
+        'Pick 1 Campaign Loot perk above — full-level perks activate automatically when battle starts!';
+    }
+  }
+
   enterFriendReadyRoom(match, mySlot = 1) {
     this._stopLobbyTimers();
+    this.readyRoomAiConfig = null;
     this.readyRoomMatch = match;
     this.readyRoomSlot = mySlot;
     this.readyRoomMyReady = Boolean(mySlot === 1 ? match.p1_ready : match.p2_ready);
@@ -4572,9 +4773,10 @@ class MazeWarsApp {
     }
     this._setMpView('ready');
     this._renderMpItemPicker();
+    if (this.el.readyRoomScroll) this.el.readyRoomScroll.scrollTop = 0;
     this._syncReadyRoomUI(match);
 
-    // Sync our selected Match Power-Up into the room record right away
+    // Sync our selected Match Loot into the room record right away
     this.online.setFriendReady(match.id, this.readyRoomMyReady, this.online.getSelectedMpItem()).catch(() => {});
 
     this.friendPollTimer = setInterval(async () => {
@@ -4602,20 +4804,22 @@ class MazeWarsApp {
         }
         this._syncReadyRoomUI(poll.match);
       } else if (poll.status === 'cancelled') {
+        const wasFriend = this.readyRoomMatch?.mode === 'friend';
         this.readyRoomMatch = null;
         this.readyRoomMyReady = false;
         this._stopLobbyTimers();
         this._setMpView('idle');
-        this.showToast('Opponent left the Friend Room.', 'info', 2600);
+        this.showToast(wasFriend ? 'Opponent left the Friend Room.' : 'Opponent left the Match Lobby.', 'info', 2600);
       }
     }, 1000);
   }
 
   _syncReadyRoomUI(match) {
     if (!match) return;
+    const isRankedPvp = match.mode === 'ranked';
     const world = MAPS[match.map_index] || MAPS[0];
-    const p1Name = match.p1_name || 'Host';
-    const p2Name = match.p2_name || 'Friend';
+    const p1Name = match.p1_name || (isRankedPvp ? 'Player 1' : 'Host');
+    const p2Name = match.p2_name || (isRankedPvp ? 'Player 2' : 'Friend');
     const p1Mmr = Number(match.p1_mmr) || 1000;
     const p2Mmr = Number(match.p2_mmr) || 1000;
     const p1Ready = Boolean(match.p1_ready);
@@ -4628,12 +4832,15 @@ class MazeWarsApp {
     this.readyRoomMyReady = myReady;
 
     if (this.el.readyRoomCodeTag) {
-      this.el.readyRoomCodeTag.textContent = `ROOM ${match.room_code || '----'}`;
+      this.el.readyRoomCodeTag.textContent = isRankedPvp
+        ? 'RANKED PVP'
+        : `ROOM ${match.room_code || '----'}`;
     }
     if (this.el.readyWorldTitle) {
       this.el.readyWorldTitle.textContent = `🗺️ World ${(Number(match.map_index) || 0) + 1}: ${world.name}`;
     }
 
+    if (this.el.readyP1SlotLbl) this.el.readyP1SlotLbl.textContent = isRankedPvp ? 'PLAYER 1' : 'HOST';
     if (this.el.readyP1Name) this.el.readyP1Name.textContent = `${p1Name}${isP1 ? ' (You)' : ''}`;
     if (this.el.readyP1Mmr) this.el.readyP1Mmr.textContent = `${p1Mmr} MMR`;
     if (this.el.readyP1Card) this.el.readyP1Card.classList.toggle('mw-card-ready', p1Ready);
@@ -4642,6 +4849,7 @@ class MazeWarsApp {
       this.el.readyP1Status.className = `mw-ready-pill ${p1Ready ? 'mw-ready-done' : 'mw-ready-waiting'}`;
     }
 
+    if (this.el.readyP2SlotLbl) this.el.readyP2SlotLbl.textContent = isRankedPvp ? 'PLAYER 2' : 'GUEST';
     if (this.el.readyP2Name) this.el.readyP2Name.textContent = `${p2Name}${!isP1 ? ' (You)' : ''}`;
     if (this.el.readyP2Mmr) this.el.readyP2Mmr.textContent = `${p2Mmr} MMR`;
     if (this.el.readyP2Card) this.el.readyP2Card.classList.toggle('mw-card-ready', p2Ready);
@@ -4656,6 +4864,9 @@ class MazeWarsApp {
         ? '✅ Ready! (Tap to Unready)'
         : '✅ I’m Ready to Battle!';
     }
+    if (this.el.leaveReadyRoomBtn) {
+      this.el.leaveReadyRoomBtn.textContent = '✕ Leave Room';
+    }
 
     if (this.el.readyStatusHint) {
       if (p1Ready && p2Ready) {
@@ -4663,17 +4874,24 @@ class MazeWarsApp {
       } else if (myReady) {
         this.el.readyStatusHint.textContent = `You’re locked in! Waiting for ${oppName} to tap Ready...`;
       } else if (oppReady) {
-        this.el.readyStatusHint.textContent = `${oppName} is READY! Tap Ready below to launch the 3-2-1 countdown!`;
+        this.el.readyStatusHint.textContent = `${oppName} is READY! Pick your loot & tap Ready to launch!`;
       } else {
         this.el.readyStatusHint.textContent =
-          'Pick your 1× Power-Up & tap Ready — match starts with a 3-2-1 countdown once both players are ready!';
+          'Pick 1 Campaign Loot perk above & tap Ready — full-level perks activate automatically!';
       }
     }
   }
 
   async toggleFriendReady() {
-    if (!this.readyRoomMatch) return;
     this.sound.unlock();
+    if (this.readyRoomAiConfig) {
+      const cfg = this.readyRoomAiConfig;
+      this.readyRoomAiConfig = null;
+      this.sound.playUpgrade();
+      this.startRankedAiMatch(cfg);
+      return;
+    }
+    if (!this.readyRoomMatch) return;
     const nextReady = !this.readyRoomMyReady;
     const mid = this.readyRoomMatch.id;
     const item = this.online.getSelectedMpItem();
@@ -4706,6 +4924,7 @@ class MazeWarsApp {
     const mid = this.readyRoomMatch?.id;
     this.readyRoomMatch = null;
     this.readyRoomMyReady = false;
+    this.readyRoomAiConfig = null;
     this._stopLobbyTimers();
     this._setMpView('idle');
     if (mid) {
@@ -4802,7 +5021,7 @@ class MazeWarsApp {
     }, 2000);
   }
 
-  startRankedAiMatch() {
+  startRankedAiMatch(aiRoomConfig = null) {
     if (this.queueActive) {
       this.queueActive = false;
       this.online.queueLeave();
@@ -4816,15 +5035,19 @@ class MazeWarsApp {
       this.readyRoomMatch = null;
       this.readyRoomMyReady = false;
     }
+    this.readyRoomAiConfig = null;
     this._cleanupOnlineSession();
     this.victoryFx.clear();
 
-    const opp = this.pendingRankedAiOpp || pickRankedAiOpponent(this.online.getOverallMmr());
+    const opp = aiRoomConfig?.opp || this.pendingRankedAiOpp || pickRankedAiOpponent(this.online.getOverallMmr());
     this.pendingRankedAiOpp = null;
-    const mapIndex = Math.floor(Math.random() * TOTAL_LEVELS);
-    const seed = Math.floor(Math.random() * 900000) + 10000;
+    const mapIndex = typeof aiRoomConfig?.mapIndex === 'number'
+      ? aiRoomConfig.mapIndex
+      : Math.floor(Math.random() * TOTAL_LEVELS);
+    const seed = aiRoomConfig?.seed || Math.floor(Math.random() * 900000) + 10000;
     const aiProfile = buildRankedAiProfile(opp.mmr);
     const myUnlocks = this.online.getUnlockedAssets();
+    const myLootId = this.online.getSelectedMpItem();
 
     this.uiState.viewingEnemy = false;
     this.uiState.selectedBuildType = 'coral';
@@ -4841,7 +5064,7 @@ class MazeWarsApp {
       seed,
       myUnlocks,
       oppUnlocks: opp.unlocks,
-      myItem: this.online.getSelectedMpItem(),
+      myItem: myLootId,
       aiEcoMult: { goldMult: aiProfile.goldMult, incomeMult: aiProfile.incomeMult },
       matchMeta: {
         opponentName: opp.name,
@@ -4855,7 +5078,11 @@ class MazeWarsApp {
     this.syncUnlockVisibility();
     this.syncSelectionUI();
     this.syncHud(true);
-    this.openLevelIntro();
+    if (aiRoomConfig) {
+      this._startMatchCountdown(opp.name, this.sim.map.name);
+    } else {
+      this.openLevelIntro();
+    }
   }
 
   startHumanPvpMatch(match, mySlot, { withCountdown = false } = {}) {
@@ -4959,6 +5186,7 @@ class MazeWarsApp {
     this._clearMatchCountdown();
     this.readyRoomMatch = null;
     this.readyRoomMyReady = false;
+    this.readyRoomAiConfig = null;
     if (this.queueActive) {
       this.queueActive = false;
       this.online.queueLeave();
