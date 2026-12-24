@@ -51,7 +51,7 @@ import {
 } from './online.js?v=55';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v57';
+const APP_BUILD = 'v58';
 const TUTORIAL_TOTAL_STEPS = 5;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -3780,7 +3780,7 @@ class MazeWarsApp {
     layer.classList.remove('mw-tut-blocking');
     this.el.tutProgressPill.classList.add('mw-hidden');
     this.el.tutActionsRow.classList.add('mw-hidden');
-    this.el.tutSkipBtn.classList.remove('mw-hidden');
+    if (this.el.tutSkipBtn) this.el.tutSkipBtn.classList.add('mw-hidden');
     this.uiState.tutorialTargetTiles = [];
     this.uiState.tutorialShowSpawnGoal = false;
 
@@ -3865,7 +3865,7 @@ class MazeWarsApp {
       this.uiState.viewingEnemy = false;
       this.syncSelectionUI();
       this.el.tutStepBadge.textContent = `STEP 5 / ${totalSteps} • READY!`;
-      this.el.tutSkipBtn.classList.add('mw-hidden');
+      if (this.el.tutSkipBtn) this.el.tutSkipBtn.classList.add('mw-hidden');
       this.el.tutTitle.textContent = '🚀 Upgrade, Loot & Win!';
       this.el.tutBody.innerHTML = `
         <div class="mw-tut-final-cards">
@@ -4661,7 +4661,7 @@ class MazeWarsApp {
         this.el.friendGuestStatusTitle.textContent = `${guestName || 'Your friend'} is doing the Tutorial (Step ${step} / ${TUTORIAL_TOTAL_STEPS})`;
       }
       if (this.el.friendGuestStatusSub) {
-        this.el.friendGuestStatusSub.textContent = 'They’ll auto-join your Ready Room as soon as they finish (or skip)!';
+        this.el.friendGuestStatusSub.textContent = 'They’ll auto-join your Ready Room as soon as they finish!';
       }
       if (this.el.friendGuestProgTrack) this.el.friendGuestProgTrack.classList.remove('mw-hidden');
       if (this.el.friendGuestProgFill) {
