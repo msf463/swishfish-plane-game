@@ -541,7 +541,7 @@ export class MazeOnlineClient {
     const allowed = [
       'extra_lives',
       'extra_gold',
-      'bonus_income',
+      'prism_tower',
       'freeze_dur',
       'freeze_cd',
       'turbo_clock',
@@ -567,7 +567,7 @@ export class MazeOnlineClient {
     const allowed = [
       'extra_lives',
       'extra_gold',
-      'bonus_income',
+      'prism_tower',
       'freeze_dur',
       'freeze_cd',
       'turbo_clock',

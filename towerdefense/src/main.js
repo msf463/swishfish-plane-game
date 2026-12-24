@@ -28,10 +28,10 @@ import {
   getUnitUpgradeCost,
   generateMultiplayerLootChoices,
   getMultiplayerLootMeta,
-} from './constants.js?v=49';
+} from './constants.js?v=55';
 import { MAPS, loadPublishedMapsFromCloud } from './maps.js?v=31';
-import { GameSimulation } from './simulation.js?v=49';
-import { AIController, buildRankedAiProfile } from './ai.js?v=50';
+import { GameSimulation } from './simulation.js?v=55';
+import { AIController, buildRankedAiProfile } from './ai.js?v=55';
 import { SoundEngine } from './audio.js?v=47';
 import { AssetManager } from './assets.js';
 import { GameRenderer } from './renderer.js?v=47';
@@ -48,10 +48,10 @@ import {
   gradeLevelClear,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=53';
+} from './online.js?v=55';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v54';
+const APP_BUILD = 'v55';
 const TUTORIAL_TOTAL_STEPS = 5;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -3099,7 +3099,7 @@ class MazeWarsApp {
           items.push({
             cls: 'mw-perk-power',
             iconUrl: POWERUPS[lootId] ? pwrUrl(lootId) : lootId === 'freeze_dur' || lootId === 'freeze_cd' ? pwrUrl('freeze') : '',
-            fallback: lootId === 'extra_lives' ? '❤️' : lootId === 'extra_gold' || lootId === 'bonus_income' ? '💰' : '🎁',
+            fallback: lootId === 'extra_lives' ? '❤️' : lootId === 'extra_gold' ? '💰' : lootId === 'prism_tower' ? '💎' : '🎁',
             title: meta?.title || 'Match Loot',
             sub: meta?.autoActive ? 'Auto-Active • Full Match' : 'Match Item • 1×',
           });
@@ -3592,13 +3592,12 @@ class MazeWarsApp {
     }
     if (this.el.mpArsenalTags) {
       const tags = [];
-      if (unlocks.prism) tags.push('💎 Prism');
-      if (unlocks.drake) tags.push('🐉 Drake');
+      if (unlocks.drake) tags.push('✈️ Jet');
       if (unlocks.freeze) tags.push('❄️ Freeze');
       this.el.mpArsenalTags.textContent =
         tags.length > 0
           ? `Base + ${tags.join(' + ')}`
-          : 'Base Units (Unlock Prism, Drake & Freeze in Campaign!)';
+          : 'Base Units (Unlock Jet & Freeze in Campaign!)';
     }
     if (this.el.mpQueueLivePill) {
       const q = this.online.queueCount || 0;

@@ -42,7 +42,7 @@ import {
   getUnitBounty,
   getUnitUpgradeCost,
   generatePostRoundLoot,
-} from './constants.js?v=49';
+} from './constants.js?v=55';
 import { MAPS } from './maps.js?v=31';
 import {
   idxOf,
@@ -251,12 +251,13 @@ export class GameSimulation {
 
     // Fresh symmetrical competitive perks, carrying over permanently unlocked assets!
     const perks = this._defaultCampaignPerks();
-    perks.unlockedTowers.prism = Boolean(myUnlocks?.prism);
+  const validMyLoot = MP_LOOT_IDS.includes(myItem) ? myItem : 'turbo_clock';
+    perks.unlockedTowers.prism = validMyLoot === 'prism_tower';
     perks.unlockedAttackers.drake = Boolean(myUnlocks?.drake);
     perks.freezeUnlocked = Boolean(myUnlocks?.freeze);
     this.campaignPerks = perks;
     this.opponentUnlocks = {
-      prism: Boolean(oppUnlocks?.prism),
+      prism: oppItem === 'prism_tower',
       drake: Boolean(oppUnlocks?.drake),
       freeze: Boolean(oppUnlocks?.freeze),
     };
@@ -281,8 +282,8 @@ export class GameSimulation {
         case 'extra_gold':
           eco.startGold += LOOT_GOLD_BONUS;
           break;
-        case 'bonus_income':
-          eco.baseIncome += 10;
+        case 'prism_tower':
+          // Unlocks Pearl Prism tower for this match with ZERO life penalty!
           break;
         case 'freeze_dur':
           freezeDurTier = 2;
@@ -327,7 +328,6 @@ export class GameSimulation {
         }
       : { startGold: START_GOLD, baseIncome: BASE_INCOME };
 
-    const validMyLoot = MP_LOOT_IDS.includes(myItem) ? myItem : 'turbo_clock';
     const p0Setup = resolveMpLoot(validMyLoot, HUMAN_START_LIVES, p0BaseEco, perks.freezeUnlocked);
     const p1Setup = resolveMpLoot(oppItem, AI_START_LIVES, p1BaseEco, this.opponentUnlocks.freeze);
 
