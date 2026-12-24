@@ -51,7 +51,7 @@ import {
 } from './online.js?v=53';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v53';
+const APP_BUILD = 'v54';
 const TUTORIAL_TOTAL_STEPS = 5;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -2948,11 +2948,11 @@ class MazeWarsApp {
           const nextMedal = getNextLevelMedal(best.medal.id);
           this.el.introBestScoreLine.textContent = `${best.medal.emoji} ${best.medal.name} Medal • ${best.rating}/100 (+${best.mmr}/50 MMR)`;
           this.el.introBestSubLine.textContent = nextMedal
-            ? `⚡ Best ${formatTimeShort(best.bestTime)} (Par ${formatTimeShort(best.parSec)}) • Hit ${nextMedal.minRating}+ for ${nextMedal.emoji} +${nextMedal.mmr - best.mmr} MMR`
+            ? `⚡ Best ${formatTimeShort(best.bestTime)} (Target ${formatTimeShort(best.parSec)}) • Hit ${nextMedal.minRating}+ for ${nextMedal.emoji} +${nextMedal.mmr - best.mmr} MMR`
             : `⚡ Best ${formatTimeShort(best.bestTime)} • Max 💎 Platinum Earned!`;
         } else {
           this.el.introBestScoreLine.textContent = `🏅 Medal: Unranked (0/50 MMR)`;
-          this.el.introBestSubLine.textContent = `Target Par ${formatTimeShort(best.parSec)} • 🥉+10 • 🥈+20 • 🥇+35 • 💎+50 MMR`;
+          this.el.introBestSubLine.textContent = `Target Time ${formatTimeShort(best.parSec)} • 🥉+10 • 🥈+20 • 🥇+35 • 💎+50 MMR`;
         }
       }
     }
