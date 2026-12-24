@@ -12,6 +12,7 @@ const CACHE_ID_STORE = 'swishfish-identity-v1';
 const CACHE_SECRET_URL = '/__sf_device_secret__';
 const MW_UNLOCKS_KEY = 'swishfish_mw_unlocks_v1';
 const MW_LEVEL_RECORDS_KEY = 'swishfish_mw_level_records_v1';
+const MW_H2H_LOCAL_KEY = 'swishfish_mw_h2h_v1';
 
 export const RANK_TIERS = [
   { id: 'bronze', name: 'Bronze', emoji: '🐚', min: 0, max: 1199, color: '#e2a36b', bg: 'rgba(180, 112, 58, 0.28)' },
@@ -450,6 +451,7 @@ export class MazeOnlineClient {
     this.accountMeta = this._loadAccountMetaSync();
     this.localUnlocks = this._loadLocalUnlocks();
     this.localLevelRecords = this._loadLocalLevelRecords();
+    this.localH2h = this._loadLocalH2h();
     this.profile = null;
     this.hasPin = Boolean(this.accountMeta?.hasPin);
     this.rank = null;
@@ -908,8 +910,10 @@ export class MazeOnlineClient {
     await this._persistAccountMeta({ username: '', hasPin: false });
     await this._persistDeviceSecret(generateDeviceSecret());
     this.localLevelRecords = {};
+    this.localH2h = {};
     try {
       localStorage.removeItem(MW_LEVEL_RECORDS_KEY);
+      localStorage.removeItem(MW_H2H_LOCAL_KEY);
     } catch {
       // ignore
     }
@@ -917,6 +921,100 @@ export class MazeOnlineClient {
     this.rank = null;
     await this.syncProfile();
     this.onChange?.();
+  }
+
+  _loadLocalH2h() {
+    try {
+      const raw = localStorage.getItem(MW_H2H_LOCAL_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  }
+
+  _saveLocalH2h() {
+    try {
+      localStorage.setItem(MW_H2H_LOCAL_KEY, JSON.stringify(this.localH2h || {}));
+    } catch {
+      // ignore
+    }
+  }
+
+  recordLocalH2h(opponentName, didWin, opponentMmr = 1000, isAi = false) {
+    const cleanName = String(opponentName || '').trim();
+    const key = cleanName.toLowerCase();
+    if (!key) return null;
+    const prev = this.localH2h[key] || {
+      opponent_name: cleanName,
+      opponent_mmr: Math.round(Number(opponentMmr) || 1000),
+      wins: 0,
+      losses: 0,
+      total: 0,
+      last_played: null,
+      is_ai: Boolean(isAi),
+    };
+    const wins = (Number(prev.wins) || 0) + (didWin ? 1 : 0);
+    const losses = (Number(prev.losses) || 0) + (didWin ? 0 : 1);
+    const next = {
+      opponent_name: cleanName,
+      opponent_mmr: Math.round(Number(opponentMmr) || Number(prev.opponent_mmr) || 1000),
+      wins,
+      losses,
+      total: wins + losses,
+      last_played: new Date().toISOString(),
+      is_ai: Boolean(isAi && prev.is_ai !== false),
+    };
+    this.localH2h[key] = next;
+    this._saveLocalH2h();
+    return next;
+  }
+
+  cacheCloudH2hRecord(rec) {
+    if (!rec || !rec.opponent_name) return;
+    const cleanName = String(rec.opponent_name).trim();
+    const key = cleanName.toLowerCase();
+    if (!key) return;
+    this.localH2h[key] = {
+      opponent_name: cleanName,
+      opponent_mmr: Math.round(Number(rec.opponent_mmr) || 1000),
+      wins: Number(rec.wins) || 0,
+      losses: Number(rec.losses) || 0,
+      total: Number(rec.total) || (Number(rec.wins) || 0) + (Number(rec.losses) || 0),
+      last_played: rec.last_played || new Date().toISOString(),
+      is_ai: false,
+    };
+    this._saveLocalH2h();
+  }
+
+  getLocalH2hVs(opponentName) {
+    const cleanName = String(opponentName || '').trim();
+    const key = cleanName.toLowerCase();
+    if (key && this.localH2h[key]) {
+      return { ...this.localH2h[key] };
+    }
+    return {
+      opponent_name: cleanName,
+      opponent_mmr: 1000,
+      wins: 0,
+      losses: 0,
+      total: 0,
+      last_played: null,
+      is_ai: false,
+    };
+  }
+
+  getLocalH2hList() {
+    return Object.values(this.localH2h || {})
+      .filter((r) => r && r.opponent_name && (Number(r.total) || 0) > 0)
+      .sort((a, b) => {
+        const dt = (Number(b.total) || 0) - (Number(a.total) || 0);
+        if (dt !== 0) return dt;
+        return String(b.last_played || '').localeCompare(String(a.last_played || ''));
+      });
   }
 
   async savePermanentUnlocks(unlocks) {
@@ -965,6 +1063,60 @@ export class MazeOnlineClient {
       return data;
     } catch (err) {
       return { ok: false, error: err?.message || 'Could not load rankings.' };
+    }
+  }
+
+  async getH2hRecords(opponentName = null) {
+    const oppClean = opponentName ? String(opponentName).trim() : null;
+    const localList = this.getLocalH2hList();
+    const localVs = oppClean ? this.getLocalH2hVs(oppClean) : null;
+    if (!this.deviceSecret) {
+      return { ok: true, rivals: localList, vs_opponent: localVs };
+    }
+    try {
+      const data = await this._rpc('mw_get_h2h_records', {
+        p_device_secret: this.deviceSecret,
+        p_opponent_name: oppClean || null,
+      });
+      if (!data?.ok) {
+        return { ok: true, rivals: localList, vs_opponent: localVs };
+      }
+      const byKey = new Map();
+      // Start with local entries (includes Ranked AI rivals and offline fallback)
+      for (const r of localList) {
+        byKey.set(String(r.opponent_name).trim().toLowerCase(), { ...r });
+      }
+      // Overlay authoritative cloud human PvP records
+      for (const r of data.rivals || []) {
+        if (!r?.opponent_name) continue;
+        const key = String(r.opponent_name).trim().toLowerCase();
+        const cloudRec = {
+          opponent_name: String(r.opponent_name).trim(),
+          opponent_mmr: Math.round(Number(r.opponent_mmr) || 1000),
+          wins: Number(r.wins) || 0,
+          losses: Number(r.losses) || 0,
+          total: Number(r.total) || (Number(r.wins) || 0) + (Number(r.losses) || 0),
+          last_played: r.last_played || null,
+          is_ai: false,
+        };
+        this.cacheCloudH2hRecord(cloudRec);
+        byKey.set(key, cloudRec);
+      }
+      const merged = Array.from(byKey.values()).sort((a, b) => {
+        // Prioritize human rivals first if tied on matches, otherwise sort by total matches then recency
+        const dt = (Number(b.total) || 0) - (Number(a.total) || 0);
+        if (dt !== 0) return dt;
+        return String(b.last_played || '').localeCompare(String(a.last_played || ''));
+      });
+      let vsRec = data.vs_opponent || null;
+      if (vsRec && (Number(vsRec.total) || 0) > 0) {
+        this.cacheCloudH2hRecord(vsRec);
+      } else if (localVs && localVs.total > 0) {
+        vsRec = localVs;
+      }
+      return { ok: true, rivals: merged, vs_opponent: vsRec || localVs };
+    } catch {
+      return { ok: true, rivals: localList, vs_opponent: localVs };
     }
   }
 
@@ -1029,6 +1181,31 @@ export class MazeOnlineClient {
     });
   }
 
+  async requestRematch(matchId, request = true) {
+    if (!this.deviceSecret || !matchId) return { ok: false, error: 'Match not available for rematch.' };
+    try {
+      return await this._rpc('mw_request_rematch', {
+        p_device_secret: this.deviceSecret,
+        p_match_id: matchId,
+        p_request: Boolean(request),
+      });
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not request rematch.' };
+    }
+  }
+
+  async pollRematch(matchId) {
+    if (!this.deviceSecret || !matchId) return { ok: false };
+    try {
+      return await this._rpc('mw_poll_rematch', {
+        p_device_secret: this.deviceSecret,
+        p_match_id: matchId,
+      });
+    } catch {
+      return { ok: false };
+    }
+  }
+
   async reportMatchResult(matchId, winnerSlot, durationSec) {
     if (!this.deviceSecret || !matchId) return { ok: false };
     try {
@@ -1038,8 +1215,9 @@ export class MazeOnlineClient {
         p_winner_slot: winnerSlot,
         p_duration_sec: Math.round((Number(durationSec) || 30) * 10) / 10,
       });
-      if (data?.ok && data.profile) {
-        this.profile = data.profile;
+      if (data?.ok) {
+        if (data.profile) this.profile = data.profile;
+        if (data.h2h) this.cacheCloudH2hRecord(data.h2h);
         this.onChange?.();
       }
       return data;

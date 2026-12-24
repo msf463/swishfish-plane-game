@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=52" />
+  <link rel="stylesheet" href="styles.css?v=53" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -419,7 +419,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v52</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v53</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -793,6 +793,11 @@
                 </div>
               </div>
 
+              <div class="mw-ready-h2h-pill mw-hidden" id="readyH2hPill">
+                <span class="mw-ready-h2h-lbl" id="readyH2hLbl">ALL-TIME SERIES</span>
+                <strong class="mw-ready-h2h-score" id="readyH2hScore">0 – 0</strong>
+              </div>
+
               <div class="mw-loot-section mw-ready-loot-section">
                 <div class="mw-ready-loot-head">
                   <div class="mw-loot-heading"><span>🎁</span> Pick 1 Match Loot!</div>
@@ -827,7 +832,7 @@
           <div class="mw-info-header">
             <div>
               <h2 class="mw-info-title">🏆 Global Rankings</h2>
-              <p class="mw-info-sub">Campaign Speed + Multiplayer Elo + Ranked Wins</p>
+              <p class="mw-info-sub">Campaign Speed + Multiplayer Elo + Rival Records</p>
             </div>
             <button class="mw-info-close" id="closeLeaderboardBtn" type="button" aria-label="Close Rankings">✕</button>
           </div>
@@ -860,8 +865,9 @@
 
           <div class="mw-info-tabs mw-lb-tabs" role="tablist">
             <button class="mw-tab-btn mw-tab-active" data-lb-tab="overall" id="lbTabOverall" type="button">🌟 Overall</button>
-            <button class="mw-tab-btn" data-lb-tab="pvp" id="lbTabPvp" type="button">⚔️ PvP Elo</button>
+            <button class="mw-tab-btn" data-lb-tab="pvp" id="lbTabPvp" type="button">⚔️ PvP</button>
             <button class="mw-tab-btn" data-lb-tab="campaign" id="lbTabCampaign" type="button">⚡ Speed</button>
+            <button class="mw-tab-btn" data-lb-tab="rivals" id="lbTabRivals" type="button">🤝 Rivals</button>
           </div>
 
           <div class="mw-info-scroll mw-lb-scroll" id="lbListBody">
@@ -1120,6 +1126,17 @@
             </div>
           </div>
 
+          <div class="mw-h2h-banner mw-h2h-tied" id="pvpH2hBanner">
+            <div class="mw-h2h-meta">
+              <span class="mw-h2h-kicker">ALL-TIME SERIES</span>
+              <strong class="mw-h2h-opp" id="pvpH2hOpp">vs Opponent</strong>
+            </div>
+            <div class="mw-h2h-score-box" id="pvpH2hScoreBox">
+              <span class="mw-h2h-score-val" id="pvpH2hScore">1 – 0</span>
+              <span class="mw-h2h-lead-tag" id="pvpH2hLeadTag">LEADING</span>
+            </div>
+          </div>
+
           <div class="mw-stats-grid">
             <div class="mw-stat-tile">
               <span class="mw-st-label">Time</span>
@@ -1135,12 +1152,17 @@
             </div>
           </div>
 
+          <div class="mw-rematch-status mw-hidden" id="pvpRematchStatus">
+            Waiting for opponent to accept Rematch...
+          </div>
+
           <div class="mw-ov-actions">
-            <button class="mw-mp-cta-btn mw-mp-action-btn" id="pvpPlayAgainBtn" type="button">
-              ⚔️ Play Multiplayer Again
+            <button class="mw-mp-cta-btn mw-mp-action-btn mw-rematch-btn" id="pvpRematchBtn" type="button">
+              🔁 Rematch Opponent
             </button>
-            <div class="mw-title-row-2">
-              <button class="mw-secondary-btn" id="pvpViewRankingsBtn" type="button">🏆 Rankings</button>
+            <div class="mw-pvp-sec-row">
+              <button class="mw-secondary-btn" id="pvpPlayAgainBtn" type="button">⚔️ Lobby</button>
+              <button class="mw-secondary-btn" id="pvpViewRankingsBtn" type="button">🤝 Rivals</button>
               <button class="mw-secondary-btn" id="pvpBackTitleBtn" type="button">🏠 Title</button>
             </div>
           </div>
@@ -1261,6 +1283,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=52"></script>
+  <script type="module" src="src/main.js?v=53"></script>
 </body>
 </html>

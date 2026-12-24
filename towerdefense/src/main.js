@@ -48,10 +48,10 @@ import {
   gradeLevelClear,
   pickRankedAiOpponent,
   formatTimeShort,
-} from './online.js?v=49';
+} from './online.js?v=53';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v52';
+const APP_BUILD = 'v53';
 const TUTORIAL_TOTAL_STEPS = 5;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -1104,6 +1104,10 @@ class MazeWarsApp {
     this.joiningFriendRoom = false;
     this.mpOpenedAt = 0;
     this.mpCurrentView = 'idle';
+    this.lastCompMatch = null;
+    this.rematchRequested = false;
+    this.rematchOppRequested = false;
+    this.rematchPollTimer = null;
 
     this.sim.onLocalCommand = (cmd) => {
       if (this.pvpChannel && this.sim.isHumanPvp()) {
@@ -1398,6 +1402,9 @@ class MazeWarsApp {
       readyP2Name: q('readyP2Name'),
       readyP2Mmr: q('readyP2Mmr'),
       readyP2Status: q('readyP2Status'),
+      readyH2hPill: q('readyH2hPill'),
+      readyH2hLbl: q('readyH2hLbl'),
+      readyH2hScore: q('readyH2hScore'),
       readySelectedItemTag: q('readySelectedItemTag'),
       readyLootCoreGrid: q('readyLootCoreGrid'),
       readyLootPowerGrid: q('readyLootPowerGrid'),
@@ -1421,6 +1428,7 @@ class MazeWarsApp {
       lbTabOverall: q('lbTabOverall'),
       lbTabPvp: q('lbTabPvp'),
       lbTabCampaign: q('lbTabCampaign'),
+      lbTabRivals: q('lbTabRivals'),
       lbListBody: q('lbListBody'),
       accountOverlay: q('accountOverlay'),
       closeAccountBtn: q('closeAccountBtn'),
@@ -1513,9 +1521,16 @@ class MazeWarsApp {
       pvpEloDelta: q('pvpEloDelta'),
       pvpNewTierBadge: q('pvpNewTierBadge'),
       pvpNewMmrVal: q('pvpNewMmrVal'),
+      pvpH2hBanner: q('pvpH2hBanner'),
+      pvpH2hOpp: q('pvpH2hOpp'),
+      pvpH2hScoreBox: q('pvpH2hScoreBox'),
+      pvpH2hScore: q('pvpH2hScore'),
+      pvpH2hLeadTag: q('pvpH2hLeadTag'),
       pvpTimeVal: q('pvpTimeVal'),
       pvpRecordVal: q('pvpRecordVal'),
       pvpRankedRecVal: q('pvpRankedRecVal'),
+      pvpRematchStatus: q('pvpRematchStatus'),
+      pvpRematchBtn: q('pvpRematchBtn'),
       pvpPlayAgainBtn: q('pvpPlayAgainBtn'),
       pvpViewRankingsBtn: q('pvpViewRankingsBtn'),
       pvpBackTitleBtn: q('pvpBackTitleBtn'),
@@ -2276,6 +2291,9 @@ class MazeWarsApp {
     this.el.lbTabOverall.addEventListener('click', () => this.loadLeaderboardTab('overall'));
     this.el.lbTabPvp.addEventListener('click', () => this.loadLeaderboardTab('pvp'));
     this.el.lbTabCampaign.addEventListener('click', () => this.loadLeaderboardTab('campaign'));
+    if (this.el.lbTabRivals) {
+      this.el.lbTabRivals.addEventListener('click', () => this.loadLeaderboardTab('rivals'));
+    }
 
     // Shared SwishFish Account modal controls
     bindFastAction(this.el.closeAccountBtn, () => this.closeAccountModal());
@@ -2292,16 +2310,24 @@ class MazeWarsApp {
     this.el.acctSwitchBtn.addEventListener('click', () => this.handleAccountSwitch());
 
     // PvP / Ranked AI Result overlay controls
+    if (this.el.pvpRematchBtn) {
+      this.el.pvpRematchBtn.addEventListener('click', () => this.handleRematchClick());
+    }
     this.el.pvpPlayAgainBtn.addEventListener('click', () => {
       this.sound.unlock();
+      this._stopRematchPolling(true);
       this.showTitle();
       this.openMultiplayerHub();
     });
     this.el.pvpViewRankingsBtn.addEventListener('click', () => {
+      this._stopRematchPolling(true);
       this.showTitle();
-      this.openLeaderboard('overall');
+      this.openLeaderboard('rivals');
     });
-    this.el.pvpBackTitleBtn.addEventListener('click', () => this.showTitle());
+    this.el.pvpBackTitleBtn.addEventListener('click', () => {
+      this._stopRematchPolling(true);
+      this.showTitle();
+    });
 
     if (this.el.backFromLevelIntroBtn) {
       this.el.backFromLevelIntroBtn.addEventListener('click', () => this.backFromLevelIntro());
@@ -4214,9 +4240,83 @@ class MazeWarsApp {
     this.el.lbTabOverall.classList.toggle('mw-tab-active', tab === 'overall');
     this.el.lbTabPvp.classList.toggle('mw-tab-active', tab === 'pvp');
     this.el.lbTabCampaign.classList.toggle('mw-tab-active', tab === 'campaign');
+    if (this.el.lbTabRivals) {
+      this.el.lbTabRivals.classList.toggle('mw-tab-active', tab === 'rivals');
+    }
+
+    const esc = (s) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    if (tab === 'rivals') {
+      this.el.lbListBody.innerHTML = '<div class="mw-lb-loading">Loading your head-to-head rival records...</div>';
+      const signedIn = this.online.isSignedIn();
+      const me = signedIn ? this.online.profile : null;
+      const myMmr = Number(me?.overall_mmr) || this.online.getOverallMmr();
+      const myTier = getRankTier(myMmr);
+      this.el.lbMyTier.textContent = `${myTier.emoji} ${myTier.name}`;
+      this.el.lbMyTier.style.background = myTier.bg;
+      this.el.lbMyTier.style.color = myTier.color;
+      this.el.lbMyName.textContent = signedIn ? me?.username || this.online.getDisplayName() : 'Not Signed In';
+      this.el.lbMyRank.textContent = signedIn && this.online.rank ? `#${this.online.rank}` : 'Unranked';
+      this.el.lbMyMmr.textContent = signedIn ? `${myMmr}` : '--';
+      this.el.lbMyPvpRec.textContent = signedIn ? `${me?.pvp_wins || 0}-${me?.pvp_losses || 0}` : '--';
+      this.el.lbMyRankedRec.textContent = signedIn ? `${me?.pvp_ranked_wins || 0}-${me?.pvp_ranked_losses || 0}` : '--';
+      this.el.lbMyCampScore.textContent = signedIn ? `${me?.campaign_score || 0}/${MAX_CAMPAIGN_MEDAL_MMR}` : '--';
+
+      const data = await this.online.getH2hRecords();
+      if (this.lbTab !== 'rivals') return;
+      const rivals = data?.rivals || [];
+      if (rivals.length === 0) {
+        this.el.lbListBody.innerHTML =
+          '<div class="mw-lb-loading">No head-to-head matches yet! Battle a friend or Ranked challenger to start keeping score.</div>';
+        return;
+      }
+
+      const formatShortDate = (iso) => {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      };
+
+      this.el.lbListBody.innerHTML = rivals
+        .map((r) => {
+          const wins = Number(r.wins) || 0;
+          const losses = Number(r.losses) || 0;
+          const total = Math.max(1, wins + losses);
+          const winPct = Math.round((wins / total) * 100);
+          const stateCls = wins > losses ? 'mw-rival-leading' : wins < losses ? 'mw-rival-trailing' : 'mw-rival-tied';
+          const badge = wins > losses ? '🔥' : wins < losses ? '⚔️' : '🤝';
+          const tier = getRankTier(r.opponent_mmr || 1000);
+          const modeTag = r.is_ai
+            ? '<span class="mw-rival-tag">AI</span>'
+            : '<span class="mw-rival-tag mw-rival-tag-pvp">PVP</span>';
+          const dateStr = formatShortDate(r.last_played);
+          return `
+            <div class="mw-rival-row ${stateCls}">
+              <div class="mw-rival-badge-col" aria-hidden="true">${badge}</div>
+              <div class="mw-lb-info">
+                <div class="mw-lb-uname">${tier.emoji} ${esc(r.opponent_name)}${modeTag}</div>
+                <div class="mw-lb-meta">${r.opponent_mmr || 1000} MMR • ${total} ${total === 1 ? 'match' : 'matches'}${dateStr ? ` • ${dateStr}` : ''}</div>
+              </div>
+              <div class="mw-rival-score-col">
+                <span class="mw-rival-wl-pill">${wins} – ${losses}</span>
+                <span class="mw-rival-pct">${winPct}% win</span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+      return;
+    }
+
     this.el.lbListBody.innerHTML = '<div class="mw-lb-loading">Loading live rankings...</div>';
 
     const data = await this.online.getLeaderboard(tab);
+    if (this.lbTab !== tab) return;
     if (!data?.ok) {
       this.el.lbListBody.innerHTML = `<div class="mw-lb-loading">${data?.error || 'Could not load rankings.'}</div>`;
       return;
@@ -4255,12 +4355,6 @@ class MazeWarsApp {
       }
       return;
     }
-
-    const esc = (s) =>
-      String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
 
     const rowsHtml = entries
       .map((row) => {
@@ -4600,7 +4694,29 @@ class MazeWarsApp {
     this.friendGuestLastStatus = rawStatus;
   }
 
-  enterAiReadyRoom() {
+  _renderReadyH2hPill(oppName, rec = null) {
+    const pill = this.el.readyH2hPill;
+    if (!pill || !oppName) {
+      if (pill) pill.classList.add('mw-hidden');
+      return;
+    }
+    const wins = Number(rec?.wins) || 0;
+    const losses = Number(rec?.losses) || 0;
+    const total = wins + losses;
+    pill.classList.remove('mw-hidden', 'mw-h2h-leading', 'mw-h2h-trailing', 'mw-h2h-tied');
+    if (total === 0) {
+      if (this.el.readyH2hLbl) this.el.readyH2hLbl.textContent = `⚔️ First Battle vs ${oppName}`;
+      if (this.el.readyH2hScore) this.el.readyH2hScore.textContent = '0 – 0';
+      return;
+    }
+    const cls = wins > losses ? 'mw-h2h-leading' : wins < losses ? 'mw-h2h-trailing' : 'mw-h2h-tied';
+    pill.classList.add(cls);
+    const statusWord = wins > losses ? 'Leading' : wins < losses ? 'Trailing' : 'Tied';
+    if (this.el.readyH2hLbl) this.el.readyH2hLbl.textContent = `🤝 Series vs ${oppName} (${statusWord})`;
+    if (this.el.readyH2hScore) this.el.readyH2hScore.textContent = `${wins} – ${losses}`;
+  }
+
+  enterAiReadyRoom(fixedOpp = null, avoidMapIndex = null) {
     if (this.queueActive) {
       this.queueActive = false;
       this.online.queueLeave();
@@ -4615,10 +4731,14 @@ class MazeWarsApp {
       this.readyRoomMyReady = false;
     }
     this._stopLobbyTimers();
+    this._stopRematchPolling();
 
-    const opp = this.pendingRankedAiOpp || pickRankedAiOpponent(this.online.getOverallMmr());
+    const opp = fixedOpp || this.pendingRankedAiOpp || pickRankedAiOpponent(this.online.getOverallMmr());
     this.pendingRankedAiOpp = null;
-    const mapIndex = Math.floor(Math.random() * TOTAL_LEVELS);
+    let mapIndex = Math.floor(Math.random() * TOTAL_LEVELS);
+    if (typeof avoidMapIndex === 'number' && TOTAL_LEVELS > 1 && mapIndex === avoidMapIndex) {
+      mapIndex = (avoidMapIndex + 1 + Math.floor(Math.random() * (TOTAL_LEVELS - 1))) % TOTAL_LEVELS;
+    }
     const seed = Math.floor(Math.random() * 900000) + 10000;
     this.readyRoomAiConfig = { opp, mapIndex, seed };
 
@@ -4654,6 +4774,8 @@ class MazeWarsApp {
       this.el.readyP2Status.className = 'mw-ready-pill mw-ready-done';
     }
 
+    this._renderReadyH2hPill(opp.name, this.online.getLocalH2hVs(opp.name));
+
     if (this.el.readyToggleBtn) {
       this.el.readyToggleBtn.classList.remove('mw-btn-is-ready');
       this.el.readyToggleBtn.disabled = false;
@@ -4670,6 +4792,7 @@ class MazeWarsApp {
 
   enterFriendReadyRoom(match, mySlot = 1) {
     this._stopLobbyTimers();
+    this._stopRematchPolling();
     this.readyRoomAiConfig = null;
     this.readyRoomMatch = match;
     this.readyRoomSlot = mySlot;
@@ -4682,6 +4805,17 @@ class MazeWarsApp {
     this._renderMpItemPicker();
     if (this.el.readyRoomScroll) this.el.readyRoomScroll.scrollTop = 0;
     this._syncReadyRoomUI(match);
+
+    // Show immediate local H2H then hydrate authoritative cloud series vs opponent
+    const oppName = mySlot === 1 ? match.p2_name || 'Friend' : match.p1_name || 'Host';
+    this._renderReadyH2hPill(oppName, this.online.getLocalH2hVs(oppName));
+    const roomMatchId = match.id;
+    this.online.getH2hRecords(oppName).then((res) => {
+      if (this.readyRoomMatch?.id !== roomMatchId) return;
+      if (res?.vs_opponent) {
+        this._renderReadyH2hPill(oppName, res.vs_opponent);
+      }
+    });
 
     // Sync our selected Match Loot into the room record right away
     this.online.setFriendReady(match.id, this.readyRoomMyReady, this.online.getSelectedMpItem()).catch(() => {});
@@ -4977,6 +5111,7 @@ class MazeWarsApp {
         opponentName: opp.name,
         opponentMmr: opp.mmr,
         opponentTier: opp.tier,
+        oppUnlocks: opp.unlocks,
         isHumanPvp: false,
       },
     });
@@ -5090,6 +5225,7 @@ class MazeWarsApp {
 
   _cleanupOnlineSession() {
     this._stopLobbyTimers();
+    this._stopRematchPolling();
     this._clearMatchCountdown();
     this.readyRoomMatch = null;
     this.readyRoomMyReady = false;
@@ -5107,6 +5243,157 @@ class MazeWarsApp {
     }
   }
 
+  _stopRematchPolling(cancelRemote = false) {
+    if (this.rematchPollTimer) {
+      clearInterval(this.rematchPollTimer);
+      this.rematchPollTimer = null;
+    }
+    if (cancelRemote && this.rematchRequested && this.lastCompMatch?.matchId) {
+      const mid = this.lastCompMatch.matchId;
+      this.rematchRequested = false;
+      this.online.requestRematch(mid, false).catch(() => {});
+    }
+  }
+
+  _renderPvpH2hBanner(oppName, h2h = null) {
+    const banner = this.el.pvpH2hBanner;
+    if (!banner) return;
+    const wins = Number(h2h?.wins) || 0;
+    const losses = Number(h2h?.losses) || 0;
+    banner.classList.remove('mw-h2h-leading', 'mw-h2h-trailing', 'mw-h2h-tied');
+    const state = wins > losses ? 'leading' : wins < losses ? 'trailing' : 'tied';
+    banner.classList.add(`mw-h2h-${state}`);
+    if (this.el.pvpH2hOpp) this.el.pvpH2hOpp.textContent = `vs ${oppName}`;
+    if (this.el.pvpH2hScore) this.el.pvpH2hScore.textContent = `${wins} – ${losses}`;
+    if (this.el.pvpH2hLeadTag) {
+      this.el.pvpH2hLeadTag.textContent =
+        state === 'leading' ? 'LEADING' : state === 'trailing' ? 'TRAILING' : 'TIED';
+    }
+  }
+
+  _syncRematchUI() {
+    const btn = this.el.pvpRematchBtn;
+    const statusEl = this.el.pvpRematchStatus;
+    const ctx = this.lastCompMatch;
+    if (!btn || !ctx) return;
+
+    const oppName = ctx.opponentName || 'Opponent';
+    btn.classList.remove('mw-rematch-waiting', 'mw-rematch-hot');
+
+    if (ctx.mode === 'ranked_ai') {
+      btn.textContent = `🔁 Rematch ${oppName}`;
+      if (statusEl) statusEl.classList.add('mw-hidden');
+      return;
+    }
+
+    if (this.rematchRequested) {
+      btn.textContent = '⏳ Waiting for Rematch... (Tap to Cancel)';
+      btn.classList.add('mw-rematch-waiting');
+      if (statusEl) {
+        statusEl.textContent = `⏳ Rematch invite sent — waiting for ${oppName} to accept...`;
+        statusEl.className = 'mw-rematch-status';
+      }
+    } else if (this.rematchOppRequested) {
+      btn.textContent = `🔥 Accept Rematch vs ${oppName}!`;
+      btn.classList.add('mw-rematch-hot');
+      if (statusEl) {
+        statusEl.textContent = `🔥 ${oppName} wants a Rematch! Tap below to jump into a new World!`;
+        statusEl.className = 'mw-rematch-status mw-rematch-incoming';
+      }
+    } else {
+      btn.textContent = `🔁 Rematch ${oppName}`;
+      if (statusEl) statusEl.classList.add('mw-hidden');
+    }
+  }
+
+  _startRematchPolling(matchId, mySlot) {
+    this._stopRematchPolling();
+    if (!matchId) return;
+    this.rematchPollTimer = setInterval(async () => {
+      if (!this.lastCompMatch || this.lastCompMatch.matchId !== matchId) {
+        this._stopRematchPolling();
+        return;
+      }
+      if (this.el.pvpResultOverlay?.classList.contains('mw-hidden')) {
+        this._stopRematchPolling();
+        return;
+      }
+      const res = await this.online.pollRematch(matchId);
+      if (!res?.ok || !this.lastCompMatch || this.lastCompMatch.matchId !== matchId) return;
+
+      if (res.status === 'created' && res.rematch_match) {
+        this._stopRematchPolling();
+        this.sound.playUpgrade();
+        if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+        this.el.pvpResultOverlay.classList.add('mw-hidden');
+        this.enterFriendReadyRoom(res.rematch_match, res.my_slot || mySlot);
+        return;
+      }
+
+      const oppReq = Boolean(mySlot === 1 ? res.p2_rematch : res.p1_rematch);
+      const myReq = Boolean(mySlot === 1 ? res.p1_rematch : res.p2_rematch);
+      const newlyIncoming = !this.rematchOppRequested && oppReq && !myReq;
+      this.rematchOppRequested = oppReq;
+      this.rematchRequested = myReq;
+      this._syncRematchUI();
+      if (newlyIncoming) {
+        this.sound.playUpgrade();
+        if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+      }
+    }, 1200);
+  }
+
+  async handleRematchClick() {
+    this.sound.unlock();
+    const ctx = this.lastCompMatch;
+    if (!ctx) {
+      this.showTitle();
+      this.openMultiplayerHub();
+      return;
+    }
+
+    // Ranked AI: instant rematch against the same AI challenger on a fresh random World!
+    if (ctx.mode === 'ranked_ai') {
+      this._stopRematchPolling();
+      this.sound.playUpgrade();
+      this.el.pvpResultOverlay.classList.add('mw-hidden');
+      this.enterAiReadyRoom(ctx.aiOpp, ctx.mapIndex);
+      return;
+    }
+
+    // Human PvP (Friend or Ranked): atomic two-way rematch handshake via Supabase!
+    if (!ctx.matchId) {
+      this.showTitle();
+      this.openMultiplayerHub();
+      return;
+    }
+
+    const nextReq = !this.rematchRequested;
+    if (this.el.pvpRematchBtn) this.el.pvpRematchBtn.disabled = true;
+    const res = await this.online.requestRematch(ctx.matchId, nextReq);
+    if (this.el.pvpRematchBtn) this.el.pvpRematchBtn.disabled = false;
+
+    if (!res?.ok) {
+      this.showToast(res?.error || 'Could not start rematch.', 'error');
+      return;
+    }
+
+    if (res.status === 'created' && res.rematch_match) {
+      this._stopRematchPolling();
+      this.sound.playUpgrade();
+      if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+      this.el.pvpResultOverlay.classList.add('mw-hidden');
+      this.enterFriendReadyRoom(res.rematch_match, res.my_slot || ctx.mySlot || 1);
+      return;
+    }
+
+    this.rematchRequested = nextReq;
+    this.rematchOppRequested = Boolean(ctx.mySlot === 1 ? res.p2_rematch : res.p1_rematch);
+    if (nextReq) this.sound.playUpgrade();
+    else this.sound.playToggleView();
+    this._syncRematchUI();
+  }
+
   async _handleCompetitiveEnd(didWin, ev = {}) {
     if (this.pvpResultReported) return;
     this.pvpResultReported = true;
@@ -5121,6 +5408,31 @@ class MazeWarsApp {
     if (this.pvpChannel && this.sim.isHumanPvp() && !didWin && ev.reason !== 'Forfeited match') {
       this.pvpChannel.sendDefeated(duration);
     }
+
+    // Save match context for 1-Tap Rematch
+    this.lastCompMatch = {
+      mode,
+      matchId: meta.matchId || null,
+      mySlot: meta.mySlot || 1,
+      opponentName: oppName,
+      opponentMmr: oppMmr,
+      mapIndex: this.sim.levelIndex,
+      aiOpp:
+        mode === 'ranked_ai'
+          ? {
+              name: oppName,
+              mmr: oppMmr,
+              tier: meta.opponentTier || getRankTier(oppMmr),
+              unlocks: meta.oppUnlocks || { prism: false, drake: false, freeze: false },
+            }
+          : null,
+    };
+    this.rematchRequested = false;
+    this.rematchOppRequested = false;
+
+    // Update immediate local Head-to-Head preview (authoritative cloud H2H overlays below for human PvP!)
+    const immediateH2h = this.online.recordLocalH2h(oppName, didWin, oppMmr, mode === 'ranked_ai');
+    this._renderPvpH2hBanner(oppName, immediateH2h);
 
     // Populate immediate UI while RPC computes authoritative Elo delta
     const modeLabel = mode === 'pvp_friend' ? 'FRIEND MATCH' : mode === 'ranked_ai' ? 'RANKED AI' : 'RANKED PVP';
@@ -5142,12 +5454,17 @@ class MazeWarsApp {
 
     this._hideAllOverlays();
     this.el.pvpResultOverlay.classList.remove('mw-hidden');
+    this._syncRematchUI();
 
     let res = null;
     if (meta.isHumanPvp && meta.matchId) {
       const mySlot = meta.mySlot || 1;
       const winnerSlot = didWin ? mySlot : 3 - mySlot;
       res = await this.online.reportMatchResult(meta.matchId, winnerSlot, duration);
+      // Start live Rematch polling while on the result screen
+      if (!this.el.pvpResultOverlay.classList.contains('mw-hidden')) {
+        this._startRematchPolling(meta.matchId, mySlot);
+      }
     } else if (mode === 'ranked_ai') {
       res = await this.online.recordRankedAiResult(didWin, oppMmr, this.sim.levelIndex, duration);
     }
@@ -5177,6 +5494,9 @@ class MazeWarsApp {
         this.el.pvpRecordVal.textContent = `${prof?.pvp_wins || 0}-${prof?.pvp_losses || 0}`;
       }
       this.el.pvpRankedRecVal.textContent = `${prof?.pvp_ranked_wins || 0}-${prof?.pvp_ranked_losses || 0}`;
+      if (res.h2h) {
+        this._renderPvpH2hBanner(res.h2h.opponent_name || oppName, res.h2h);
+      }
       this.renderProfileSummary();
     } else {
       this.el.pvpEloDelta.textContent = didWin ? 'Victory!' : 'Defeat';
@@ -5290,6 +5610,7 @@ class MazeWarsApp {
   _hideAllOverlays() {
     this._clearSplashTimers();
     this._clearMatchCountdown();
+    this._stopRematchPolling();
     this._splashActive = false;
     this._setScreenTheme('game');
     if (this.el.splashOverlay) this.el.splashOverlay.classList.add('mw-hidden');
