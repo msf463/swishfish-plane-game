@@ -51,7 +51,7 @@ import {
 } from './online.js?v=55';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-const APP_BUILD = 'v55';
+const APP_BUILD = 'v56';
 const TUTORIAL_TOTAL_STEPS = 5;
 const TUTORIAL_COOKIE_NAME = 'sf_mw_tutorial_v1';
 const TUTORIAL_STORAGE_KEY = 'sf_mw_tutorial_done_v1';
@@ -4355,13 +4355,20 @@ class MazeWarsApp {
       return;
     }
 
+    const pvpExplainerBanner =
+      tab === 'pvp'
+        ? `<div class="mw-lb-pvp-note">
+             <span>⚔️ Starts at <b>1000 PvP</b> &bull; Wins vs higher-MMR players earn more; losses vs lower-MMR cost more (Campaign counts toward MMR).</span>
+           </div>`
+        : '';
+
     const rowsHtml = entries
       .map((row) => {
         const tier = getRankTier(row.overall_mmr);
         const posText = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
         const primaryMetric =
           tab === 'pvp'
-            ? `${row.pvp_elo} Elo`
+            ? `${row.pvp_elo} PvP`
             : tab === 'campaign'
             ? `${row.campaign_score} MMR`
             : `${row.overall_mmr} MMR`;
@@ -4381,7 +4388,7 @@ class MazeWarsApp {
         `;
       })
       .join('');
-    this.el.lbListBody.innerHTML = guestBanner + rowsHtml;
+    this.el.lbListBody.innerHTML = guestBanner + pvpExplainerBanner + rowsHtml;
     const btn = document.getElementById('lbSignInNowBtn');
     if (btn) {
       btn.addEventListener('click', () => {

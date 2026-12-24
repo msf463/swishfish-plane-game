@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=3" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png?v=3" />
   <link rel="manifest" href="manifest.json?v=6" />
-  <link rel="stylesheet" href="styles.css?v=55" />
+  <link rel="stylesheet" href="styles.css?v=56" />
   <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)document.documentElement.classList.add('mw-standalone');</script>
 </head>
 <body>
@@ -419,7 +419,7 @@
             </div>
           </div>
         </div>
-        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v55</div>
+        <div class="mw-version-tag" id="mwVersionTag" aria-label="App Version">v56</div>
       </section>
 
       <!-- OVERLAY: QUICK JUMP WORLD / LEVEL SELECT -->
@@ -581,8 +581,8 @@
                 <div class="mw-mmr-bullet">
                   <span class="mw-mmr-bullet-ico">⚔️</span>
                   <div>
-                    <strong>Win Online Ranked PvP</strong>
-                    <span>Out-maze live human opponents to rack up PvP rating. Take down a higher-ranked shark for a juicy <b>Giant-Slayer bonus</b>!</span>
+                    <strong>Win Online PvP &amp; Friend Matches</strong>
+                    <span>Everyone starts at <b>1000 PvP Rating</b>. Points gained or lost depend on your opponent’s <b>Overall MMR</b> (Campaign + PvP) — beating a higher-ranked player earns big points, while losing to a lower-ranked player costs more! <i>(Friend matches count at half weight.)</i></span>
                   </div>
                 </div>
                 <div class="mw-mmr-bullet">
@@ -661,7 +661,7 @@
                 <strong>🌐 Public Ranked PvP</strong>
                 <span class="mw-mp-live-pill" id="mpQueueLivePill">● Live</span>
               </div>
-              <p class="mw-mp-box-desc">Matched against a player of similar Overall MMR on a random world. Wins boost your Elo &amp; Ranked Record!</p>
+              <p class="mw-mp-box-desc">Matched against a player of similar Overall MMR on a random world. Wins boost your PvP Rating &amp; Ranked Record!</p>
               <button class="mw-mp-cta-btn mw-mp-action-btn" id="findRankedBtn" type="button">
                 ⚔️ Find Ranked PvP Match
               </button>
@@ -830,7 +830,7 @@
           <div class="mw-info-header">
             <div>
               <h2 class="mw-info-title">🏆 Global Rankings</h2>
-              <p class="mw-info-sub">Campaign Speed + Multiplayer Elo + Rival Records</p>
+              <p class="mw-info-sub">Overall MMR = Campaign Medals + PvP Rating</p>
             </div>
             <button class="mw-info-close" id="closeLeaderboardBtn" type="button" aria-label="Close Rankings">✕</button>
           </div>
@@ -1281,6 +1281,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=55"></script>
+  <script type="module" src="src/main.js?v=56"></script>
 </body>
 </html>
